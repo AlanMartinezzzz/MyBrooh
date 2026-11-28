@@ -1,5 +1,9 @@
+import os
 import sys
 import json
+import tempfile
+import traceback
+from datetime import datetime
 import math
 import random
 import shutil
@@ -14,7 +18,7 @@ except ImportError:
 from PySide6.QtCore import Qt, QTimer, QRectF, QPointF, QRect, QThread, Signal, QUrl
 from PySide6.QtGui import (
     QPixmap, QPainter, QColor, QFont, QPainterPath, QPen, QCursor,
-    QGuiApplication, QDesktopServices, QRegion, QIcon
+    QGuiApplication, QDesktopServices, QRegion, QIcon, QRadialGradient
 )
 from PySide6.QtWidgets import QApplication, QWidget, QFileDialog, QSystemTrayIcon, QMenu
 
@@ -24,7 +28,7 @@ CARPETA = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
 # ------------------------------------------------------------------
 #  AJUSTES (puedes cambiarlos)
 # ------------------------------------------------------------------
-COLAPSADO = (156, 40)       # tamaño de la isla cuando Broo descansa (ancho, alto)
+COLAPSADO = (156, 40)       # tamaño de la isla cuando Brooh descansa (ancho, alto)
 EXPANDIDO = (460, 184)      # tamaño cuando se abre
 MARGEN_SUPERIOR = 6         # separación con el borde de arriba (modo fijo)
 ESPERA_PARPADEO = (3000, 6000)
@@ -45,19 +49,68 @@ BORDE = QColor("#2a2a2a")
 R_VOLVER = QRectF(150, 10, 92, 28)
 ZONA_DROP = QRectF(150, 48, 290, 84)
 
-CONFIG_RUTA = Path.home() / ".broo" / "config.json"
+CONFIG_RUTA = Path.home() / ".brooh" / "config.json"
+CONFIG_VIEJA = Path.home() / ".broo" / "config.json"   # de cuando se llamaba Broo
+NOMBRE_INICIO = "Brooh"          # nombre en el registro de Windows (inicio automático)
+NOMBRE_VIEJO = "Broo"
 CONFIG_BASE = {"abrir_al_pasar": True, "libre": False, "pos": None}
 RUN_CLAVE = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+# ------------------------------------------------------------------
+#  INVENTARIO (agrega aquí nuevas herramientas)
+#  "listo": True  -> se puede usar
+#  sin "listo"    -> aparece bloqueado como "Próximamente"
+# ------------------------------------------------------------------
+INVENTARIO = [
+    {"id": "word", "icono": "W", "nombre": "Word a PDF", "desc": "Convierte .docx", "listo": True},
+    {"id": "recordatorios", "nombre": "Recordatorios", "desc": "Próximamente"},
+    {"id": "tareas", "nombre": "Tareas del día", "desc": "Próximamente"},
+    {"id": "chat", "nombre": "Pregúntale a Brooh", "desc": "Próximamente"},
+    {"id": "unir_pdf", "nombre": "Unir PDFs", "desc": "Próximamente"},
+]
+# La rueda: centro abajo al medio, radio y ángulos (grados) de cada casilla
+RUEDA_CENTRO = QPointF(295, 184)
+RUEDA_RADIO = 104
+RUEDA_ANGULOS = [150, 120, 90, 60, 30]
+CASILLA_R = 24
 
 
 def lerp(a, b, t):
     return a + (b - a) * t
 
 
+def limitar(x, lo=0.0, hi=1.0):
+    return max(lo, min(hi, x))
+
+
+def suave(x):
+    """Empieza rápido y frena al final (ease-out)."""
+    x = limitar(x)
+    return 1 - (1 - x) ** 3
+
+
+def rebote(x):
+    """Se pasa un poquito y regresa: da la sensación de 'pop' (ease-out-back)."""
+    x = limitar(x)
+    c1 = 1.9
+    return 1 + (c1 + 1) * (x - 1) ** 3 + c1 * (x - 1) ** 2
+
+
+def pos_casilla(i, avance=1.0):
+    """Dónde va la casilla i en la rueda. avance 0 = en el centro, 1 = en su lugar."""
+    ang = math.radians(lerp(90, RUEDA_ANGULOS[i], suave(avance)))
+    r = RUEDA_RADIO * rebote(avance)
+    return QPointF(RUEDA_CENTRO.x() + math.cos(ang) * r,
+                   RUEDA_CENTRO.y() - math.sin(ang) * r)
+
+
 def cargar_config():
     cfg = dict(CONFIG_BASE)
     try:
-        cfg.update(json.loads(CONFIG_RUTA.read_text(encoding="utf-8")))
+        # Si aún no existe la config nueva, usamos la de cuando se llamaba Broo
+        ruta = CONFIG_RUTA if CONFIG_RUTA.exists() else CONFIG_VIEJA
+        cfg.update(json.loads(ruta.read_text(encoding="utf-8")))
     except Exception:
         pass
     return cfg
@@ -90,8 +143,15 @@ def inicio_automatico_activo():
         return False
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_CLAVE) as k:
-            winreg.QueryValueEx(k, "Broo")
+            winreg.QueryValueEx(k, NOMBRE_INICIO)
         return True
+    except OSError:
+        pass
+    # ¿Estaba activado con el nombre viejo? Lo pasamos al nombre nuevo.
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_CLAVE) as k:
+            winreg.QueryValueEx(k, NOMBRE_VIEJO)
+        return poner_inicio_automatico(True)
     except OSError:
         return False
 
@@ -101,11 +161,15 @@ def poner_inicio_automatico(activar):
         return False
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_CLAVE, 0, winreg.KEY_SET_VALUE) as k:
+            try:
+                winreg.DeleteValue(k, NOMBRE_VIEJO)    # limpiar el nombre viejo
+            except FileNotFoundError:
+                pass
             if activar:
-                winreg.SetValueEx(k, "Broo", 0, winreg.REG_SZ, comando_inicio())
+                winreg.SetValueEx(k, NOMBRE_INICIO, 0, winreg.REG_SZ, comando_inicio())
             else:
                 try:
-                    winreg.DeleteValue(k, "Broo")
+                    winreg.DeleteValue(k, NOMBRE_INICIO)
                 except FileNotFoundError:
                     pass
         return True
@@ -133,31 +197,75 @@ def buscar_libreoffice():
     return None
 
 
+LOG_RUTA = Path.home() / ".brooh" / "errores.log"
+TIEMPO_MAX = 120   # segundos máximos por documento antes de rendirse
+
+# Script de PowerShell que maneja Word "a control remoto".
+# Abre el documento en SOLO LECTURA y sin ventanas de aviso, así Word nunca se queda
+# esperando una respuesta invisible. Las rutas llegan por variables de entorno
+# para no tener problemas con espacios, acentos o comillas en los nombres.
+SCRIPT_WORD = r"""
+$ErrorActionPreference = 'Stop'
+$w = New-Object -ComObject Word.Application
+$w.Visible = $false
+$w.DisplayAlerts = 0
+try {
+    $d = $w.Documents.Open($env:BROOH_ORIGEN, $false, $true, $false)
+    $d.ExportAsFixedFormat($env:BROOH_DESTINO, 17)
+    $d.Close(0)
+} finally {
+    $w.Quit()
+    [void][Runtime.InteropServices.Marshal]::ReleaseComObject($w)
+}
+"""
+
+
+def registrar_error(texto):
+    """Guarda el error completo en un archivo para poder investigarlo después."""
+    try:
+        LOG_RUTA.parent.mkdir(exist_ok=True)
+        with LOG_RUTA.open("a", encoding="utf-8") as f:
+            f.write(f"\n[{datetime.now():%Y-%m-%d %H:%M:%S}]\n{texto}\n")
+    except Exception:
+        pass
+
+
+def correr(comando, env=None):
+    """Ejecuta un programa externo con límite de tiempo. Nunca se queda colgado."""
+    try:
+        r = subprocess.run(comando, timeout=TIEMPO_MAX, capture_output=True, text=True,
+                           env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"tardó más de {TIEMPO_MAX} s. Cierra Word/LibreOffice y reintenta")
+    if r.returncode != 0:
+        detalle = (r.stderr or r.stdout or "").strip()
+        registrar_error(f"Comando: {comando[0]}\n{detalle}")
+        raise RuntimeError(detalle.splitlines()[-1] if detalle else f"código {r.returncode}")
+
+
 def convertir_a_pdf(origen: Path) -> Path:
     """Convierte un Word a PDF y lo guarda junto al original."""
     destino = origen.with_suffix(".pdf")
 
-    # Opción 1: LibreOffice (gratis)
+    # Opción 1: LibreOffice (gratis). Usa su propio perfil temporal para no chocar
+    # con un LibreOffice que tengas abierto (si no, se queda trabado).
     soffice = buscar_libreoffice()
     if soffice:
-        subprocess.run(
-            [soffice, "--headless", "--convert-to", "pdf",
-             "--outdir", str(origen.parent), str(origen)],
-            check=True, timeout=180, capture_output=True,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
+        perfil = (Path(tempfile.gettempdir()) / "brooh_libreoffice").as_uri()
+        correr([soffice, f"-env:UserInstallation={perfil}", "--headless",
+                "--convert-to", "pdf", "--outdir", str(origen.parent), str(origen)])
         if destino.exists():
             return destino
 
-    # Opción 2: Microsoft Word instalado + librería docx2pdf
-    try:
-        from docx2pdf import convert
-    except ImportError:
-        raise RuntimeError("Instala LibreOffice (gratis) o Word + docx2pdf")
-    convert(str(origen), str(destino))
-    if not destino.exists():
-        raise RuntimeError("No se pudo crear el PDF")
-    return destino
+    # Opción 2: Microsoft Word (con PowerShell, siempre con límite de tiempo)
+    if sys.platform == "win32":
+        env = dict(os.environ, BROOH_ORIGEN=str(origen), BROOH_DESTINO=str(destino))
+        correr(["powershell", "-NoProfile", "-NonInteractive", "-Command", SCRIPT_WORD], env=env)
+        if destino.exists():
+            return destino
+        raise RuntimeError("Word terminó pero no creó el PDF")
+
+    raise RuntimeError("Necesitas LibreOffice (gratis) o Microsoft Word")
 
 
 class Trabajo(QThread):
@@ -170,11 +278,6 @@ class Trabajo(QThread):
         self.archivos = archivos
 
     def run(self):
-        try:
-            import pythoncom   # solo existe en Windows con pywin32 (lo usa docx2pdf)
-            pythoncom.CoInitialize()
-        except Exception:
-            pass
         listos, errores = [], []
         for archivo in self.archivos:
             self.avance.emit(archivo.name)
@@ -182,11 +285,12 @@ class Trabajo(QThread):
                 listos.append(convertir_a_pdf(archivo))
             except Exception as e:
                 errores.append(f"{archivo.name}: {e}")
+                registrar_error(f"{archivo}\n{traceback.format_exc()}")
         self.termino.emit(listos, errores)
 
 
 # ------------------------------------------------------------------
-#  LA ISLA DE BROO
+#  LA ISLA DE BROOH
 # ------------------------------------------------------------------
 class Isla(QWidget):
     def __init__(self):
@@ -240,6 +344,11 @@ class Isla(QWidget):
         self.trabajo = None
         self.zona_hover = None
 
+        # Animación del inventario
+        self.inv_ms = 0                            # ms desde que se abrió el inventario
+        self.brillo = [0.0] * len(INVENTARIO)      # 0..1 qué tan "encendida" está cada casilla
+        self.sacudir = [0.0] * len(INVENTARIO)     # 1 = sacudida fuerte, baja hasta 0
+
         # Mouse
         self.pulsado = False
         self.press_zona = None
@@ -262,9 +371,9 @@ class Isla(QWidget):
             return
         icono = QIcon(str(CARPETA / "frames" / "mando_01.png"))
         self.tray = QSystemTrayIcon(icono, self)
-        self.tray.setToolTip("Broo")
+        self.tray.setToolTip("Brooh")
         self.menu_tray = QMenu()
-        self.menu_tray.addAction("Mostrar / ocultar Broo", self.alternar_visible)
+        self.menu_tray.addAction("Mostrar / ocultar Brooh", self.alternar_visible)
         self.menu_tray.addAction("Salir", QApplication.quit)
         self.tray.setContextMenu(self.menu_tray)
         self.tray.activated.connect(self.al_clic_bandeja)
@@ -287,7 +396,7 @@ class Isla(QWidget):
             return   # sin bandeja no se puede ocultar (así nunca lo pierdes)
         self.hide()
         self.reloj.stop()
-        self.tray.showMessage("Broo", "Sigo aquí en la bandeja. Dale clic a mi ícono para mostrarme.",
+        self.tray.showMessage("Brooh", "Sigo aquí en la bandeja. Dale clic a mi ícono para mostrarme.",
                               QSystemTrayIcon.Information, 3000)
 
     # ---------- posición ----------
@@ -359,6 +468,16 @@ class Isla(QWidget):
         animando = abs(self.pv) > 0.002 or abs(objetivo - self.p) > 0.002
         self.actualizar_mascara()
 
+        # Inventario: reloj de apertura, brillo al pasar el mouse y sacudidas
+        if self.p < 0.5:
+            self.inv_ms = 0
+        elif self.vista == "inicio":
+            self.inv_ms += 12
+        for i, item in enumerate(INVENTARIO):
+            meta = 1.0 if self.zona_hover == item["id"] else 0.0
+            self.brillo[i] += (meta - self.brillo[i]) * 0.22
+            self.sacudir[i] = max(0.0, self.sacudir[i] - 0.03)
+
         # Cuando se cierra del todo, vuelve al inventario
         if not self.abierto and self.p < 0.02:
             self.vista = "inicio"
@@ -402,7 +521,7 @@ class Isla(QWidget):
         p.setBrush(NEGRO)
         p.drawPath(ruta)
 
-        # El mando de Broo
+        # El mando de Brooh
         cx = lerp(WIN_W / 2, OX + 76, pr)
         cy = ih / 2
         durmiendo = (not self.abierto) and pr < 0.35
@@ -481,12 +600,12 @@ class Isla(QWidget):
         p.setFont(self.f_boton)
         p.drawText(QRectF(255, 10, 185, 28), Qt.AlignVCenter | Qt.AlignRight, titulo)
 
-    # ----- pantalla: inventario -----
+    # ----- pantalla: inventario (rueda en semicírculo) -----
     def pintar_inicio(self, p):
         p.setPen(BLANCO)
         p.setFont(self.f_titulo)
-        p.drawText(QPointF(150, 36), "Broo")
-        ancho = p.fontMetrics().horizontalAdvance("Broo")
+        p.drawText(QPointF(150, 36), "Brooh")
+        ancho = p.fontMetrics().horizontalAdvance("Brooh")
         p.setPen(GRIS)
         p.setFont(self.f_chico)
         p.drawText(QPointF(150 + ancho + 10, 36), "Inventario")
@@ -497,45 +616,102 @@ class Isla(QWidget):
         p.setPen(BLANCO if self.zona_hover == "config" else GRIS)
         p.drawText(z, Qt.AlignCenter, "⚙")
 
-        # Ítem: Word a PDF
-        card = self.zonas()["word"]
-        hover = self.zona_hover == "word"
-        p.setPen(QPen(QColor(255, 255, 255, 190 if hover else 120), 1.5))
-        p.setBrush(QColor(255, 255, 255, 34 if hover else 14))
-        p.drawRoundedRect(card, 16, 16)
-        badge = QRectF(card.center().x() - 18, card.y() + 12, 36, 36)
-        p.setPen(Qt.NoPen)
-        p.setBrush(BLANCO)
-        p.drawRoundedRect(badge, 9, 9)
-        p.setPen(NEGRO)
-        p.setFont(self.f_badge)
-        p.drawText(badge, Qt.AlignCenter, "W")
-        p.setPen(BLANCO)
-        p.setFont(self.f_boton)
-        p.drawText(QRectF(card.x(), card.y() + 54, card.width(), 20), Qt.AlignCenter, "Word a PDF")
-        p.setPen(GRIS)
-        p.setFont(self.f_mini)
-        p.drawText(QRectF(card.x(), card.y() + 73, card.width(), 14), Qt.AlignCenter, "Convierte .docx")
-        if self.cola:   # globito con la cantidad de archivos esperando
+        c = RUEDA_CENTRO
+        abre = suave(self.inv_ms / 380)        # 0 -> 1 mientras se despliega el semicírculo
+
+        # Semicírculo de fondo que se despliega desde abajo
+        r_fondo = (RUEDA_RADIO + 36) * abre
+        if r_fondo > 1:
+            fondo = QRadialGradient(c, r_fondo)
+            fondo.setColorAt(0.0, QColor(255, 255, 255, 30))
+            fondo.setColorAt(0.7, QColor(255, 255, 255, 8))
+            fondo.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.setPen(Qt.NoPen)
+            p.setBrush(fondo)
+            p.drawPie(QRectF(c.x() - r_fondo, c.y() - r_fondo, r_fondo * 2, r_fondo * 2), 0, 180 * 16)
+
+            # Anillo punteado que gira despacio (toque de videojuego)
+            r = RUEDA_RADIO * abre
+            pen = QPen(QColor(255, 255, 255, 40), 1.2)
+            pen.setDashPattern([2, 5])
+            pen.setDashOffset(-self.t * 12)
+            p.setPen(pen)
+            p.setBrush(Qt.NoBrush)
+            p.drawArc(QRectF(c.x() - r, c.y() - r, r * 2, r * 2), 0, 180 * 16)
+
+        # Casillas: salen del centro una por una con un pequeño rebote
+        for i, item in enumerate(INVENTARIO):
+            av = limitar((self.inv_ms - 120 - i * 70) / 420)
+            if av <= 0:
+                continue
+            pos = pos_casilla(i, av)
+            if av >= 1:   # ya en su lugar: flota un poquito
+                pos += QPointF(0, math.sin(self.t * 2.2 + i * 1.3) * 1.5)
+            if self.sacudir[i] > 0:
+                pos += QPointF(math.sin(self.sacudir[i] * 45) * 5 * self.sacudir[i], 0)
+            escala = rebote(av) * (1 + 0.16 * self.brillo[i])
+            self.pintar_casilla(p, item, pos, CASILLA_R * escala, limitar(av * 3), self.brillo[i])
+
+        # Letrero central: qué herramienta estás señalando
+        sel = next((it for it in INVENTARIO if it["id"] == self.zona_hover), None)
+        caja = QRectF(c.x() - 75, c.y() - 38, 150, 20)
+        p.setOpacity(p.opacity() * abre)
+        if sel:
+            p.setPen(BLANCO)
+            p.setFont(self.f_boton)
+            p.drawText(caja, Qt.AlignCenter, sel["nombre"])
+            p.setPen(GRIS)
+            p.setFont(self.f_mini)
+            p.drawText(caja.translated(0, 17), Qt.AlignCenter,
+                       sel["desc"] if sel.get("listo") else "🔒 " + sel["desc"])
+        else:
+            p.setPen(GRIS_OSC)
+            p.setFont(self.f_mini)
+            p.drawText(caja.translated(0, 9), Qt.AlignCenter, "Elige una herramienta")
+
+    def pintar_casilla(self, p, item, pos, r, alfa, brillo):
+        p.save()
+        p.setOpacity(p.opacity() * alfa)
+        circ = QRectF(pos.x() - r, pos.y() - r, r * 2, r * 2)
+
+        # Aura cuando pasas el mouse
+        if brillo > 0.02:
+            aura = QRadialGradient(pos, r * 1.9)
+            aura.setColorAt(0.5, QColor(255, 255, 255, int(70 * brillo)))
+            aura.setColorAt(1.0, QColor(255, 255, 255, 0))
+            p.setPen(Qt.NoPen)
+            p.setBrush(aura)
+            p.drawEllipse(pos, r * 1.9, r * 1.9)
+
+        if item.get("listo"):
             p.setPen(Qt.NoPen)
             p.setBrush(BLANCO)
-            p.drawEllipse(QRectF(card.right() - 12, card.y() - 8, 22, 22))
+            p.drawEllipse(circ)
             p.setPen(NEGRO)
-            p.setFont(self.f_mini)
-            p.drawText(QRectF(card.right() - 12, card.y() - 8, 22, 22), Qt.AlignCenter, str(len(self.cola)))
-
-        # Espacio libre para futuras herramientas
-        libre = QRectF(292, 58, 130, 96)
-        pen = QPen(QColor("#3f3f3f"), 1.5)
-        pen.setStyle(Qt.DashLine)
-        p.setPen(pen)
-        p.setBrush(QColor(0, 0, 0, 0))
-        p.drawRoundedRect(libre, 16, 16)
-        p.setPen(QColor("#555555"))
-        p.setFont(self.f_titulo)
-        p.drawText(QRectF(libre.x(), libre.y() + 22, libre.width(), 30), Qt.AlignCenter, "+")
-        p.setFont(self.f_mini)
-        p.drawText(QRectF(libre.x(), libre.y() + 56, libre.width(), 16), Qt.AlignCenter, "Pronto")
+            f = QFont(self.f_badge)
+            f.setPointSizeF(max(1.0, 17 * r / CASILLA_R))
+            p.setFont(f)
+            p.drawText(circ, Qt.AlignCenter, item["icono"])
+            if item["id"] == "word" and self.cola:   # globito con archivos en espera
+                g = QRectF(pos.x() + r * 0.45, pos.y() - r * 1.15, 20, 20)
+                p.setPen(QPen(NEGRO, 2))
+                p.setBrush(BLANCO)
+                p.drawEllipse(g)
+                p.setPen(NEGRO)
+                p.setFont(self.f_mini)
+                p.drawText(g, Qt.AlignCenter, str(len(self.cola)))
+        else:
+            pen = QPen(QColor(255, 255, 255, int(70 + 120 * brillo)), 1.4)
+            pen.setStyle(Qt.DashLine)
+            p.setPen(pen)
+            p.setBrush(QColor(20, 20, 20))
+            p.drawEllipse(circ)
+            p.setPen(QColor(255, 255, 255, int(90 + 140 * brillo)))
+            f = QFont(self.f_titulo)
+            f.setPointSizeF(max(1.0, 14 * r / CASILLA_R))
+            p.setFont(f)
+            p.drawText(circ, Qt.AlignCenter, "?")
+        p.restore()
 
     # ----- pantalla: Word a PDF -----
     def pintar_word(self, p):
@@ -610,7 +786,12 @@ class Isla(QWidget):
     # ---------- zonas clicables ----------
     def zonas(self):
         if self.vista == "inicio":
-            return {"config": QRectF(410, 8, 36, 36), "word": QRectF(150, 58, 130, 96)}
+            z = {"config": QRectF(410, 8, 36, 36)}
+            for i, item in enumerate(INVENTARIO):
+                c = pos_casilla(i)
+                m = CASILLA_R + 4
+                z[item["id"]] = QRectF(c.x() - m, c.y() - m, m * 2, m * 2)
+            return z
         if self.vista == "config":
             return {
                 "volver": R_VOLVER,
@@ -649,6 +830,11 @@ class Isla(QWidget):
             self.vista = "word_pdf"
         elif nombre == "volver":
             self.vista = "inicio"
+            self.inv_ms = 0        # vuelve a reproducir la animación de la rueda
+        elif any(it["id"] == nombre for it in INVENTARIO):
+            # Herramienta bloqueada: se sacude como diciendo "todavía no"
+            i = next(i for i, it in enumerate(INVENTARIO) if it["id"] == nombre)
+            self.sacudir[i] = 1.0
         elif nombre == "drop":
             if self.estado in ("reposo", "error"):
                 QTimer.singleShot(0, self.elegir_archivos)
@@ -812,7 +998,7 @@ class Isla(QWidget):
         self.mantener_ms = 6000
 
 
-print("Iniciando Broo...")
+print("Iniciando Brooh...")
 app = QApplication(sys.argv)
 app.setQuitOnLastWindowClosed(False)   # sigue vivo aunque cierres el selector de archivos
 isla = Isla()

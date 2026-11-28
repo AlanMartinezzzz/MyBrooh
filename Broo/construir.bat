@@ -1,19 +1,19 @@
 @echo off
 cd /d "%~dp0"
-echo === Construyendo Broo ===
+echo === Construyendo Brooh ===
 echo Carpeta de trabajo: %cd%
 echo.
 
 python -m pip install --upgrade pyinstaller PySide6
 if errorlevel 1 goto :error
 
-python -m PyInstaller --noconfirm --clean --windowed --name Broo --icon broo.ico --add-data "frames;frames" main.py
+python -m PyInstaller --noconfirm --clean --windowed --name Brooh --icon brooh.ico --add-data "frames;frames" main.py
 if errorlevel 1 goto :error
 
 echo.
 echo ==============================================
 echo  LISTO. Tu app esta en:
-echo  %cd%\dist\Broo\Broo.exe
+echo  %cd%\dist\Brooh\Brooh.exe
 echo ==============================================
 pause
 exit /b 0
