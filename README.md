@@ -1,0 +1,41 @@
+<p align="center">
+  <img src="docs/brooh.png" alt="Brooh" width="490">
+</p>
+
+<h1 align="center">Brooh</h1>
+<p align="center"><b>Tu compañero de escritorio para el día a día.</b><br>
+Una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramientas en un inventario.</p>
+
+---
+
+## ✨ Qué hace hoy
+- 🏝️ **Isla flotante** que se despierta cuando pasas el mouse y duerme cuando no la usas.
+- 🎮 **Inventario tipo videojuego**: una rueda con tus herramientas.
+- 📄 **Word → PDF**: arrastra tus archivos `.docx` y listo.
+- 🚀 **Inicia con Windows** y se esconde en la bandeja del sistema.
+
+## 🔜 Próximamente
+- ⏰ Recordatorios
+- ✅ Tareas del día
+- 💬 Pregúntale a Brooh (asistente con IA local y gratuita)
+- 📎 Unir PDFs
+
+## 💻 Requisitos
+- Windows 10 u 11
+- Para convertir Word a PDF: [LibreOffice](https://www.libreoffice.org/) (gratis) **o** Microsoft Word
+
+## 🛠️ Ejecutarlo desde el código
+```bash
+pip install PySide6
+cd Broo
+python main.py
+```
+O doble clic en `Broo/probar.bat`.
+
+Para instalarlo como app (`.exe` con acceso directo): doble clic en `Broo/actualizarBrooh.bat`.
+
+## 🧱 Hecho con
+Python · PySide6 (Qt) · PyInstaller
+
+---
+<p align="center">Hecho con 🎮 por <a href="https://github.com/AlanMartinezzzz">Alan Martínez</a></p>

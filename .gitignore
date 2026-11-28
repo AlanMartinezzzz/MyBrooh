@@ -2,3 +2,12 @@
 # Obsidian (config personal)
 notas/.obsidian/workspace*.json
 notas/.trash/
+
+# Privado: notas de Obsidian, instrucciones para Claude y archivos de Claude
+notas/
+CLAUDE.md
+Claude outputs/
+
+# Python
+__pycache__/
+*.pyc
