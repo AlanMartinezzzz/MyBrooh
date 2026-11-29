@@ -11,6 +11,7 @@
 |---|---|---|
 | `Broo/probar.bat` | Ejecuta Brooh desde el código (`python main.py`) | ~1 s |
 | `Broo/actualizarBrooh.bat` | Construye el `.exe`, lo instala y crea accesos directos | 1–2 min |
+| `Broo/subirGitHub.bat` | Guarda todos los cambios (commit) y los sube a GitHub | segundos |
 
 `actualizarBrooh.bat` construye en `%LOCALAPPDATA%\Brooh_construccion` e instala en `%LOCALAPPDATA%\Brooh`.
 
@@ -23,12 +24,12 @@ Algunas imágenes de `Broo/Frames/` se generan con scripts de `Broo/diseño/` (r
 Si cambias colores o medidas del diseño, edita el script y vuelve a ejecutarlo.
 
 ## Flujo de trabajo
-1. Crear una rama para el cambio: `git checkout -b nombre-del-cambio`
+1. Antes de un cambio grande, guardar lo que funciona: `git add -A` y `git commit -m "..."`.
 2. Programar y probar con `probar.bat`.
 3. Documentar el cambio en `CHANGELOG.md`, sección **[Sin publicar]**,
    y en `docs/` si cambia el uso o la arquitectura.
 4. Commit con un mensaje que diga **qué** cambió: `git commit -m "Agrega carpeta de salida a Word a PDF"`
-5. Unir a `main` y subir: `git checkout main` → `git merge nombre-del-cambio` → `git push`
+5. Subir: `git push` (todo se trabaja en `main`).
 
 ## Agregar una herramienta
 1. En `INVENTARIO`, poner `"listo": True` a la herramienta, y agregar su botón en `BARRA` (zona = su `id`).

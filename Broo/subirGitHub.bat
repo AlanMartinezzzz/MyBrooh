@@ -1,0 +1,32 @@
+@echo off
+rem === SUBIR A GITHUB: guarda todo lo de hoy y lo sube ===
+rem Úsalo al terminar cada sesión.
+cd /d "%~dp0.."
+
+for /f %%b in ('git branch --show-current') do set RAMA=%%b
+if not "%RAMA%"=="main" (
+    echo.
+    echo  OJO: estas en la rama "%RAMA%", no en "main".
+    echo  Pidele ayuda a Claude antes de subir.
+    pause
+    exit /b 1
+)
+
+echo === Cambios que se van a guardar ===
+git status --short
+echo.
+set /p MENSAJE=Describe en pocas palabras lo que hiciste hoy: 
+if "%MENSAJE%"=="" set MENSAJE=Avances del %date%
+
+git add -A
+git commit -m "%MENSAJE%"
+git push
+if errorlevel 1 (
+    echo.
+    echo  ALGO FALLO al subir. Copia el mensaje de arriba y mandaselo a Claude.
+    pause
+    exit /b 1
+)
+echo.
+echo  Listo: GitHub ya tiene lo de hoy.
+pause

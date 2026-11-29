@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/brooh.png" alt="Brooh" width="490">
+  <img src="docs/brooh.png" alt="Brooh dormido y despierto" width="100%">
 </p>
 
 <h1 align="center">Brooh</h1>
