@@ -9,8 +9,8 @@ Una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramien
 ---
 
 ## ✨ Qué hace hoy
-- 🏝️ **Isla flotante** que se despierta cuando pasas el mouse y duerme cuando no la usas.
-- 🎮 **Inventario tipo videojuego**: una rueda con tus herramientas.
+- 😴 **Duerme** en un pequeño trapecio arriba de tu pantalla y despierta cuando pasas el mouse.
+- 🖥️ **Despierta en una pantalla** con sus ojos y una barra de herramientas; todo pasa ahí.
 - 📄 **Word → PDF**: arrastra tus archivos `.docx` y listo.
 - 🚀 **Inicia con Windows** y se esconde en la bandeja del sistema.
 
@@ -33,6 +33,11 @@ python main.py
 O doble clic en `Broo/probar.bat`.
 
 Para instalarlo como app (`.exe` con acceso directo): doble clic en `Broo/actualizarBrooh.bat`.
+
+## 📚 Documentación
+- [Guía de uso](docs/guia-de-uso.md)
+- [Documentación para desarrolladores](docs/README.md)
+- [Registro de cambios](CHANGELOG.md)
 
 ## 🧱 Hecho con
 Python · PySide6 (Qt) · PyInstaller
