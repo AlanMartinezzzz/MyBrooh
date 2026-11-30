@@ -8,23 +8,55 @@ Pasa el mouse **justo encima del trapecio** para despertarlo (o haz clic, si des
 Al despertar, el trapecio crece y se vuelve una pantalla con los ojos de Brooh. Abajo está la **barra de botones**:
 | Botón | Qué hace |
 |---|---|
-| 📄 | Word a PDF |
+| 📄 | Herramientas PDF |
 | 🔔 ✓ 💬 | Recordatorios, Tareas del día, Pregúntale a Brooh (próximamente) |
 | ⚙ | Opciones y Vista |
 | ⏻ (rojo) | Salir de Brooh |
 Al elegir algo, la pantalla lo muestra. La **✕** de la esquina regresa a los ojos.
 
-## Word a PDF
-1. Presiona el botón 📄 de la barra.
-2. Arrastra tus archivos `.doc` o `.docx` a la zona punteada de la pantalla, o haz clic en ella para elegirlos.
-   También puedes soltar archivos directamente sobre Brooh.
-3. Presiona **Convertir a PDF**.
-4. El PDF se guarda en la misma carpeta que el original. Usa **Abrir carpeta** para verlo.
+## Herramientas PDF y el modo ventanilla
+Presiona 📄 y suelta tus archivos (o haz clic para elegirlos). **Brooh se transforma en ventanilla**:
+a la izquierda las opciones y a la derecha **cómo va quedando el resultado**.
 
-**Requisitos:** [LibreOffice](https://www.libreoffice.org/) (gratis) o Microsoft Word instalado.
+| Si le das... | En la ventanilla puedes |
+|---|---|
+| Documentos o imágenes (Word, PowerPoint, Excel, texto, PNG, JPG...) | **Convertir** a PDF. Con 2 o más: **Unir en un solo PDF** |
+| Varios PDF | **Unir** en uno |
+| Un PDF | **Separar** · **Quitar** · **Ordenar** · **Girar** páginas · **Hacer más ligero** · **Convertir en imágenes** · **Contraseña** |
 
-**Si algo falla:** el mensaje de error aparece en la isla. El detalle completo se guarda en
-`C:\Users\<tu usuario>\.brooh\errores.log`.
+- **Separar páginas**: "Elegir páginas" (tócalas a la derecha, se marcan con ✓) → un PDF nuevo solo con esas;
+  o "Todas separadas" → un PDF por cada página.
+- **Girar páginas**: toca las páginas que quieres girar (si no tocas ninguna, se giran todas) y usa ⟲ Izq., ⟳ Der.
+  o 180°. Cada página gira en la vista para que veas cómo queda. "Todas" quita la selección.
+- **Quitar páginas**: toca las que sobran (se marcan con ✕ roja). Sale una copia sin ellas; tu PDF no se toca.
+- **Ordenar páginas**: arrastra cada página a su nuevo lugar, o "Invertir orden". "Restablecer" lo deja como estaba.
+- **Hacer más ligero**: para mandarlo por correo o WhatsApp. *Un poco* (se ve igual), *Equilibrado* (fotos más
+  ligeras) o *Al máximo* (lo más ligero). Al terminar te dice cuánto pesaba y cuánto pesa.
+- **Convertir en imágenes**: cada página como PNG, en una carpeta nueva.
+- **Elegir muchas páginas rápido**: **Shift+clic** elige todas las de en medio; "Todas" y "Ninguna" también ayudan.
+  Con muchas páginas, usa la rueda del mouse (arriba dice cuáles estás viendo, ej. "10–18 de 42").
+- **Contraseña**: si el PDF no tiene, escribe la nueva dos veces (mínimo 4); si tiene, escribe la actual para quitársela.
+  El botón 👁 muestra lo que escribes.
+- **Guardar en:** abajo a la izquierda dice en qué carpeta se guarda (al inicio, la misma carpeta de tu archivo).
+  **Cambiar** elige otra; **↺** regresa a la carpeta del archivo.
+- Mientras trabaja, la vista marca **página por página** cuál está trabajando y pone ✓ a las que ya terminó.
+- Al unir: usa ↑ ↓ en cada archivo para el orden.
+- Al terminar: "Abrir PDF", "Abrir carpeta", "Seguir con este PDF" (para hacerle algo más) u "Otro archivo". Brooh nunca borra nada: crea archivos como `Tarea (rotado).pdf`.
+- **La ventanilla es una ventana normal**: — minimiza, □ maximiza/restaura (o doble clic arriba), ✕ cierra;
+  arrástrala desde arriba y estírala desde los bordes. Puedes soltarle más archivos encima.
+- Al cerrarla (o minimizarla), Brooh vuelve a su lugar arriba de la pantalla. **Esc** quita la selección o cierra.
+- Deja el mouse quieto sobre un botón y aparece su nombre.
+- **Firmar**: elige *Dibujar* (firma con el mouse), *Escribir* (tu nombre con letra de firma) o *Pegar*
+  (copia la foto de tu firma y presiona Ctrl+V). Luego **toca la página** donde va, arrástrala y estírala de la
+  esquina. "Firmar PDF" guarda una copia firmada.
+- **Documentos largos**: se ven **una hoja a la vez**; la rueda del mouse (o ↓ ↑) pasa de hoja en hoja.
+- **Ver la vista previa a tu gusto** (barrita arriba a la derecha):
+  ▦ **Hojas** para ver todo el documento · ▯ **Lectura** para leer (100% = del ancho de la vista).
+  − / + o **Ctrl + rueda** para acercar o alejar; el % abre un menú (Hoja completa, Ajustar al ancho, 50%…400%).
+  La rueda baja; **Shift + rueda** se mueve de lado.
+
+**Requisitos:** imágenes y PDF no necesitan nada. Documentos: [LibreOffice](https://www.libreoffice.org/) (gratis) o Microsoft Office.
+**Si algo falla:** el mensaje aparece en la pantalla y el detalle queda en `C:\Users\<tu usuario>\.brooh\brooh.log`.
 
 ## Opciones (⚙)
 | Opción | Qué hace |
@@ -32,7 +64,7 @@ Al elegir algo, la pantalla lo muestra. La **✕** de la esquina regresa a los o
 | Abrir al pasar el mouse | Si está apagado, Brooh despierta con un clic |
 | Iniciar con Windows | Abre Brooh al encender la computadora |
 | Moverlo libremente | Permite arrastrar a Brooh a cualquier lugar |
-| Vista · Tema | Tema claro (próximamente) |
+| Vista · Tema | Cambia entre tema oscuro y claro (se recuerda) |
 | Vista · Centrar | Regresa a Brooh al centro de arriba |
 | Vista · Ocultar | Esconde a Brooh en la bandeja del sistema (junto al reloj) |
 
@@ -42,5 +74,5 @@ Para volver a mostrar Brooh oculto: clic en su ícono de la bandeja del sistema.
 | Qué | Dónde |
 |---|---|
 | Configuración | `C:\Users\<tu usuario>\.brooh\config.json` |
-| Registro de errores | `C:\Users\<tu usuario>\.brooh\errores.log` |
+| Registro (lo que pasa y errores) | `C:\Users\<tu usuario>\.brooh\brooh.log` |
 | Programa instalado | `C:\Users\<tu usuario>\AppData\Local\Brooh` |

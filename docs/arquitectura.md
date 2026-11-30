@@ -1,89 +1,180 @@
 # Arquitectura
 
 ## Resumen
-Brooh es una aplicación de escritorio en **Python** con **PySide6** (Qt 6).
-Todo el programa vive en un archivo: `Broo/main.py`.
+Brooh es una aplicación de escritorio en **Python** con **PySide6** (Qt 6). Todo vive en `Brooh/main.py`,
+ordenado en 8 secciones (hay un índice al inicio del archivo):
+
+| # | Sección | Contenido |
+|---|---|---|
+| 1 | AJUSTES | Tamaños, tiempos, colores, archivos, `FORMATOS`, `INVENTARIO` |
+| 2 | UTILIDADES | `mezclar`, `limitar`, `suave`, posiciones de la pantalla (`rect_en_pantalla`, `BARRA`...) |
+| 3 | CONFIGURACIÓN | `cargar_config`, `guardar_config` (migra nombres viejos) |
+| 4 | INICIAR CON WINDOWS | Registro de Windows (`winreg`) |
+| 5 | REGISTRO Y DEPURACIÓN | `preparar_registro`, `MODO_DEPURACION` |
+| 6 | HERRAMIENTAS PDF | `convertir_varios`, `dividir_pdf`, `rotar_pdf`, `pdf_a_imagenes`, `cambiar_contrasena`, `HiloTrabajo` |
+| 6b | DIBUJOS COMPARTIDOS | `pintar_icono`, `pintar_ojos` (los usan Brooh y la ventanilla) |
+| 7 | LA VENTANA DE BROOH | Clase `Brooh`, en sub-secciones 7.1 a 7.14 |
+| 8 | LA VENTANILLA | Clase `Ventanilla`: el 3er modo de Brooh (opciones + vista previa) |
 
 ```
 QApplication
-└── Isla (QWidget)             ventana sin bordes, transparente, siempre encima
-    ├── QTimer (cada 12 ms)     → tick()        actualiza estado y animaciones
-    │                           → paintEvent()  dibuja todo con QPainter
-    ├── QSystemTrayIcon          ícono y menú en la bandeja
-    └── Trabajo (QThread)        convierte a PDF en segundo plano
+└── Brooh (QWidget)               ventana sin bordes, transparente, siempre encima
+    ├── QTimer (cada 12 ms)        → paso_de_animacion()   actualiza estado y animaciones
+    │                              → paintEvent()          dibuja todo con QPainter
+    ├── QSystemTrayIcon            ícono y menú en la bandeja
+    ├── HiloTrabajo (QThread)      trabajos de PDF en segundo plano
+    └── Ventanilla (QWidget)       3er modo: ventana normal (su propio QTimer e HiloTrabajo)
 ```
-
-## Organización de `main.py`
-| Sección | Contenido |
-|---|---|
-| Ajustes | Tamaños, colores, zonas y constantes |
-| Inventario y pantalla | Lista `INVENTARIO`, `R()` y posiciones (`ARRIBA`, `BARRA_Y`, `BARRA`, `VISTA`) |
-| Utilidades | `lerp`, `limitar`, `suave`, `rebote` |
-| Configuración | `cargar_config`, `guardar_config` |
-| Iniciar con Windows | Funciones del registro de Windows (`winreg`) |
-| Conversión | `buscar_libreoffice`, `correr`, `convertir_a_pdf`, `registrar_error`, clase `Trabajo` |
-| Isla | Clase `Isla`: ventana, animación, dormido, pantalla, mouse, arrastrar y soltar, cola |
-| Arranque | Crea `QApplication`, la `Isla` y arranca el bucle de eventos |
 
 ## Bucle de animación
 La ventana real tiene **tamaño fijo** (`WIN_W × WIN_H`). Lo que crece es la isla que se dibuja adentro.
 Así la animación es fluida y no depende del sistema de ventanas.
 
-En cada `tick()`:
+En cada `paso_de_animacion()`:
 1. Revisa si el mouse está sobre la isla y decide si debe estar abierta.
-2. Mueve `self.p` (0 = cerrada, 1 = abierta) con un resorte: velocidad `pv`, atracción `0.32`, freno `0.68`.
+2. Mueve `self.apertura` (0 = dormido, 1 = despierto) con un resorte: `velocidad_apertura`, atracción `0.32`, freno `0.68`.
 3. Actualiza la **máscara** (`setMask`) para que los clics fuera de la isla pasen a las ventanas de abajo.
 4. Avanza el inventario (`inv_ms`), el brillo y las sacudidas de las casillas, y el parpadeo del mando.
 5. Pide redibujar con `update()`; dormido y quieto redibuja menos para ahorrar batería.
 
 ## Brooh dormido
-Cuando `self.p` es casi 0, `paintEvent` llama a `pintar_dormido()`:
+Cuando `self.apertura` es casi 0, `paintEvent` llama a `pintar_dormido()`:
 - `dormido_base.png`: trapecio + sombra + Brooh en relieve. Las sombras neumórficas ya vienen
   dibujadas en la imagen (se generan con `diseño/generar_dormido.py`), porque calcular desenfoques
   en cada cuadro sería lento.
 - `dormido_ojos.png`: ojos cerrados con brillo; su opacidad sube y baja con `sin(t)` para que "respiren".
 - Las "z" se dibujan con texto.
-La variable `sueño = 1 - clamp(p * 3)` hace la transición: el trapecio se desvanece y la isla aparece.
+La variable `sueño = 1 - limitar(apertura * 3)` hace la transición: el trapecio se desvanece y la isla aparece.
 
 ## Brooh despierto (la pantalla)
 - `despierto_base.png` (pre-generado): la pantalla de vidrio con su sombra, borde y reflejo.
-- `pintar_despierto()` dibuja encima la barra (`boton_barra`, `dibujar_icono`) y el contenido (`pintar_pantalla`).
-- Coordenadas: `R(x0, y0, x1, y1)` ubica rectángulos dentro de la pantalla (`PANT_X` = borde izquierdo).
-  Posiciones en `ARRIBA`, `BARRA_Y`, `BARRA`, `SEPARADOR_X`, `VISTA`.
-- Al despertar, `paintEvent` escala todo desde arriba al centro (`escala_despierto()`): la pantalla "crece" del trapecio.
-- La máscara usa `despierto_silueta.png` para que los clics fuera de la pantalla pasen a las ventanas de abajo.
+- `pintar_barra()` dibuja la barra (`BARRA`: zona, ícono, x, nombre) y `pintar_pantalla()` el contenido.
+- `rect_en_pantalla(x0, y0, x1, y1)` ubica rectángulos dentro de la pantalla (x = 0 es su borde izquierdo).
+- Al despertar, `paintEvent` escala todo desde arriba al centro (`escala_despierto()`).
+- La máscara usa `despierto_silueta.png`: los clics fuera de la pantalla pasan a las ventanas de abajo.
 
-## Pantallas (`self.vista`)
-| Vista | Qué muestra la pantalla | Se llega desde |
+## Pantallas (`self.pantalla`)
+| Valor | Qué muestra | Se llega desde |
 |---|---|---|
 | `inicio` | Los ojos grandes | Al despertar, o con ✕ |
-| `word_pdf` | Zona para soltar archivos y botones | Botón 📄, o soltando archivos |
-| `config` | Interruptores y Vista | Botón ⚙ |
+| `pdf` | Convertir a PDF | Botón 📄, o soltando archivos |
+| `opciones` | Interruptores y Vista | Botón ⚙ |
 | `pronto` | Herramienta "Próximamente" | Botones bloqueados |
-| `aviso` | Mensaje corto (1.6 s) | Vista: Centrar o Tema |
+| `aviso` | Mensaje corto | Vista: Centrar o Tema |
 
-**Clics:** `zonas()` devuelve los rectángulos clicables (en coordenadas de la ventana). `zona_en()` encuentra cuál
-tocó el mouse y `accion(nombre)` ejecuta lo que corresponde.
+**Clics:** `zonas()` devuelve `{nombre: rectángulo}` de lo que se ve; `zona_en()` busca cuál tocó el mouse
+y `accion(zona)` hace lo que corresponde. En **modo depuración** todas las zonas se dibujan con su nombre.
 
-## Estados de la conversión (`self.estado`)
+## Estados del trabajo (`self.estado_pdf`)
 ```
-reposo ──Convertir──▶ convirtiendo ──éxito──▶ listo
+reposo ──acción──▶ trabajando ──éxito──▶ listo
    ▲                       │
    └──Quitar / Otro──── error ◀──falla──┘
 ```
 
 ## Conversión a PDF
-1. **LibreOffice** si está instalado (`soffice --headless --convert-to pdf`), con un perfil temporal propio.
-2. Si no, **Microsoft Word** controlado por PowerShell (`SCRIPT_WORD`), en solo lectura y sin avisos.
-3. Todo programa externo pasa por `correr()`, que tiene un límite de `TIEMPO_MAX` segundos.
-4. La conversión corre en el hilo `Trabajo` para no congelar la animación. Avisa con las señales
-   `avance` y `termino`.
+1. **Imágenes**: `imagen_a_pdf()` las dibuja con `QPdfWriter` (no necesita nada instalado).
+2. **Documentos**: LibreOffice si está instalado (perfil temporal propio).
+3. Si no, **Microsoft Office** por PowerShell (`SCRIPTS_OFFICE`: Word, PowerPoint, Excel), en solo lectura y sin avisos.
+4. **Unir**: cada archivo se convierte en una carpeta temporal y `unir_pdfs()` los junta con `pypdf`.
+5. Todo programa externo pasa por `ejecutar_programa()` con límite de `SEGUNDOS_MAXIMOS`.
+6. **Un PDF** (`pypdf`): `dividir_pdf`, `rotar_pdf`, `cambiar_contrasena`; `pdf_a_imagenes` usa `QPdfDocument` (QtPdf).
+7. Todo trabajo largo corre en `HiloTrabajo(funcion, *argumentos)`: la función recibe `avanzar=` y devuelve
+   `(creados, errores)`. Señales: `avanzo(texto, número, total)` y `termino(creados, errores)`.
+8. **Brooh adivina**: `modo_pdf()` decide qué mostrar: `vacio`, `un_pdf`, `unir_pdfs` o `convertir`.
+
+## Los 3 modos de Brooh
+| Modo | Qué es | Dónde |
+|---|---|---|
+| Dormido | Trapecio pegado arriba | `Brooh` (apertura ≈ 0) |
+| Despierto | Pantalla de vidrio con barra de botones | `Brooh` (apertura ≈ 1) |
+| Ventanilla | Ventana normal para trabajar con archivos | `Ventanilla` (sección 8) |
+
+## La ventanilla (`Ventanilla`, sección 8)
+- `Brooh.agregar_archivos()` la crea con `rect_visible()` (de dónde sale) y se esconde; `al_cerrar_ventanilla()` lo regresa.
+- Animación: `crece` va de 0 a 1; la tarjeta se dibuja entre la pantallita de Brooh y su tamaño completo,
+  y los ojos viajan del centro al encabezado. Al cerrar, `crece` vuelve a 0 y entonces se cierra de verdad.
+- `modo_de_archivos()`: `vacio`, `un_pdf`, `unir_pdfs` o `convertir`. Pasos (`self.paso`): `editar` → `trabajando` → `listo`/`error`.
+- **`elementos()`**: la columna izquierda como lista `(tipo, zona, rect, datos)`. La misma lista sirve para
+  dibujar (`pintar_izquierda`) y para los clics (`zonas`), así nunca se desalinean.
+- Vista: `cuadricula()`/`centros()` acomodan las páginas al tamaño (se puede estirar); si no caben, rueda del mouse.
+  Miniaturas con `QPdfDocument.render()`, máximo 2 nuevas por paso para que no se trabe.
+- Ventana sin bordes pero completa: `startSystemMove()` / `startSystemResize()` (las hace Windows),
+  maximizar propio (`alternar_maximizar` usa el área de trabajo del monitor), `showMinimized()`.
+- Girar: `angulos` = {página: grados}; cada página tiene su resorte (`angulos_mostrados`, `velocidades`).
+  `rotar_pdf()` acepta un número (todas) o ese diccionario (solo esas).
+- Trabajando: `que_se_trabaja()` dice qué páginas marcar; `avanzar_vista()` las marca una por una
+  (`SEGUNDOS_POR_PAGINA`, máximo `SEGUNDOS_MAXIMOS_VISTA`). Si el hilo termina antes, espera a que la vista llegue al final.
+- Miniaturas con calidad 300/600/900 px según qué tan grandes se ven (maximizada = más detalle).
+- Elegir páginas: `marcadas = {accion: set()}` (separar, quitar, girar); Shift+clic con `ultima_tocada`.
+- Ordenar: `orden` (lista); al arrastrar, `orden_en_vista()` ya muestra la página en su nuevo lugar y las demás
+  se deslizan (`posiciones`).
+- `nombre_de_zona()`: el nombre que aparece al dejar el mouse encima. `changeEvent()`: al minimizar, Brooh reaparece.
+- Contraseña: `QLineEdit` reales; `colocar_campos()` los pone donde dice `elementos()` y les da el color del tema.
+
+## Conversión rápida (`convertir_varios`, sección 6)
+- Imágenes con `QPdfWriter`; documentos **por lotes**: `convertir_con_office()` abre Word/PowerPoint/Excel UNA vez
+  (script `PLANTILLA_LOTE_OFFICE` que recibe la lista en `BROOH_LISTA` y escribe `OK<tab>n` por archivo) y
+  `convertir_con_libreoffice()` manda todos los archivos en una sola llamada de LibreOffice.
+- `ejecutar_leyendo()` lee lo que escribe el programa renglón por renglón (para el progreso) con un reloj
+  (`threading.Timer`) que lo detiene si tarda demasiado.
+- Office primero si está instalado (`office_instalado()` revisa el registro de Windows); si no, LibreOffice.
+
+## Vista previa de documentos (secciones 6 y 8)
+- `preparar_vistas()` corre en un `HiloTrabajo` y convierte los Word/Excel/PowerPoint a `CARPETA_VISTAS` (temporal).
+  El resultado se guarda en `_VISTAS_PREVIAS[(ruta, fecha)]` (si cambias el archivo, se prepara otra vez).
+- La ventanilla los ve con `documento_vista()` / `miniatura_archivo()`; `lo_que_se_ve()` muestra todas las
+  páginas si es un solo documento.
+- Al convertir, `convertir_varios(..., ya_convertidos=...)` solo copia lo que ya estaba listo.
+- Los hilos de vista previa se guardan en `_HILOS_VIVOS` para que no se borren si cierras la ventanilla.
+
+## Firmar (secciones 6 y 8)
+- `firmar_pdf(ruta, png, pagina, (x, y, ancho, alto), carpeta)`: dibuja la firma en una hoja transparente del
+  mismo tamaño (`QPdfWriter` a 72 ppp = puntos del PDF) y la junta con la página (`merge_transformed_page`).
+- `quitar_fondo_blanco(imagen)`: lo blanco se vuelve transparente y recorta lo que sobra (firmas pegadas).
+- Ventanilla: `firma_imagen()` arma la firma según el modo (trazos, texto con letra de firma o imagen);
+  `firma_lugar` = (página, rectángulo de 0 a 1); `lugar_firma()` ajusta el alto a la forma de la firma.
+  Zonas `firma_pad`, `firma_objeto` y `firma_esquina` se manejan en los eventos del mouse.
+- Lectura hoja por hoja: `elegir_vista_inicial()`, `pagina_actual()` e `ir_a_pagina()`.
+
+## Zoom: visor de hojas y de lectura (sección 8)
+- `vista` = `"hojas"` o `"lectura"`; `zooms = {vista: zoom}` (guardados en `QSettings("Brooh", "Ventanilla")`).
+  `ZOOM_TODA` (= 0) significa "Hoja completa". `zoom_real()` lo pasa a número y `zoom_visto` se acerca suave.
+- `lugares(area, cantidad, fuente)` devuelve el **rectángulo real** de cada hoja (con `proporcion()` = alto/ancho):
+  hojas → cuadrícula de `ANCHO_HOJA_100 × zoom`; lectura → una columna del ancho de la vista × zoom.
+- `cambiar_zoom(nuevo, ancla, vista)` guarda qué hoja y qué punto están bajo el mouse (`ancla_zoom`);
+  `seguir_ancla()` mueve la vista en cada cuadro para que ese punto no se escape.
+- `pintar_hoja(..., rect=)` dibuja la hoja justo en su rectángulo (si está girada, se encoge para caber).
+- `puede_dibujar()` dibuja páginas nuevas solo durante `MS_DIBUJO_POR_PASO` ms por cuadro.
+
+## Herramientas nuevas (sección 6)
+- `quitar_paginas(ruta, {indices})`, `ordenar_paginas(ruta, [orden])`, `aligerar_pdf(ruta, nivel)` (`NIVELES_LIGERO`:
+  calidad JPG y tamaño máximo de las fotos; usa Pillow). Si el PDF no se puede aligerar, no deja archivo nuevo.
+- `texto_de_paginas({0, 1, 2, 4})` → `"1-3, 5"`; `tamano_legible(bytes)` → `"2.3 MB"`.
+
+## Cara de Brooh (sección 6b)
+- `pintar_ojos(..., expresion=)`: `EXPRESIONES` cambia el alto de cada ojo, la apertura y la mirada.
+- `pintar_vidrio()`: grano (`textura_grano()`, se hace una vez), viñeta, reflejo y luz que respira; lo usan Brooh y la ventanilla.
+
+## Temas (claro / oscuro)
+- `TEMAS` (sección 1) tiene dos paletas con los mismos nombres (`luz`, `texto`, `boton`...).
+- `aplicar_tema(nombre)` llena las variables `COLOR_LUZ`, `COLOR_TEXTO`... que usa todo el dibujo.
+- `Brooh.usar_tema()` cambia colores e imágenes (`self.imagenes[tema]`); `alternar_tema()` lo pide y el cambio
+  ocurre en `paso_de_animacion()` justo cuando los ojos están cerrados en el parpadeo.
+- El tema elegido se guarda en `config["tema"]`.
+
+## Depuración
+- `probar.bat` define `BROOH_DEPURAR=1` → `MODO_DEPURACION = True`.
+- `registro` (módulo `logging`): `registro.info(...)`, `registro.debug(...)`, `registro.exception(...)`.
+  Se guarda en `~/.brooh/brooh.log` (máx. 500 KB, 2 copias). En depuración también sale en la consola.
+- `sys.excepthook`: cualquier error no atrapado queda en el registro.
+- `pintar_depuracion()` (solo con `BROOH_ZONAS=1`): zonas clicables y estado sobre la pantalla.
 
 ## Datos
 | Archivo | Uso |
 |---|---|
 | `~/.brooh/config.json` | Configuración (`CONFIG_BASE` define los valores por defecto) |
-| `~/.brooh/errores.log` | Errores de conversión con el detalle completo |
+| `~/.brooh/brooh.log` | Registro: acciones, conversiones y errores |
 | Registro `HKCU\...\Run\Brooh` | Inicio automático con Windows |
 
 ## Dependencias
@@ -91,4 +182,6 @@ reposo ──Convertir──▶ convirtiendo ──éxito──▶ listo
 |---|---|
 | PySide6 | Interfaz, dibujo, hilos, bandeja |
 | PyInstaller | Construir el `.exe` (solo para desarrollo) |
-| LibreOffice o Microsoft Word | Conversión a PDF (programas externos) |
+| pypdf | Unir, dividir, rotar y contraseñas |
+| cryptography | Contraseñas seguras (AES-256) |
+| LibreOffice o Microsoft Office | Convertir documentos (programas externos) |

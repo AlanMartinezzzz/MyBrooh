@@ -11,7 +11,7 @@ taskkill /IM Brooh.exe /F >nul 2>&1
 taskkill /IM Broo.exe /F >nul 2>&1
 
 echo Revisando que PyInstaller este instalado...
-python -m pip install --quiet pyinstaller PySide6
+python -m pip install --quiet pyinstaller PySide6 pypdf cryptography pillow
 
 echo Construyendo la nueva version...
 rem "python -m PyInstaller" funciona aunque "pyinstaller" no este en el PATH

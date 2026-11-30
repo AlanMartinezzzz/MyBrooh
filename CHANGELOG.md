@@ -8,6 +8,95 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Agregado
+- **Firmar PDF** (nueva acción en la ventanilla):
+  - Tres formas: **Dibujar** con el mouse en un cuadro blanco, **Escribir** tu nombre (se ve con letra de firma)
+    o **Pegar** la foto de tu firma (Ctrl+V o "Elegir imagen…"); a la foto se le quita el fondo blanco sola.
+  - Tinta azul o negra. Tocas la página donde va, la **arrastras** y la **estiras** de la esquina (no se deforma).
+  - Se guarda como `archivo (firmado).pdf`; la firma queda nítida y con fondo transparente.
+- **Documentos largos, una hoja a la vez**: con más de 6 páginas se abre en modo Lectura con la hoja completa,
+  y **cada movimiento de la rueda pasa a la siguiente hoja** (también ↓ ↑, AvPág/RePág, Espacio, Inicio, Fin).
+- **Vista previa real de Word, Excel y PowerPoint**: al darle un documento a la ventanilla, Brooh lo convierte
+  "en secreto" a una carpeta temporal y enseña **sus páginas de verdad** (con un documento: todas sus páginas;
+  con varios: la primera de cada uno y cuántas páginas tiene). Mientras se prepara, la hoja "respira" y dice
+  "Preparando vista previa…".
+  - Al darle **Convertir**, lo que ya está preparado solo se copia: es casi instantáneo.
+  - Si le das Convertir antes de que termine la vista previa, espera a que termine y sigue solo.
+- **Zoom como un visor de verdad** en la ventanilla (sirve igual con 2 páginas que con 900):
+  - Dos modos: **▦ Hojas** (cuadrícula, para ver todo el documento) y **▯ Lectura** (una hoja debajo de otra,
+    para leer; "Página 3 de 926" flotando abajo).
+  - Las hojas tienen **su forma real** (ya no viven en cuadros cuadrados con espacio de sobra).
+  - **100% en Lectura = Ajustar al ancho**. Menú del % con: Hoja completa · Ajustar al ancho · 50 · 75 · 100 ·
+    125 · 150 · 200 · 300 · 400. Ctrl + rueda y − / + saltan entre esos pasos; Ctrl 0 = 100%.
+  - Al hacer zoom, lo que está bajo el mouse **se queda quieto**. El modo y el zoom de cada uno se recuerdan.
+  - Las páginas se dibujan en el tiempo que sobra de cada cuadro (sin trabarse) y con la nitidez de su tamaño.
+
+### Corregido
+- **Fondo negro al encender la computadora**: Brooh arrancaba antes de que Windows terminara de preparar el escritorio
+  y sus partes transparentes salían negras. Ahora, cuando lo abre Windows al encender, espera a que el escritorio
+  esté listo (barra de tareas + transparencias). El comando guardado se actualiza solo.
+- Si Windows maximiza la ventanilla por su cuenta (arrastrarla al borde de arriba o Win + ↑), se usa el maximizar
+  de Brooh y "Restaurar" la regresa a su tamaño de antes.
+
+### Cambiado
+- **Logo**: ojos más grandes (como los de Brooh despierto) y con su brillito de vidrio.
+- La carpeta del código ahora se llama **`Brooh/`** (antes `Broo/`).
+- **3 herramientas PDF nuevas** en la ventanilla:
+  - **Quitar páginas**: tocas las que sobran (se marcan con una ✕ roja) y sale una copia sin ellas.
+  - **Ordenar páginas**: arrastras las páginas a su nuevo lugar (o "Invertir orden").
+  - **Hacer más ligero** (para correo o WhatsApp): Un poco · Equilibrado · Al máximo. Dice cuánto pesaba y cuánto pesa.
+- **Convertir a PDF mucho más rápido**: abre Word/PowerPoint/Excel (o LibreOffice) **una sola vez** para todos
+  los archivos, en lugar de abrir y cerrar el programa por cada uno. Si tienes Microsoft Office lo usa primero.
+  Nunca sobrescribe: si `Carta.pdf` ya existe, crea `Carta (2).pdf`.
+- **Más textura en Brooh**: ojos con volumen y brillo, vidrio con grano, reflejo y una luz azul que respira.
+- **Expresiones**: curioso (llega un archivo), concentrado (trabajando), feliz con cachetes (listo),
+  sorprendido (error) y con sueño (si no mueves el mouse un rato).
+- Ventanilla, más fácil de usar (revisión como usuario):
+  - 👁 para **ver la contraseña** mientras la escribes.
+  - **Orden al unir**: ↑ ↓ en cada archivo; la vista los numera en ese orden.
+  - PDF con muchas páginas: barra a la derecha, "10–18 de 42", **Shift+clic** para elegir varias seguidas,
+    "Todas" y "Ninguna".
+  - **Restablecer** al girar u ordenar.
+  - Al terminar: **Abrir PDF**, Abrir carpeta, **Seguir con este PDF** u Otro archivo.
+  - Al minimizar la ventanilla, Brooh vuelve a aparecer arriba (y el botón 📄 te regresa a ella).
+  - Nombres al dejar el mouse encima (—, □, ✕, ↑, ↓, ↺, 👁 y la descripción de cada acción).
+  - **Esc**: primero quita la selección; si no hay nada, cierra.
+- **Modo ventanilla** (el 3er modo de Brooh: dormido → despierto → ventanilla). Cuando le das archivos,
+  la pantallita de arriba se transforma (con animación) en una ventanilla:
+  - **Izquierda**: las opciones; al elegir una, sus controles se despliegan debajo.
+  - **Derecha**: vista previa en vivo con las páginas reales y el nombre del archivo que va a salir.
+  - Un PDF: Rotar (las páginas giran), Dividir (tocas páginas o "Cada una sola"), Imágenes, Contraseña.
+  - Word, Excel, fotos: lista con el estado de cada archivo (✓ / convirtiendo / en espera), unir en uno,
+    agregar o quitar archivos, y la vista muestra cómo va.
+  - Es una ventana de verdad: **minimizar, maximizar/restaurar, cerrar, mover y estirar**; aparece en la barra
+    de tareas. Doble clic arriba maximiza. Se le pueden soltar más archivos encima.
+  - Brooh sigue vivo: parpadea, sigue el mouse, mira la vista mientras trabaja y pone ojos felices al terminar.
+  - Al cerrarla se encoge de regreso y Brooh vuelve arriba.
+  - Nombres que todos entienden, con una línea de qué hace cada uno: **Separar páginas**, **Girar páginas**,
+    **Convertir en imágenes**, **Poner/Quitar contraseña**.
+  - **Girar solo las páginas que elijas** (tocas las páginas; sin elegir, se giran todas). Cada página recuerda su giro.
+  - Mientras trabaja, la vista **marca página por página** cuál está trabajando (✓ las listas), para que veas qué hace.
+  - Maximizada, las páginas se ven grandes y con más detalle.
+  - "Junto al original" ahora dice dónde: **"Guardar en: Descargas"** (la carpeta de tu archivo).
+- **Tema claro**: Opciones → Vista → ◐ Tema. Brooh parpadea y, con los ojos cerrados, cambia de color.
+  Se recuerda para la próxima vez. Versión clara de todas las imágenes (dormido y pantalla).
+- **Herramientas PDF** (antes "Convertir a PDF"). **Brooh adivina** qué quieres hacer según lo que sueltes:
+  - Documentos o imágenes → **Convertir** (y opcionalmente unir en uno).
+  - Varios PDF → **Unir PDFs**.
+  - Un PDF → muestra sus páginas y 4 acciones: **Dividir** (todas las páginas o un rango como `1-3, 5`),
+    **Rotar** (90° derecha/izquierda o 180°), **Imágenes** (cada página a PNG) y **Contraseña** (poner o quitar).
+- **Convertir a PDF** (antes "Word a PDF") ahora acepta Word, PowerPoint, Excel, texto e imágenes
+  (`.doc .docx .odt .rtf .txt .ppt .pptx .odp .xls .xlsx .ods .csv .png .jpg .jpeg .bmp .gif .webp`).
+  - **Elegir dónde guardar** los PDF (📁), o volver a "junto al original" (↺).
+  - **Unir en un solo PDF** varios archivos (también acepta PDF para unirlos).
+  - Progreso "Convirtiendo 2 de 5" con barrita.
+  - Nunca sobrescribe: si el PDF unido ya existe, agrega (2), (3)...
+- **Modo depuración** (`probar.bat` lo activa): muestra en la consola todo lo que pasa. Opcional
+  (`BROOH_ZONAS=1`): marca las zonas clicables con su nombre y el estado de Brooh.
+- **Registro** `~/.brooh/brooh.log` (reemplaza a `errores.log`): acciones, conversiones y errores.
+  Los errores inesperados también quedan registrados.
+- `requirements.txt` con las librerías del proyecto.
+- **Logo nuevo**: Brooh oscuro en relieve con ojos que brillan, en un cuadro redondeado. Versión más marcada
+  para tamaños chiquitos (bandeja). Script `Broo/diseño/generar_icono.py` (crea `brooh.ico` y `Frames/icono.png`).
 - Nuevo Brooh **despierto**: al despertar, su trapecio crece hasta convertirse en una **pantalla de vidrio oscura**.
   - En reposo, los ojos de Brooh (parpadean y siguen al mouse).
   - **Barra de botones** abajo: 📄 Word a PDF, 🔔 Recordatorios, ✓ Tareas, 💬 Pregúntale a Brooh,
@@ -33,6 +122,15 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - README, documentación en `docs/` y este registro de cambios.
 
 ### Cambiado
+- Todos los colores están en dos paletas (`TEMAS`) con nombres que dicen para qué sirven; no quedan colores sueltos.
+- Los scripts `generar_dormido.py` y `generar_despierto.py` crean las imágenes de los dos temas (`*_claro.png`).
+- **Código reorganizado** con nombres claros y un índice al inicio de `main.py` (7 secciones).
+  Ej.: `p` → `apertura`, `pv` → `velocidad_apertura`, `cola` → `archivos_en_espera`, `Isla` → `Brooh`.
+- La barra de botones tiene fondo propio, los botones crecen un poco al pasar el mouse y muestran su nombre.
+- Íconos más claros (documento con esquina doblada, palomita en círculo, globo con puntitos).
+- Pantallas más ordenadas: márgenes iguales, títulos, secciones GENERAL / VISTA en Opciones,
+  descripción en las herramientas "Próximamente".
+- La configuración usa nombres nuevos (`mover_libre`, `posicion`); la anterior se migra sola.
 - Brooh dormido despierta solo cuando el mouse toca exactamente el trapecio (antes, un área rectangular más grande).
 - La isla dormida mide 100 × 46 y queda pegada al borde superior (`MARGEN_SUPERIOR = 0`).
 - El personaje cambia de nombre: **Broo → Brooh**. La configuración y el inicio automático
@@ -48,6 +146,7 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - Dependencia de `docx2pdf`.
 
 ### Corregido
+- La zona del botón ↺ no coincidía con su dibujo (encontrado con el modo depuración).
 - Word a PDF fallaba en el `.exe` con `'NoneType' object has no attribute 'write'`.
 - Word a PDF se quedaba congelado en "Convirtiendo..." al reintentar.
 - `actualizarBrooh.bat` fallaba con "pyinstaller no se reconoce como un comando".

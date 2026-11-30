@@ -2,17 +2,17 @@
 Genera las imágenes de Brooh DORMIDO (estilo neumórfico, tema oscuro).
 
 Por qué existe este script:
-  Las sombras suaves del neumorfismo necesitan "desenfoque" (blur), que es lento.
-  En vez de calcularlo 80 veces por segundo dentro de Brooh, lo calculamos UNA vez
-  aquí y guardamos el resultado como PNG. Brooh solo pega esas imágenes.
+    Las sombras suaves del neumorfismo necesitan "desenfoque" (blur), que es lento.
+    En vez de calcularlo 80 veces por segundo dentro de Brooh, lo calculamos UNA vez
+    aquí y guardamos el resultado como PNG. Brooh solo pega esas imágenes.
 
 Uso (solo cuando cambies el diseño):
-  pip install pillow numpy
-  python diseño/generar_dormido.py
+    pip install pillow numpy
+    python diseño/generar_dormido.py
 
-Crea en la carpeta Frames/:
-  dormido_base.png  -> el trapecio + su sombra + Brooh en relieve (sin ojos)
-  dormido_ojos.png  -> los ojos cerrados con su brillo (Brooh los hace "respirar")
+Crea en la carpeta Frames/ (para el tema oscuro, y con _claro para el tema claro):
+    dormido_base.png  -> el trapecio + su sombra + Brooh en relieve (sin ojos)
+    dormido_ojos.png  -> los ojos cerrados con su brillo (Brooh los hace "respirar")
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
@@ -36,6 +36,14 @@ SOMBRA = (6, 6, 9)
 LUZ = (74, 77, 88)
 OJO = (220, 235, 255)
 BRILLO = (110, 170, 255)
+
+# Los dos temas. "sufijo" se agrega al nombre del archivo (tema claro -> dormido_base_claro.png)
+TEMAS = {
+    "oscuro": dict(sufijo="", CUERPO=(33, 34, 40), SOMBRA=(6, 6, 9), LUZ=(74, 77, 88),
+                OJO=(220, 235, 255), BRILLO=(110, 170, 255), SOMBRA_PISO=0.55),
+    "claro":  dict(sufijo="_claro", CUERPO=(234, 235, 239), SOMBRA=(150, 155, 170), LUZ=(255, 255, 255),
+                OJO=(32, 35, 44), BRILLO=None, SOMBRA_PISO=0.25),
+}
 
 
 def px(v):
@@ -91,7 +99,10 @@ def trapecio_redondeado(W, H, cx):
     return m
 
 
-def generar():
+def generar(tema="oscuro"):
+    global CUERPO, SOMBRA, LUZ, OJO, BRILLO
+    t = TEMAS[tema]
+    CUERPO, SOMBRA, LUZ, OJO, BRILLO = t["CUERPO"], t["SOMBRA"], t["LUZ"], t["OJO"], t["BRILLO"]
     W, H = px(ANCHO), px(ALTO)
     cx = W / 2
 
@@ -99,7 +110,7 @@ def generar():
     trap = trapecio_redondeado(W, H, cx)
 
     base = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    pintar(base, borrosa(mover(trap, 0, 4), 4), (0, 0, 0), 0.55)          # sombra debajo
+    pintar(base, borrosa(mover(trap, 0, 4), 4), (0, 0, 0), t["SOMBRA_PISO"])          # sombra debajo
     pintar(base, trap, CUERPO)
     pintar(base, ImageChops.multiply(ImageChops.subtract(trap, borrosa(mover(trap, -2, -2), 2)), trap), LUZ, 0.5)
 
@@ -122,14 +133,16 @@ def generar():
         d.rounded_rectangle((bx + (ex - 40) * esc, by + 205 * esc, bx + (ex + 40) * esc, by + 220 * esc),
                             8 * esc, fill=255)
     capa_ojos = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    pintar(capa_ojos, borrosa(ojos, 2.5), BRILLO, 0.9)
+    if BRILLO:                                           # el tema claro no lleva brillo
+        pintar(capa_ojos, borrosa(ojos, 2.5), BRILLO, 0.9)
     pintar(capa_ojos, ojos, OJO)
 
     final = (W // SS, H // SS)
-    base.resize(final, Image.LANCZOS).save(FRAMES / "dormido_base.png")
-    capa_ojos.resize(final, Image.LANCZOS).save(FRAMES / "dormido_ojos.png")
-    print("Listo:", FRAMES / "dormido_base.png", "y", FRAMES / "dormido_ojos.png")
+    base.resize(final, Image.LANCZOS).save(FRAMES / f"dormido_base{t['sufijo']}.png")
+    capa_ojos.resize(final, Image.LANCZOS).save(FRAMES / f"dormido_ojos{t['sufijo']}.png")
+    print("Listo: tema", tema)
 
 
 if __name__ == "__main__":
-    generar()
+    for nombre in TEMAS:
+        generar(nombre)

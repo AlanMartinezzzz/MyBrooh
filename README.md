@@ -11,28 +11,28 @@ Una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramien
 ## ✨ Qué hace hoy
 - 😴 **Duerme** en un pequeño trapecio arriba de tu pantalla y despierta cuando pasas el mouse.
 - 🖥️ **Despierta en una pantalla** con sus ojos y una barra de herramientas; todo pasa ahí.
-- 📄 **Word → PDF**: arrastra tus archivos `.docx` y listo.
+- 📄 **Herramientas PDF**: convierte Word, PowerPoint, Excel e imágenes; une, divide, rota, pasa a imágenes
+  y pone o quita contraseñas. Brooh te muestra solo lo que sirve para tus archivos.
 - 🚀 **Inicia con Windows** y se esconde en la bandeja del sistema.
 
 ## 🔜 Próximamente
 - ⏰ Recordatorios
 - ✅ Tareas del día
 - 💬 Pregúntale a Brooh (asistente con IA local y gratuita)
-- 📎 Unir PDFs
 
 ## 💻 Requisitos
 - Windows 10 u 11
-- Para convertir Word a PDF: [LibreOffice](https://www.libreoffice.org/) (gratis) **o** Microsoft Word
+- Para convertir documentos: [LibreOffice](https://www.libreoffice.org/) (gratis) **o** Microsoft Office (las imágenes no necesitan nada)
 
 ## 🛠️ Ejecutarlo desde el código
 ```bash
-pip install PySide6
-cd Broo
+pip install -r requirements.txt
+cd Brooh
 python main.py
 ```
-O doble clic en `Broo/probar.bat`.
+O doble clic en `Brooh/probar.bat`.
 
-Para instalarlo como app (`.exe` con acceso directo): doble clic en `Broo/actualizarBrooh.bat`.
+Para instalarlo como app (`.exe` con acceso directo): doble clic en `Brooh/actualizarBrooh.bat`.
 
 ## 📚 Documentación
 - [Guía de uso](docs/guia-de-uso.md)
@@ -40,7 +40,7 @@ Para instalarlo como app (`.exe` con acceso directo): doble clic en `Broo/actual
 - [Registro de cambios](CHANGELOG.md)
 
 ## 🧱 Hecho con
-Python · PySide6 (Qt) · PyInstaller
+Python · PySide6 (Qt) · pypdf · PyInstaller
 
 ---
 <p align="center">Hecho con 🎮 por <a href="https://github.com/AlanMartinezzzz">Alan Martínez</a></p>
