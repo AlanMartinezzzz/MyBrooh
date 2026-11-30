@@ -2,6 +2,8 @@
 rem === SUBIR A GITHUB: guarda todo lo de hoy y lo sube ===
 rem Úsalo al terminar cada sesión.
 cd /d "%~dp0.."
+rem Si OneDrive tiene agarrados archivos de Git, que no pregunte "Should I try again?" (contesta que no solo)
+set GIT_ASK_YESNO=false
 
 for /f %%b in ('git branch --show-current') do set RAMA=%%b
 if not "%RAMA%"=="main" (
