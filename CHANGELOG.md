@@ -8,6 +8,20 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Agregado
+- **Isla de estudio: Pomodoro + música** (botón ⏱ en la barra, en el lugar de 🔔 Recordatorios):
+  - Brooh se estira a los lados: **música** a la izquierda (portada, canción, artista, ⏮ ⏯ ⏭ y progreso),
+    sus **ojos** en medio y el **reloj** a la derecha (anillo, tiempo, fase, sesión 2 de 4, ⏸ ⏭ ■).
+  - Ritmos: 25/5 (clásico), 50/10 (largo) o a tu gusto; cada 4 sesiones, un descanso largo de 15 min.
+  - **Sesiones a tu gusto** (1 a 8). Al terminar la última, Brooh celebra "¡Terminaste! 🎉" (con ▶ para otra ronda).
+  - **5 alarmas** para elegir con ◂ ▸ (y ▶ para escucharla): Campanita, Marimba, Digital, Suave o Sin sonido.
+    Brooh crea los sonidos él mismo (no se descarga nada); se repiten dos veces para que se escuchen bien.
+  - **No se duerme** mientras estudias; para cerrarla hay que tocar ✕ dos veces.
+  - **3 diseños** (⇄): música · Brooh · reloj, reloj · Brooh · música, o solo el reloj (se recuerda).
+  - **Persiana** (▴): se enrolla en una barrita delgada arriba (tiempo, fase y canción). Al terminar cada
+    periodo **se abre sola, suena y avisa** (también en la bandeja) y luego se vuelve a enrollar.
+  - Brooh pone cara concentrada al estudiar, feliz en el descanso y sorprendida cuando avisa.
+  - La música se lee del **control de medios de Windows** (Spotify, YouTube en el navegador...), sin cuenta.
+    Usa los paquetes `winrt-*` (los instala `probar.bat`); si faltan, el Pomodoro funciona igual.
 - **Firmar PDF** (nueva acción en la ventanilla):
   - Tres formas: **Dibujar** con el mouse en un cuadro blanco, **Escribir** tu nombre (se ve con letra de firma)
     o **Pegar** la foto de tu firma (Ctrl+V o "Elegir imagen…"); a la foto se le quita el fondo blanco sola.

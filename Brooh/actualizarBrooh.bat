@@ -12,10 +12,11 @@ taskkill /IM Broo.exe /F >nul 2>&1
 
 echo Revisando que PyInstaller este instalado...
 python -m pip install --quiet pyinstaller PySide6 pypdf cryptography pillow
+python -m pip install --quiet winrt-runtime winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation
 
 echo Construyendo la nueva version...
 rem "python -m PyInstaller" funciona aunque "pyinstaller" no este en el PATH
-python -m PyInstaller --noconfirm --clean --windowed --workpath "%OBRA%\build" --distpath "%OBRA%\dist" --specpath "%OBRA%" --name Brooh --icon "%~dp0brooh.ico" --add-data "%~dp0Frames;frames" main.py
+python -m PyInstaller --noconfirm --clean --windowed --workpath "%OBRA%\build" --distpath "%OBRA%\dist" --specpath "%OBRA%" --name Brooh --collect-submodules winrt --icon "%~dp0brooh.ico" --add-data "%~dp0Frames;frames" main.py
 if errorlevel 1 (
     echo.
     echo ERROR: no se pudo construir. Revisa el mensaje de arriba.

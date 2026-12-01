@@ -128,6 +128,17 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 - Al convertir, `convertir_varios(..., ya_convertidos=...)` solo copia lo que ya estaba listo.
 - Los hilos de vista previa se guardan en `_HILOS_VIVOS` para que no se borren si cierras la ventanilla.
 
+## Isla de estudio (sección 9)
+- `IslaPomodoro(QWidget)`: ventana pegada arriba (como Brooh). Brooh la abre con `abrir_isla()` y se esconde;
+  `al_cerrar_isla()` lo regresa. Tamaños: `ISLA_ELEGIR`, `ISLA_ANCHO[diseño]` × `ISLA_ALTO`, `ISLA_PERSIANA`;
+  `ancho_visto`/`alto_visto` se acercan suave al tamaño meta y la máscara (`setMask`) sigue a la forma.
+- Pomodoro: `paso` (`elegir`/`corriendo`), `fase` (`enfoque`/`descanso`/`largo`), `fin` con `time.monotonic()`,
+  `pausa` guarda lo que faltaba. `siguiente_fase()` → `avisar()` (sonido, bandeja, se abre y luego se re-enrolla).
+- Música: `LectorMusica(QThread)` corre un bucle `asyncio` que pregunta al control de medios de Windows
+  (`GlobalSystemMediaTransportControlsSessionManager`) cada segundo y manda un `dict` con la señal `cambio`.
+  Las órdenes ⏮ ⏯ ⏭ van por una `queue.Queue`. `posicion_musica()` calcula el avance entre lecturas.
+- Ajustes guardados en `QSettings("Brooh", "Pomodoro")`: ritmo, minutos a tu gusto y diseño.
+
 ## Firmar (secciones 6 y 8)
 - `firmar_pdf(ruta, png, pagina, (x, y, ancho, alto), carpeta)`: dibuja la firma en una hoja transparente del
   mismo tamaño (`QPdfWriter` a 72 ppp = puntos del PDF) y la junta con la página (`merge_transformed_page`).

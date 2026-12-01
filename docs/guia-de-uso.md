@@ -58,6 +58,17 @@ a la izquierda las opciones y a la derecha **cómo va quedando el resultado**.
 **Requisitos:** imágenes y PDF no necesitan nada. Documentos: [LibreOffice](https://www.libreoffice.org/) (gratis) o Microsoft Office.
 **Si algo falla:** el mensaje aparece en la pantalla y el detalle queda en `C:\Users\<tu usuario>\.brooh\brooh.log`.
 
+## Isla de estudio (⏱)
+Toca ⏱ en la barra y elige el ritmo: **25/5**, **50/10** o **a tu gusto** (− / + para los minutos),
+cuántas **sesiones** quieres (1 a 8) y la **alarma** (◂ ▸ para cambiarla, ▶ para escucharla). Luego **Empezar**.
+Al terminar la última sesión, Brooh te felicita; ▶ empieza otra ronda igual.
+- **Izquierda:** lo que suena en tu computadora (abre Spotify y pon música; aparece solo). ⏮ ⏯ ⏭ la controlan.
+- **Derecha:** el reloj. ⏸ pausa, ⏭ salta a la siguiente fase, ■ vuelve a elegir el ritmo.
+- **Abajo:** ⇄ cambia el diseño (música a la izquierda o a la derecha, o solo el reloj),
+  ▴ la **enrolla** en una barrita arriba para que no estorbe (tócala para abrirla), ✕ termina (tócalo dos veces).
+- Al terminar cada periodo se abre sola, suena y te dice si toca descansar o volver a estudiar.
+- Mientras estudias, Brooh no se duerme. Su ícono de la bandeja te regresa a la isla.
+
 ## Opciones (⚙)
 | Opción | Qué hace |
 |---|---|
