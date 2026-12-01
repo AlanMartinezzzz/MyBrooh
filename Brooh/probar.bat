@@ -8,6 +8,8 @@ taskkill /IM Brooh.exe /F >nul 2>&1
 python -c "import pypdf, cryptography, PIL" >nul 2>&1 || python -m pip install --quiet pypdf cryptography pillow
 rem Musica en la isla de estudio (lee lo que suena en Windows: Spotify, YouTube...). Si no se puede instalar, Brooh igual funciona.
 python -c "import winrt.windows.media.control" >nul 2>&1 || python -m pip install --quiet winrt-runtime winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation
+python -c "import pycaw" >nul 2>&1 || python -m pip install --quiet pycaw comtypes
+python -c "import psutil, win32pdh" >nul 2>&1 || python -m pip install --quiet psutil pywin32
 set BROOH_DEPURAR=1
 rem Para ver las zonas clicables marcadas en rojo, quita el "rem" de la siguiente linea:
 rem set BROOH_ZONAS=1

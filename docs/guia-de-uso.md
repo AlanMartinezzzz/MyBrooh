@@ -4,6 +4,38 @@
 Brooh descansa en un pequeño trapecio pegado al borde de arriba de tu pantalla, con los ojos cerrados.
 Pasa el mouse **justo encima del trapecio** para despertarlo (o haz clic, si desactivaste "Abrir al pasar el mouse").
 
+### Botones rápidos (debajo del mando)
+Acerca el mouse a Brooh dormido y salen 3 botoncitos:
+| Botón | Qué hace |
+|---|---|
+| ▴ Enrollar | Brooh se enrolla y solo se asoman sus ojitos. Tócalos para mostrarlo |
+| Islas | Guarda las islas en rayitas (o las vuelve a mostrar) |
+| 🌙 No molestar | Brooh solo despierta con clic y no manda avisos |
+
+### Las islas (junto a Brooh dormido)
+Alrededor del mando aparecen **islas**: pequeñas barras pegadas arriba. Tócalas para **extenderlas**; se encogen
+solas cuando quitas el mouse. Usarlas no despierta a Brooh. Se encienden o apagan en **Opciones → Islas**.
+
+| Isla | Compacta | Extendida |
+|---|---|---|
+| **Música** (izquierda) | Portada, canción y ecualizador | Portada grande, progreso, ⏮ ⏯ ⏭ y volumen |
+| **Hoy** (derecha) | Hora y clima | Hora, ciudad, fecha, la semana y el clima de las próximas horas |
+| **Rendimiento** (derecha) | % de CPU y un puntito (verde, amarillo o rojo) | CPU, GPU, RAM, red (bajada/subida) y disco |
+
+- **Música:** solo aparece con apps de música (Spotify, Reproductor multimedia, Apple Music, Deezer, Tidal…),
+  no con videos del navegador. Mientras suena, Brooh mece sus ojitos al ritmo y le salen notitas ♪.
+  La isla toma el color de la portada. La rueda del mouse encima sube o baja el volumen.
+- **Hoy:** el clima viene de Open-Meteo (gratis) cada 20 minutos; la ciudad sale de la zona horaria de Windows.
+  Para usar otra, extiende la isla y toca el nombre de la ciudad (✎).
+- **Con pestañas arriba:** si una ventana usa la parte de arriba (Chrome, Word maximizado…), las islas se guardan en
+  rayitas para no tapar tus pestañas; lleva el mouse al borde de arriba para verlas. Se cambia en Opciones → Islas
+  (Discretas, Siempre visibles o Escondidas).
+- **Pantalla completa:** mientras ves un video, juegas o presentas en pantalla completa, Brooh y sus islas se
+  hacen a un lado y regresan al salir.
+- **Modo juego:** al jugar en pantalla completa aparece una barra en la esquina de arriba con **FPS**, CPU, GPU y RAM.
+  Los clics la atraviesan. La primera vez Brooh ofrece descargar **PresentMon** (gratis, de Intel) y pedir a Windows
+  el permiso de "registro de rendimiento" (una sola vez; luego hay que cerrar sesión y volver a entrar).
+
 ## Brooh despierto: la pantalla
 Al despertar, el trapecio crece y se vuelve una pantalla con los ojos de Brooh. Abajo está la **barra de botones**:
 | Botón | Qué hace |
@@ -75,6 +107,8 @@ Al terminar la última sesión, Brooh te felicita; ▶ empieza otra ronda igual.
 | Abrir al pasar el mouse | Si está apagado, Brooh despierta con un clic |
 | Iniciar con Windows | Abre Brooh al encender la computadora |
 | Moverlo libremente | Permite arrastrar a Brooh a cualquier lugar |
+| Islas › | Enciende o apaga cada isla: Música, Hoy, Rendimiento y Modo juego |
+| Vista · Música | **Al ritmo** (islas) o **Clásica** (alitas junto al mando y panel al despertar) |
 | Vista · Tema | Cambia entre tema oscuro y claro (se recuerda) |
 | Vista · Centrar | Regresa a Brooh al centro de arriba |
 | Vista · Ocultar | Esconde a Brooh en la bandeja del sistema (junto al reloj) |
@@ -86,4 +120,5 @@ Para volver a mostrar Brooh oculto: clic en su ícono de la bandeja del sistema.
 |---|---|
 | Configuración | `C:\Users\<tu usuario>\.brooh\config.json` |
 | Registro (lo que pasa y errores) | `C:\Users\<tu usuario>\.brooh\brooh.log` |
+| PresentMon (Modo juego) | `C:\Users\<tu usuario>\.brooh\PresentMon` |
 | Programa instalado | `C:\Users\<tu usuario>\AppData\Local\Brooh` |

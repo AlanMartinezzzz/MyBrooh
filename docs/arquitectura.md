@@ -181,6 +181,36 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 - `sys.excepthook`: cualquier error no atrapado queda en el registro.
 - `pintar_depuracion()` (solo con `BROOH_ZONAS=1`): zonas clicables y estado sobre la pantalla.
 
+## Islas (secciones 7 y 9)
+- La ventana de Brooh mide `VENTANA_ANCHO` = 1000; Brooh se dibuja en sus `LIENZO_ANCHO` = 400 del centro
+  (`LIENZO_X`). Los lados son transparentes y la máscara deja pasar los clics: ahí viven las islas.
+- Cada isla tiene: visibilidad (`mini`, `vis_hoy`, `vis_rend`, 0→1), extensión (`extension`, `ext_hoy`, `ext_rend`,
+  compacta 0 → extendida 1, resorte suave en `paso_de_animacion`), un rectángulo que se interpola entre los dos tamaños
+  (`rect_isla_dormido`, `rect_isla_hoy`, `rect_isla_rend`) y sus zonas de clic (`zonas_isla_*`). Solo una se extiende a la vez
+  y se encoge sola a los 2.5 s sin mouse. `actualizar_mascara()` une el mando + las islas visibles.
+- `pintar_fondo_isla()` dibuja el material común (mismo que el mando). Los contenidos compacto y extendido se cruzan
+  con opacidad durante la animación.
+- **Música:** `LectorMusica` filtra por app (`APPS_DE_MUSICA`, `es_app_de_musica`); `VolumenMusica` usa pycaw
+  (volumen y medidor de sonido por app) para el volumen y el ritmo (`actualizar_golpe`). `color_de_portada()` elige el color.
+- **Hoy:** `LectorClima(QThread)` → Open-Meteo (geocoding + forecast) cada `CLIMA_CADA_MINUTOS`; `tipo_de_clima()` traduce
+  el código WMO; `pintar_clima()` dibuja los iconos.
+- **Rendimiento:** `LectorRendimiento(QThread)`: psutil (CPU, RAM, disco, red) y contadores PDH de Windows para la GPU
+  (`\GPU Engine(*)\Utilization Percentage`, motores 3D). `pintar_icono_hw()` dibuja los iconos.
+- **Modo juego:** `LectorFPS(QThread)` detecta un juego en pantalla completa (`juego_en_pantalla()`), corre PresentMon
+  (`--output_stdout`) solo mientras hay juego y calcula FPS con `MsBetweenPresents`. `BarraJuego(QWidget)` es una ventana
+  aparte, siempre encima y transparente a los clics. `DescargaPresentMon`, `tengo_permiso_fps()`, `pedir_permiso_fps()`
+  (grupo S-1-5-32-559) resuelven lo necesario.
+- **Botones rápidos:** `RAPIDOS`, `zonas_rapidos()`, `pintar_rapidos()` (salen con `rapidos` 0→1 al acercar el mouse).
+  Enrollado: `config["enrollado"]` + `enrollado_k` (todo lo dormido se escala hacia arriba) y `pintar_ceja()` con los ojos;
+  la máscara queda en `rect_ceja()`. `islas_guardadas` fuerza las rayitas; `no_molestar` = despertar con clic + sin avisos.
+- **Islas discretas:** `ventana_ocupa_zona(zona_islas)` (cada ~0.5 s, borde real con DWM) → `islas_guardadas()` según
+  `islas_arriba` (`discretas` / `siempre` / `escondidas`); en discretas el mouse en la orilla de arriba las revela
+  (`revelar_hasta`). Guardadas = visibilidad 0 + `rayitas` 0→1 (`rects_rayitas`, `pintar_rayitas`), que entran en la máscara.
+- **Pantalla completa:** `ventana_en_pantalla_completa()` (cada ~0.5 s) → `oculto` 0→1 con `setWindowOpacity`; la máscara
+  queda en 1 px y no se dibuja. `saliendo` (primera conexión a `aboutToQuit`) evita encender lectores al cerrar.
+- Configuración: `musica`, `estilo_musica`, `hoy`, `ciudad_clima`, `rendimiento`, `modo_juego`; `version_config` permite
+  migrar configuraciones viejas en `cargar_config()`.
+
 ## Datos
 | Archivo | Uso |
 |---|---|
@@ -195,4 +225,9 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 | PyInstaller | Construir el `.exe` (solo para desarrollo) |
 | pypdf | Unir, dividir, rotar y contraseñas |
 | cryptography | Contraseñas seguras (AES-256) |
+| winrt-Windows.Media.Control | Leer y controlar la música (control de medios de Windows) |
+| pycaw, comtypes | Volumen y medidor de sonido por app |
+| psutil | CPU, RAM, disco y red (isla Rendimiento) |
+| pywin32 | Contadores de GPU (`win32pdh`) |
+| PresentMon (programa externo) | FPS en Modo juego (se descarga al activarlo) |
 | LibreOffice o Microsoft Office | Convertir documentos (programas externos) |

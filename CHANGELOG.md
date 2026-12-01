@@ -8,6 +8,53 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Agregado
+- Modo juego: si falta PresentMon o el permiso de Windows, Brooh lo explica una vez con una notificación (la barra no se puede tocar).
+- **Botones rápidos junto al mando** (salen al acercar el mouse, debajo de Brooh dormido):
+  - **▴ Enrollar:** Brooh y sus islas se enrollan hacia arriba y solo se asoman **sus ojitos** en una cejita
+    (te miran y parpadean). No despierta al pasar el mouse; tócalos para mostrarlo. Se recuerda al reiniciar.
+  - **Guardar islas:** manda las islas a rayitas al instante (o las vuelve a mostrar).
+  - **🌙 No molestar:** Brooh no despierta al pasar el mouse (solo con clic) y no manda avisos; una lunita lo indica.
+  Los botones salen uno tras otro con rebote y se hunden al apretarlos.
+- **Islas discretas:** si una ventana usa la parte de arriba de la pantalla (Chrome con pestañas, Word maximizado…),
+  las islas se guardan en **rayitas** finas con una lucecita de su color y dejan libres las pestañas; lleva el mouse
+  al borde de arriba para sacarlas. Opciones → Islas → **Con pestañas**: Discretas, Siempre visibles o Escondidas.
+  El mando de Brooh nunca se esconde.
+- Las islas dicen qué son al pasar el mouse ("Tu música · toca para ver más"…).
+- **Ciudad del clima:** al extender la isla Hoy, toca el nombre de la ciudad (✎) para escribir otra.
+- Brooh **se hace a un lado** mientras hay un video, juego o presentación en pantalla completa en su monitor
+  (se desvanece, no se despierta encima y vuelve al salir).
+- **Isla Rendimiento** (a la derecha de Hoy): compacta muestra el % de CPU y un puntito de estado (verde, amarillo
+  o rojo); extendida muestra CPU, GPU, RAM (usada / total), red (bajada y subida en Mbps) y disco, con barritas de color.
+  CPU, RAM, disco y red con psutil; GPU con los contadores de Windows (motores 3D).
+- **Modo juego** (Opciones → Islas): al jugar en pantalla completa aparece una barra en la esquina con **FPS**, CPU,
+  GPU y RAM; los clics la atraviesan. Los FPS se miden con PresentMon (gratis, de Intel), que Brooh ofrece descargar
+  de su página oficial; la primera vez pide a Windows el permiso de "registro de rendimiento".
+- La ventana de Brooh mide ahora 1000 de ancho para que quepan tres islas.
+- **Isla Hoy** junto a Brooh dormido (a la derecha del mando): compacta muestra la hora y el clima
+  (`11:41 AM | ☁ 24°`); al tocarla se extiende con la hora grande, tu ciudad, la fecha, la semana con hoy marcado
+  y el clima de ahora y de las próximas horas. El clima viene de Open-Meteo (gratis, sin cuenta) cada 20 minutos;
+  la ciudad sale de la zona horaria de Windows. Iconos del clima dibujados (nítidos a cualquier tamaño).
+- **Opciones → Islas**: una pantalla para encender o apagar cada isla (Música, Hoy, Rendimiento, Modo juego). La fila "Mostrar mi música"
+  de Opciones pasó a esta pantalla. Solo una isla se extiende a la vez.
+- **Tu música en Brooh** (Spotify y otras apps de música; los videos del navegador como YouTube no cuentan):
+  - **Dormido:** mientras suena una canción salen dos alitas junto al trapecio: la portada girando como disco
+    con el nombre de la canción, y un ecualizador que baila. Al pausar, se esconden solas.
+  - **Despierto:** los ojos se hacen a un lado y aparece un panel con portada, canción, artista, ⏮ ⏯ ⏭,
+    progreso y **volumen** (barrita que se arrastra o rueda del mouse; 🔈 para silenciar). El volumen es solo
+    el de la app de música (con pycaw); si no está instalado, usa − / + con el volumen de Windows.
+  - Se puede quitar en **Opciones → Mostrar mi música**.
+  - **Dos estilos** (Opciones → Vista → Música): **Clásica** (alitas y panel) o **Al ritmo**:
+    - Dormido: **isla de música** a la izquierda del mando (primera de las "islas de Brooh"). Brooh sigue dormido
+      con sus ojitos cerraditos que se mecen con el ritmo y notitas ♪ en vez de z. Compacta: portada, canción y
+      ecualizador. Al tocarla **se extiende suave**: portada grande, progreso (1:42 / -2:19), ⏮ ⏯ ⏭ y volumen;
+      se encoge sola si quitas el mouse. Se pinta con el **color de la portada**. Se usa sin despertar a Brooh.
+    - Despierto: música a la izquierda (portada grande, canción, artista, controles, progreso con tiempos),
+      los ojos a la derecha bailando y un **volumen parado** a la orilla (arrástralo; abajo 🔈 silencia).
+    - Ventanilla: no muestra la música, pero los ojos de Brooh también bailan.
+    - El ritmo se mide de verdad con el medidor de sonido de Windows (pycaw); si no, sigue un pulso de 120 por minuto.
+  - La ventana de Brooh ahora mide 800 de ancho (los lados son transparentes y dejan pasar los clics) para que
+    quepa la isla de música junto al mando.
+  - La isla de Pomodoro ahora también lee solo apps de música.
 - **Isla de estudio: Pomodoro + música** (botón ⏱ en la barra, en el lugar de 🔔 Recordatorios):
   - Brooh se estira a los lados: **música** a la izquierda (portada, canción, artista, ⏮ ⏯ ⏭ y progreso),
     sus **ojos** en medio y el **reloj** a la derecha (anillo, tiempo, fase, sesión 2 de 4, ⏸ ⏭ ■).
@@ -45,6 +92,15 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   - Las páginas se dibujan en el tiempo que sobra de cada cuadro (sin trabarse) y con la nitidez de su tamaño.
 
 ### Corregido
+- Cerrar Brooh con el Modo juego prendido podía arrancar un lector nuevo justo al salir (riesgo de cierre con error).
+- Al cerrar con internet lento, el lector del clima ya no se queda esperando.
+- Música sin duración (radio, en vivo): muestra "En vivo" en vez de `0:00 / -0:00`.
+- Si la ciudad del clima no existe, lo dice y no reintenta cada 2 minutos.
+- El texto de Opciones → Islas ya no se corta.
+- Pantalla completa: una ventana maximizada normal (con barra de título) no cuenta, aunque la barra de tareas se oculte sola.
+- El Modo juego ya no confunde presentaciones, reproductores de video, Zoom, Teams o Discord con juegos.
+- El medidor de sonido de la música se busca cada 10 s (antes 3 s) para evitar tirones.
+- Al actualizar, la música pasa una sola vez al estilo **Al ritmo** (islas): las configuraciones viejas guardaban "Clásica" aunque nadie la hubiera escogido.
 - **Fondo negro al encender la computadora**: Brooh arrancaba antes de que Windows terminara de preparar el escritorio
   y sus partes transparentes salían negras. Ahora, cuando lo abre Windows al encender, espera a que el escritorio
   esté listo (barra de tareas + transparencias). El comando guardado se actualiza solo.

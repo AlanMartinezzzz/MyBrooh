@@ -13,6 +13,10 @@ Una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramien
 - 🖥️ **Despierta en una pantalla** con sus ojos y una barra de herramientas; todo pasa ahí.
 - 📄 **Herramientas PDF**: convierte Word, PowerPoint, Excel e imágenes; une, divide, rota, pasa a imágenes
   y pone o quita contraseñas. Brooh te muestra solo lo que sirve para tus archivos.
+- 🏝️ **Islas** junto a Brooh dormido: tu **música** (con volumen y controles), **hoy** (hora, fecha y clima) y
+  **rendimiento** (CPU, GPU, RAM, red). Se extienden al tocarlas y cada una se puede apagar.
+- 🎮 **Modo juego**: barra de FPS, CPU, GPU y RAM mientras juegas.
+- ⏱️ **Isla de estudio**: Pomodoro con tu música.
 - 🚀 **Inicia con Windows** y se esconde en la bandeja del sistema.
 
 ## 🔜 Próximamente
