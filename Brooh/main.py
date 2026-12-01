@@ -222,6 +222,16 @@ def limitar(valor, minimo=0.0, maximo=1.0):
     return max(minimo, min(maximo, valor))
 
 
+def resorte(valor, velocidad, meta, fuerza=0.03, freno=0.84, minimo=-0.25, maximo=1.0):
+    """Un paso de un resorte: el valor persigue la meta, se pasa un poquito y rebota (como gelatina).
+    Devuelve (valor, velocidad). Se queda quieto cuando ya llegó."""
+    velocidad = (velocidad + (meta - valor) * fuerza) * freno
+    valor = min(maximo, max(minimo, valor + velocidad))
+    if abs(meta - valor) < 0.002 and abs(velocidad) < 0.002:
+        return meta, 0.0
+    return valor, velocidad
+
+
 def suave(x):
     """Empieza rápido y frena al final (ease-out). Recibe y devuelve de 0 a 1."""
     x = limitar(x)
@@ -278,11 +288,11 @@ CONFIG_POR_DEFECTO = {
     "ciudad_clima": None,        # None = la de tu zona horaria de Windows
     "rendimiento": True,         # la isla Rendimiento (CPU, GPU, RAM, red, disco)
     "modo_juego": False,         # barra de FPS al jugar (usa PresentMon; pide un permiso una vez)
-    "islas_arriba": "discretas", # si una ventana usa la parte de arriba (Chrome, Word...): "discretas", "siempre" o "escondidas"
+    "islas_arriba": "siempre",   # si una ventana usa la parte de arriba (Chrome, Word...): "siempre", "discretas" o "escondidas"
     "enrollado": False,          # botón rápido ▴: Brooh enrollado, solo se asoman sus ojitos
     "islas_guardadas": False,    # botón rápido: islas guardadas en rayitas (aunque no haya ventanas arriba)
     "no_molestar": False,        # botón rápido 🌙: no despierta al pasar el mouse ni manda avisos
-    "version_config": 2,         # sube cuando un cambio necesita arreglar configuraciones viejas (ver cargar_config)
+    "version_config": 3,         # sube cuando un cambio necesita arreglar configuraciones viejas (ver cargar_config)
 }
 NOMBRES_VIEJOS_CONFIG = {"libre": "mover_libre", "pos": "posicion"}   # versiones anteriores de Brooh
 
@@ -302,6 +312,10 @@ def cargar_config():
             # la escogiera (se guarda todo junto), así que una sola vez pasamos a "ritmo".
             config["estilo_musica"] = "ritmo"
             config["version_config"] = 2
+        if guardada.get("version_config", 1) < 3:
+            # v3 (2026-12-01): las islas siempre se ven; guardarlas con ventanas arriba es una opción que tú eliges
+            config["islas_arriba"] = "siempre"
+            config["version_config"] = 3
     except FileNotFoundError:
         pass                                     # primera vez: usamos los valores por defecto
     except Exception:
@@ -1479,7 +1493,10 @@ class Brooh(QWidget):
         self.rayitas = 0.0                     # 0 = islas normales; 1 = guardadas en rayitas
         # --- Botones rápidos junto al mando (▴ enrollar, islas, no molestar) ---
         self.rapidos = 0.0                     # 0 = escondidos, 1 = afuera (salen al acercar el mouse)
-        self.enrollado_k = 1.0 if self.config.get("enrollado") else 0.0   # animación de enrollarse
+        self.enrollado_k = 1.0 if self.config.get("enrollado") else 0.0   # animación de enrollarse (con resorte)
+        self.vel_enrollado = 0.0
+        self.guardado = 0.0                    # islas guardadas: 0 = abajo, 1 = enrolladas arriba (con resorte)
+        self.vel_guardado = 0.0
         self.mirada_ceja = (0.0, 0.0)
         self.oculto = 0.0                      # 0 = se ve; 1 = escondido (por la pantalla completa)
         self.golpe = 0.0                       # "Al ritmo": qué tan fuerte está sonando (0 a 1, suavizado)
@@ -1660,11 +1677,11 @@ class Brooh(QWidget):
                     piezas.append(QRect(int(VENTANA_ANCHO / 2 - 130), 70, 260, 24))
             if self.alas > 0.02:
                 piezas += [ala.toAlignedRect() for ala in self.alas_musica()]
-            if self.mini > 0.02:
+            if self.mini > 0.02 and self.guardado < 0.6:
                 piezas.append(self.rect_isla_dormido().adjusted(0, 0, 0, 4).toAlignedRect())
-            if self.vis_hoy > 0.02:
+            if self.vis_hoy > 0.02 and self.guardado < 0.6:
                 piezas.append(self.rect_isla_hoy().adjusted(0, 0, 0, 4).toAlignedRect())
-            if self.vis_rend > 0.02:
+            if self.vis_rend > 0.02 and self.guardado < 0.6:
                 piezas.append(self.rect_isla_rend().adjusted(0, 0, 0, 4).toAlignedRect())
             nombre = self.rect_nombre_isla()
             if nombre is not None:
@@ -1730,12 +1747,14 @@ class Brooh(QWidget):
         meta = 1.0 if cerca and self.apertura < 0.05 and not self.config.get("enrollado") and self.oculto < 0.5 else 0.0
         self.rapidos += (meta - self.rapidos) * (0.22 if meta else 0.14)
         meta = 1.0 if self.config.get("enrollado") and not self.arrastrando_archivos else 0.0
-        self.enrollado_k += (meta - self.enrollado_k) * 0.12
-        if abs(meta - self.enrollado_k) < 0.003:
-            self.enrollado_k = meta
+        self.enrollado_k, self.vel_enrollado = resorte(self.enrollado_k, self.vel_enrollado, meta)
         en_rayitas = guardadas and not self.config.get("enrollado") and \
             (self.config.get("islas_arriba") == "discretas" or self.config.get("islas_guardadas"))
         self.rayitas += ((1.0 if en_rayitas else 0.0) - self.rayitas) * 0.16
+        # Las islas suben enrollándose (y bajan desenrollándose con rebote), en cascada: música, Hoy, Rendimiento
+        self.guardado, self.vel_guardado = resorte(self.guardado, self.vel_guardado, 1.0 if guardadas else 0.0)
+        if self.guardado > 0.5:
+            self.isla_musica_abierta = self.hoy_abierta = self.rend_abierta = False
         if self.en_pantalla_completa and not (self.arrastrando_archivos or self.dialogo_abierto):
             mouse_encima = False                       # no se despierta encima de tu video o juego
         meta_oculto = 1.0 if self.en_pantalla_completa and self.apertura < 0.05 else 0.0
@@ -1790,7 +1809,7 @@ class Brooh(QWidget):
         # 5b) Tu música: las alitas (dormido) y el panel (despierto) salen y se esconden suave
         self.alas += ((1.0 if self.musica_sonando() and not self.al_ritmo() else 0.0) - self.alas) * 0.12
         self.actualizar_golpe()
-        self.mini += ((1.0 if self.isla_dormido_visible(mouse) and not guardadas else 0.0) - self.mini) * 0.14
+        self.mini += ((1.0 if self.isla_dormido_visible(mouse) else 0.0) - self.mini) * 0.14
         if self.mini < 0.5 or self.apertura > 0.05:
             self.isla_musica_abierta = False
         if self.isla_musica_abierta:
@@ -1799,7 +1818,7 @@ class Brooh(QWidget):
             if self.ms_cerrar_isla <= 0:
                 self.isla_musica_abierta = False
         # isla Hoy: sale cuando está encendida; se extiende y se encoge igual que la de música
-        self.vis_hoy += ((1.0 if self.config["hoy"] and not guardadas else 0.0) - self.vis_hoy) * 0.14
+        self.vis_hoy += ((1.0 if self.config["hoy"] else 0.0) - self.vis_hoy) * 0.14
         if self.vis_hoy < 0.5 or self.apertura > 0.05:
             self.hoy_abierta = False
         if self.hoy_abierta:
@@ -1812,7 +1831,7 @@ class Brooh(QWidget):
         if abs(meta_hoy - self.ext_hoy) < 0.002:
             self.ext_hoy = meta_hoy
         # isla Rendimiento
-        self.vis_rend += ((1.0 if self.config["rendimiento"] and not guardadas else 0.0) - self.vis_rend) * 0.14
+        self.vis_rend += ((1.0 if self.config["rendimiento"] else 0.0) - self.vis_rend) * 0.14
         if self.vis_rend < 0.5 or self.apertura > 0.05:
             self.rend_abierta = False
         if self.rend_abierta:
@@ -1911,19 +1930,20 @@ class Brooh(QWidget):
             pintor.restore()
 
         if sueño > 0.01:
-            e = suave(self.enrollado_k)
+            e = limitar(self.enrollado_k)
             if e < 0.99:                                 # al enrollarse, todo se va hacia arriba
                 pintor.save()
-                if e > 0:
-                    pintor.translate(VENTANA_ANCHO / 2, 0)
-                    pintor.scale(1, 1 - e)
-                    pintor.translate(-VENTANA_ANCHO / 2, 0)
+                estira = min(1.0, self.enrollado_k)      # negativo = se pasó al bajar: se estira y rebota
+                if abs(estira) > 0.001:
+                    pintor.scale(1, 1 - estira)
                 self.pintar_dormido(pintor, sueño)
                 if self.config.get("no_molestar"):
                     self.pintar_luna_no_molestar(pintor, sueño)
                 self.pintar_nombre_isla(pintor, sueño)
                 pintor.restore()
                 pintor.setOpacity(1)
+            if 0.02 < e < 0.98:
+                self.pintar_rodillo(pintor, sueño, e)
             self.pintar_rapidos(pintor, sueño * (1 - e))
             if e > 0.01:
                 self.pintar_ceja(pintor, sueño, e)
@@ -1936,8 +1956,14 @@ class Brooh(QWidget):
         if self.img_dormido.isNull():
             return
         self.pintar_rayitas(pintor, sueño)             # islas guardadas (si una ventana usa la parte de arriba)
+        pintor.save()
+        self.enrollar_isla(pintor, 1)
         self.pintar_isla_hoy(pintor, sueño)            # la isla Hoy (hora, fecha y clima), a la derecha
+        pintor.restore()
+        pintor.save()
+        self.enrollar_isla(pintor, 2)
         self.pintar_isla_rend(pintor, sueño)           # la isla Rendimiento, después de Hoy
+        pintor.restore()
         self.pintar_alas(pintor, sueño)                # tu música: las alitas van detrás del trapecio
         if self.mini > 0.01:
             self.pintar_dormido_al_ritmo(pintor, sueño)
@@ -2019,7 +2045,10 @@ class Brooh(QWidget):
         k = suave(self.mini)
         pintor.save()
         pintor.setOpacity(sueño)
+        pintor.save()
+        self.enrollar_isla(pintor, 0)
         self.pintar_isla_dormido(pintor, k)
+        pintor.restore()
         destino = QRectF(VENTANA_ANCHO / 2 - 60, 0, 120, 54)
         pintor.drawPixmap(destino, self.img_dormido, QRectF(self.img_dormido.rect()))
         # los ojos cerraditos: se mecen con cada golpe (y respiran un poquito, como siempre)
@@ -2094,9 +2123,14 @@ class Brooh(QWidget):
             pintor.drawText(QRectF(x0, isla.top() + 22, ancho, 20), Qt.AlignLeft | Qt.AlignVCenter,
                             pintor.fontMetrics().elidedText(self.musica.get("titulo", ""), Qt.ElideRight, ancho))
             pintor.setFont(self.fuente_texto)
-            pintor.setPen(COLOR_TEXTO_SUAVE)
+            if self.zona_bajo_mouse == "mus_app":
+                pintor.setPen(acento)
+                texto = f"Abrir en {nombre_de_app(self.musica.get('app'))}  ↗"
+            else:
+                pintor.setPen(COLOR_TEXTO_SUAVE)
+                texto = self.musica.get("artista", "")
             pintor.drawText(QRectF(x0, isla.top() + 42, ancho, 15), Qt.AlignLeft | Qt.AlignVCenter,
-                            pintor.fontMetrics().elidedText(self.musica.get("artista", ""), Qt.ElideRight, ancho))
+                            pintor.fontMetrics().elidedText(texto, Qt.ElideRight, ancho))
             self.pintar_ecualizador(pintor, QPointF(isla.right() - 34, isla.top() + 40), acento, 1.25)
             # progreso: 1:42 ━━━━●──── -2:19
             duracion = self.musica.get("duracion", 0.0)
@@ -2120,7 +2154,8 @@ class Brooh(QWidget):
                 pintor.setBrush(acento)
                 pintor.drawRoundedRect(QRectF(riel.left(), riel.top(), lleno, 4), 2, 2)
                 pintor.setBrush(COLOR_TEXTO)
-                pintor.drawEllipse(QPointF(riel.left() + lleno, riel.center().y()), 4.5, 4.5)
+                radio = 6 if self.zona_bajo_mouse == "mus_progreso" else 4.5     # se agranda: "puedes tocarme"
+                pintor.drawEllipse(QPointF(riel.left() + lleno, riel.center().y()), radio, radio)
             # controles y volumen
             zonas = self.zonas_isla_dormido()
             if zonas:
@@ -2165,7 +2200,7 @@ class Brooh(QWidget):
     def rect_nombre_isla(self):
         """Dónde va el nombre de la isla que tienes bajo el mouse (o None)."""
         nombre = self.NOMBRES_ISLAS.get(self.zona_bajo_mouse)
-        if nombre is None or self.apertura > 0.05:
+        if nombre is None or self.apertura > 0.05 or self.guardado > 0.3:
             return None
         isla = getattr(self, nombre[1])()
         return QRectF(isla.center().x() - 120, isla.bottom() + 4, 240, 20)
@@ -2413,9 +2448,14 @@ class Brooh(QWidget):
         pintor.drawText(QRectF(x, tarjeta.top() + 8, ancho, 18), Qt.AlignLeft | Qt.AlignVCenter,
                         pintor.fontMetrics().elidedText(self.musica.get("titulo", ""), Qt.ElideRight, ancho))
         pintor.setFont(self.fuente_texto)
-        pintor.setPen(COLOR_TEXTO_SUAVE)
+        if self.zona_bajo_mouse in ("mus_app", "mus_app_t"):
+            pintor.setPen(COLOR_LUZ)
+            texto = f"Abrir en {nombre_de_app(self.musica.get('app'))}  ↗"
+        else:
+            pintor.setPen(COLOR_TEXTO_SUAVE)
+            texto = self.musica.get("artista", "")
         pintor.drawText(QRectF(x, tarjeta.top() + 26, ancho, 15), Qt.AlignLeft | Qt.AlignVCenter,
-                        pintor.fontMetrics().elidedText(self.musica.get("artista", ""), Qt.ElideRight, ancho))
+                        pintor.fontMetrics().elidedText(texto, Qt.ElideRight, ancho))
         for zona, dibujo in (("mus_ant", "anterior"), ("mus_pausa", "pausa" if self.musica.get("sonando") else "play"),
                              ("mus_sig", "siguiente")):
             self.pintar_control_musica(pintor, zonas[zona], dibujo, self.zona_bajo_mouse == zona, zona == "mus_pausa", tenue)
@@ -2600,6 +2640,8 @@ class Brooh(QWidget):
         for zona, _, x, nombre in BARRA:
             brillo = self.brillo.get(zona, 0.0)
             if brillo > 0.05 and self.zona_bajo_mouse == zona:
+                if zona == "pomodoro" and self.isla is not None and self.isla.paso == "corriendo":
+                    nombre = f"Volver al Pomodoro · faltan {self.isla.texto_tiempo()}"
                 self.pintar_etiqueta(pintor, nombre, punto_en_pantalla(x, BARRA_Y - 28), opacidad * brillo)
 
     def herramienta(self, zona):
@@ -2845,7 +2887,7 @@ class Brooh(QWidget):
         pintor.setFont(self.fuente_negrita)
         pintor.setPen(COLOR_TEXTO_GRIS)
         pintor.drawText(rect_en_pantalla(232, 32, PANTALLA_ANCHO, 44), Qt.AlignVCenter | Qt.AlignLeft, "CON PESTAÑAS")
-        modo = self.config.get("islas_arriba", "discretas")
+        modo = self.config.get("islas_arriba", "siempre")
         _, nombre, explicacion = next(m for m in MODOS_ISLAS_ARRIBA if m[0] == modo)
         caja = self.rect_vista(0)
         pintor.setPen(Qt.NoPen)
@@ -2936,6 +2978,8 @@ class Brooh(QWidget):
                 for zona, caja in self.zonas_rapidos().items():
                     if caja.contains(QPointF(punto)):
                         return zona
+            if self.guardado > 0.3:                                 # islas enrolladas: no reciben clics
+                return None
             if self.apertura < 0.05 and self.mini > 0.9:            # dormido con su isla de música
                 for zona, caja in self.zonas_isla_dormido().items():
                     if caja.contains(QPointF(punto)):
@@ -3038,7 +3082,7 @@ class Brooh(QWidget):
             self.pantalla = "islas"
         elif zona == "modo_islas":                   # Discretas → Siempre visibles → Escondidas → ...
             modos = [m[0] for m in MODOS_ISLAS_ARRIBA]
-            actual = self.config.get("islas_arriba", "discretas")
+            actual = self.config.get("islas_arriba", "siempre")
             self.config["islas_arriba"] = modos[(modos.index(actual) + 1) % len(modos)] if actual in modos else modos[0]
             guardar_config(self.config)
         elif zona == "t_hoy":
@@ -3057,6 +3101,16 @@ class Brooh(QWidget):
                 self.musica["posicion"], self.musica_hora = self.posicion_musica(), time.monotonic()
                 self.musica["sonando"] = not self.musica.get("sonando")
                 self.ultima_vez_sonando = time.monotonic()
+        elif zona == "mus_progreso" and self.lector_musica is not None:
+            zonas = self.zonas_isla_dormido() if self.apertura < 0.5 else self.zonas_musica()
+            barra = zonas.get("mus_progreso")
+            punto = getattr(self, "punto_soltado", None)
+            if barra is not None and punto is not None:
+                segundos = limitar((punto.x() - barra.left()) / barra.width()) * self.musica.get("duracion", 0.0)
+                self.lector_musica.ordenes.put(("posicion", segundos))
+                self.musica["posicion"], self.musica_hora = segundos, time.monotonic()   # se ve al instante
+        elif zona.startswith("mus_app"):
+            abrir_app_de_musica(self.musica.get("app", ""))
         elif zona == "mus_mute":
             if self.volumen.disponible:
                 self.silenciado = not self.silenciado
@@ -3123,6 +3177,7 @@ class Brooh(QWidget):
     def mouseReleaseEvent(self, evento):
         if evento.button() != Qt.LeftButton or not self.mouse_presionado:
             return
+        self.punto_soltado = evento.position()
         self.mouse_presionado = False
         if self.moviendo_ventana:
             self.moviendo_ventana = False
@@ -3215,7 +3270,7 @@ class Brooh(QWidget):
 
     def reaparecer(self):
         """Vuelve arriba (al cerrar o minimizar la ventanilla)."""
-        if self.isla is not None:              # arriba está la isla de estudio: Brooh sigue escondido
+        if self.isla is not None and self.isla.isVisible():   # arriba está la isla de estudio: Brooh sigue escondido
             return
         self.pantalla = "inicio"
         self.aplicar_posicion()
@@ -3485,8 +3540,8 @@ class Brooh(QWidget):
         """¿Las islas deben guardarse ahorita? Solo si una ventana usa la parte de arriba y el modo no es 'siempre'.
         En modo 'discretas', llevar el mouse al borde de arriba (o a una isla abierta) las saca un ratito."""
         if self.config.get("enrollado"):
-            return True                                    # enrollado: todo se guarda con Brooh
-        modo = self.config.get("islas_arriba", "discretas")
+            return False          # enrollado: las islas NO se apagan (se correrían); suben junto con Brooh
+        modo = self.config.get("islas_arriba", "siempre")
         if self.config.get("islas_guardadas"):
             modo = "discretas"                             # el botón rápido las guarda en rayitas
         elif modo == "siempre" or not self.ventana_arriba:
@@ -3628,10 +3683,51 @@ class Brooh(QWidget):
             self.pintar_etiqueta(pintor, "Toca para mostrar a Brooh", QPointF(caja.center().x(), caja.bottom() + 14), opacidad)
             pintor.setOpacity(1)
 
+    def pintar_rodillo(self, pintor, opacidad, e):
+        """Mientras Brooh se enrolla (o desenrolla): un rodillo con brillo de cilindro en la orilla de abajo,
+        como el de una persiana. Va de lado a lado de lo que se está enrollando."""
+        izquierda = VENTANA_ANCHO / 2 - TRAPECIO_ARRIBA / 2
+        derecha = VENTANA_ANCHO / 2 + TRAPECIO_ARRIBA / 2
+        if self.mini > 0.05:
+            izquierda = min(izquierda, self.rect_isla_dormido().left())
+        for visible, rect in ((self.vis_hoy, self.rect_isla_hoy), (self.vis_rend, self.rect_isla_rend)):
+            if visible > 0.05:
+                derecha = max(derecha, rect().right())
+        y = 46 * (1 - e)                                   # la orilla de abajo va subiendo
+        alto = 8
+        rodillo = QRectF(izquierda + 6, y - alto / 2, derecha - izquierda - 12, alto)
+        claro = self.config["tema"] == "claro"
+        brillo = QLinearGradient(rodillo.topLeft(), rodillo.bottomLeft())   # luz arriba, sombra abajo = cilindro
+        brillo.setColorAt(0.0, QColor(150, 155, 168) if claro else QColor(70, 73, 86))
+        brillo.setColorAt(0.35, QColor(250, 251, 253) if claro else QColor(120, 125, 142))
+        brillo.setColorAt(1.0, QColor(170, 175, 186) if claro else QColor(24, 25, 30))
+        pintor.save()
+        pintor.setOpacity(opacidad * math.sin(math.pi * e) ** 0.6)   # aparece al empezar y se va al terminar
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(QColor(0, 0, 0, 50))
+        pintor.drawRoundedRect(rodillo.translated(0, 2), alto / 2, alto / 2)
+        pintor.setBrush(brillo)
+        pintor.drawRoundedRect(rodillo, alto / 2, alto / 2)
+        pintor.restore()
+
     def apertura_ojos_ceja(self):
         """Enrollado también parpadea de vez en cuando (sigue vivo ahí arriba)."""
         fase = (self.tiempo % 4.2) / 4.2
         return 0.15 if fase > 0.965 else 1.0
+
+    def plegado(self, orden):
+        """Cuánto está enrollada la isla número 'orden' (0 música, 1 Hoy, 2 Rendimiento): van en cascada.
+        Puede ser un poquito negativo (al bajar se estira y rebota)."""
+        g = self.guardado
+        if g <= 0:
+            return g
+        return limitar(g * 1.3 - orden * 0.15)
+
+    def enrollar_isla(self, pintor, orden):
+        """Aplica el enrollado vertical (desde arriba) antes de dibujar una isla."""
+        g = self.plegado(orden)
+        if abs(g) > 0.001:
+            pintor.scale(1, max(0.0, 1 - g))
 
     def rects_rayitas(self):
         """Dónde van las rayitas (una por cada isla prendida) cuando las islas están guardadas."""
@@ -3697,7 +3793,10 @@ class Brooh(QWidget):
         isla = self.rect_isla_dormido()
         if self.extension < 0.95:
             return {"isla_abrir": isla} if self.extension < 0.05 else {}
-        zonas = {"isla_cerrar": QRectF(isla.left(), isla.top(), isla.width(), 76)}   # tocar arriba la encoge
+        zonas = {"mus_app": QRectF(isla.left() + 14, isla.top() + 12, isla.width() - 76, 62),   # la canción: abre Spotify
+                 "isla_cerrar": QRectF(isla.left(), isla.top(), isla.width(), 76)}   # tocar arriba la encoge
+        if self.musica.get("duracion", 0.0) > 0:                                     # la barra: adelantar/atrasar
+            zonas["mus_progreso"] = QRectF(isla.left() + 50, isla.top() + 84, isla.width() - 100, 20)
         centro_y = isla.top() + 132
         zonas["mus_ant"] = QRectF(isla.left() + 18, centro_y - 15, 30, 30)
         zonas["mus_pausa"] = QRectF(isla.left() + 56, centro_y - 19, 38, 38)
@@ -3759,7 +3858,11 @@ class Brooh(QWidget):
             x = tarjeta.left() + 82
             zonas = {"mus_ant": QRectF(x - 2, tarjeta.top() + 46, 24, 24),
                      "mus_pausa": QRectF(x + 26, tarjeta.top() + 44, 28, 28),
-                     "mus_sig": QRectF(x + 58, tarjeta.top() + 46, 24, 24)}
+                     "mus_sig": QRectF(x + 58, tarjeta.top() + 46, 24, 24),
+                     "mus_app": QRectF(tarjeta.left() + 6, tarjeta.top() + 6, 66, 66),          # la portada
+                     "mus_app_t": QRectF(x - 6, tarjeta.top() + 6, tarjeta.right() - x + 2, 36)}   # la canción
+            if self.musica.get("duracion", 0.0) > 0:
+                zonas["mus_progreso"] = QRectF(tarjeta.left() + 4, tarjeta.bottom() - 26, tarjeta.width() - 6, 14)
             pastilla = rect_en_pantalla(326, 18, 348, 104)          # el volumen, parado como en tu celular
             zonas["mus_mute"] = QRectF(pastilla.left(), pastilla.bottom() - 22, pastilla.width(), 22)
             riel = QRectF(pastilla.left(), pastilla.top(), pastilla.width(), pastilla.height() - 22)
@@ -3773,6 +3876,10 @@ class Brooh(QWidget):
         arte_derecha = caja.left() + 52
         zonas = {nombre: QRectF(arte_derecha + 4 + k * 30, caja.top() + 33, 26, 22)
                  for k, nombre in enumerate(("mus_ant", "mus_pausa", "mus_sig"))}
+        zonas["mus_app"] = QRectF(caja.left() + 8, caja.top() + 8, 40, 40)
+        zonas["mus_app_t"] = QRectF(arte_derecha, caja.top() + 6, caja.width() - 60, 26)
+        if self.musica.get("duracion", 0.0) > 0:
+            zonas["mus_progreso"] = QRectF(caja.left() + 8, caja.top() + 55, caja.width() - 16, 12)
         fila = caja.top() + 78
         zonas["mus_mute"] = QRectF(caja.left() + 6, fila - 10, 22, 20)
         if self.volumen.disponible:
@@ -6570,6 +6677,52 @@ APPS_DE_MUSICA = {        # parte del nombre de la app en Windows -> parte del n
 }
 
 
+def nombre_de_app(app):
+    """'Spotify.exe' -> 'Spotify' (para decir "Abrir en Spotify")."""
+    app = (app or "").lower()
+    for clave, nombre in (("spotify", "Spotify"), ("zunemusic", "Reproductor multimedia"), ("applemusic", "Apple Music"),
+                          ("itunes", "iTunes"), ("amazonmusic", "Amazon Music"), ("deezer", "Deezer"),
+                          ("tidal", "Tidal"), ("musicbee", "MusicBee"), ("aimp", "AIMP"), ("foobar", "foobar2000"),
+                          ("winamp", "Winamp"), ("qobuz", "Qobuz")):
+        if clave in app:
+            return nombre
+    return "la app de música"
+
+
+def abrir_app_de_musica(app):
+    """Trae al frente la app que está sonando (Spotify, Reproductor multimedia...)."""
+    app = app or ""
+    try:
+        if "spotify" in app.lower():                         # Spotify entiende "spotify:" y se pone al frente
+            QDesktopServices.openUrl(QUrl("spotify:"))
+            return True
+        if "!" in app:                                       # apps de la Tienda: "Paquete!App"
+            subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + app])
+            return True
+        if sys.platform == "win32":                         # programa normal: buscamos su ventana y la traemos
+            import ctypes
+            import psutil
+            user32 = ctypes.windll.user32
+            ids = {p.pid for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() == app.lower()}
+            encontrada = []
+
+            def revisar(ventana, _):
+                pid = ctypes.c_ulong()
+                user32.GetWindowThreadProcessId(ventana, ctypes.byref(pid))
+                if pid.value in ids and user32.IsWindowVisible(ventana) and user32.GetWindowTextLengthW(ventana):
+                    encontrada.append(ventana)
+                    return False
+                return True
+            user32.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(revisar), 0)
+            if encontrada:
+                user32.ShowWindow(encontrada[0], 9)          # 9 = restaurar si estaba minimizada
+                user32.SetForegroundWindow(encontrada[0])
+                return True
+    except Exception as error:
+        registro.info("No pude abrir la app de música %s: %s", app, error)
+    return False
+
+
 def es_app_de_musica(app):
     """Solo apps de música (Spotify, Reproductor multimedia...). Navegadores (YouTube, videos) no cuentan."""
     app = (app or "").lower()
@@ -7064,8 +7217,8 @@ def ventana_en_pantalla_completa():
         return None
 
 
-MODOS_ISLAS_ARRIBA = [("discretas", "Discretas", "Se guardan en rayitas; lleva el mouse arriba para verlas."),
-                      ("siempre", "Siempre visibles", "Se quedan aunque tapen pestañas."),
+MODOS_ISLAS_ARRIBA = [("siempre", "Siempre visibles", "Las islas siempre están, aunque haya ventanas arriba."),
+                      ("discretas", "Discretas", "Se guardan en rayitas; lleva el mouse arriba para verlas."),
                       ("escondidas", "Escondidas", "Desaparecen mientras esa ventana esté adelante.")]
 
 
@@ -7387,7 +7540,7 @@ class LectorMusica(QThread):
 
     def __init__(self):
         super().__init__()
-        self.ordenes = queue.Queue()                  # "anterior", "pausa" o "siguiente"
+        self.ordenes = queue.Queue()                  # "anterior", "pausa", "siguiente" o ("posicion", segundos)
         self.seguir = True
 
     def run(self):
@@ -7418,7 +7571,11 @@ class LectorMusica(QThread):
             try:
                 while not self.ordenes.empty():
                     orden = self.ordenes.get_nowait()
-                    if sesion is not None:
+                    if sesion is None:
+                        continue
+                    if isinstance(orden, tuple) and orden[0] == "posicion":   # adelantar / atrasar la canción
+                        await sesion.try_change_playback_position_async(int(orden[1] * 10_000_000))   # en "ticks" de 100 ns
+                    else:
                         await {"anterior": sesion.try_skip_previous_async, "pausa": sesion.try_toggle_play_pause_async,
                                "siguiente": sesion.try_skip_next_async}[orden]()
                 if sesion is not None:
@@ -7590,6 +7747,9 @@ class IslaPomodoro(QWidget):
     def avisar(self, mensaje, en_bandeja=None):
         """Al terminar un periodo: se abre (si estaba enrollada), suena y lo dice también en la bandeja."""
         self.aviso, self.ms_aviso = mensaje, SEGUNDOS_AVISO * 1000
+        if not self.isVisible() and not self.cerrando:      # estabas con Brooh: la isla regresa a avisarte
+            if self.brooh.ventanilla is None:
+                self.mostrar()
         if self.enrollada:
             self.enrollada, self.reenrollar = False, self.paso != "terminado"
         tocar_alarma(self.alarma)
@@ -7695,12 +7855,15 @@ class IslaPomodoro(QWidget):
             x0 = musica.left() + 76
             for k, nombre in enumerate(("m_anterior", "m_pausa", "m_siguiente")):
                 zonas[nombre] = QRectF(x0 + k * 34 - 14, fila - 13, 28, 26)
+            zonas["m_app"] = QRectF(musica.left() + 10, musica.top() + 10, musica.width() - 20, 36)   # abre Spotify
+            if self.musica.get("duracion", 0.0) > 0:
+                zonas["m_progreso"] = QRectF(musica.left() + 10, musica.bottom() - 30, musica.width() - 20, 16)
         botones = ("t_otra", "t_parar") if self.paso == "terminado" else ("t_pausa", "t_saltar", "t_parar")
         for k, nombre in enumerate(botones):
             zonas[nombre] = QRectF(reloj.left() + 92 + k * 28, reloj.bottom() - 32, 24, 22)
         centro = r.center().x()
-        for k, nombre in enumerate(("diseno", "enrollar", "cerrar")):
-            zonas[nombre] = QRectF(centro + (k - 1) * 30 - 12, r.bottom() - 32, 24, 24)
+        for k, nombre in enumerate(("diseno", "enrollar", "volver_brooh", "cerrar")):
+            zonas[nombre] = QRectF(centro + (k - 1.5) * 30 - 12, r.bottom() - 32, 24, 24)
         return zonas
 
     def zona_en(self, punto):
@@ -7753,6 +7916,17 @@ class IslaPomodoro(QWidget):
             self.diseno = claves[(claves.index(self.diseno) + 1) % len(claves)]
             self.ajustes.setValue("diseno", self.diseno)
             self.aviso, self.ms_aviso = dict(DISENOS_ISLA)[self.diseno], 1500
+        elif zona == "m_progreso":
+            barra = self.zonas(False).get("m_progreso")
+            punto = getattr(self, "punto_soltado", None)
+            if barra is not None and punto is not None:
+                segundos = limitar((punto.x() - barra.left()) / barra.width()) * self.musica.get("duracion", 0.0)
+                self.lector.ordenes.put(("posicion", segundos))
+                self.musica["posicion"], self.musica_hora = segundos, time.monotonic()
+        elif zona == "m_app":
+            abrir_app_de_musica(self.musica.get("app", ""))
+        elif zona == "volver_brooh":
+            self.esconder_para_brooh()
         elif zona in ("m_anterior", "m_pausa", "m_siguiente"):
             self.lector.ordenes.put({"m_anterior": "anterior", "m_pausa": "pausa", "m_siguiente": "siguiente"}[zona])
             if zona == "m_pausa":                    # se ve al instante (Windows lo confirma en un momento)
@@ -7775,6 +7949,7 @@ class IslaPomodoro(QWidget):
 
     def mouseReleaseEvent(self, evento):
         zona = self.zona_en(evento.position())
+        self.punto_soltado = evento.position()
         if zona and zona == self.zona_presionada:
             self.accion_zona(zona)
         self.zona_presionada = None
@@ -7786,6 +7961,13 @@ class IslaPomodoro(QWidget):
         self.enrollada = False
         self.show()
         self.raise_()
+        self.brooh.esconderse()                    # Brooh vuelve a ser la isla
+
+    def esconder_para_brooh(self):
+        """'Volver a Brooh': la isla se esconde (el Pomodoro y la música siguen) y Brooh regresa para que uses
+        sus herramientas. El botón ⏱ de Brooh (o el aviso al terminar el periodo) te trae de vuelta."""
+        self.hide()
+        self.brooh.reaparecer()
 
     def cerrar(self):
         self.cerrando = True
@@ -7904,6 +8086,19 @@ class IslaPomodoro(QWidget):
         elif dibujo == "enrollar":
             pintor.setBrush(Qt.NoBrush)
             pintor.drawPolyline([c + QPointF(-4, 2), c + QPointF(0, -2), c + QPointF(4, 2)])
+        elif dibujo == "brooh":                      # un mandito: "volver a Brooh"
+            pintor.setBrush(Qt.NoBrush)
+            mandito = QPainterPath()
+            mandito.moveTo(c + QPointF(-5.5, -3.5))
+            mandito.lineTo(c + QPointF(5.5, -3.5))
+            mandito.lineTo(c + QPointF(4, 3.5))
+            mandito.lineTo(c + QPointF(-4, 3.5))
+            mandito.closeSubpath()
+            pintor.drawPath(mandito)
+            pintor.setBrush(color)
+            pintor.setPen(Qt.NoPen)
+            pintor.drawEllipse(c + QPointF(-2, -0.5), 0.9, 0.9)
+            pintor.drawEllipse(c + QPointF(2, -0.5), 0.9, 0.9)
         elif dibujo == "diseno":
             pintor.setBrush(Qt.NoBrush)
             pintor.drawLine(c + QPointF(-4.5, -2), c + QPointF(4.5, -2))
@@ -7923,9 +8118,11 @@ class IslaPomodoro(QWidget):
         if musica is not None:
             self.pintar_musica(pintor, musica)
         self.pintar_reloj(pintor, reloj)
-        for zona, dibujo in (("diseno", "diseno"), ("enrollar", "enrollar"), ("cerrar", "cerrar")):
+        for zona, dibujo in (("diseno", "diseno"), ("enrollar", "enrollar"), ("volver_brooh", "brooh"), ("cerrar", "cerrar")):
             self.boton(pintor, zona, self.zonas(False)[zona], dibujo)
-        ayudas = {"diseno": "Cambiar el diseño", "enrollar": "Enrollar (no estorba)", "cerrar": "Terminar"}
+        ayudas = {"diseno": "Cambiar el diseño", "enrollar": "Enrollar (no estorba)",
+                  "volver_brooh": "Volver a Brooh (el reloj sigue)", "cerrar": "Terminar",
+                  "m_app": "Abrir la app de música", "m_progreso": "Adelantar o atrasar la canción"}
         texto = self.aviso if self.ms_aviso else ayudas.get(self.zona_bajo_mouse, "")
         if texto:
             pintor.setFont(self.fuente_negrita if self.ms_aviso else self.fuente_chica)
@@ -7984,6 +8181,9 @@ class IslaPomodoro(QWidget):
         detalle = " · ".join(t for t in (self.musica.get("artista", ""), self.nombre_app()) if t)
         pintor.setFont(self.fuente_chica)
         pintor.setPen(COLOR_TEXTO_SUAVE)
+        if self.zona_bajo_mouse == "m_app":
+            detalle = f"Abrir en {nombre_de_app(self.musica.get('app'))}  ↗"
+            pintor.setPen(COLOR_LUZ)
         pintor.drawText(QRectF(x, caja.top() + 30, ancho, 16), Qt.AlignLeft,
                         pintor.fontMetrics().elidedText(detalle, Qt.ElideRight, ancho))
         zonas = self.zonas(False)

@@ -9,6 +9,10 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Agregado
 - Modo juego: si falta PresentMon o el permiso de Windows, Brooh lo explica una vez con una notificación (la barra no se puede tocar).
+- **Adelantar o atrasar la canción:** toca la barra de progreso (isla de música, panel despierto e isla de estudio).
+- **Abrir la app de música:** toca la portada o el nombre de la canción ("Abrir en Spotify ↗") y la app se pone al frente.
+- **Isla de estudio → Volver a Brooh:** nuevo botón (un mandito) que esconde la isla sin parar el Pomodoro ni la música,
+  para usar las herramientas PDF. El ⏱ de Brooh dice cuánto falta y te regresa; al terminar el periodo la isla vuelve sola.
 - **Botones rápidos junto al mando** (salen al acercar el mouse, debajo de Brooh dormido):
   - **▴ Enrollar:** Brooh y sus islas se enrollan hacia arriba y solo se asoman **sus ojitos** en una cejita
     (te miran y parpadean). No despierta al pasar el mouse; tócalos para mostrarlo. Se recuerda al reiniciar.
@@ -17,7 +21,8 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   Los botones salen uno tras otro con rebote y se hunden al apretarlos.
 - **Islas discretas:** si una ventana usa la parte de arriba de la pantalla (Chrome con pestañas, Word maximizado…),
   las islas se guardan en **rayitas** finas con una lucecita de su color y dejan libres las pestañas; lleva el mouse
-  al borde de arriba para sacarlas. Opciones → Islas → **Con pestañas**: Discretas, Siempre visibles o Escondidas.
+  al borde de arriba para sacarlas. Es una **opción**: por defecto las islas siempre se ven; en Opciones → Islas →
+  **Con pestañas** eliges Siempre visibles, Discretas o Escondidas.
   El mando de Brooh nunca se esconde.
 - Las islas dicen qué son al pasar el mouse ("Tu música · toca para ver más"…).
 - **Ciudad del clima:** al extender la isla Hoy, toca el nombre de la ciudad (✎) para escribir otra.
@@ -92,6 +97,9 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   - Las páginas se dibujan en el tiempo que sobra de cada cuadro (sin trabarse) y con la nitidez de su tamaño.
 
 ### Corregido
+- Al enrollar a Brooh, las islas se corrían a la izquierda; ahora todo sube junto, con un rodillo de persiana.
+- Las islas guardadas (rayitas) también se corrían a la izquierda al guardarse: ahora **suben enrollándose en cascada**
+  (música, Hoy, Rendimiento) y **bajan con rebote**, como gelatina. Enrollar y desenrollar a Brooh también rebota (resorte).
 - Cerrar Brooh con el Modo juego prendido podía arrancar un lector nuevo justo al salir (riesgo de cierre con error).
 - Al cerrar con internet lento, el lector del clima ya no se queda esperando.
 - Música sin duración (radio, en vivo): muestra "En vivo" en vez de `0:00 / -0:00`.

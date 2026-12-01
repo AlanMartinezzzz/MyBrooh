@@ -203,6 +203,11 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 - **Botones rápidos:** `RAPIDOS`, `zonas_rapidos()`, `pintar_rapidos()` (salen con `rapidos` 0→1 al acercar el mouse).
   Enrollado: `config["enrollado"]` + `enrollado_k` (todo lo dormido se escala hacia arriba) y `pintar_ceja()` con los ojos;
   la máscara queda en `rect_ceja()`. `islas_guardadas` fuerza las rayitas; `no_molestar` = despertar con clic + sin avisos.
+- **Música:** `LectorMusica.ordenes` acepta `("posicion", segundos)` → `try_change_playback_position_async` (ticks de 100 ns).
+  `abrir_app_de_musica()`: `spotify:` / `shell:AppsFolder\\<AUMID>` / traer su ventana al frente. Zonas `mus_progreso`, `mus_app*`.
+- **Isla de estudio:** `esconder_para_brooh()` oculta la isla (sigue el reloj); `reaparecer()` solo se detiene si la isla se ve.
+- **Resortes:** `resorte(valor, velocidad, meta)` (sección 2) da el rebote de `enrollado_k` y `guardado`; las islas guardadas
+  se escalan en vertical desde arriba (`plegado(orden)`, `enrollar_isla()`), en cascada, en vez de encogerse de lado.
 - **Islas discretas:** `ventana_ocupa_zona(zona_islas)` (cada ~0.5 s, borde real con DWM) → `islas_guardadas()` según
   `islas_arriba` (`discretas` / `siempre` / `escondidas`); en discretas el mouse en la orilla de arriba las revela
   (`revelar_hasta`). Guardadas = visibilidad 0 + `rayitas` 0→1 (`rects_rayitas`, `pintar_rayitas`), que entran en la máscara.

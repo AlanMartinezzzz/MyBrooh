@@ -27,9 +27,9 @@ solas cuando quitas el mouse. Usarlas no despierta a Brooh. Se encienden o apaga
   La isla toma el color de la portada. La rueda del mouse encima sube o baja el volumen.
 - **Hoy:** el clima viene de Open-Meteo (gratis) cada 20 minutos; la ciudad sale de la zona horaria de Windows.
   Para usar otra, extiende la isla y toca el nombre de la ciudad (✎).
-- **Con pestañas arriba:** si una ventana usa la parte de arriba (Chrome, Word maximizado…), las islas se guardan en
-  rayitas para no tapar tus pestañas; lleva el mouse al borde de arriba para verlas. Se cambia en Opciones → Islas
-  (Discretas, Siempre visibles o Escondidas).
+- **Con pestañas arriba (opcional):** por defecto las islas siempre se ven. Si prefieres que no tapen tus pestañas,
+  en Opciones → Islas → **Con pestañas** elige **Discretas** (se guardan en rayitas cuando una ventana usa la parte
+  de arriba; lleva el mouse al borde para verlas) o **Escondidas**.
 - **Pantalla completa:** mientras ves un video, juegas o presentas en pantalla completa, Brooh y sus islas se
   hacen a un lado y regresan al salir.
 - **Modo juego:** al jugar en pantalla completa aparece una barra en la esquina de arriba con **FPS**, CPU, GPU y RAM.
@@ -100,6 +100,9 @@ Al terminar la última sesión, Brooh te felicita; ▶ empieza otra ronda igual.
   ▴ la **enrolla** en una barrita arriba para que no estorbe (tócala para abrirla), ✕ termina (tócalo dos veces).
 - Al terminar cada periodo se abre sola, suena y te dice si toca descansar o volver a estudiar.
 - Mientras estudias, Brooh no se duerme. Su ícono de la bandeja te regresa a la isla.
+- **Volver a Brooh** (el botón del mandito): esconde la isla sin parar el reloj para que uses las herramientas PDF;
+  el ⏱ de Brooh dice cuánto falta y te regresa. Al terminar el periodo, la isla vuelve sola a avisarte.
+- En la música: toca la **barra** para adelantar o atrasar, y la **canción** para abrir Spotify.
 
 ## Opciones (⚙)
 | Opción | Qué hace |
