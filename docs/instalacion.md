@@ -33,7 +33,8 @@ Arrastra **Brooh** a la carpeta **Aplicaciones**.
    Solo pasa la primera vez.
 
 **🍎 Mac**
-1. En **Aplicaciones**, abre **Brooh** con doble clic.
+1. En **Aplicaciones**, abre **Brooh** (el que tiene el ícono de Brooh) con doble clic. No entres a sus carpetas
+   ni abras archivos de adentro.
 2. Si macOS dice que **no puede comprobar que Brooh no tenga software malicioso**:
    - toca **Aceptar** (o **Listo**);
    - abre **Ajustes del Sistema → Privacidad y seguridad**, baja hasta el final y toca **Abrir igualmente**;
@@ -69,10 +70,27 @@ Guía completa: **[Cómo usar Brooh](guia-de-uso.md)**.
 ---
 
 ## Lo que trae esta beta
-- ✅ **Windows:** todo funciona.
-- ✅ **Mac:** todo, menos leer texto en Captura (OCR), la GPU en Rendimiento y el Modo juego. Llegan pronto.
-- 🔒 **Tus datos solo se guardan en tu computadora:** temas, progreso y configuración, en la carpeta `.brooh`
-  de tu usuario. Brooh no envía nada a ningún lado.
+- ✅ **Windows:** todas las funciones.
+- ✅ **Mac:** todas, menos leer texto en Captura (OCR), la GPU en Rendimiento y el Modo juego. Llegan pronto.
+- 📄 **Convertir Word, PowerPoint o Excel a PDF:**
+  - **Windows:** con Microsoft Office o [LibreOffice](https://www.libreoffice.org/download/) (gratis).
+  - **Mac:** con **Pages**, **Keynote** o **Numbers** (gratis; casi todas las Mac ya las traen, y si no, están en
+    el App Store) o con [LibreOffice](https://www.libreoffice.org/download/). La primera vez, toca **Permitir**
+    cuando Brooh pida usar esa app.
+  - Las imágenes y los PDF no necesitan nada.
+- 🔒 **Tus datos se quedan en tu computadora:** temas, progreso y configuración se guardan en la carpeta
+  `.brooh` de tu usuario y Brooh no los sube a ningún lado. Solo usa internet para el clima (la ciudad) y,
+  si abres **Pregúntale a Brooh**, para entrar a tu IA con tu propia cuenta.
+
+## Si algo sale mal al instalar
+- **«Safari no puede reanudar la descarga»** o **la descarga se cortó:** borra el archivo a medias
+  (`Brooh-Mac.zip.download` en Mac, o el que termina en `.crdownload` en Chrome) y vuelve a tocar el `.zip` en la
+  página de la versión. No uses «reanudar»: el enlace de GitHub caduca y hay que empezar de cero. Mientras
+  descarga, no cierres la tapa ni el navegador.
+- **«El archivo está dañado» (Mac):** abre **Terminal** y escribe `xattr -dr com.apple.quarantine /Applications/Brooh.app`,
+  y luego ábrelo otra vez.
+- **Windows no deja extraer el zip:** clic derecho en el zip → **Propiedades** → marca **Desbloquear** → **Aceptar**,
+  y extrae otra vez.
 
 ## ¿Algo falló?
 Es una beta, así que tu ayuda vale mucho. Abre un **[reporte (Issue)](https://github.com/AlanMartinezzzz/MyBrooh/issues/new)**

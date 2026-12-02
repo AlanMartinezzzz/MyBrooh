@@ -1,0 +1,50 @@
+# Políticas de Brooh
+
+Versión de las políticas: **2026-12** · Aplica a Brooh 1.0 Beta 2 y posteriores.
+
+Brooh es un asistente de escritorio gratuito y de código abierto. Este documento explica, en lenguaje claro,
+qué hace Brooh con tu información y en qué condiciones lo puedes usar. La primera vez que abres Brooh te pide
+aceptarlas; se piden de nuevo solo si cambian.
+
+## 1. Tus datos se quedan en tu computadora
+- Tus ajustes, temas de estudio, progreso, tareas y metas se guardan en la carpeta `.brooh` de tu usuario
+  (`C:\Users\<tú>\.brooh` en Windows, `~/.brooh` en Mac).
+- Brooh **no** tiene cuentas, servidores propios ni estadísticas de uso. No envía tus archivos, capturas ni
+  textos a ningún lado.
+- El historial del portapapeles vive solo en memoria y se borra al cerrar Brooh.
+- Puedes borrar todo en cualquier momento eliminando la carpeta `.brooh`.
+
+## 2. Cuándo usa internet
+| Para qué | A dónde | Qué se envía |
+|---|---|---|
+| Clima de la isla Hoy | Open-Meteo (open-meteo.com) | El nombre de tu ciudad o sus coordenadas |
+| Pregúntale a Brooh (💬) | La IA que elijas (ChatGPT, Claude, Gemini…) | Lo que tú escribas en su página, con tu propia cuenta |
+| Modo juego (Windows) | GitHub (PresentMon de Intel) | Nada personal: solo la descarga del programa |
+
+## 3. El escudo del modo enfoque
+Mientras hay una sesión de enfoque, Brooh lee el **título de la ventana de adelante** (por ejemplo, el nombre
+de la pestaña) para saber si es una distracción. Si lo es, te avisa y, si sigues ahí, cierra esa pestaña o
+minimiza el juego. No guarda ni envía esos títulos. Puedes apagarlo en Ajustes → Modo enfoque →
+«Cerrar distracciones».
+
+## 4. Permisos que te puede pedir
+- **Mac:** *Automatización* (para controlar la música y cerrar pestañas que distraen) y *Grabación de pantalla*
+  (solo para la Captura inteligente ✂️). Puedes quitarlos en Ajustes del Sistema → Privacidad y seguridad.
+- **Windows:** ninguno especial. Iniciar con Windows se puede apagar en Ajustes → General.
+
+## 5. Archivos que conviertes o editas
+Las herramientas PDF trabajan con copias en tu computadora y guardan el resultado donde tú elijas. Brooh no
+modifica tus archivos originales.
+
+## 6. Es una beta
+Brooh está en fase beta: puede tener errores. Se ofrece **tal cual**, sin garantías. Guarda copia de los
+archivos importantes antes de convertirlos o editarlos. Si encuentras un problema, repórtalo en
+[GitHub Issues](https://github.com/AlanMartinezzzz/MyBrooh/issues).
+
+## 7. Uso aceptable
+Puedes usar Brooh para fines personales, de estudio o de trabajo. No lo uses para acceder a archivos o
+cuentas que no te pertenecen.
+
+## 8. Cambios a estas políticas
+Si estas políticas cambian, la versión de arriba cambia y Brooh te las mostrará otra vez antes de arrancar.
+Los cambios quedan registrados en el [registro de cambios](../CHANGELOG.md).

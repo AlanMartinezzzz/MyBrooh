@@ -11,6 +11,10 @@ git status --short
 echo
 read -p "Describe en pocas palabras lo que hiciste hoy: " MENSAJE
 [ -z "$MENSAJE" ] && MENSAJE="Avances del $(date +%F)"
+# Primero trae lo que haya cambiado en GitHub, para no chocar
+if ! git pull --rebase --autostash; then
+    echo; echo "  No pude traer los cambios de GitHub. Mándale el mensaje a Claude."; read -p "Presiona Enter..."; exit 1
+fi
 git add -A
 git commit -m "$MENSAJE"
 if ! git push; then

@@ -33,6 +33,7 @@ jobs:
           python -m PyInstaller --noconfirm --clean --windowed --name Brooh
           --collect-submodules winrt --collect-submodules comtypes
           --hidden-import win32pdh --hidden-import psutil
+          --collect-data pptx --hidden-import mammoth --hidden-import openpyxl
           --icon brooh.ico --add-data "Frames;frames" main.py
       - name: Empaquetar
         shell: pwsh
@@ -62,6 +63,8 @@ jobs:
         run: >
           python -m PyInstaller --noconfirm --clean --windowed --name Brooh
           --osx-bundle-identifier com.brooh.app --hidden-import psutil
+          --collect-data pptx --hidden-import mammoth --hidden-import openpyxl
+          --hidden-import Vision --hidden-import Quartz --collect-data certifi
           --icon "diseño/logo_512.png" --add-data "Frames:frames" main.py
       - name: Sin ícono en el Dock, volver a sellar y empaquetar
         working-directory: Brooh

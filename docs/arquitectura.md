@@ -295,6 +295,50 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 - Mac: `ES_MAC`, `applescript()`, `LectorMusicaMac` (reemplaza a `LectorMusica`), `ventana_adelante_mac`,
   `cerrar_distraccion_mac`, `AGENTE_MAC` (LaunchAgent), `siempre_visible_en_mac`, `arriba_de_la_pantalla`.
 
+## Conversión en Mac
+- `APPS_APPLE` (word→Pages, powerpoint→Keynote, excel→Numbers), `app_apple_instalada` y
+  `convertir_con_apps_apple` (AppleScript `open` + `export … as PDF`). En `convertir_varios`, en Mac se usa
+  después de LibreOffice.
+
+## Ventanas de Ajustes y Políticas (1.0 Beta 2)
+- `VentanaPintada`: base de las ventanas propias (tarjeta de vidrio con sombra, arrastre por el título, ✕ y
+  `Esc`, botones con relieve que se hunden y hacen "pop"). Cada subclase define `zonas()`, `al_tocar()` y
+  `pintar_contenido()`.
+- `VentanaAjustes`: secciones (`SECCIONES`) y filas por sección (`filas()`): `interruptor`, `segmentos`,
+  `boton` o `texto`. Cada cambio llama a `Brooh.aplicar_ajuste(clave, valor)`, que guarda la configuración y
+  enciende/apaga lo que haga falta.
+- `VentanaPoliticas`: se muestra antes de arrancar si `config["politicas"] != POLITICAS_VERSION`.
+- **Escala:** `config["escala"]` → `QT_SCALE_FACTOR` (0.85 / 1.0 / 1.25 / 1.5), fijado en `__main__` antes de
+  crear `QApplication`; `reiniciar_brooh()` relanza el programa.
+- **Arranque:** `IntroBrooh(al_terminar, preparar)` se muestra primero y construye `Brooh()` 80 ms después; el
+  tiempo de construcción no cuenta para la animación y la salida espera a que termine.
+
+## Manual, estilos y vistas (1.0 Beta 2)
+- `PAGINAS_MANUAL`: lista de páginas `(título, [párrafos])` («• » viñeta, «» » subtítulo). `VentanaManual`
+  (hereda de `VentanaPintada`) muestra dos hojas por pliego; `giro` anima la hoja que se dobla y `abre` la
+  apertura del libro.
+- Estilos: `TEMA_DE_ESTILO` decide claro u oscuro (formal → claro, o oscuro con `formal_tono = "negro"`;
+  estandar → oscuro; pastel → claro). `acento_de_luz()` da el color del enfoque según el estilo.
+  `dibujar_simbolo()` dibuja ⏮ ⏯ ⏭ ■ − + con formas (no depende de la fuente).
+  `CAMBIOS_DE_ESTILO["formal"]` y `cambios_pastel(color)` sobrescriben colores de `TEMAS` (incluye
+  `isla_arriba` / `isla_abajo`). `aplicar_tema(tema, estilo, color_pastel)` los combina. En Pastel,
+  `preparar_imagenes()` tiñe el cuerpo de Brooh. `color_ventana()` y `fondo_ventanas()` colorean las ventanas.
+- Islas siempre visibles: `empuje_islas()` las corre a los lados cuando Brooh despierta, `pintar_islas()` las
+  dibuja sin depender de `sueño`, y `piezas_islas()` las suma a la máscara despierto/animando. `ALTOS_ISLA`
+  da el alto por vista; `pintar_mucho_*()` dibuja la vista Mucho de cada isla.
+- Vistas de islas: `rect_barra_vista()` crece hacia afuera del mando y evita los botones rápidos;
+  zonas `vis_<isla>_<0|1|2>`.
+- Enfoque: `zonas_enfoque()` (`e_menos`, `e_mas`, `dur_25/45/60`, `e_empezar`), `PASOS_MINUTOS` y
+  `pintar_boton_redondo()` (botón-esfera 3D).
+
+## Sonidos (1.0 Beta 2)
+- `_timbre(paquete)` define el "instrumento" de cada paquete (`PAQUETES_SONIDO`: suave, burbuja, madera,
+  cristal, tecla); `_recetas(paquete, volumen)` arma `clic`, `tic`, `encender`, `apagar` y `exito`; `_onda()`
+  los convierte en WAV (con entrada y salida suaves) dentro de `~/.brooh/sonidos/`, uno por paquete y volumen.
+- `Sonidos.sonar(nombre)` reproduce con lo que ya trae el sistema: `winsound` (Windows) o `NSSound` (Mac). No
+  usa QtMultimedia. Respeta `config["sonidos"]` y No molestar.
+- `Brooh.accion()` y `VentanaPintada.mouseReleaseEvent()` suenan con `sonido_de(zona)`.
+
 ## Datos
 | Archivo | Uso |
 |---|---|
@@ -316,4 +360,7 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 | winrt-Windows.Media.Ocr (+ Graphics.Imaging, Storage) | Leer texto de capturas (OCR de Windows) |
 | PySide6 (Qt WebEngine) | Navegador integrado de Pregúntale a Brooh |
 | PresentMon (programa externo) | FPS en Modo juego (se descarga al activarlo) |
-| LibreOffice o Microsoft Office | Convertir documentos (programas externos) |
+| mammoth, openpyxl, python-pptx | Convertidor incluido: Word, Excel y PowerPoint a PDF sin programas externos |
+| certifi | Certificados HTTPS (clima) en la app empaquetada de Mac |
+| pyobjc (Cocoa, Vision, Quartz) | Mac: ventanas en todos los escritorios, OCR y permiso de grabación de pantalla |
+| LibreOffice, Microsoft Office, Pages/Keynote/Numbers | Convertir documentos (opcionales; se usan si están) |

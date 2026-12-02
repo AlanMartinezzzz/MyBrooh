@@ -16,3 +16,9 @@ winrt-Windows.Graphics.Imaging; sys_platform == 'win32'
 winrt-Windows.Storage; sys_platform == 'win32'
 winrt-Windows.Foundation.Collections; sys_platform == 'win32'
 pyobjc-framework-Cocoa; sys_platform == 'darwin'
+mammoth
+openpyxl
+python-pptx
+certifi
+pyobjc-framework-Vision; sys_platform == 'darwin'
+pyobjc-framework-Quartz; sys_platform == 'darwin'

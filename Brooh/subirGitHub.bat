@@ -20,6 +20,14 @@ echo.
 set /p MENSAJE=Describe en pocas palabras lo que hiciste hoy: 
 if "%MENSAJE%"=="" set MENSAJE=Avances del %date%
 
+rem Primero trae lo que haya cambiado en GitHub (por ejemplo, si Claude arreglo algo alla) para no chocar
+git pull --rebase --autostash
+if errorlevel 1 (
+    echo.
+    echo  No pude traer los cambios de GitHub. Copia el mensaje de arriba y mandaselo a Claude.
+    pause
+    exit /b 1
+)
 git add -A
 rem Los scripts de Mac (.command) se marcan como ejecutables para que abran con doble clic en el Mac
 git update-index --chmod=+x Brooh/probar.command Brooh/actualizarBrooh.command Brooh/subirGitHub.command >nul 2>&1

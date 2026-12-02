@@ -7,7 +7,80 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.0.0-beta.2] - 2026-12-02
+
+Segunda beta: lo que salió al probar la primera en Windows y Mac.
+
+### Agregado
+- **Manual de Brooh** (Ajustes → General → 📖): un librito que se abre con animación y cuyas hojas se doblan al
+  pasar página. Índice tocable, cada herramienta explicada y dos capítulos sobre **qué usa Brooh de tu
+  computadora y por qué**, y lo que nunca hace.
+- **Estilos que cambian todo** (Ajustes → Apariencia): **Formal** con dos tonos, **Blanco** (papel y grafito)
+  o **Negro** (ébano y plata),
+  **Estándar** (el Brooh original, oscuro) y **Pastel** (claro y divertido, con estrellitas). Cambian a Brooh,
+  sus islas, la barra y las ventanas. Pastel tiene **5 colores** a elegir: rosa, lila, durazno, menta y cielo.
+  Reemplazan al tema claro/oscuro.
+- **Sonidos al tocar**, suaves y bajitos: 5 tipos a elegir en Ajustes → General (**Gota**, **Burbuja**,
+  **Madera**, **Cristal** y **Tecla**) y 3 volúmenes. Al elegir uno se escucha. Cada paquete trae su clic, sus
+  dos notitas para interruptores y su campanita al terminar una sesión. Se crean en tu compu (nada que descargar).
+- **Captura inteligente rediseñada:** una gran tarjeta «Recortar pantalla» con una mini pantalla y su marco
+  de selección animado. Lo que copiaste pasa a su propia vista (botoncito **🕘 Copiado ›**).
+- **Modo enfoque mucho más simple:** para empezar solo eliges el tiempo: un reloj de vidrio con − y +
+  (o la rueda del mouse), tres tiempos rápidos (25 min, 45 min, 1 h) y un gran botón Empezar. Durante la
+  sesión: el reloj y tres botones redondos 3D (pausa, +5 min, terminar).
+- **Vistas de las islas mejor hechas:** bajo la isla aparecen 3 botones (▪ ▪▪ ▪▪▪, de lo mínimo a lo más
+  completo) que se eligen de un toque, y la barrita ya no tapa los botones de debajo de Brooh.
+- **Vista «Mucho» de verdad completa:** las islas crecen de alto. Música: portada grande, controles y barra con
+  tiempos. Hoy: hora grande, fecha completa y clima con máxima/mínima. Rendimiento: barras de CPU, GPU y RAM.
+  Enfoque: el cronómetro completo con su anillo, la próxima pausa, Pausa y +5.
+- **Las islas ya no desaparecen al abrir Brooh:** se hacen a un lado y siguen visibles. Solo se van si las
+  enrollas o las guardas.
+- **PDF:** la vista previa empieza en **Lectura** (como un lector de PDF); «Hojas» sigue a un clic.
+- **Ventana de Ajustes:** el botón ⚙ abre una ventana ordenada por secciones (General, Apariencia, Islas,
+  Vista de islas, Modo enfoque, PDF, Privacidad y Acerca de Brooh), con interruptores y botones en 3D.
+- **Tamaño de Brooh:** Pequeño, Estándar, Grande y Ultra (Ajustes → Apariencia) para quien necesita letra más
+  grande. Se aplica al reiniciar Brooh con un botón.
+- **Políticas la primera vez:** antes del primer arranque Brooh explica qué hace con tus datos y qué permisos
+  pedirá; se acepta una sola vez. Texto completo en [docs/politicas.md](docs/politicas.md).
+- **Arranque rápido:** la presentación aparece al instante y Brooh carga detrás; en una computadora lenta la
+  animación espera a que todo esté listo en lugar de cortarse.
+- **Convertidor incluido:** Word (`.docx`), Excel (`.xlsx`, `.csv`), PowerPoint (`.pptx`) y `.txt` se
+  convierten a PDF sin Office, LibreOffice ni Pages (último recurso si no hay otro programa).
+- **Mac:** leer texto de capturas (OCR de Apple Vision), uso de GPU en la isla Rendimiento y volumen de la
+  música desde la isla.
+- **Escudo contra distracciones:** detecta juegos instalados (Steam, Epic, Riot, Roblox, Xbox; en Mac por la
+  categoría «Juegos» de la app) y juegos web (`.io`, now.gg, chess.com, krunker…).
+- **Mac: convertir Word, PowerPoint y Excel a PDF sin instalar nada:** si la Mac tiene **Pages**, **Keynote**
+  o **Numbers** (las apps gratis de Apple), Brooh las usa para crear el PDF. Si no, el aviso dice cuál
+  instalar (o LibreOffice).
+
+### Corregido
+- **Botones de música y enfoque:** los símbolos ⏮ ⏯ ⏭ se veían como cuadritos azules en Windows. Ahora se
+  dibujan con formas y se ven igual en Windows y Mac.
+- **El reloj del enfoque en estilos claros** tenía la cara negra y el número no se leía. Ahora es de vidrio claro.
+- **Formal y Pastel:** el modo enfoque usa el color del estilo (antes salía turquesa).
+- **Los sonidos no se oían con 🌙 No molestar:** No molestar ahora solo calla avisos, no los clics.
+- **Respirar no funcionaba:** la pantalla «Respira conmigo» fallaba al abrirse (faltaba el ciclo de
+  respiración). Ahora funciona y, en la pausa de respirar del modo enfoque, Brooh despierta y te guía un
+  minuto.
+- Los nombres de las herramientas (al pasar el mouse) ya no se mezclan con el texto de atrás.
+- **Ajustes que no se guardaban** (vista de las islas, luz e intensidad del enfoque, escudo, lado de la isla):
+  faltaban en la configuración por defecto y se perdían al reiniciar.
+- **Pausa que parpadeaba:** al tocar ⏸ Brooh ya no "rebota" mientras la app de música confirma.
+- **Mac:** Brooh se queda en todos los escritorios y encima de apps en pantalla completa; sin el óvalo negro
+  (sombra) del modo enfoque; el mouse encima de las islas responde (nombres de herramientas); el cuadro de la
+  ciudad del clima sale al frente; el clima funciona con certificados incluidos.
+- **Escudo:** el aviso ya no se reinicia al cambiar de pestaña, y antes de cerrar vuelve a revisar qué hay
+  adelante (no cierra otro video ni la pestaña equivocada).
+ y no puede abrirse».** La receta de construcción cambiaba el `Info.plist`
+  (para quitar Brooh del Dock) después de firmar la app, y eso rompía su sello. Ahora se vuelve a firmar.
+  Los `.zip` de la 1.0 Beta ya se reemplazaron con la versión arreglada.
+
 ### Cambiado
+- **Menos cosas, más claro:** se quitó el tablero (racha, minutos de hoy, «Seguir con», nivel y Respirar); al
+  despertar con música ya no aparece el volumen (está en la isla de música).
+- **Modo enfoque más sencillo:** la pantalla grande deja solo Pausa, +5 min y Terminar; la isla, Pausa, +5,
+  Fin y Ver en grande. Luz, intensidad, escudo y lado de la isla pasaron a Ajustes → Modo enfoque.
 - Guía de instalación en 3 pasos (descargar, descomprimir y liberar a Brooh) con los avisos de seguridad de
   Windows y Mac, primeros pasos, lo que trae la beta, cómo reportar fallas y cómo quitar Brooh. Las
   instrucciones para correr Brooh desde el código quedan solo en `docs/desarrollo.md`.

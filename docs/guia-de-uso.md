@@ -1,12 +1,27 @@
 # Guía de uso
 
 ## Al abrir Brooh
-Aparece una presentación corta con los ojos de Brooh, su nombre y tu saludo; luego Brooh vuela a su lugar.
-Haz clic para saltarla.
+La primera vez aparece **Antes de empezar**: un resumen de qué hace Brooh con tus datos y qué permisos pedirá.
+Marca «Leí y acepto» y toca **Aceptar y empezar** (solo se pide una vez; las políticas completas están en
+[politicas.md](politicas.md)).
+
+Después aparece una presentación corta con los ojos de Brooh, su nombre y tu saludo; luego Brooh vuela a su
+lugar. Brooh carga mientras se ve, así que aparece rápido aunque la computadora sea lenta. Haz clic para
+saltarla.
 
 ## Vistas de las islas
-Pasa el mouse por una isla y aparece abajo **− · +**: con **−** muestra menos (Poco) y con **+** muestra más
-(Mucho). Cada isla tiene lo suyo (por ejemplo, Rendimiento en «Mucho» muestra CPU, GPU y RAM). Se guarda.
+Pasa el mouse por una isla y aparecen abajo 3 botones: **▪** (lo mínimo), **▪▪** (normal) y **▪▪▪** (todo).
+En **▪▪▪** la isla crece de alto y muestra todo:
+
+| Isla | Con ▪▪▪ |
+|---|---|
+| Música | Portada grande, canción, ⏮ ⏯ ⏭ y la barra con los tiempos |
+| Hoy | Hora grande, fecha completa y el clima con máxima y mínima |
+| Rendimiento | Barras de CPU, GPU y RAM |
+| Enfoque | El cronómetro completo con su anillo, la próxima pausa, Pausa y +5 |
+
+Se guarda. Las islas **no desaparecen** cuando Brooh despierta: se hacen a un lado (en su vista normal). Solo se
+van si las enrollas (▴) o las guardas.
 
 ## Brooh dormido
 Brooh descansa en un pequeño trapecio pegado al borde de arriba de tu pantalla, con los ojos cerrados.
@@ -22,7 +37,7 @@ Acerca el mouse a Brooh dormido y salen 3 botoncitos:
 
 ### Las islas (junto a Brooh dormido)
 Alrededor del mando aparecen **islas**: pequeñas barras pegadas arriba. Tócalas para **extenderlas**; se encogen
-solas cuando quitas el mouse. Usarlas no despierta a Brooh. Se encienden o apagan en **Opciones → Islas**.
+solas cuando quitas el mouse. Usarlas no despierta a Brooh. Se encienden o apagan en **Ajustes → Islas**.
 
 | Isla | Compacta | Extendida |
 |---|---|---|
@@ -103,10 +118,11 @@ Si cierras Spotify, la isla de música no desaparece: dice **Abrir Spotify** con
 abre Spotify y empieza a sonar sin que tengas que ir a darle play.
 
 ## Modo enfoque (⏱)
-Toca ⏱ en la barra y escribe qué vas a hacer, por ejemplo **«estudiar matemática 1 hora»**. Si escribes la
-duración, se marca sola; si no, elige **5 min**, **30 min**, **1 hora** o **2 horas**. Luego **Empezar** (o Enter).
-- **Brooh recuerda:** si ya hiciste ese tema, te dice cuándo fue, cuánto tiempo y en qué te quedaste.
-  Sin escribir nada, los chips **Seguir** te dejan retomar lo último con un toque.
+Toca ⏱ en la barra y elige **cuánto tiempo**: usa **−** y **+** a los lados del reloj (o la rueda del mouse), o
+un tiempo rápido (**25 min**, **45 min**, **1 h**). Luego **▶ Empezar**. Brooh recuerda el tiempo de la última vez.
+- **Durante la sesión:** el reloj y tres botones redondos: **Pausa/Seguir**, **+5 min** y **Terminar**. También
+  aparece la isla de enfoque junto a Brooh dormido.
+- **Respirar:** en la pausa de respirar, Brooh despierta y te guía un minuto (inhala 4 s, sostén 2 s, exhala 6 s).
 - **Pantalla en modo enfoque:** las orillas de Windows se pintan de un azul suave. No tapa nada, los clics pasan
   y no sale en capturas. Se quita en pausa y con videos o juegos en pantalla completa.
 - **Brooh te cuida:** cada 15 minutos te recuerda respirar, tomar agua y levantarte a estirarte.
@@ -158,11 +174,11 @@ Al despertar a Brooh (sin música) ves tu racha 🔥 (días seguidos con enfoque
 Brooh te habla con burbujas cortas; se calla con No molestar y en pantalla completa.
 
 ## Captura inteligente (✂️)
-Toca ✂️ y luego **Recortar pantalla** (Brooh se hace a un lado). Arrastra sobre lo que quieras y escoge:
+Toca ✂️ y luego la tarjeta grande **Recortar pantalla** (Brooh se hace a un lado). Arrastra sobre lo que quieras y escoge:
 **Copiar texto** (Brooh lee el texto de la imagen; pégalo con Ctrl + V), **Copiar imagen**, **Guardar**
 (Imágenes › Brooh), **Llevar a PDF** o **Preguntar a mi IA**. **Esc** cancela.
-En la misma pantalla, **Copiado hace poco** guarda lo último que copiaste: tócalo para copiarlo otra vez
-(solo mientras Brooh está abierto; **Borrar historial** lo limpia).
+Si copiaste algo, abajo aparece **🕘 Copiado (n) ›**: ábrelo para ver lo último que copiaste y tocar una
+línea para copiarla otra vez (**‹ Volver** regresa, **Borrar** lo limpia). Solo vive mientras Brooh está abierto.
 
 ## Pregúntale a Brooh (💬)
 Abre tu IA favorita —**Claude**, **ChatGPT** o **Gemini**— con tu propia cuenta. La primera vez inicia sesión;
@@ -172,17 +188,28 @@ Si una IA no te deja iniciar sesión dentro de Brooh (algunas cuentas de Google 
 Arriba del chat hay botones rápidos que usan el texto que copiaste: **Explícamelo**, **Hazme examen**,
 **Paso a paso**, **Resúmelo** y **Revísalo**. Brooh escribe la pregunta; tú la revisas y presionas Enter.
 
-## Opciones (⚙)
-| Opción | Qué hace |
+## Manual (📖)
+Ajustes → General → **Manual de Brooh** abre un librito con todo explicado en orden: cómo despertar a Brooh, las
+islas, cada herramienta, **qué usa Brooh de tu computadora y por qué**, y lo que nunca hace. Pasa las hojas con
+‹ ›, las flechas del teclado o la rueda del mouse; en el índice, toca un capítulo para ir a él.
+
+## Ajustes (⚙)
+El botón ⚙ abre la ventana de **Ajustes**. A la izquierda eliges la sección; a la derecha cambias cada opción
+(se guarda al instante). Se cierra con ✕ o con `Esc`, y se mueve arrastrando el título.
+
+| Sección | Qué hay |
 |---|---|
-| Abrir al pasar el mouse | Si está apagado, Brooh despierta con un clic |
-| Iniciar con Windows | Abre Brooh al encender la computadora |
-| Moverlo libremente | Permite arrastrar a Brooh a cualquier lugar |
-| Islas › | Enciende o apaga cada isla: Música, Hoy, Rendimiento y Modo juego |
-| Vista · Música | **Al ritmo** (islas) o **Clásica** (alitas junto al mando y panel al despertar) |
-| Vista · Tema | Cambia entre tema oscuro y claro (se recuerda) |
-| Vista · Centrar | Regresa a Brooh al centro de arriba |
-| Vista · Ocultar | Esconde a Brooh en la bandeja del sistema (junto al reloj) |
+| General | Iniciar con Windows/Mac, despertar al pasar el mouse, mover libremente, No molestar, Brooh habla, sonidos (tipo y volumen), pantalla de inicio y **📖 Manual** |
+| Apariencia | **Estilo** (Formal —Blanco o Negro—, Estándar, Pastel —con tu color—), **Tamaño de Brooh** (Pequeño, Estándar, Grande, Ultra) y luz cálida de noche |
+| Islas | Estilo de música (al ritmo o clásica), encender Música, Hoy y Rendimiento, qué pasa con ventanas arriba, ciudad del clima y Modo juego (Windows) |
+| Vista de islas | Poco / Normal / Mucho para Música, Hoy, Rendimiento y Enfoque |
+| Modo enfoque | Luz de la pantalla, intensidad, bordes de luz, cerrar distracciones y lado de la isla |
+| PDF | Unir en un solo PDF y dónde guardarlos |
+| Privacidad | Qué datos guarda Brooh, tu carpeta de datos y las políticas |
+| Acerca de Brooh | Versión y cómo reportar un problema |
+
+**Tamaño de Brooh:** al cambiarlo aparece **Reiniciar Brooh**; Brooh se cierra y vuelve a abrir con el
+tamaño nuevo (útil si la letra se ve chica).
 
 Para volver a mostrar Brooh oculto: clic en su ícono de la bandeja del sistema.
 

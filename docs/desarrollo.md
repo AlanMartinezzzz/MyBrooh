@@ -3,9 +3,10 @@
 ## Requisitos
 - Windows 10/11
 - Python 3.12 o superior
-- `pip install -r requirements.txt` (PySide6, pypdf, cryptography, pillow, pyinstaller, winrt, pycaw, psutil, pywin32)
+- `pip install -r requirements.txt` (PySide6, pypdf, cryptography, pillow, pyinstaller, winrt, pycaw, psutil, pywin32,
+  mammoth, openpyxl, python-pptx, certifi; en Mac además pyobjc Cocoa, Vision y Quartz)
 - Internet para el clima (Open-Meteo) y para descargar PresentMon la primera vez que se activa el Modo juego
-- LibreOffice o Microsoft Word (para probar la conversión)
+- Opcional: LibreOffice o Microsoft Word (la conversión de `.docx`, `.xlsx`, `.pptx` y `.txt` ya viene incluida)
 
 ## Scripts
 | Script | Uso | Tiempo |

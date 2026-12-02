@@ -54,6 +54,7 @@ except ImportError:
 from PySide6.QtCore import Qt, QEvent, QTimer, QRectF, QPointF, QRect, QThread, Signal, QUrl, QMarginsF, QSize, QSizeF, QSettings
 from PySide6.QtCore import QDate, QTime, QLocale, QTimeZone   # isla Hoy: hora, fecha y zona horaria
 from PySide6.QtCore import QStandardPaths                    # Captura: la carpeta Imágenes
+from PySide6.QtCore import QProcess                          # Ajustes: reiniciar Brooh para cambiar su tamaño
 from PySide6.QtGui import (
     QPixmap, QPainter, QColor, QFont, QPainterPath, QPen, QCursor,
     QGuiApplication, QDesktopServices, QRegion, QIcon, QRadialGradient, QLinearGradient, QPolygonF, QImage, QBitmap,
@@ -81,8 +82,13 @@ TAMANO_DORMIDO = (100, 46)                      # zona de Brooh dormido (ancho, 
 TAMANO_DESPIERTO = (360, 156)                   # la pantalla cuando Brooh despierta (ancho, alto)
 MARGEN_SUPERIOR = 0                             # separación con el borde de arriba (modo fijo)
 ES_MAC = sys.platform == "darwin"               # Brooh también corre en Mac (ver docs/desarrollo.md)
-VERSION = "1.0.0-beta.1"                        # la versión publicada (igual que en CHANGELOG.md)
-NOMBRE_VERSION = "1.0 Beta"
+try:                                            # certificados de internet: sin esto, en la app de Mac el clima
+    import certifi                              # (y la portada de Spotify) fallaban con "CERTIFICATE_VERIFY_FAILED"
+    os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+except Exception:
+    pass
+VERSION = "1.0.0-beta.2"                        # la versión publicada (igual que en CHANGELOG.md)
+NOMBRE_VERSION = "1.0 Beta 2"
 FUENTE_UI = "Helvetica Neue" if ES_MAC else "Segoe UI"   # la letra del sistema en cada uno
 TRAPECIO_ARRIBA, TRAPECIO_ABAJO, TRAPECIO_ALTO = 100, 76, 38   # forma de Brooh dormido (ancho arriba, ancho abajo, alto)
 # (Si cambias estos tamaños, cambia también los scripts de la carpeta diseño/ y vuelve a ejecutarlos)
@@ -124,6 +130,8 @@ TEMAS = {
         "verde": (120, 220, 160),          # éxito (¡Listo!)
         "ventanilla_fondo": (16, 17, 22),      # fondo de la ventanilla
         "ventanilla_panel": (26, 28, 35),      # la vista previa dentro de la ventanilla
+        "isla_arriba": (30, 31, 38),           # el material de las islas (degradado de arriba a abajo)
+        "isla_abajo": (19, 20, 25),
     },
     "claro": {
         "luz": (40, 110, 230),
@@ -151,6 +159,8 @@ TEMAS = {
         "verde": (40, 160, 90),
         "ventanilla_fondo": (244, 245, 248),
         "ventanilla_panel": (230, 232, 238),
+        "isla_arriba": (232, 234, 239),
+        "isla_abajo": (218, 221, 228),
     },
 }
 
@@ -160,13 +170,114 @@ COLOR_LUZ = COLOR_LUZ_ENCIMA = COLOR_SOBRE_LUZ = COLOR_OJO = COLOR_BRILLO_OJOS =
 COLOR_TEXTO_SUAVE = COLOR_TEXTO_GRIS = COLOR_ROJO = COLOR_BOTON = COLOR_BOTON_ENCIMA =\
 COLOR_ACTIVO_FONDO = COLOR_LINEA = COLOR_BARRA_FONDO = COLOR_BARRA_BORDE = COLOR_ETIQUETA_FONDO =\
 COLOR_ETIQUETA_BORDE = COLOR_RESALTE = COLOR_SOLTAR_FONDO = COLOR_INTERRUPTOR_APAGADO =\
-COLOR_PERILLA = COLOR_Z = COLOR_VERDE = COLOR_VENTANILLA_FONDO = COLOR_VENTANILLA_PANEL = None
+COLOR_PERILLA = COLOR_Z = COLOR_VERDE = COLOR_VENTANILLA_FONDO = COLOR_VENTANILLA_PANEL =\
+COLOR_ISLA_ARRIBA = COLOR_ISLA_ABAJO = None
 
 
-def aplicar_tema(nombre):
-    """Crea las variables COLOR_LUZ, COLOR_TEXTO... con los colores del tema elegido.
+# Estilos (Ajustes → Apariencia). Cada estilo cambia TODO: el tema (claro u oscuro), Brooh, las islas y las ventanas.
+#   formal   → blanco y negro, claro y sobrio (para la oficina)
+#   estandar → el Brooh original, oscuro con azul
+#   pastel   → claro y divertido, en el color que elijas (rosa, lila, durazno, menta o cielo)
+ESTILOS = [("formal", "Formal"), ("estandar", "Estándar"), ("pastel", "Pastel")]
+TEMA_DE_ESTILO = {"formal": "claro", "estandar": "oscuro", "pastel": "claro"}
+COLORES_PASTEL = [("rosa", "Rosa", (226, 96, 156)), ("lila", "Lila", (146, 104, 222)),
+                  ("durazno", "Durazno", (236, 128, 88)), ("menta", "Menta", (34, 166, 136)),
+                  ("cielo", "Cielo", (66, 146, 230))]
+COLOR_PASTEL_ACTUAL = "rosa"
+
+
+def _mezcla(a, b, cuanto):
+    return tuple(int(round(x + (y - x) * cuanto)) for x, y in zip(a, b))
+
+
+def cambios_pastel(color):
+    """El estilo Pastel se arma desde UN color: fondos casi blancos teñidos de él y el acento en él."""
+    blanco = (255, 255, 255)
+    return {"luz": color, "luz_encima": _mezcla(color, blanco, 0.22), "sobre_luz": blanco,
+            "ojo": _mezcla(color, (30, 20, 40), 0.55), "texto": _mezcla((34, 30, 44), color, 0.18),
+            "texto_suave": _mezcla((100, 92, 112), color, 0.22), "texto_gris": _mezcla((150, 142, 160), color, 0.2),
+            "boton": _mezcla(blanco, color, 0.12), "boton_encima": _mezcla(blanco, color, 0.2),
+            "activo_fondo": _mezcla(blanco, color, 0.16), "linea": _mezcla(blanco, color, 0.26),
+            "barra_fondo": _mezcla(blanco, color, 0.09), "etiqueta_fondo": _mezcla(blanco, color, 0.03),
+            "interruptor_apagado": _mezcla(blanco, color, 0.3), "z": _mezcla(color, (40, 20, 40), 0.25),
+            "ventanilla_fondo": _mezcla(blanco, color, 0.04), "ventanilla_panel": _mezcla(blanco, color, 0.1),
+            "isla_arriba": _mezcla(blanco, color, 0.07), "isla_abajo": _mezcla(blanco, color, 0.16)}
+
+
+CAMBIOS_DE_ESTILO = {
+    "formal": {
+        # Blanco: papel y grafito. Grises con contraste, acento negro, sin brillos de color.
+        "claro": {"luz": (28, 28, 30), "luz_encima": (64, 64, 68), "sobre_luz": (255, 255, 255),
+                  "ojo": (24, 24, 26), "texto": (20, 20, 22), "texto_suave": (88, 88, 94), "texto_gris": (138, 138, 144),
+                  "rojo": (186, 46, 46), "boton": (234, 234, 236), "boton_encima": (220, 220, 224),
+                  "activo_fondo": (226, 226, 230), "linea": (206, 206, 210), "barra_fondo": (240, 240, 242),
+                  "barra_borde": (0, 0, 0, 26), "etiqueta_fondo": (250, 250, 250), "etiqueta_borde": (0, 0, 0, 30),
+                  "interruptor_apagado": (200, 200, 204), "z": (60, 60, 64), "verde": (40, 40, 44),
+                  "ventanilla_fondo": (246, 246, 247), "ventanilla_panel": (232, 232, 235),
+                  "isla_arriba": (246, 246, 247), "isla_abajo": (228, 228, 231)},
+        # Negro: ébano y plata. Negro profundo, texto blanco, acento plateado.
+        "oscuro": {"luz": (232, 232, 236), "luz_encima": (255, 255, 255), "sobre_luz": (12, 12, 14),
+                   "ojo": (244, 244, 246), "brillo_ojos": (170, 170, 176), "texto": (238, 238, 240),
+                   "texto_suave": (160, 160, 166), "texto_gris": (112, 112, 118), "rojo": (232, 96, 96),
+                   "boton": (24, 24, 26), "boton_encima": (38, 38, 42), "activo_fondo": (32, 32, 36), "linea": (52, 52, 56),
+                   "barra_fondo": (12, 12, 13), "barra_borde": (255, 255, 255, 20), "etiqueta_fondo": (26, 26, 28),
+                   "interruptor_apagado": (48, 48, 52), "z": (210, 210, 214), "verde": (226, 226, 230),
+                   "ventanilla_fondo": (8, 8, 9), "ventanilla_panel": (20, 20, 22),
+                   "isla_arriba": (22, 22, 24), "isla_abajo": (8, 8, 9)},
+    },
+}
+TONOS_FORMAL = [("blanco", "Blanco"), ("negro", "Negro")]
+TEMA_ACTUAL = "oscuro"
+# Las ventanas (Ajustes, Manual, Políticas): color de arriba y de abajo de la tarjeta
+FONDO_VENTANAS = {"estandar": ((36, 38, 48), (20, 21, 27)), "formal": ((250, 250, 251), (236, 236, 238)),
+                  "formal_negro": ((26, 26, 28), (8, 8, 9))}
+ESTILO_ACTUAL = "estandar"
+
+
+def ventana_clara():
+    return TEMA_ACTUAL == "claro"
+
+
+def color_ventana(clave, alfa=None):
+    """Colores de texto y vidrio de las ventanas propias, según si el estilo es claro u oscuro."""
+    if clave == "vidrio":                                  # capas encima del fondo (filas, canales, brillos)
+        return QColor(255, 255, 255, alfa) if not ventana_clara() else QColor(0, 0, 0, int(alfa * 0.55))
+    if clave == "canal":
+        return QColor(0, 0, 0, 80) if not ventana_clara() else QColor(0, 0, 0, 22)
+    oscuro = {"texto": (236, 238, 244), "suave": (170, 174, 188), "tenue": (120, 126, 140)}
+    claro = {"texto": (22, 22, 28), "suave": (92, 92, 104), "tenue": (140, 140, 150)}
+    if ESTILO_ACTUAL == "pastel":
+        claro = {k: _mezcla(v, COLORES_PASTEL_DICT.get(COLOR_PASTEL_ACTUAL, (226, 96, 156)), 0.18) for k, v in claro.items()}
+    return QColor(*(claro if ventana_clara() else oscuro)[clave])
+
+
+COLORES_PASTEL_DICT = {c: rgb for c, _, rgb in COLORES_PASTEL}
+
+
+def fondo_ventanas():
+    if ESTILO_ACTUAL == "pastel":
+        color = COLORES_PASTEL_DICT.get(COLOR_PASTEL_ACTUAL, (226, 96, 156))
+        return _mezcla((255, 255, 255), color, 0.05), _mezcla((255, 255, 255), color, 0.14)
+    if ESTILO_ACTUAL == "formal" and TEMA_ACTUAL == "oscuro":
+        return FONDO_VENTANAS["formal_negro"]
+    return FONDO_VENTANAS.get(ESTILO_ACTUAL, FONDO_VENTANAS["estandar"])
+
+
+def aplicar_tema(nombre, estilo=None, color_pastel=None):
+    """Crea las variables COLOR_LUZ, COLOR_TEXTO... con los colores del tema elegido (y su estilo).
     Ejemplo: "luz" -> COLOR_LUZ. Todo el dibujo usa estas variables, por eso cambia de golpe."""
-    for clave, valor in TEMAS[nombre].items():
+    global ESTILO_ACTUAL, COLOR_PASTEL_ACTUAL, TEMA_ACTUAL
+    TEMA_ACTUAL = nombre
+    if estilo is not None:
+        ESTILO_ACTUAL = estilo if estilo in TEMA_DE_ESTILO else "estandar"
+    if color_pastel in COLORES_PASTEL_DICT:
+        COLOR_PASTEL_ACTUAL = color_pastel
+    colores = dict(TEMAS[nombre])
+    if ESTILO_ACTUAL == "pastel" and nombre == "claro":
+        colores.update(cambios_pastel(COLORES_PASTEL_DICT[COLOR_PASTEL_ACTUAL]))
+    else:
+        colores.update(CAMBIOS_DE_ESTILO.get(ESTILO_ACTUAL, {}).get(nombre, {}))
+    for clave, valor in colores.items():
         globals()["COLOR_" + clave.upper()] = QColor(*valor) if valor else None
 
 
@@ -174,9 +285,54 @@ aplicar_tema("oscuro")
 
 
 def siempre_visible_en_mac(ventana):
-    """En Mac, las ventanas 'Tool' se esconden cuando usas otra app. Brooh y sus islas deben quedarse."""
+    """En Mac: las ventanas 'Tool' se esconden cuando usas otra app y macOS les dibuja una sombra (el
+    'óvalo negro' de los bordes de luz). Brooh y sus islas deben quedarse, sin sombra y en TODOS los escritorios."""
     if ES_MAC:
         ventana.setAttribute(Qt.WA_MacAlwaysShowToolWindow, True)
+        ventana.setWindowFlag(Qt.NoDropShadowWindowHint, True)
+        QTimer.singleShot(0, lambda: en_todos_los_escritorios(ventana))
+
+
+def permiso_de_pantalla_mac():
+    """Mac: para fotografiar la pantalla (Captura) macOS pide «Grabación de pantalla». La primera vez sale
+    su ventana de permiso; devuelve True si ya está dado."""
+    try:
+        import Quartz
+        if Quartz.CGPreflightScreenCaptureAccess():
+            return True
+        Quartz.CGRequestScreenCaptureAccess()
+        return False
+    except Exception:
+        return True                                   # sin el complemento: intentamos igual
+
+
+def traer_brooh_al_frente():
+    """Mac: Brooh vive sin ícono en el Dock; para que un cuadro (ej. la ciudad del clima) salga al frente
+    hay que activar la app primero."""
+    if not ES_MAC:
+        return
+    try:
+        from AppKit import NSApp
+        NSApp.activateIgnoringOtherApps_(True)
+    except Exception:
+        pass
+
+
+def en_todos_los_escritorios(ventana):
+    """Mac: que la ventana aparezca en todos los escritorios (Spaces) y sobre apps en pantalla completa."""
+    if not ES_MAC:
+        return
+    try:
+        import objc
+        from AppKit import NSStatusWindowLevel
+        vista = objc.objc_object(c_void_p=int(ventana.winId()))
+        nsventana = vista.window()
+        # 1 = en todos los escritorios, 16 = fija (no se mueve con Mission Control), 256 = sobre pantalla completa
+        nsventana.setCollectionBehavior_(1 | 16 | 256)
+        nsventana.setLevel_(NSStatusWindowLevel)
+        nsventana.setHasShadow_(False)
+    except Exception as error:
+        registro.info("Mac: no pude poner la ventana en todos los escritorios (%s)", error)
 
 
 def arriba_de_la_pantalla(pantalla=None):
@@ -274,7 +430,7 @@ BARRA = [
     ("enfoque", "reloj", 117, "Modo enfoque"),
     ("captura", "tijera", 153, "Captura inteligente"),
     ("chat", "chat", 189, "Pregúntale a Brooh (tu IA)"),
-    ("opciones", "gear", 243, "Opciones"),
+    ("opciones", "gear", 243, "Ajustes"),
     ("salir", "power", 279, "Salir"),
 ]
 BARRA_SEPARADOR_X = 216
@@ -317,9 +473,26 @@ CONFIG_POR_DEFECTO = {
     "no_molestar": False,        # botón rápido 🌙: no despierta al pasar el mouse ni manda avisos
     "aviso_tareas": None,        # el día en que ya avisó las entregas (para avisar solo una vez al día)
     "ia": "claude",              # Pregúntale a Brooh: "claude", "chatgpt" o "gemini"
-    "tablero": True,             # al despertar, Brooh muestra tu día (racha, enfoque, Mi día) si no hay música
+    "tablero": False,            # (quitado en 1.0 Beta 2) el tablero de racha/nivel al despertar
     "habla": True,               # Brooh dice cositas con burbujitas (ánimo, recordatorios)
-    "version_config": 3,         # sube cuando un cambio necesita arreglar configuraciones viejas (ver cargar_config)
+    "sonidos": True,             # sonidito al tocar botones e interruptores
+    "estilo": "estandar",        # formal (blanco y negro) / estandar / pastel
+    "color_pastel": "rosa",      # el color del estilo Pastel
+    "formal_tono": "blanco",     # el estilo Formal: blanco o negro
+    "sonido_estilo": "suave",    # el paquete de sonidos (ver PAQUETES_SONIDO)
+    "volumen_sonidos": "medio",  # bajo / medio / alto
+    "vista_islas": {},           # cuánto muestra cada isla: "poco", "normal" o "mucho"
+    "ultima_app_musica": None,   # tu app de música (para la isla "Abrir Spotify" cuando la cierras)
+    "luz_enfoque": "auto",       # luz del modo enfoque: "auto" (según la hora) o una franja fija
+    "intensidad_enfoque": "media",   # "suave", "media" o "fuerte"
+    "pantalla_foco": True,       # bordes de luz en la pantalla durante el enfoque
+    "cerrar_distracciones": True,    # el escudo cierra TikTok, Shorts... (si no, solo avisa)
+    "lado_enfoque": "izquierda", # la isla de enfoque: junto a la música o junto a Hoy
+    "brooh_calido": True,        # de noche los ojos de Brooh se vuelven cálidos
+    "intro": True,               # la pantalla de inicio al abrir Brooh
+    "escala": "estandar",        # tamaño de Brooh: "pequeno", "estandar", "grande" o "ultra"
+    "politicas": None,           # la versión de las políticas que aceptaste (se pregunta una sola vez)
+    "version_config": 4,         # sube cuando un cambio necesita arreglar configuraciones viejas (ver cargar_config)
 }
 NOMBRES_VIEJOS_CONFIG = {"libre": "mover_libre", "pos": "posicion"}   # versiones anteriores de Brooh
 
@@ -343,6 +516,10 @@ def cargar_config():
             # v3 (2026-12-01): las islas siempre se ven; guardarlas con ventanas arriba es una opción que tú eliges
             config["islas_arriba"] = "siempre"
             config["version_config"] = 3
+        if guardada.get("version_config", 1) < 4:
+            # v4 (1.0 Beta 2): el tablero se quitó (se veía confuso al despertar)
+            config["tablero"] = False
+            config["version_config"] = 4
     except FileNotFoundError:
         pass                                     # primera vez: usamos los valores por defecto
     except Exception:
@@ -532,7 +709,6 @@ def buscar_libreoffice():
         "/Applications/LibreOffice.app/Contents/MacOS/soffice",
         r"C:\Program Files\LibreOffice\program\soffice.exe",
         r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
-        "/Applications/LibreOffice.app/Contents/MacOS/soffice",
     ]
     for lugar in lugares_comunes:
         if Path(lugar).exists():
@@ -850,6 +1026,195 @@ def convertir_con_office(tipo, grupo, carpeta_para, al_convertir, errores):
     return listos
 
 
+# ---------- Convertidor INCLUIDO en Brooh (sin instalar nada) ----------
+# Si no hay Office, LibreOffice ni Pages, Brooh convierte él solo: Word (.docx), Excel (.xlsx, .csv),
+# PowerPoint (.pptx) y texto (.txt). Se ve más sencillo que con Office, pero siempre funciona.
+CONVERTIBLES_INCLUIDOS = {".docx", ".txt", ".xlsx", ".csv", ".pptx"}
+MARGEN_HOJA_MM = 18
+
+
+def _escribir_pdf_html(html, destino, base=None, horizontal=False):
+    """Un HTML a PDF tamaño carta, con márgenes y páginas automáticas (QTextDocument + QPdfWriter)."""
+    from PySide6.QtGui import QTextDocument
+    from PySide6.QtCore import QMarginsF, QSizeF, QUrl
+    pdf = QPdfWriter(str(destino))
+    pdf.setPageSize(QPageSize(QPageSize.Letter))
+    pdf.setPageOrientation(QPageLayout.Landscape if horizontal else QPageLayout.Portrait)
+    pdf.setPageMargins(QMarginsF(MARGEN_HOJA_MM, MARGEN_HOJA_MM, MARGEN_HOJA_MM, MARGEN_HOJA_MM), QPageLayout.Millimeter)
+    pdf.setResolution(96)
+    documento = QTextDocument()
+    documento.setDefaultFont(QFont(FUENTE_UI, 10))
+    if base:
+        documento.setBaseUrl(QUrl.fromLocalFile(str(base) + "/"))
+    documento.setHtml(html)
+    area = pdf.pageLayout().paintRectPixels(pdf.resolution())
+    documento.setPageSize(QSizeF(area.width(), area.height()))
+    documento.print_(pdf)
+
+
+def _html_seguro(texto):
+    import html as _html
+    return _html.escape(str(texto))
+
+
+def convertir_incluido(archivo, destino):
+    """Convierte con lo que trae Brooh. Lanza un error con un mensaje claro si no se puede."""
+    extension = archivo.suffix.lower()
+    if extension == ".txt":
+        texto = archivo.read_text(encoding="utf-8", errors="replace")
+        _escribir_pdf_html(f"<pre style='font-family:{FUENTE_UI};white-space:pre-wrap'>{_html_seguro(texto)}</pre>", destino)
+    elif extension == ".docx":
+        import mammoth
+        carpeta = Path(tempfile.mkdtemp(prefix="brooh_docx_"))
+        contador = [0]
+
+        def guardar_imagen(imagen):                      # las imágenes del Word van a archivos al lado
+            contador[0] += 1
+            nombre = f"imagen{contador[0]}.{(imagen.content_type or 'image/png').split('/')[-1]}"
+            with imagen.open() as datos:
+                (carpeta / nombre).write_bytes(datos.read())
+            return {"src": nombre}
+        with open(archivo, "rb") as datos:
+            resultado = mammoth.convert_to_html(
+                datos, convert_image=mammoth.images.img_element(guardar_imagen),
+                style_map="p[style-name='Title'] => h1.titulo:fresh\np[style-name='Subtitle'] => h2:fresh\n"
+                          "p[style-name='Título'] => h1.titulo:fresh\np[style-name='Subtítulo'] => h2:fresh")
+        estilo = ("<style>body{font-size:11pt;line-height:1.35} h1.titulo{font-size:26pt} h1{font-size:20pt} h2{font-size:16pt} h3{font-size:13pt}"
+                  "table{border-collapse:collapse} td,th{border:1px solid #999;padding:4px} img{max-width:100%}</style>")
+        _escribir_pdf_html(estilo + resultado.value, destino, base=carpeta)
+    elif extension in (".xlsx", ".csv"):
+        hojas = []
+        if extension == ".csv":
+            import csv
+            with open(archivo, encoding="utf-8", errors="replace", newline="") as datos:
+                hojas.append((archivo.stem, list(csv.reader(datos))))
+        else:
+            import openpyxl
+            libro = openpyxl.load_workbook(archivo, data_only=True, read_only=True)
+            for hoja in libro.worksheets:
+                filas = [["" if v is None else v for v in fila] for fila in hoja.iter_rows(values_only=True)]
+                while filas and not any(str(v).strip() for v in filas[-1]):
+                    filas.pop()
+                hojas.append((hoja.title, filas[:3000]))
+        columnas = max((len(f) for _, filas in hojas for f in filas), default=0)
+        partes = ["<style>table{border-collapse:collapse;font-size:9pt} td{border:1px solid #bbb;padding:3px 5px}"
+                  "h2{font-size:13pt}</style>"]
+        for nombre, filas in hojas:
+            partes.append(f"<h2>{_html_seguro(nombre)}</h2><table>")
+            for fila in filas:
+                partes.append("<tr>" + "".join(f"<td>{_html_seguro(v)}</td>" for v in fila) + "</tr>")
+            partes.append("</table><br>")
+        _escribir_pdf_html("".join(partes), destino, horizontal=columnas > 7)
+    elif extension == ".pptx":
+        _pptx_a_pdf(archivo, destino)
+    else:
+        raise RuntimeError(f"Brooh no puede abrir {extension} solo: guárdalo como "
+                           f"{ {'.doc': '.docx', '.ppt': '.pptx', '.xls': '.xlsx'}.get(extension, '.docx') } o instala LibreOffice")
+
+
+def _pptx_a_pdf(archivo, destino):
+    """Cada diapositiva a una hoja: fondos de color, imágenes y textos en su lugar (versión sencilla)."""
+    from pptx import Presentation
+    from pptx.util import Emu
+    presentacion = Presentation(str(archivo))
+    ancho_emu, alto_emu = presentacion.slide_width or Emu(9144000), presentacion.slide_height or Emu(5143500)
+    pdf = QPdfWriter(str(destino))
+    pdf.setPageSize(QPageSize(QSizeF(ancho_emu / 36000, alto_emu / 36000), QPageSize.Millimeter))
+    pdf.setPageMargins(QMarginsF(0, 0, 0, 0))
+    pdf.setResolution(96)
+    pintor = QPainter(pdf)
+    escala = pdf.width() / ancho_emu
+    for numero, diapositiva in enumerate(presentacion.slides):
+        if numero:
+            pdf.newPage()
+        pintor.fillRect(QRectF(0, 0, pdf.width(), pdf.height()), QColor(255, 255, 255))
+        for figura in diapositiva.shapes:
+            if figura.left is None or figura.width is None:
+                continue
+            caja = QRectF(figura.left * escala, figura.top * escala, figura.width * escala, figura.height * escala)
+            try:
+                relleno = figura.fill
+                if relleno.type == 1 and relleno.fore_color and relleno.fore_color.type is not None:   # color sólido
+                    pintor.fillRect(caja, QColor("#" + str(relleno.fore_color.rgb)))
+            except Exception:
+                pass
+            if figura.shape_type == 13:                      # imagen
+                try:
+                    imagen = QImage.fromData(figura.image.blob)
+                    if not imagen.isNull():
+                        pintor.drawImage(caja, imagen)
+                except Exception:
+                    pass
+            if getattr(figura, "has_text_frame", False) and figura.text_frame.text.strip():
+                y = caja.top() + 4
+                es_titulo = False
+                try:                                         # los títulos heredan su tamaño del diseño: 36 pt
+                    es_titulo = figura.is_placeholder and int(figura.placeholder_format.type) in (1, 3)
+                except Exception:
+                    pass
+                for parrafo in figura.text_frame.paragraphs:
+                    texto = "".join(r.text for r in parrafo.runs) or parrafo.text
+                    if not texto.strip():
+                        y += 8
+                        continue
+                    tamano = next((r.font.size.pt for r in parrafo.runs if r.font.size), 36 if es_titulo else 20)
+                    fuente = QFont(FUENTE_UI)
+                    fuente.setPixelSize(max(8, int(tamano * 12700 * escala)))   # 1 punto = 12700 EMU
+                    fuente.setBold(any(r.font.bold for r in parrafo.runs))
+                    pintor.setFont(fuente)
+                    color = QColor(30, 30, 30)
+                    try:
+                        if parrafo.runs and parrafo.runs[0].font.color and parrafo.runs[0].font.color.rgb:
+                            color = QColor("#" + str(parrafo.runs[0].font.color.rgb))
+                    except Exception:
+                        pass
+                    pintor.setPen(color)
+                    linea = QRectF(caja.left() + 6, y, caja.width() - 12, caja.bottom() - y)
+                    usado = pintor.boundingRect(linea, Qt.TextWordWrap | Qt.AlignLeft, texto)
+                    pintor.drawText(linea, Qt.TextWordWrap | Qt.AlignLeft, texto)
+                    y += usado.height() + 4
+                    if y > caja.bottom():
+                        break
+    pintor.end()
+
+
+APPS_APPLE = {"word": "Pages", "powerpoint": "Keynote", "excel": "Numbers"}   # Mac: Word->Pages, etc.
+
+
+def app_apple_instalada(tipo):
+    """¿Esta Mac tiene Pages / Keynote / Numbers? (vienen gratis con la Mac o en el App Store)"""
+    app = APPS_APPLE.get(tipo)
+    return bool(app) and any(Path(base, f"{app}.app").exists() for base in ("/Applications", str(Path.home() / "Applications")))
+
+
+def convertir_con_apps_apple(tipo, grupo, carpeta_para, al_convertir, errores):
+    """Mac sin LibreOffice: Pages, Keynote o Numbers abren el archivo y lo exportan a PDF (con AppleScript).
+    La primera vez macOS pide permiso para que Brooh controle esa app: hay que tocar «Permitir»."""
+    app = APPS_APPLE[tipo]
+    listos = set()
+    for archivo in grupo:
+        temporal = Path(tempfile.mkdtemp(prefix="brooh_apple_")) / f"{archivo.stem}.pdf"
+        script = (f'tell application "{app}"\n'
+                  f'  set documento to open (POSIX file "{archivo}")\n'
+                  f'  export documento to (POSIX file "{temporal}") as PDF\n'
+                  f'  close documento saving no\n'
+                  f'end tell')
+        try:
+            salida = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=180)
+            if temporal.exists():
+                destino = nombre_libre(carpeta_para(archivo) / f"{archivo.stem}.pdf")
+                shutil.move(str(temporal), str(destino))
+                listos.add(archivo)
+                al_convertir(archivo, destino)
+            else:
+                errores[archivo] = f"{app} no pudo convertirlo"
+                registro.warning("%s no convirtió %s: %s", app, archivo, salida.stderr.strip())
+        except Exception as error:
+            errores[archivo] = f"{app} no pudo convertirlo"
+            registro.exception("Error con %s al convertir %s: %s", app, archivo, error)
+    return listos
+
+
 def convertir_con_libreoffice(libreoffice, grupo, carpeta_para, al_convertir, errores):
     """Todos los documentos con UNA sola apertura de LibreOffice. Devuelve los que salieron bien."""
     listos = set()
@@ -956,8 +1321,33 @@ def convertir_varios(archivos, carpeta_destino, unir, ya_convertidos=None, mapa=
                 problemas.pop(archivo, None)              # le damos otra oportunidad con LibreOffice
             listos = convertir_con_libreoffice(libreoffice, pendientes, carpeta_para, al_convertir, problemas)
             pendientes = [a for a in pendientes if a not in listos]
+        if pendientes and ES_MAC:                          # Mac: Pages, Keynote o Numbers (sin instalar nada)
+            for tipo in ("word", "powerpoint", "excel"):
+                grupo = [a for a in pendientes if tipo_de_archivo(a) == tipo]
+                if grupo and app_apple_instalada(tipo):
+                    for archivo in grupo:
+                        problemas.pop(archivo, None)
+                    listos = convertir_con_apps_apple(tipo, grupo, carpeta_para, al_convertir, problemas)
+                    pendientes = [a for a in pendientes if a not in listos]
+        for archivo in list(pendientes):                    # último recurso: el convertidor que trae Brooh
+            if archivo.suffix.lower() not in CONVERTIBLES_INCLUIDOS:
+                continue
+            try:
+                destino = nombre_libre(carpeta_para(archivo) / f"{archivo.stem}.pdf")
+                convertir_incluido(archivo, destino)
+                problemas.pop(archivo, None)
+                pendientes.remove(archivo)
+                al_convertir(archivo, destino)
+            except Exception as error:
+                registro.exception("Convertidor incluido: %s", archivo)
+                problemas[archivo] = f"no pude convertirlo ({error})"
         for archivo in pendientes:
-            problemas.setdefault(archivo, "necesitas LibreOffice (gratis) o Microsoft Office")
+            extension = archivo.suffix.lower()
+            nuevo = {".doc": ".docx", ".ppt": ".pptx", ".xls": ".xlsx"}.get(extension)
+            if nuevo:
+                problemas.setdefault(archivo, f"guárdalo como {nuevo} y suéltalo otra vez")
+            else:
+                problemas.setdefault(archivo, f"Brooh todavía no convierte {extension}")
 
     if mapa is not None:
         mapa.update(resultado)
@@ -1193,6 +1583,44 @@ class HiloTrabajo(QThread):
 # ------------------------------------------------------------------
 #  6b. DIBUJOS COMPARTIDOS (los usan Brooh y la ventanilla)
 # ------------------------------------------------------------------
+def acento_de_luz(luz):
+    """El color del modo enfoque: en Estándar cambia con la hora; en Formal y Pastel es el color del estilo."""
+    return QColor(luz[8]) if ESTILO_ACTUAL == "estandar" else QColor(COLOR_LUZ)
+
+
+def dibujar_simbolo(pintor, nombre, centro, radio, color):
+    """Símbolos de control dibujados con formas (se ven iguales en Windows y Mac, sin depender de la fuente)."""
+    t = radio * 0.42                                  # tamaño del símbolo dentro del botón
+    pintor.save()
+    pintor.setPen(Qt.NoPen)
+    pintor.setBrush(color)
+    x, y = centro.x(), centro.y()
+
+    def triangulo(punta_x, direccion, alto):
+        pintor.drawPolygon(QPolygonF([QPointF(punta_x, y), QPointF(punta_x - direccion * alto * 1.05, y - alto),
+                                      QPointF(punta_x - direccion * alto * 1.05, y + alto)]))
+    if nombre == "play":
+        triangulo(x + t * 0.95, 1, t)
+    elif nombre == "pause":
+        ancho = t * 0.42
+        for dx in (-t * 0.5, t * 0.5):
+            pintor.drawRoundedRect(QRectF(x + dx - ancho / 2, y - t, ancho, 2 * t), ancho / 2.5, ancho / 2.5)
+    elif nombre == "stop":
+        pintor.drawRoundedRect(QRectF(x - t * 0.8, y - t * 0.8, t * 1.6, t * 1.6), t * 0.3, t * 0.3)
+    elif nombre in ("prev", "next"):
+        d = 1 if nombre == "next" else -1
+        alto = t * 0.8
+        triangulo(x + d * t * 0.15, d, alto)
+        triangulo(x + d * (t * 0.15 + alto), d, alto)
+        pintor.drawRoundedRect(QRectF(x + d * (t * 0.15 + alto) - (0 if d > 0 else t * 0.28), y - alto, t * 0.28, 2 * alto), 1, 1)
+    elif nombre in ("menos", "mas"):
+        grosor = max(1.6, t * 0.34)
+        pintor.drawRoundedRect(QRectF(x - t, y - grosor / 2, 2 * t, grosor), grosor / 2, grosor / 2)
+        if nombre == "mas":
+            pintor.drawRoundedRect(QRectF(x - grosor / 2, y - t, grosor, 2 * t), grosor / 2, grosor / 2)
+    pintor.restore()
+
+
 def pintar_icono(pintor, tipo, centro, tamano, color):
     """Íconos de línea simples. 'tamano' = 1 es el tamaño normal de la barra."""
     lapiz = QPen(color, 1.6)
@@ -1575,6 +2003,7 @@ class Brooh(QWidget):
         self.ms_guino, self.rebote, self.perillas = 0, {}, {}   # guiño, rebote de los botones, interruptores
         self.vis_iniciar, self.reproducir_al_abrir = 0.0, 0.0   # isla "Abrir Spotify" (cuando cierras la música)
         self.anchos_vistos = {}                     # el ancho de cada isla (se anima al cambiar de vista)
+        self.altos_vistos = {}
         self.isla_vista, self.ms_vista = None, 0    # la barrita − Poco/Normal/Mucho + bajo la isla del mouse
         self.vis_enf, self.ext_enf, self.enf_abierta, self.ms_cerrar_enf = 0.0, 0.0, False, 0   # la isla de enfoque
         self.tema_borrado, self.ms_deshacer = None, 0       # por si borraste un tema sin querer
@@ -1743,8 +2172,13 @@ class Brooh(QWidget):
     #  7.3b Tema claro / oscuro
     # ======================================================
     def usar_tema(self, nombre):
-        """Cambia colores e imágenes al tema elegido (con la calidez de la hora)."""
-        aplicar_tema(nombre)
+        """Cambia colores e imágenes al tema elegido (con su estilo y la calidez de la hora)."""
+        estilo = self.config.get("estilo", "estandar")
+        nombre = TEMA_DE_ESTILO.get(estilo, "oscuro")                          # el estilo decide claro u oscuro
+        if estilo == "formal" and self.config.get("formal_tono") == "negro":
+            nombre = "oscuro"
+        self.config["tema"] = nombre
+        aplicar_tema(nombre, estilo, self.config.get("color_pastel", "rosa"))
         self.luz_brooh = self.luz_actual()
         if self.config.get("brooh_calido", True):
             aplicar_calidez(nombre, self.luz_brooh[9])
@@ -1778,6 +2212,24 @@ class Brooh(QWidget):
                 pintor.end()
             nueva.setDevicePixelRatio(dpr)
             return nueva
+        tinte_cuerpo = None
+        if ESTILO_ACTUAL == "pastel":                 # Pastel: el cuerpo de Brooh toma un toque de su color
+            tinte_cuerpo = QColor(*COLORES_PASTEL_DICT[COLOR_PASTEL_ACTUAL])
+            tinte_cuerpo.setAlpha(46)
+        elif ESTILO_ACTUAL == "formal" and tema == "claro":   # Formal blanco: un gris grafito elegante
+            tinte_cuerpo = QColor(70, 72, 78, 40)
+        if tinte_cuerpo is not None:
+            color = tinte_cuerpo
+            original = ajustar
+
+            def ajustar(imagen, ancho, alto, tinte=0.0):
+                nueva = original(imagen, ancho, alto, tinte)
+                if not nueva.isNull():
+                    pintor = QPainter(nueva)
+                    pintor.setCompositionMode(QPainter.CompositionMode_SourceAtop)
+                    pintor.fillRect(nueva.rect(), color)
+                    pintor.end()
+                return nueva
         self.img_dormido = ajustar(self.imagenes[tema]["dormido"], 120, 54)
         self.img_dormido_ojos = ajustar(self.imagenes[tema]["dormido_ojos"], 120, 54, calidez)
         self.img_despierto = ajustar(self.imagenes[tema]["despierto"], LIENZO_ANCHO, VENTANA_ALTO)
@@ -1800,6 +2252,14 @@ class Brooh(QWidget):
     # ======================================================
     #  7.4 Tamaño visible y máscara
     # ======================================================
+    def empuje_islas(self):
+        """Con Brooh despierto su pantalla es más ancha que el trapecio: las islas se hacen a un lado
+        (sin desaparecer) para no quedar debajo."""
+        abierto = limitar(self.apertura)
+        if abierto < 0.001:
+            return 0.0
+        return max(0.0, (PANTALLA_ANCHO * self.escala_despierto() - TRAPECIO_ARRIBA) / 2 + 6) * suave(abierto)
+
     def escala_despierto(self):
         """Qué tan grande se dibuja la pantalla: chiquita al empezar a despertar, completa al final."""
         return mezclar(0.28, 1.0, limitar(self.apertura, 0.0, 1.05))
@@ -1859,9 +2319,11 @@ class Brooh(QWidget):
                 piezas += [caja.adjusted(0, 0, 0, 4).toAlignedRect() for _, caja in self.rects_rayitas()]
             forma = ("dormido",) + tuple(pieza.getRect() for pieza in piezas)
         elif self.apertura > 0.97 and abs(self.velocidad_apertura) < 0.01:
-            forma = "despierto"
+            islas = self.piezas_islas()
+            forma = ("despierto",) + tuple(p.getRect() for p in islas)
         else:
-            forma = "animando"
+            islas = self.piezas_islas()
+            forma = ("animando",) + tuple(p.getRect() for p in islas)
         if forma == self._mascara_actual:
             return
         if piezas:
@@ -1869,11 +2331,29 @@ class Brooh(QWidget):
             for pieza in piezas:
                 region = region.united(QRegion(pieza))
             self.setMask(region)
-        elif forma == "despierto":
-            self.setMask(self.region_despierto)
+        elif forma[0] == "despierto":
+            region = QRegion(self.region_despierto)
+            for pieza in islas:
+                region = region.united(QRegion(pieza))
+            self.setMask(region)
         else:
-            self.setMask(QRegion(int(LIENZO_X), 0, LIENZO_ANCHO, VENTANA_ALTO))
+            region = QRegion(int(LIENZO_X), 0, LIENZO_ANCHO, VENTANA_ALTO)
+            for pieza in islas:
+                region = region.united(QRegion(pieza))
+            self.setMask(region)
         self._mascara_actual = forma
+
+    def piezas_islas(self):
+        """Los rectángulos de las islas que se ven (para la máscara con Brooh despierto)."""
+        if self.enrollado_k > 0.5 or self.guardado > 0.6:
+            return []
+        piezas = []
+        for visible, rect in ((self.mini, self.rect_isla_dormido), (self.vis_iniciar, self.rect_isla_iniciar),
+                              (self.vis_hoy, self.rect_isla_hoy), (self.vis_rend, self.rect_isla_rend),
+                              (self.vis_enf, self.rect_isla_enf)):
+            if visible > 0.02:
+                piezas.append(rect().adjusted(0, 0, 0, 4).toAlignedRect())
+        return piezas
 
     def mouse_sobre_trapecio(self, punto):
         """¿El mouse está encima del trapecio donde duerme Brooh? Usa la forma real, no un rectángulo."""
@@ -1953,7 +2433,7 @@ class Brooh(QWidget):
             self.revisar_luz()
         meta_anillo = self.sesion.restante() / max(1, self.sesion.duracion) if self.sesion else (1.0 if self.pantalla == "enfoque" else 0.0)
         self.anillo_visto += (meta_anillo - self.anillo_visto) * 0.08
-        escribiendo = self.pantalla == "enfoque_fin" or (self.pantalla == "enfoque" and self.sesion is None)
+        escribiendo = self.pantalla == "enfoque_fin"          # empezar ya no pide escribir: solo el tiempo
         if escribiendo and self.apertura > 0.97:
             y = 36 if self.pantalla == "enfoque" else 55
             x = 102 if self.pantalla == "enfoque" else MARGEN + 8
@@ -1972,6 +2452,7 @@ class Brooh(QWidget):
             self.ms_feliz -= MS_POR_PASO
         if self.ms_guino > 0:
             self.ms_guino -= MS_POR_PASO
+        self.revisar_mouse_encima()
         self.animar_vistas()
         for zona in list(self.rebote):                   # el "pop" después de un clic
             self.rebote[zona] *= 0.86
@@ -2094,7 +2575,7 @@ class Brooh(QWidget):
             self.burbuja = None
         if self.pantalla == "respirar" and self.fase_respirar() is None and \
                 time.monotonic() - self.respirar_desde > 63:
-            self.pantalla = "inicio"                      # terminó el minuto (y 3 s de "¡bien hecho!")
+            self.pantalla = "enfoque" if self.sesion is not None else "inicio"   # terminó el minuto (y 3 s de "¡bien hecho!")
         self.ms_animo -= MS_POR_PASO
         if self.ms_animo <= 0:                            # de vez en cuando, un empujoncito (si hay pendientes)
             self.ms_animo = 90 * 60 * 1000
@@ -2146,6 +2627,10 @@ class Brooh(QWidget):
     # ======================================================
     #  7.6 Dibujo general
     # ======================================================
+    def showEvent(self, evento):
+        super().showEvent(evento)
+        en_todos_los_escritorios(self)               # Mac: en todos los escritorios (Spaces)
+
     def paintEvent(self, event):
         if abs(self.devicePixelRatioF() - getattr(self, "_dpr_imagenes", 0)) > 0.01:   # cambiaste de monitor o de escala
             self.preparar_imagenes()
@@ -2182,6 +2667,11 @@ class Brooh(QWidget):
                 self.pintar_pantalla(pintor)
             pintor.restore()
 
+        if sueño <= 0.01 and limitar(self.enrollado_k) < 0.99:   # despierto: las islas siguen ahí, a los lados
+            pintor.save()
+            self.pintar_islas(pintor)
+            pintor.restore()
+            pintor.setOpacity(1)
         if sueño > 0.01:
             e = limitar(self.enrollado_k)
             if e < 0.99:                                 # al enrollarse, todo se va hacia arriba
@@ -2215,30 +2705,42 @@ class Brooh(QWidget):
         if self.img_dormido.isNull():
             return
         self.pintar_rayitas(pintor, sueño)             # islas guardadas (si una ventana usa la parte de arriba)
-        pintor.save()
-        self.enrollar_isla(pintor, 1)
-        self.pintar_isla_hoy(pintor, sueño)            # la isla Hoy (hora, fecha y clima), a la derecha
-        pintor.restore()
-        pintor.save()
-        self.enrollar_isla(pintor, 2)
-        self.pintar_isla_rend(pintor, sueño)           # la isla Rendimiento, después de Hoy
-        pintor.restore()
-        pintor.save()
-        self.enrollar_isla(pintor, 3)
-        self.pintar_isla_enf(pintor, sueño)            # tu sesión de enfoque (junto a la música o junto a Hoy)
-        pintor.restore()
+        self.pintar_islas(pintor)
         self.pintar_alas(pintor, sueño)                # tu música: las alitas van detrás del trapecio
-        pintor.save()
-        self.enrollar_isla(pintor, 0)
-        self.pintar_isla_iniciar(pintor, sueño)        # sin música: "Abrir Spotify" (la isla no se pierde)
-        pintor.restore()
         if self.mini > 0.01:
             self.pintar_dormido_al_ritmo(pintor, sueño)
             return
         destino = QRectF(VENTANA_ANCHO / 2 - 60, 0, 120, 54)     # 120 x 54 = tamaño de la imagen en pantalla
         pintor.setOpacity(sueño)
         pintor.drawPixmap(destino, self.img_dormido, QRectF(self.img_dormido.rect()))
+        self.pintar_ojos_y_z(pintor, sueño, destino)
 
+    def pintar_islas(self, pintor):
+        """Todas las islas (siempre visibles: dormido o despierto; solo se van si las enrollas o guardas)."""
+        pintor.save()
+        self.enrollar_isla(pintor, 1)
+        self.pintar_isla_hoy(pintor, 1.0)              # la isla Hoy (hora, fecha y clima), a la derecha
+        pintor.restore()
+        pintor.save()
+        self.enrollar_isla(pintor, 2)
+        self.pintar_isla_rend(pintor, 1.0)             # la isla Rendimiento, después de Hoy
+        pintor.restore()
+        pintor.save()
+        self.enrollar_isla(pintor, 3)
+        self.pintar_isla_enf(pintor, 1.0)              # tu sesión de enfoque (junto a la música o junto a Hoy)
+        pintor.restore()
+        pintor.save()
+        self.enrollar_isla(pintor, 0)
+        self.pintar_isla_iniciar(pintor, 1.0)          # sin música: "Abrir Spotify" (la isla no se pierde)
+        pintor.restore()
+        if self.mini > 0.01:
+            pintor.save()
+            self.enrollar_isla(pintor, 0)
+            self.pintar_isla_dormido(pintor, suave(self.mini))
+            pintor.restore()
+        pintor.setOpacity(1)
+
+    def pintar_ojos_y_z(self, pintor, sueño, destino):
         respira = 0.5 + 0.5 * math.sin(self.tiempo * 1.8)      # va de 0 a 1 y de regreso, despacito
         pintor.setOpacity(sueño * (0.55 + 0.45 * respira))
         pintor.drawPixmap(destino, self.img_dormido_ojos, QRectF(self.img_dormido_ojos.rect()))
@@ -2259,7 +2761,7 @@ class Brooh(QWidget):
             return
         izquierda, derecha = self.alas_musica()
         oscuro = self.config["tema"] != "claro"
-        fondo = QColor(30, 32, 40) if oscuro else QColor(238, 240, 245)
+        fondo = COLOR_ISLA_ARRIBA
         pintor.save()
         for ala, lado in ((izquierda, -1), (derecha, 1)):
             ancho = ala.width() * cuanto
@@ -2312,10 +2814,6 @@ class Brooh(QWidget):
         k = suave(self.mini)
         pintor.save()
         pintor.setOpacity(sueño)
-        pintor.save()
-        self.enrollar_isla(pintor, 0)
-        self.pintar_isla_dormido(pintor, k)
-        pintor.restore()
         destino = QRectF(VENTANA_ANCHO / 2 - 60, 0, 120, 54)
         pintor.drawPixmap(destino, self.img_dormido, QRectF(self.img_dormido.rect()))
         # los ojos cerraditos: se mecen con cada golpe (y respiran un poquito, como siempre)
@@ -2351,8 +2849,8 @@ class Brooh(QWidget):
             pintor.setBrush(QColor(0, 0, 0, (16 if not claro else 9) - capa * 4))
             pintor.drawPath(forma.translated(0, 1.5 + capa * 1.5))
         fondo = QLinearGradient(visible.topLeft(), visible.bottomLeft())    # el mismo material del mando
-        fondo.setColorAt(0, QColor(232, 234, 239) if claro else QColor(30, 31, 38))
-        fondo.setColorAt(1, QColor(218, 221, 228) if claro else QColor(19, 20, 25))
+        fondo.setColorAt(0, COLOR_ISLA_ARRIBA)
+        fondo.setColorAt(1, COLOR_ISLA_ABAJO)
         pintor.setBrush(fondo)
         pintor.setPen(QPen(tenue(14), 1))
         pintor.drawPath(forma)
@@ -2364,7 +2862,10 @@ class Brooh(QWidget):
         base = pintor.opacity() * limitar((k - 0.35) / 0.65)
         e = suave(self.extension)
         # --- compacta ---
-        if e < 0.6:
+        if e < 0.6 and self.vista("musica") == "mucho":
+            pintor.setOpacity(base * (1 - e / 0.6))
+            self.pintar_mucho_musica(pintor, isla, acento, tenue)
+        elif e < 0.6:
             pintor.setOpacity(base * (1 - e / 0.6))
             arte = QRectF(isla.left() + 10, isla.top() + 8, 26, 26)
             self.pintar_portada(pintor, arte, 7)
@@ -2501,8 +3002,8 @@ class Brooh(QWidget):
             pintor.setBrush(QColor(0, 0, 0, (16 if not claro else 9) - capa * 4))
             pintor.drawPath(forma.translated(0, 1.5 + capa * 1.5))
         fondo = QLinearGradient(visible.topLeft(), visible.bottomLeft())
-        fondo.setColorAt(0, QColor(232, 234, 239) if claro else QColor(30, 31, 38))
-        fondo.setColorAt(1, QColor(218, 221, 228) if claro else QColor(19, 20, 25))
+        fondo.setColorAt(0, COLOR_ISLA_ARRIBA)
+        fondo.setColorAt(1, COLOR_ISLA_ABAJO)
         pintor.setBrush(fondo)
         pintor.setPen(QPen(QColor(0, 0, 0, 14) if claro else QColor(255, 255, 255, 14), 1))
         pintor.drawPath(forma)
@@ -2548,7 +3049,10 @@ class Brooh(QWidget):
         tipo, descripcion = tipo_de_clima(clima.get("codigo"), clima.get("es_dia", True)) if clima.get("ok") else ("nube", "")
         temp = f"{round(clima['temp'])}°" if clima.get("ok") else "--°"
         # --- compacta: 11:41 AM | ☁ 24° ---
-        if e < 0.6 and self.vista("hoy") == "poco":    # Poco: solo la hora
+        if e < 0.6 and self.vista("hoy") == "mucho":   # Mucho: hora grande, fecha completa y el clima con máx/mín
+            pintor.setOpacity(base * (1 - e / 0.6))
+            self.pintar_mucho_hoy(pintor, isla, hora_texto, sufijo, tipo, temp, claro)
+        elif e < 0.6 and self.vista("hoy") == "poco":    # Poco: solo la hora
             pintor.setOpacity(base * (1 - e / 0.6))
             pintor.setFont(self.fuente_hoy)
             pintor.setPen(COLOR_TEXTO)
@@ -2672,23 +3176,10 @@ class Brooh(QWidget):
         cpu = r.get("cpu")
         carga = max(cpu or 0, r.get("ram") or 0)
         estado = QColor(76, 196, 106) if carga < 70 else QColor(240, 190, 70) if carga < 90 else QColor(235, 90, 80)
-        # --- compacta "Mucho": CPU, GPU y RAM con su anillito ---
+        # --- compacta "Mucho": CPU, GPU y RAM con sus barritas ---
         if e < 0.6 and self.vista("rend") == "mucho":
             pintor.setOpacity(base * (1 - e / 0.6))
-            paso = (isla.width() - 22) / 3
-            for i, (clave, valor) in enumerate((("cpu", cpu), ("gpu", r.get("gpu")), ("ram", r.get("ram")))):
-                centro = QPointF(isla.left() + 18 + paso * i, isla.top() + 17)
-                pintor.setPen(QPen(QColor(255, 255, 255, 22) if not claro else QColor(0, 0, 0, 22), 2.4))
-                pintor.setBrush(Qt.NoBrush)
-                pintor.drawEllipse(centro, 7, 7)
-                lapiz = QPen(COLORES_RENDIMIENTO[clave], 2.4)
-                lapiz.setCapStyle(Qt.RoundCap)
-                pintor.setPen(lapiz)
-                pintor.drawArc(QRectF(centro.x() - 7, centro.y() - 7, 14, 14), 90 * 16, -int(360 * 16 * limitar((valor or 0) / 100)))
-                pintor.setFont(self.fuente_texto)
-                pintor.setPen(COLOR_TEXTO)
-                pintor.drawText(QRectF(centro.x() + 10, isla.top(), paso - 12, 34), Qt.AlignLeft | Qt.AlignVCenter,
-                                "--" if valor is None else f"{round(valor)}%")
+            self.pintar_mucho_rend(pintor, isla, r, claro)
         # --- compacta: un anillito de vidrio con tu CPU ---
         elif e < 0.6:
             pintor.setOpacity(base * (1 - e / 0.6))
@@ -2820,26 +3311,6 @@ class Brooh(QWidget):
         # una rayita que separa la música de Brooh
         pintor.setPen(QPen(tenue(18), 1))
         pintor.drawLine(punto_en_pantalla(236, 24), punto_en_pantalla(236, 94))
-        # el volumen parado: se llena de abajo hacia arriba; abajo la bocina (clic = silencio)
-        pastilla = rect_en_pantalla(326, 18, 348, 104)
-        nivel = 0.0 if self.silenciado else (self.nivel_volumen if self.nivel_volumen is not None else 0.5)
-        pintor.setPen(Qt.NoPen)
-        pintor.setBrush(tenue(22))
-        pintor.drawRoundedRect(pastilla, 11, 11)
-        lleno = max(22.0, pastilla.height() * nivel)
-        pintor.setBrush(COLOR_LUZ_ENCIMA if self.zona_bajo_mouse in ("mus_vol", "mus_vol_mas", "mus_vol_menos") else COLOR_LUZ)
-        pintor.drawRoundedRect(QRectF(pastilla.left(), pastilla.bottom() - lleno, pastilla.width(), lleno), 11, 11)
-        pintor.save()                                  # la bocina, un poquito más chica para que quepa
-        pintor.translate(zonas["mus_mute"].center() + QPointF(-0.5, 0))
-        pintor.scale(0.8, 0.8)
-        self.pintar_bocina(pintor, QPointF(0, 0), COLOR_SOBRE_LUZ, self.silenciado or nivel == 0)
-        pintor.restore()
-        if self.zona_bajo_mouse in ("mus_vol", "mus_vol_mas", "mus_vol_menos", "mus_mute") or self.ms_volumen_abierto > 0:
-            pintor.setFont(self.fuente_texto)
-            pintor.setPen(COLOR_TEXTO_SUAVE)
-            pintor.drawText(QRectF(pastilla.center().x() - 20, pastilla.top() - 13, 40, 12), Qt.AlignCenter,
-                            f"{round(nivel * 100)}")
-
     def pintar_portada(self, pintor, arte, radio):
         """La portada de la canción con esquinas redondas (o un degradado si la app no manda portada)."""
         forma = QPainterPath()
@@ -3064,8 +3535,13 @@ class Brooh(QWidget):
         pintor.setFont(self.fuente_negrita)
         ancho = pintor.fontMetrics().horizontalAdvance(texto) + 16
         caja = QRectF(centro.x() - ancho / 2, centro.y() - 8, ancho, 16)
+        pintor.setPen(Qt.NoPen)                               # sombrita: flota encima de lo que haya detrás
+        pintor.setBrush(QColor(0, 0, 0, 90))
+        pintor.drawRoundedRect(caja.translated(0, 1.5), 8, 8)
         pintor.setPen(QPen(COLOR_ETIQUETA_BORDE, 1))
-        pintor.setBrush(COLOR_ETIQUETA_FONDO)
+        fondo = QColor(COLOR_ETIQUETA_FONDO)
+        fondo.setAlpha(250)                                   # sólida: el texto de atrás no se cuela
+        pintor.setBrush(fondo)
         pintor.drawRoundedRect(caja, 8, 8)
         pintor.setPen(COLOR_TEXTO)
         pintor.drawText(caja, Qt.AlignCenter, texto)
@@ -3466,8 +3942,24 @@ class Brooh(QWidget):
         self.ms_aviso = ms
         self.ms_mantener_abierto = max(self.ms_mantener_abierto, ms)
 
+    def sonar(self, nombre="clic"):
+        if getattr(self, "sonidos", None) is None:
+            self.sonidos = Sonidos(self.config)          # se crean la primera vez que hacen falta
+        self.sonidos.sonar(nombre)
+
+    def sonido_de(self, zona):
+        """Qué sonido va con cada botón: los interruptores suenan distinto al encender y al apagar."""
+        interruptores = {"t_abrir_al_pasar": "abrir_al_pasar", "t_mover_libre": "mover_libre", "t_hoy": "hoy",
+                         "t_musica": "musica", "t_rendimiento": "rendimiento", "t_juego": "modo_juego"}
+        if zona in interruptores:
+            return "apagar" if self.config.get(interruptores[zona]) else "encender"
+        if zona.startswith(("vis_", "md_tema_")) or zona in ("mus_vol_menos", "mus_vol_mas"):
+            return "tic"
+        return "clic"
+
     def accion(self, zona):
         registro.debug("Clic en: %s", zona)
+        self.sonar(self.sonido_de(zona))
         self.rebote[zona] = 1.0                          # el botón hace "pop" al soltarlo
         herramienta = self.herramienta(zona)
         if herramienta is not None:
@@ -3489,7 +3981,7 @@ class Brooh(QWidget):
                 self.herramienta_pronto = herramienta
                 self.pantalla = "pronto"
         elif zona == "opciones":
-            self.pantalla = "inicio" if self.pantalla == "opciones" else "opciones"
+            self.abrir_ajustes()
         elif zona == "volver":
             self.cancelar_tarea_nueva()
             self.cierre_enfoque = None
@@ -3525,8 +4017,9 @@ class Brooh(QWidget):
             self.isla_musica_abierta = self.hoy_abierta = self.enf_abierta = False
         elif zona == "mus_iniciar":
             self.iniciar_musica()
-        elif zona.startswith(("vis_menos_", "vis_mas_")):
-            self.cambiar_vista(zona.split("_")[-1], 1 if zona.startswith("vis_mas_") else -1)
+        elif zona.startswith("vis_"):
+            _, isla, nivel = zona.split("_")
+            self.cambiar_vista(isla, nivel=int(nivel))
         elif zona == "enf_abrir":
             self.enf_abierta, self.ms_cerrar_enf = True, 2500
             self.isla_musica_abierta = self.hoy_abierta = self.rend_abierta = False
@@ -3602,9 +4095,10 @@ class Brooh(QWidget):
             self.encender_musica(self.config["musica"])
         elif zona in ("mus_ant", "mus_pausa", "mus_sig") and self.lector_musica is not None:
             self.lector_musica.ordenes.put({"mus_ant": "anterior", "mus_pausa": "pausa", "mus_sig": "siguiente"}[zona])
-            if zona == "mus_pausa":                  # se ve al momento (Windows lo confirma en un instante)
+            if zona == "mus_pausa":                  # se ve al momento, y no "rebota" mientras la app confirma
                 self.musica["posicion"], self.musica_hora = self.posicion_musica(), time.monotonic()
                 self.musica["sonando"] = not self.musica.get("sonando")
+                self.sonando_forzado, self.forzado_hasta = self.musica["sonando"], time.monotonic() + 2.5
                 self.ultima_vez_sonando = time.monotonic()
         elif zona == "mus_progreso" and self.lector_musica is not None:
             zonas = self.zonas_isla_dormido() if self.apertura < 0.5 else self.zonas_musica()
@@ -3701,6 +4195,24 @@ class Brooh(QWidget):
 
     def leaveEvent(self, evento):
         self.zona_bajo_mouse = None
+
+    def revisar_mouse_encima(self):
+        """En Mac, cuando usas otra app, Brooh no recibe 'el mouse se movió'. Por eso lo revisa él mismo:
+        así los nombres de las herramientas y los botones se iluminan siempre."""
+        if self.mouse_presionado or not self.isVisible():
+            return
+        self.ms_revisar_mouse = getattr(self, "ms_revisar_mouse", 0) - MS_POR_PASO
+        if self.ms_revisar_mouse > 0:
+            return
+        self.ms_revisar_mouse = 36
+        punto = self.mapFromGlobal(QCursor.pos())
+        if not self.rect().contains(punto):
+            if self.zona_bajo_mouse is not None and not self.underMouse():
+                self.zona_bajo_mouse = None
+            return
+        zona = self.zona_en(QPointF(punto))
+        if zona != self.zona_bajo_mouse:
+            self.zona_bajo_mouse = zona
 
     # ======================================================
     #  7.13 Arrastrar y soltar archivos encima de Brooh
@@ -3814,6 +4326,11 @@ class Brooh(QWidget):
             self.lector_musica = None
 
     def al_cambiar_musica(self, datos):
+        if datos.get("hay") and time.monotonic() < getattr(self, "forzado_hasta", 0):
+            if datos.get("sonando") != self.sonando_forzado:  # la app todavía no se entera de tu clic: no rebotar
+                datos = dict(datos, sonando=self.sonando_forzado, posicion=self.posicion_musica())
+            else:
+                self.forzado_hasta = 0                         # ya coincide: listo
         if datos.get("portada") != self.musica.get("portada"):
             imagen = QImage.fromData(datos["portada"]) if datos.get("portada") else QImage()
             self.portada_musica = None if imagen.isNull() else imagen
@@ -3837,7 +4354,7 @@ class Brooh(QWidget):
         return self.mini < 0.5 and not self.isla_dormido_visible(QPointF(-99999, -99999))
 
     def rect_isla_iniciar(self):
-        derecha = VENTANA_ANCHO / 2 - TRAPECIO_ARRIBA / 2 - 8
+        derecha = VENTANA_ANCHO / 2 - TRAPECIO_ARRIBA / 2 - 8 - self.empuje_islas()
         return QRectF(derecha - 196, 0, 196, 34)
 
     def iniciar_musica(self):
@@ -3969,8 +4486,8 @@ class Brooh(QWidget):
     def rect_isla_hoy(self):
         """La isla Hoy, a la derecha del mando. Compacta 138 x 34; extendida 264 x 172."""
         k = suave(self.ext_hoy)
-        ancho, alto = mezclar(self.ancho_isla("hoy"), 264, k), mezclar(34, 172, k)
-        izquierda = VENTANA_ANCHO / 2 + TRAPECIO_ARRIBA / 2 + 8 + 62 * suave(self.alas)   # (deja pasar las alitas)
+        ancho, alto = mezclar(self.ancho_isla("hoy"), 264, k), mezclar(self.alto_isla("hoy"), 172, k)
+        izquierda = VENTANA_ANCHO / 2 + TRAPECIO_ARRIBA / 2 + 8 + 62 * suave(self.alas) + self.empuje_islas()
         return QRectF(izquierda, 0, ancho, alto)
 
     def zonas_isla_hoy(self):
@@ -3983,6 +4500,7 @@ class Brooh(QWidget):
 
     def cambiar_ciudad(self):
         actual = self.config.get("ciudad_clima") or ""
+        traer_brooh_al_frente()
         self.dialogo_abierto = True
         texto, aceptado = QInputDialog.getText(
             None, "Ciudad del clima", "¿De qué ciudad quieres el clima?\n(Déjalo vacío para usar la de tu zona horaria.)",
@@ -4028,7 +4546,7 @@ class Brooh(QWidget):
     def rect_isla_rend(self):
         """La isla Rendimiento, a la derecha de la isla Hoy. Compacta 100 x 34; extendida 292 x 176."""
         k = suave(self.ext_rend)
-        ancho, alto = mezclar(self.ancho_isla("rend"), 292, k), mezclar(34, 176, k)
+        ancho, alto = mezclar(self.ancho_isla("rend"), 292, k), mezclar(self.alto_isla("rend"), 176, k)
         hoy = self.rect_isla_hoy()
         izquierda = hoy.left() + (hoy.width() + 8) * suave(self.vis_hoy)
         return QRectF(izquierda, 0, ancho, alto)
@@ -4826,11 +5344,14 @@ class Brooh(QWidget):
         return sorted(temas, key=lambda t: t.get("ultima", ""), reverse=True)[:cuantos]
 
     def abrir_enfoque(self, texto=""):
+        """Empezar es fácil: solo eliges cuánto tiempo (se recuerda el de la última vez)."""
         self.pantalla = "enfoque"
-        self.campo_enfoque.setPlaceholderText("¿Qué tema o proyecto tienes en mente?")
         self.anillo_visto = 0.0
         self.campo_enfoque.setText(texto)
-        self.enfocar_campo()
+        self.campo_enfoque.hide()
+        ultima = self.enfoque["temas"].get(clave_tema("Enfoque"), {}).get("plan")
+        if ultima and not texto:
+            self.enfoque_minutos = int(ultima)
 
     def enfocar_campo(self):
         self.activateWindow()                         # para poder escribir (Brooh casi nunca toma el teclado)
@@ -4878,12 +5399,15 @@ class Brooh(QWidget):
         self.ms_mantener_abierto = 2500                  # un momento despierto para ver el anillo llenarse
         self.ms_guino = 700
         recuerdo = f"Seguías en: {conocido['quedaste']}" if conocido and conocido.get("quedaste") else ""
-        self.decir(recuerdo or ("Solo 5 min: ¡empezar es lo más difícil!" if minutos <= 5 else f"¡A darle con {nombre}! 💪"),
+        animo = "¡A concentrarnos! 💪" if nombre == "Enfoque" else f"¡A darle con {nombre}! 💪"
+        self.decir(recuerdo or ("Solo 5 min: ¡empezar es lo más difícil!" if minutos <= 5 else animo),
                    segundos=4, importante=True)
         registro.info("Modo enfoque: %s (%d min, luz %s)", nombre, minutos, luz)
 
     def terminar_sesion(self, completa=True, en_silencio=False):
         """Se acabó el tiempo (o la terminaste): se guarda lo que hiciste y Brooh pregunta en qué te quedaste."""
+        if completa and not en_silencio:
+            self.sonar("exito")
         sesion = self.sesion
         if sesion is None:
             return
@@ -4925,8 +5449,12 @@ class Brooh(QWidget):
             sesion.proxima_pausa += MINUTOS_ENTRE_PAUSAS * 60
             if sesion.restante() > 60:                    # al final no: ya casi terminas
                 texto = PAUSAS_CUIDADO[sesion.indice_pausa % len(PAUSAS_CUIDADO)]
+                respirar = sesion.indice_pausa % len(PAUSAS_CUIDADO) == 0
                 sesion.indice_pausa += 1
                 self.decir(texto, segundos=7, importante=True)
+                if respirar and not sesion.hay_completa and self.recorte is None:
+                    # Respirar de verdad: Brooh despierta y guía la respiración un minuto (sus ojos se inflan)
+                    self.pantalla, self.respirar_desde = "respirar", time.monotonic()
                 if getattr(self, "bandeja", None) is not None and not self.config.get("no_molestar"):
                     self.bandeja.showMessage("Brooh", texto, QSystemTrayIcon.Information, 4000)
                 deseada = self.config.get("luz_enfoque", "auto")
@@ -4957,25 +5485,25 @@ class Brooh(QWidget):
             foco.poner_opacidad(sesion.foco)
 
     def revisar_distraccion(self, corriendo):
-        """Cada segundo: ¿lo que tienes adelante es entretenimiento? 5 s -> advertencia -> 15 s -> se cierra."""
+        """Cada segundo: ¿lo que tienes adelante es entretenimiento? 5 s -> advertencia -> 15 s -> se cierra.
+        La cuenta es de TU distracción, no de una pestaña: si saltas de un video a otro, no vuelve a empezar."""
         sesion = self.sesion
         ventana, titulo, programa = ventana_adelante() if corriendo else (0, "", "")
         if programa == "brooh":                          # estás tocando a Brooh (o su advertencia): no cuenta
             return
-        tipo, sitio, video = clasificar_ventana(titulo, programa) if (titulo or programa) else ("ok", "", "")
-        if tipo == "ok" and sesion.hay_completa and programa not in NAVEGADORES:   # un juego en pantalla completa
-            juego = juego_en_pantalla()
-            if juego:
-                tipo, sitio = "distrae", juego.rsplit(".", 1)[0].capitalize()
-        clave = video or sitio
-        if tipo == "ok" or (tipo == "duda" and clave in sesion.permitidos):
-            sesion.distraido_desde = None
-            if sesion.aviso is not None:                 # te saliste: ¡bien! se quita la advertencia
-                sesion.aviso = None
-                self.decir("¡Eso! De vuelta a lo tuyo 💪", segundos=2.5, importante=True)
-            return
+        tipo, sitio, video = self.clasificar_adelante(titulo, programa, sesion)
         ahora = time.monotonic()
-        if sesion.aviso is not None and sesion.aviso["ventana"] == ventana:
+        if tipo == "ok" or (tipo == "duda" and (video or sitio) in sesion.permitidos):
+            if sesion.aviso is not None:                 # te saliste (y no regresaste en 2 s): ¡bien!
+                if ahora - sesion.aviso.get("visto", ahora) > 2:
+                    sesion.aviso, sesion.distraido_desde = None, None
+                    self.decir("¡Eso! De vuelta a lo tuyo 💪", segundos=2.5, importante=True)
+            else:
+                sesion.distraido_desde = None
+            return
+        if sesion.aviso is not None:                     # sigue distraído (esta pestaña u otra): la cuenta sigue
+            sesion.aviso.update(ventana=ventana, titulo=titulo, programa=programa, sitio=sitio, video=video,
+                                tipo=tipo, visto=ahora)
             if ahora >= sesion.aviso["hasta"] and self.config.get("cerrar_distracciones", True):
                 self.cerrar_aviso_ahora()
             return
@@ -4983,18 +5511,15 @@ class Brooh(QWidget):
             sesion.distraido_desde = ahora
         if ahora - sesion.distraido_desde < SEGUNDOS_ANTES_DE_AVISAR:
             return
-        repetido = ahora - sesion.ultimo_aviso.get(sitio, -1e9) < 120
+        repetido = ahora - sesion.ultimo_aviso.get("todo", -1e9) < 120
         segundos = SEGUNDOS_DE_AVISO_REPETIDO if repetido else SEGUNDOS_DE_AVISO
-        sesion.ultimo_aviso[sitio] = ahora
+        sesion.ultimo_aviso["todo"] = ahora
         sesion.aviso = {"ventana": ventana, "titulo": titulo, "programa": programa, "sitio": sitio, "video": video,
-                        "hasta": ahora + segundos, "tipo": tipo}
-        if tipo == "duda":
-            encabezado = "👀 Este video no parece de estudio"
-        else:
-            encabezado = f"👀 {sitio} no es {sesion.tema}"
+                        "hasta": ahora + segundos, "tipo": tipo, "visto": ahora}
+        encabezado = "👀 Este video no parece de estudio" if tipo == "duda" else f"👀 {sitio} no es {sesion.tema}"
         if self.config.get("cerrar_distracciones", True):
-            detalle = ("Ya te avisé: " if repetido else "") + ("la cierro en {s} s si sigues aquí" if programa in NAVEGADORES
-                                                               else "la minimizo en {s} s si sigues aquí")
+            detalle = ("Ya te avisé: " if repetido else "") + ("lo cierro en {s} s si sigues aquí" if es_navegador(programa)
+                                                               else "lo minimizo en {s} s si sigues aquí")
         else:
             detalle = "Tú decides. ¿Volvemos a lo tuyo?"
         if self.aviso_distraccion is None:
@@ -5002,15 +5527,28 @@ class Brooh(QWidget):
         self.aviso_distraccion.mostrar(encabezado, detalle, segundos, con_permiso=tipo == "duda")
         registro.info("Distracción: %s (%s)", sitio, tipo)
 
+    def clasificar_adelante(self, titulo, programa, sesion):
+        tipo, sitio, video = clasificar_ventana(titulo, programa) if (titulo or programa) else ("ok", "", "")
+        if tipo == "ok" and sesion.hay_completa and not es_navegador(programa):   # un juego en pantalla completa
+            juego = juego_en_pantalla()
+            if juego:
+                tipo, sitio = "distrae", juego.rsplit(".", 1)[0].capitalize()
+        return tipo, sitio, video
+
     def cerrar_aviso_ahora(self):
         sesion = self.sesion
         aviso = sesion.aviso if sesion is not None else None
         if aviso is None:
             return
         sesion.aviso, sesion.distraido_desde = None, None
-        if cerrar_distraccion(aviso["ventana"], aviso["titulo"], aviso["programa"]):
+        ventana, titulo, programa = ventana_adelante()          # lo que está adelante JUSTO AHORA
+        tipo = self.clasificar_adelante(titulo, programa, sesion)[0]
+        if tipo == "ok" or programa == "brooh":
+            return                                               # ya te fuiste: no cierro nada
+        if cerrar_distraccion(ventana, titulo, programa):
             sesion.cerradas += 1
-            accion = "Cerré" if aviso["programa"] in NAVEGADORES else "Minimicé"
+            sesion.distraido_desde = time.monotonic() - SEGUNDOS_ANTES_DE_AVISAR   # si sigue otro video: aviso corto
+            accion = "Cerré" if es_navegador(programa) else "Minimicé"
             self.decir(f"🛡 {accion} {aviso['sitio']}. ¡De vuelta a {sesion.tema}!", segundos=4, importante=True)
             registro.info("Distracción cerrada: %s", aviso["sitio"])
 
@@ -5085,13 +5623,19 @@ class Brooh(QWidget):
         return franja(None if eleccion == "auto" else eleccion)[0]
 
     def accion_enfoque(self, zona):
+        if zona in ("e_menos", "e_mas"):                   # − / +: pasos cómodos (5, 10, 15 ... 3 horas)
+            actual = self.enfoque_minutos
+            if zona == "e_mas":
+                self.enfoque_minutos = next((m for m in PASOS_MINUTOS if m > actual), PASOS_MINUTOS[-1])
+            else:
+                self.enfoque_minutos = next((m for m in reversed(PASOS_MINUTOS) if m < actual), PASOS_MINUTOS[0])
+            return
         if zona.startswith("dur_"):
             self.enfoque_minutos = int(zona[4:])
             nombre = entender_enfoque(self.campo_enfoque.text())[0]
             if entender_enfoque(self.campo_enfoque.text())[1]:   # escribiste "1 hora": el chip manda
                 self.campo_enfoque.setText(nombre)
             self.anillo_visto = 0.0
-            self.enfocar_campo()
         elif zona.startswith("tema_x_"):                     # borrar un tema (con "Deshacer" unos segundos)
             clave = zona[7:]
             tema = self.enfoque["temas"].pop(clave, None)
@@ -5150,21 +5694,10 @@ class Brooh(QWidget):
         return " · ".join(f"{self.enfoque['temas'].get(c, {}).get('nombre', c)} {texto_duracion(m)}" for c, m in partes)
 
     def zonas_enfoque(self):
-        zonas = {}
-        for i, (minutos, _) in enumerate(CHIPS_DURACION):              # control segmentado de duración
-            zonas[f"dur_{minutos}"] = rect_en_pantalla(100 + i * 42, 64, 140 + i * 42, 82)
-        zonas["e_empezar"] = rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 68, 63, PANTALLA_ANCHO - MARGEN, 83)
-        if self.tema_borrado is not None:
-            zonas["e_deshacer"] = rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 70, 89, PANTALLA_ANCHO - MARGEN, 105)
-        elif not self.campo_enfoque.text().strip():                    # sin escribir: tus temas (× para borrar)
-            x = 104
-            for tema in self.ultimos_temas(3):
-                ancho = min(110.0, QFontMetricsF(self.fuente_texto).horizontalAdvance(tema["nombre"]) + 36)
-                if x + ancho > PANTALLA_ANCHO - MARGEN:
-                    break
-                zonas[f"tema_x_{tema['clave']}"] = rect_en_pantalla(x + ancho - 17, 90, x + ancho - 3, 104)
-                zonas[f"tema_{tema['clave']}"] = rect_en_pantalla(x, 88, x + ancho, 106)
-                x += ancho + 4
+        zonas = {"e_menos": rect_en_pantalla(16, 58, 44, 86), "e_mas": rect_en_pantalla(150, 58, 178, 86)}
+        for i, minutos in enumerate(MINUTOS_RAPIDOS):
+            zonas[f"dur_{minutos}"] = rect_en_pantalla(196 + i * 50, 52, 242 + i * 50, 70)
+        zonas["e_empezar"] = rect_en_pantalla(196, 78, PANTALLA_ANCHO - MARGEN, 104)
         return zonas
 
     def pintar_caja_texto(self, pintor, y, tenue):
@@ -5205,106 +5738,104 @@ class Brooh(QWidget):
         pintor.drawText(rect, Qt.AlignCenter, texto)
 
     def pintar_pantalla_enfoque(self, pintor):
-        """Empezar: a la izquierda el reloj (te muestra la duración y el color de la hora); a la derecha
-        '¿Qué tema o proyecto tienes en mente?', la duración y tus últimos temas."""
-        claro = self.config["tema"] == "claro"
-        tenue = lambda a: QColor(0, 0, 0, a) if claro else QColor(255, 255, 255, a)
+        """Empezar: solo «¿cuánto tiempo?». Un reloj de vidrio con − y +, tres tiempos rápidos y Empezar."""
         zonas = self.zonas_enfoque()
         luz = self.luz_actual()
-        acento = QColor(luz[8])
-        minutos = entender_enfoque(self.campo_enfoque.text())[1] or self.enfoque_minutos
-        self.pintar_anillo_3d(pintor, punto_en_pantalla(50, 73), 29, limitar(self.anillo_visto), acento, True,
-                              str(minutos), "min")
-        caja = rect_en_pantalla(94, 36, PANTALLA_ANCHO - MARGEN, 58)        # el campo de texto (hundido)
-        pintor.setPen(Qt.NoPen)
-        pintor.setBrush(QColor(0, 0, 0, 70) if not claro else QColor(0, 0, 0, 18))
-        pintor.drawRoundedRect(caja, 10, 10)
-        pintor.setPen(QPen(con_transparencia(acento, 200) if self.campo_enfoque.hasFocus() else tenue(30), 1.1))
-        pintor.setBrush(Qt.NoBrush)
-        pintor.drawRoundedRect(caja.adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
-        segmento = rect_en_pantalla(97, 62, 269, 84)                        # la duración: un control con canal
-        pintor.setPen(Qt.NoPen)
-        pintor.setBrush(QColor(0, 0, 0, 60) if not claro else QColor(0, 0, 0, 14))
-        pintor.drawRoundedRect(segmento, 10, 10)
-        for minutos_chip, texto in CHIPS_DURACION:
-            zona = f"dur_{minutos_chip}"
+        acento = acento_de_luz(luz)
+        minutos = self.enfoque_minutos
+        horas, resto = divmod(minutos, 60)
+        grande = f"{horas}:{resto:02d}" if horas else str(minutos)
+        self.pintar_anillo_3d(pintor, punto_en_pantalla(97, 72), 38, limitar(self.anillo_visto * minutos / 120 + 0.02),
+                              acento, True, grande, "horas" if horas else "min")
+        for zona, signo in (("e_menos", "−"), ("e_mas", "+")):
+            self.pintar_boton_redondo(pintor, zonas[zona], {"−": "menos", "+": "mas"}[signo], zona, acento)
+        pintor.setFont(self.fuente_titulo)
+        pintor.setPen(COLOR_TEXTO)
+        pintor.drawText(rect_en_pantalla(196, 32, PANTALLA_ANCHO - MARGEN, 48), Qt.AlignLeft | Qt.AlignVCenter, "¿Cuánto tiempo?")
+        pintor.setFont(self.fuente_texto)
+        for m in MINUTOS_RAPIDOS:
+            zona = f"dur_{m}"
             rect = zonas[zona]
-            elegido = minutos_chip == minutos
-            if elegido:                                   # la opción elegida "sale" del canal, con luz
+            elegido = m == minutos
+            pintor.setPen(Qt.NoPen)
+            if elegido:
                 pintor.setBrush(QColor(0, 0, 0, 70))
-                pintor.drawRoundedRect(rect.translated(0, 1), 8, 8)
+                pintor.drawRoundedRect(rect.translated(0, 1.2), 9, 9)
                 relieve = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-                relieve.setColorAt(0, acento.lighter(112))
-                relieve.setColorAt(1, acento.darker(118))
+                relieve.setColorAt(0, acento.lighter(115))
+                relieve.setColorAt(1, acento.darker(120))
                 pintor.setBrush(relieve)
-                pintor.drawRoundedRect(rect, 8, 8)
-            elif self.zona_bajo_mouse == zona:
-                pintor.setBrush(tenue(22))
-                pintor.drawRoundedRect(rect, 8, 8)
+            else:
+                pintor.setBrush(QColor(255, 255, 255, 30 if self.zona_bajo_mouse == zona else 14)
+                                if self.config["tema"] != "claro" else QColor(0, 0, 0, 22 if self.zona_bajo_mouse == zona else 10))
+            pintor.drawRoundedRect(rect, 9, 9)
             pintor.setFont(self.fuente_negrita if elegido else self.fuente_texto)
             pintor.setPen(COLOR_SOBRE_LUZ if elegido else COLOR_TEXTO_SUAVE)
-            pintor.drawText(rect, Qt.AlignCenter, {5: "5m", 30: "30m", 60: "1h", 120: "2h"}.get(minutos_chip, texto))
-            pintor.setPen(Qt.NoPen)
-        boton = zonas["e_empezar"]                       # Empezar: con brillo del color de la hora
+            pintor.drawText(rect, Qt.AlignCenter, f"{m // 60} h" if m % 60 == 0 else f"{m} min")
+        boton = zonas["e_empezar"]                          # Empezar: grande, con brillo del color de la hora
+        encima = self.zona_bajo_mouse == "e_empezar"
+        presionado = encima and self.mouse_presionado and self.zona_presionada == "e_empezar"
         aura = 0.5 + 0.5 * math.sin(self.tiempo * 1.6)
-        pintor.setBrush(con_transparencia(acento, int(30 + 30 * aura)))
-        pintor.drawRoundedRect(boton.adjusted(-3, -2, 3, 3), 12, 12)
-        pintor.setBrush(QColor(0, 0, 0, 80))
-        pintor.drawRoundedRect(boton.translated(0, 1.4), 10, 10)
-        relieve = QLinearGradient(boton.topLeft(), boton.bottomLeft())
-        relieve.setColorAt(0, acento.lighter(120 if self.zona_bajo_mouse == "e_empezar" else 108))
-        relieve.setColorAt(1, acento.darker(120))
-        pintor.setBrush(relieve)
-        pintor.drawRoundedRect(boton, 10, 10)
-        pintor.setPen(QPen(QColor(255, 255, 255, 90), 0.8))
-        pintor.drawLine(QPointF(boton.left() + 8, boton.top() + 0.7), QPointF(boton.right() - 8, boton.top() + 0.7))
-        pintor.setFont(self.fuente_negrita)
-        pintor.setPen(COLOR_SOBRE_LUZ)
-        pintor.drawText(boton, Qt.AlignCenter, "Empezar ▸")
-        linea = rect_en_pantalla(102, 88, PANTALLA_ANCHO - MARGEN, 106)
-        pintor.setFont(self.fuente_texto)
-        conocido = self.tema_escrito()
-        if self.tema_borrado is not None:                 # lo borraste: puedes deshacerlo unos segundos
-            pintor.setPen(COLOR_TEXTO_SUAVE)
-            pintor.drawText(linea.adjusted(0, 0, -76, 0), Qt.AlignLeft | Qt.AlignVCenter,
-                            pintor.fontMetrics().elidedText(f"Borré «{self.tema_borrado[1]['nombre']}»", Qt.ElideRight, int(linea.width() - 80)))
-            self.pintar_boton_relieve(pintor, zonas["e_deshacer"], "↶ Deshacer", self.zona_bajo_mouse == "e_deshacer", True,
-                                      zona="e_deshacer")
-        elif conocido is not None:                        # Brooh se acuerda de la vez pasada
-            texto = f"🧠 {hace_cuanto(conocido.get('ultima')).capitalize()}: {texto_duracion(conocido.get('ultimos_min', 0))}"
-            if conocido.get("quedaste"):
-                texto += f" · ibas en «{conocido['quedaste']}»"
-            pintor.setPen(acento)
-            pintor.drawText(linea, Qt.AlignLeft | Qt.AlignVCenter, pintor.fontMetrics().elidedText(texto, Qt.ElideRight, int(linea.width())))
-        elif any(z.startswith("tema_") for z in zonas):
-            for zona, rect in zonas.items():
-                if not zona.startswith("tema_") or zona.startswith("tema_x_"):
-                    continue
-                clave = zona[5:]
-                encima = self.zona_bajo_mouse in (zona, f"tema_x_{clave}")
-                pintor.setPen(Qt.NoPen)
-                pintor.setBrush(tenue(26 if encima else 13))
-                pintor.drawRoundedRect(rect, 9, 9)
-                pintor.setBrush(con_transparencia(acento, 200))         # ▶ chiquito: "seguir con esto"
-                c = QPointF(rect.left() + 9, rect.center().y())
-                pintor.drawPolygon(QPolygonF([c + QPointF(-2.5, -3.5), c + QPointF(-2.5, 3.5), c + QPointF(3.5, 0)]))
-                pintor.setPen(COLOR_TEXTO)
-                nombre = self.enfoque["temas"][clave]["nombre"]
-                pintor.drawText(rect.adjusted(16, 0, -18, 0), Qt.AlignLeft | Qt.AlignVCenter,
-                                pintor.fontMetrics().elidedText(nombre, Qt.ElideRight, int(rect.width() - 33)))
-                cruz = zonas[f"tema_x_{clave}"]                         # × para borrarlo (se ve al pasar el mouse)
-                if encima:
-                    if self.zona_bajo_mouse == f"tema_x_{clave}":
-                        pintor.setPen(Qt.NoPen)
-                        pintor.setBrush(con_transparencia(COLOR_ROJO, 70))
-                        pintor.drawEllipse(cruz.center(), 6.5, 6.5)
-                    pintor.setPen(COLOR_ROJO if self.zona_bajo_mouse == f"tema_x_{clave}" else COLOR_TEXTO_SUAVE)
-                    pintor.drawText(cruz, Qt.AlignCenter, "×")
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(con_transparencia(acento, int(30 + 34 * aura)))
+        pintor.drawRoundedRect(boton.adjusted(-3, -2, 3, 3), 15, 15)
+        if presionado:
+            boton = boton.translated(0, 1.3)
         else:
-            pintor.setPen(COLOR_TEXTO_SUAVE)
-            pista = ("Solo 5 min: ¡empezar es lo más difícil!" if minutos <= 5 else
-                     f"{luz[4]} Luz de {luz[1].lower()} · te cuido cada 15 min")
-            pintor.drawText(linea, Qt.AlignLeft | Qt.AlignVCenter, pista)
+            pintor.setBrush(QColor(0, 0, 0, 90))
+            pintor.drawRoundedRect(boton.translated(0, 1.8), 13, 13)
+        relieve = QLinearGradient(boton.topLeft(), boton.bottomLeft())
+        relieve.setColorAt(0, acento.lighter(125 if encima else 112))
+        relieve.setColorAt(1, acento.darker(125))
+        pintor.setBrush(relieve)
+        pintor.drawRoundedRect(boton, 13, 13)
+        pintor.setPen(QPen(QColor(255, 255, 255, 110), 0.9))
+        pintor.drawLine(QPointF(boton.left() + 12, boton.top() + 0.8), QPointF(boton.right() - 12, boton.top() + 0.8))
+        pintor.setFont(QFont(FUENTE_UI, 10, QFont.Bold))
+        pintor.setPen(COLOR_SOBRE_LUZ)
+        pintor.drawText(boton, Qt.AlignCenter, "▶  Empezar")
+
+    def pintar_boton_redondo(self, pintor, rect, texto, zona, acento, principal=False):
+        """Botón-esfera 3D: sombra, cuerpo con reflejo arriba, se hunde al presionarlo y hace pop."""
+        encima = self.zona_bajo_mouse == zona
+        presionado = encima and self.mouse_presionado and self.zona_presionada == zona
+        pop = self.rebote.get(zona, 0.0)
+        radio = min(rect.width(), rect.height()) / 2 * (1 + 0.1 * math.sin(pop * math.pi) * pop - (0.05 if presionado else 0))
+        centro = rect.center() + QPointF(0, 1.2 if presionado else 0)
+        pintor.save()
+        pintor.setPen(Qt.NoPen)
+        if encima:
+            halo = QRadialGradient(centro, radio * 1.6)
+            halo.setColorAt(0.6, con_transparencia(acento, 70))
+            halo.setColorAt(1, con_transparencia(acento, 0))
+            pintor.setBrush(halo)
+            pintor.drawEllipse(centro, radio * 1.6, radio * 1.6)
+        if not presionado:
+            pintor.setBrush(QColor(0, 0, 0, 90))
+            pintor.drawEllipse(centro + QPointF(0, 1.8), radio, radio)
+        esfera = QRadialGradient(centro + QPointF(-radio * 0.35, -radio * 0.45), radio * 1.5)
+        if principal:
+            esfera.setColorAt(0, acento.lighter(135))
+            esfera.setColorAt(1, acento.darker(135))
+        else:
+            claro = self.config["tema"] == "claro"
+            esfera.setColorAt(0, QColor(255, 255, 255) if claro else COLOR_BOTON_ENCIMA.lighter(170))
+            esfera.setColorAt(1, QColor(214, 218, 228) if claro else COLOR_BOTON.darker(110))
+        pintor.setBrush(esfera)
+        pintor.drawEllipse(centro, radio, radio)
+        brillo = QRadialGradient(centro + QPointF(0, -radio * 0.5), radio * 0.7)
+        brillo.setColorAt(0, QColor(255, 255, 255, 70))
+        brillo.setColorAt(1, QColor(255, 255, 255, 0))
+        pintor.setBrush(brillo)
+        pintor.drawEllipse(centro + QPointF(0, -radio * 0.45), radio * 0.7, radio * 0.45)
+        color = COLOR_SOBRE_LUZ if principal else (acento if encima else COLOR_TEXTO)
+        if texto in ("prev", "next", "play", "pause", "stop", "menos", "mas"):
+            dibujar_simbolo(pintor, texto, centro, radio, color)
+        else:
+            pintor.setFont(QFont(FUENTE_UI, max(7, int(radio * 0.62)), QFont.Bold))
+            pintor.setPen(color)
+            pintor.drawText(QRectF(centro.x() - radio, centro.y() - radio, radio * 2, radio * 2), Qt.AlignCenter, texto)
+        pintor.restore()
 
     def zonas_enfoque_fin(self):
         return {"f_saltar": rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 140, 84, PANTALLA_ANCHO - MARGEN - 78, 102),
@@ -5330,23 +5861,104 @@ class Brooh(QWidget):
             pintor.drawText(caja, Qt.AlignLeft | Qt.AlignVCenter,
                             pintor.fontMetrics().elidedText("Semana: " + semana, Qt.ElideRight, int(caja.width())))
 
+    def update_islas_y_ventanas(self):
+        """Tras cambiar el estilo: que todo se vuelva a pintar con los colores nuevos."""
+        for ventana in QApplication.topLevelWidgets():
+            if ventana.isVisible():
+                ventana.update()
+
+    def abrir_manual(self):
+        if getattr(self, "ventana_manual", None) is None or not self.ventana_manual.isVisible():
+            self.ventana_manual = VentanaManual(self)
+        self.ventana_manual.mostrar()
+
+    # ---------- Ajustes (la ventana ordenada) ----------
+    def abrir_ajustes(self):
+        if getattr(self, "ventana_ajustes", None) is None or not self.ventana_ajustes.isVisible():
+            self.ventana_ajustes = VentanaAjustes(self)
+        self.ventana_ajustes.mostrar()
+
+    def aplicar_ajuste(self, clave, valor):
+        """Cambia un ajuste desde la ventana de Ajustes y hace lo que ese ajuste necesita."""
+        c = self.config
+        if clave == "iniciar":
+            if poner_inicio_automatico(bool(valor)):
+                self.inicio_con_windows = bool(valor)
+            return
+        if clave == "tema":
+            if valor != c["tema"]:
+                self.alternar_tema()
+            return
+        if clave in ("sonido_estilo", "volumen_sonidos"):
+            c[clave] = valor
+            guardar_config(c)
+            self.sonar("encender")                            # así lo escuchas al elegirlo
+            return
+        if clave in ("estilo", "color_pastel", "formal_tono"):
+            c[clave] = valor
+            guardar_config(c)
+            self.usar_tema(c["tema"])
+            self.update_islas_y_ventanas()
+            return
+        if clave == "manual":
+            self.abrir_manual()
+            return
+        if clave == "ciudad":
+            self.cambiar_ciudad()
+            return
+        if clave == "carpeta_pdf":
+            carpeta = QFileDialog.getExistingDirectory(None, "¿Dónde guardo tus PDF?", c.get("carpeta_pdf") or str(Path.home()))
+            c["carpeta_pdf"] = carpeta or None
+        elif clave.startswith("vista_"):
+            c.setdefault("vista_islas", {})[clave[6:]] = valor
+        else:
+            c[clave] = valor
+        guardar_config(c)
+        if clave == "musica":
+            self.encender_musica(valor)
+        elif clave == "hoy":
+            self.encender_hoy(valor)
+        elif clave == "rendimiento":
+            self.encender_rendimiento(valor or c["modo_juego"])
+        elif clave == "modo_juego":
+            self.encender_juego(valor)
+        elif clave == "mover_libre":
+            self.aplicar_posicion()
+        elif clave in ("luz_enfoque", "brooh_calido"):
+            if self.sesion is not None and clave == "luz_enfoque":     # cambia ya (despacio)
+                nueva = self.luz_actual_elegida()
+                if nueva != self.sesion.luz:
+                    self.sesion.luz_anterior, self.sesion.luz, self.sesion.mezcla = self.sesion.luz, nueva, 0.0
+            self.usar_tema(c["tema"])
+
     # ---------- vistas de las islas (Poco / Normal / Mucho) ----------
     def vista(self, isla):
         vista = self.config.get("vista_islas", {}).get(isla, "normal")
-        return vista if vista in VISTAS_ISLA else "normal"
+        vista = vista if vista in VISTAS_ISLA else "normal"
+        if vista == "mucho" and self.apertura > 0.3:     # despierto: a los lados no cabe "Mucho" (vuelve al dormir)
+            return "normal"
+        return vista
 
     def ancho_isla(self, isla):
         """El ancho compacto de la isla (animado: al cambiar de vista crece o se encoge suave)."""
         meta = ANCHOS_ISLA[isla][VISTAS_ISLA.index(self.vista(isla))]
         return self.anchos_vistos.get(isla, meta)
 
+    def alto_isla(self, isla):
+        meta = ALTOS_ISLA[isla][VISTAS_ISLA.index(self.vista(isla))]
+        return self.altos_vistos.get(isla, meta)
+
     def animar_vistas(self):
+        for isla, altos in ALTOS_ISLA.items():
+            meta = altos[VISTAS_ISLA.index(self.vista(isla))]
+            actual = self.altos_vistos.get(isla, meta)
+            self.altos_vistos[isla] = meta if abs(meta - actual) < 0.3 else actual + (meta - actual) * 0.2
         for isla, anchos in ANCHOS_ISLA.items():
             meta = anchos[VISTAS_ISLA.index(self.vista(isla))]
             actual = self.anchos_vistos.get(isla, meta)
             self.anchos_vistos[isla] = meta if abs(meta - actual) < 0.3 else actual + (meta - actual) * 0.2
         zona = self.zona_bajo_mouse or ""
-        isla = ZONA_A_ISLA.get(zona) or (zona.split("_")[-1] if zona.startswith(("vis_menos_", "vis_mas_")) else None)
+        isla = ZONA_A_ISLA.get(zona) or (zona.split("_")[1] if zona.startswith("vis_") else None)
         if isla and self.apertura < 0.05:
             self.isla_vista, self.ms_vista = isla, 900          # se queda un momento para que llegues a los botones
         elif self.ms_vista > 0:
@@ -5367,90 +5979,238 @@ class Brooh(QWidget):
         return extendida < 0.05 and visible > 0.9
 
     def rect_barra_vista(self):
+        """La barrita va debajo de la isla, crece HACIA AFUERA (lejos del mando) y nunca tapa los botoncitos
+        de debajo de Brooh."""
         isla = self.rect_isla_por_nombre(self.isla_vista)
-        return QRectF(isla.center().x() - 104, isla.bottom() + 5, 208, 24)
+        ancho, alto = 132.0, 24.0
+        centro = VENTANA_ANCHO / 2
+        rapidos = QRectF(centro - 46, 40, 96, 30)                     # los 3 botoncitos de debajo del mando
+        if isla.center().x() < centro:
+            izquierda = min(isla.left(), rapidos.left() - 8 - ancho)
+        else:
+            izquierda = max(isla.right() - ancho, rapidos.right() + 8)
+        izquierda = limitar(izquierda, 4, VENTANA_ANCHO - ancho - 4)
+        return QRectF(izquierda, isla.bottom() + 6, ancho, alto)
 
     def zonas_barra_vista(self):
         caja = self.rect_barra_vista()
-        return {f"vis_menos_{self.isla_vista}": QRectF(caja.left() + 3, caja.top() + 3, 18, 18),
-                f"vis_mas_{self.isla_vista}": QRectF(caja.right() - 21, caja.top() + 3, 18, 18)}
+        ancho = (caja.width() - 40) / 3
+        return {f"vis_{self.isla_vista}_{i}": QRectF(caja.left() + 37 + i * ancho, caja.top() + 3, ancho - 2, caja.height() - 6)
+                for i in range(3)}
 
-    def cambiar_vista(self, isla, paso):
+    def cambiar_vista(self, isla, paso=None, nivel=None):
         actual = VISTAS_ISLA.index(self.vista(isla))
-        nueva = int(limitar(actual + paso, 0, len(VISTAS_ISLA) - 1))
+        nueva = int(limitar(actual + paso if nivel is None else nivel, 0, len(VISTAS_ISLA) - 1))
         if nueva != actual:
             self.config.setdefault("vista_islas", {})[isla] = VISTAS_ISLA[nueva]
             guardar_config(self.config)
 
     def pintar_barra_vista(self, pintor, sueño):
-        """Bajo la isla del mouse: [−]  Hoy · Normal  ● ● ○  [+] (reduce o amplía lo que muestra)."""
+        """Bajo la isla del mouse: «Hoy  [▪] [▪▪] [▪▪▪]». Cada botón dice cuánto muestra la isla."""
         if not self.barra_vista_visible():
             return
         caja = self.rect_barra_vista()
         isla = self.isla_vista
         nivel = VISTAS_ISLA.index(self.vista(isla))
+        claro = self.config["tema"] == "claro"
         pintor.save()
         pintor.setOpacity(sueño)
         pintor.setPen(Qt.NoPen)
-        pintor.setBrush(QColor(0, 0, 0, 60))
-        pintor.drawRoundedRect(caja.translated(0, 1.5), 12, 12)
+        pintor.setBrush(QColor(0, 0, 0, 70))
+        pintor.drawRoundedRect(caja.translated(0, 1.6), 12, 12)
         cuerpo = QLinearGradient(caja.topLeft(), caja.bottomLeft())
-        cuerpo.setColorAt(0, QColor(44, 47, 58))
-        cuerpo.setColorAt(1, QColor(24, 26, 32))
+        cuerpo.setColorAt(0, COLOR_BOTON_ENCIMA.lighter(112 if not claro else 100))
+        cuerpo.setColorAt(1, COLOR_BARRA_FONDO)
         pintor.setBrush(cuerpo)
-        pintor.setPen(QPen(QColor(255, 255, 255, 20), 1))
+        pintor.setPen(QPen(COLOR_BARRA_BORDE, 1))
         pintor.drawRoundedRect(caja, 12, 12)
-        for zona, rect in self.zonas_barra_vista().items():
-            mas = zona.startswith("vis_mas")
-            limite = nivel == (len(VISTAS_ISLA) - 1 if mas else 0)
-            encima = self.zona_bajo_mouse == zona and not limite
-            presionado = encima and self.mouse_presionado and self.zona_presionada == zona
-            centro = rect.center() + QPointF(0, 1 if presionado else 0)
-            pintor.setPen(Qt.NoPen)
-            if not presionado:
-                pintor.setBrush(QColor(0, 0, 0, 60))
-                pintor.drawEllipse(centro + QPointF(0, 1), 8.5, 8.5)
-            esfera = QRadialGradient(centro + QPointF(-2.5, -3), 12)
-            esfera.setColorAt(0, (COLOR_LUZ.lighter(115) if encima else QColor(78, 82, 96)))
-            esfera.setColorAt(1, (COLOR_LUZ.darker(130) if encima else QColor(40, 42, 52)))
-            pintor.setBrush(esfera)
-            pintor.drawEllipse(centro, 8.5, 8.5)
-            lapiz = QPen(QColor(255, 255, 255, 70 if limite else 230), 1.6)
-            lapiz.setCapStyle(Qt.RoundCap)
-            pintor.setPen(lapiz)
-            pintor.drawLine(centro + QPointF(-3.5, 0), centro + QPointF(3.5, 0))
-            if mas:
-                pintor.drawLine(centro + QPointF(0, -3.5), centro + QPointF(0, 3.5))
-        pintor.setFont(self.fuente_texto)
-        pintor.setPen(COLOR_TEXTO)
-        pintor.drawText(QRectF(caja.left() + 26, caja.top(), caja.width() - 76, caja.height()), Qt.AlignCenter,
-                        f"{NOMBRE_ISLA[isla]} · {NOMBRES_VISTA[self.vista(isla)]}")
-        for i in range(len(VISTAS_ISLA)):                        # ● ● ○ cuánto se ve
-            pintor.setPen(Qt.NoPen)
-            pintor.setBrush(COLOR_LUZ if i <= nivel else QColor(255, 255, 255, 40))
-            pintor.drawEllipse(QPointF(caja.right() - 44 + i * 6, caja.center().y()), 2, 2)
+        pintor.setFont(self.fuente_negrita)
+        pintor.setPen(COLOR_TEXTO_SUAVE)
+        pintor.drawText(QRectF(caja.left() + 8, caja.top(), 30, caja.height()), Qt.AlignLeft | Qt.AlignVCenter,
+                        {"musica": "♪", "hoy": "☀", "rend": "◔", "enf": "⏱"}[isla])
+        canal = QRectF(caja.left() + 35, caja.top() + 2, caja.width() - 37, caja.height() - 4)
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(QColor(0, 0, 0, 60 if not claro else 16))
+        pintor.drawRoundedRect(canal, canal.height() / 2, canal.height() / 2)
+        for i, (zona, rect) in enumerate(self.zonas_barra_vista().items()):
+            elegido = i == nivel
+            encima = self.zona_bajo_mouse == zona
+            if elegido:                                              # el elegido "sale" del canal con luz
+                pintor.setBrush(QColor(0, 0, 0, 70))
+                pintor.drawRoundedRect(rect.translated(0, 1), rect.height() / 2, rect.height() / 2)
+                relieve = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+                relieve.setColorAt(0, COLOR_LUZ.lighter(115))
+                relieve.setColorAt(1, COLOR_LUZ.darker(122))
+                pintor.setBrush(relieve)
+                pintor.drawRoundedRect(rect, rect.height() / 2, rect.height() / 2)
+            elif encima:
+                pintor.setBrush(QColor(255, 255, 255, 26) if not claro else QColor(0, 0, 0, 16))
+                pintor.drawRoundedRect(rect, rect.height() / 2, rect.height() / 2)
+            color = COLOR_SOBRE_LUZ if elegido else (COLOR_TEXTO if encima else COLOR_TEXTO_GRIS)
+            pintor.setBrush(color)                                    # rayitas: 1, 2 o 3 = cuánto se ve
+            for k in range(i + 1):
+                alto = 4 + k * 2.2
+                pintor.drawRoundedRect(QRectF(rect.center().x() - (i + 1) * 2.6 + k * 5.2, rect.center().y() + 4 - alto,
+                                              3.2, alto), 1.2, 1.2)
         pintor.restore()
+
+    # ---------- Vista "Mucho" de cada isla (más alta: se ve todo) ----------
+    def boton_mini(self, pintor, centro, radio, texto, zona, acento, principal=False):
+        rect = QRectF(centro.x() - radio, centro.y() - radio, radio * 2, radio * 2)
+        self.pintar_boton_redondo(pintor, rect, texto, zona, acento, principal)
+
+    def botones_mucho_musica(self, isla):
+        y = isla.top() + 22
+        return [("mus_ant", QRectF(isla.right() - 84, y - 9, 18, 18)), ("mus_pausa", QRectF(isla.right() - 60, y - 12, 24, 24)),
+                ("mus_sig", QRectF(isla.right() - 30, y - 9, 18, 18))]
+
+    def pintar_mucho_musica(self, pintor, isla, acento, tenue):
+        arte = QRectF(isla.left() + 10, isla.top() + 9, 46, 46)
+        self.pintar_portada(pintor, arte, 10)
+        x0, x1 = arte.right() + 10, isla.right() - 94
+        ancho = int(x1 - x0)
+        pintor.setFont(self.fuente_negrita)
+        pintor.setPen(COLOR_TEXTO)
+        pintor.drawText(QRectF(x0, isla.top() + 8, ancho, 15), Qt.AlignLeft | Qt.AlignVCenter,
+                        pintor.fontMetrics().elidedText(self.musica.get("titulo", ""), Qt.ElideRight, ancho))
+        pintor.setFont(self.fuente_texto)
+        pintor.setPen(COLOR_TEXTO_SUAVE)
+        pintor.drawText(QRectF(x0, isla.top() + 22, ancho, 14), Qt.AlignLeft | Qt.AlignVCenter,
+                        pintor.fontMetrics().elidedText(self.musica.get("artista", ""), Qt.ElideRight, ancho))
+        sonando = self.musica.get("sonando")
+        for zona, rect in self.botones_mucho_musica(isla):
+            texto = {"mus_ant": "prev", "mus_sig": "next", "mus_pausa": "pause" if sonando else "play"}[zona]
+            self.pintar_boton_redondo(pintor, rect, texto, zona, acento, principal=zona == "mus_pausa")
+        duracion = self.musica.get("duracion", 0.0)
+        riel = QRectF(x0 + 30, isla.bottom() - 15, isla.right() - 48 - x0 - 30, 3)    # lejos de las esquinas redondas
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(tenue(28))
+        pintor.drawRoundedRect(riel, 1.5, 1.5)
+        if duracion > 0:
+            posicion = self.posicion_musica()
+            avance = limitar(posicion / max(1.0, duracion))
+            pintor.setBrush(acento)
+            pintor.drawRoundedRect(QRectF(riel.left(), riel.top(), riel.width() * avance, 3), 1.5, 1.5)
+            pintor.drawEllipse(QPointF(riel.left() + riel.width() * avance, riel.center().y()), 3, 3)
+            pintor.setFont(QFont(FUENTE_UI, 7))
+            pintor.setPen(COLOR_TEXTO_GRIS)
+            minuto = lambda seg: f"{int(seg) // 60}:{int(seg) % 60:02d}"
+            pintor.drawText(QRectF(x0, riel.center().y() - 6, 28, 12), Qt.AlignLeft | Qt.AlignVCenter, minuto(posicion))
+            pintor.drawText(QRectF(riel.right() + 4, riel.center().y() - 6, 30, 12), Qt.AlignLeft | Qt.AlignVCenter, minuto(duracion))
+        else:
+            self.pintar_ecualizador(pintor, QPointF(riel.left() + 18, riel.top() - 2), acento, 0.8)
+
+    def pintar_mucho_hoy(self, pintor, isla, hora_texto, sufijo, tipo, temp, claro):
+        pintor.setFont(QFont(FUENTE_UI, 17, QFont.Bold))
+        pintor.setPen(COLOR_TEXTO)
+        medida = pintor.fontMetrics()
+        pintor.drawText(QRectF(isla.left() + 14, isla.top() + 6, 140, 30), Qt.AlignLeft | Qt.AlignVCenter, hora_texto)
+        if sufijo:
+            pintor.setFont(self.fuente_texto)
+            pintor.setPen(COLOR_TEXTO_SUAVE)
+            pintor.drawText(QRectF(isla.left() + 18 + medida.horizontalAdvance(hora_texto), isla.top() + 12, 30, 20),
+                            Qt.AlignLeft | Qt.AlignVCenter, sufijo)
+        pintor.setFont(self.fuente_texto)
+        pintor.setPen(COLOR_TEXTO_SUAVE)
+        fecha = QLocale(QLocale.Spanish).toString(QDate.currentDate(), "dddd d 'de' MMM").replace(".", "")
+        pintor.drawText(QRectF(isla.left() + 15, isla.top() + 36, isla.width() - 90, 16), Qt.AlignLeft | Qt.AlignVCenter,
+                        fecha.capitalize())
+        x = isla.right() - 74
+        pintor.setPen(QPen(QColor(0, 0, 0, 26) if claro else QColor(255, 255, 255, 26), 1))
+        pintor.drawLine(QPointF(x - 6, isla.top() + 12), QPointF(x - 6, isla.bottom() - 12))
+        pintar_clima(pintor, tipo, QPointF(x + 14, isla.top() + 21), 22, claro)
+        pintor.setFont(QFont(FUENTE_UI, 12, QFont.Bold))
+        pintor.setPen(COLOR_TEXTO)
+        pintor.drawText(QRectF(x + 28, isla.top() + 8, 44, 26), Qt.AlignLeft | Qt.AlignVCenter, temp)
+        clima = self.clima
+        if clima.get("ok") and clima.get("max") is not None:
+            pintor.setFont(QFont(FUENTE_UI, 7))
+            pintor.setPen(COLOR_TEXTO_SUAVE)
+            pintor.drawText(QRectF(x, isla.top() + 36, 72, 16), Qt.AlignCenter,
+                            f"↑{round(clima['max'])}°  ↓{round(clima['min'])}°")
+
+    def pintar_mucho_rend(self, pintor, isla, r, claro):
+        filas = (("cpu", "CPU", r.get("cpu")), ("gpu", "GPU", r.get("gpu")), ("ram", "RAM", r.get("ram")))
+        for i, (clave, nombre, valor) in enumerate(filas):
+            y = isla.top() + 13 + i * 16
+            pintor.setFont(QFont(FUENTE_UI, 7, QFont.DemiBold))
+            pintor.setPen(COLOR_TEXTO_SUAVE)
+            pintor.drawText(QRectF(isla.left() + 12, y - 7, 30, 14), Qt.AlignLeft | Qt.AlignVCenter, nombre)
+            canal = QRectF(isla.left() + 42, y - 3, isla.width() - 92, 6)
+            pintor.setPen(Qt.NoPen)
+            pintor.setBrush(QColor(0, 0, 0, 22) if claro else QColor(0, 0, 0, 90))
+            pintor.drawRoundedRect(canal, 3, 3)
+            if valor is not None:
+                lleno = QRectF(canal.left(), canal.top(), max(6.0, canal.width() * limitar(valor / 100)), canal.height())
+                relleno = QLinearGradient(lleno.topLeft(), lleno.bottomLeft())
+                relleno.setColorAt(0, COLORES_RENDIMIENTO[clave].lighter(125))
+                relleno.setColorAt(1, COLORES_RENDIMIENTO[clave].darker(110))
+                pintor.setBrush(relleno)
+                pintor.drawRoundedRect(lleno, 3, 3)
+            pintor.setFont(self.fuente_negrita)
+            pintor.setPen(COLOR_TEXTO)
+            pintor.drawText(QRectF(isla.right() - 46, y - 8, 36, 16), Qt.AlignRight | Qt.AlignVCenter,
+                            "--" if valor is None else f"{round(valor)}%")
+
+    def botones_mucho_enf(self, isla):
+        y = isla.center().y()
+        return [("enf_pausa", QRectF(isla.right() - 70, y - 14, 28, 28)), ("enf_mas", QRectF(isla.right() - 36, y - 11, 22, 22))]
+
+    def pintar_mucho_enf(self, pintor, isla, sesion, acento, corriendo, progreso):
+        centro = QPointF(isla.left() + 32, isla.center().y())
+        pintor.setPen(QPen(QColor(255, 255, 255, 26) if self.config["tema"] != "claro" else QColor(0, 0, 0, 22), 4))
+        pintor.setBrush(Qt.NoBrush)
+        pintor.drawEllipse(centro, 20, 20)
+        lapiz = QPen(acento if corriendo else COLOR_TEXTO_GRIS, 4)
+        lapiz.setCapStyle(Qt.RoundCap)
+        pintor.setPen(lapiz)
+        pintor.drawArc(QRectF(centro.x() - 20, centro.y() - 20, 40, 40), 90 * 16, int(360 * 16 * progreso))
+        pintor.setFont(QFont(FUENTE_UI, 8, QFont.Bold))
+        pintor.setPen(COLOR_TEXTO_SUAVE)
+        pintor.drawText(QRectF(centro.x() - 20, centro.y() - 20, 40, 40), Qt.AlignCenter, f"{int(round(progreso * 100))}%")
+        x = isla.left() + 62
+        pintor.setFont(QFont(FUENTE_UI, 16, QFont.Bold))
+        pintor.setPen(COLOR_TEXTO)
+        pintor.drawText(QRectF(x, isla.top() + 6, isla.right() - 80 - x, 28), Qt.AlignLeft | Qt.AlignVCenter, sesion.texto_tiempo())
+        pintor.setFont(self.fuente_texto)
+        pintor.setPen(acento if corriendo else COLOR_TEXTO_SUAVE)
+        linea = sesion.texto_proxima() if corriendo else "En pausa"
+        pintor.drawText(QRectF(x, isla.top() + 34, isla.right() - 80 - x, 16), Qt.AlignLeft | Qt.AlignVCenter,
+                        pintor.fontMetrics().elidedText(linea, Qt.ElideRight, int(isla.right() - 80 - x)))
+        for zona, rect in self.botones_mucho_enf(isla):
+            texto = ("pause" if corriendo else "play") if zona == "enf_pausa" else "+5"
+            self.pintar_boton_redondo(pintor, rect, texto, zona, acento, principal=zona == "enf_pausa")
 
     # ---------- isla de enfoque (dormido) ----------
     def rect_isla_enf(self):
         """La isla de tu sesión. Compacta 176 x 34; extendida 252 x 150. A la izquierda de la música
         (o del mando) o a la derecha de Hoy y Rendimiento, como elijas con ⇄."""
         k = suave(self.ext_enf)
-        ancho, alto = mezclar(self.ancho_isla("enf"), 252, k), mezclar(34, 150, k)
+        ancho, alto = mezclar(self.ancho_isla("enf"), 252, k), mezclar(self.alto_isla("enf"), 150, k)
         centro = VENTANA_ANCHO / 2
+        empuje = self.empuje_islas()
         if self.config.get("lado_enfoque", "izquierda") == "derecha":
-            izquierda = centro + TRAPECIO_ARRIBA / 2 + 8 + 62 * suave(self.alas)
+            izquierda = centro + TRAPECIO_ARRIBA / 2 + 8 + 62 * suave(self.alas) + empuje
             izquierda += (self.rect_isla_hoy().width() + 8) * suave(self.vis_hoy)
             izquierda += (self.rect_isla_rend().width() + 8) * suave(self.vis_rend)
             izquierda = min(izquierda, VENTANA_ANCHO - ancho - 4)
             return QRectF(izquierda, 0, ancho, alto)
-        derecha = centro - TRAPECIO_ARRIBA / 2 - 8 - 122 * suave(self.alas) * (1 - suave(self.mini))
+        derecha = centro - TRAPECIO_ARRIBA / 2 - 8 - 122 * suave(self.alas) * (1 - suave(self.mini)) - empuje
         derecha -= (self.rect_isla_dormido().width() + 8) * suave(self.mini)
         derecha -= 204 * suave(self.vis_iniciar) * (1 - suave(self.mini))
-        return QRectF(max(4.0, derecha - ancho), 0, ancho, alto)
+        if derecha - ancho < 4:                          # no cabe a la izquierda (Brooh despierto y vistas grandes):
+            izquierda = centro + TRAPECIO_ARRIBA / 2 + 8 + empuje   # se pasa al otro lado, después de Hoy y Rendimiento
+            izquierda += (self.rect_isla_hoy().width() + 8) * suave(self.vis_hoy)
+            izquierda += (self.rect_isla_rend().width() + 8) * suave(self.vis_rend)
+            return QRectF(min(izquierda, VENTANA_ANCHO - ancho - 4), 0, ancho, alto)
+        return QRectF(derecha - ancho, 0, ancho, alto)
 
     def zonas_isla_enf(self):
         isla = self.rect_isla_enf()
+        if self.ext_enf < 0.05 and self.vista("enf") == "mucho" and self.alto_isla("enf") > 56:
+            zonas = dict(self.botones_mucho_enf(isla))
+            zonas["enf_abrir"] = isla
+            return zonas
         if self.ext_enf < 0.05:
             return {"enf_abrir": isla}
         if self.ext_enf < 0.95:
@@ -5458,7 +6218,7 @@ class Brooh(QWidget):
         x, y = isla.left() + 92, isla.top() + 68
         zonas = {"enf_pausa": QRectF(x, y, 50, 18), "enf_mas": QRectF(x + 54, y, 46, 18),
                  "enf_terminar": QRectF(x + 104, y, 46, 18),
-                 "enf_luz": QRectF(x, y + 24, 122, 18), "enf_lado": QRectF(x + 126, y + 24, 24, 18),
+
                  "enf_islas": QRectF(isla.left() + 92, isla.top() + 116, 150, 18)}
         zonas["enf_cerrar"] = QRectF(isla.left(), isla.top(), isla.width(), 60)
         return zonas
@@ -5483,7 +6243,7 @@ class Brooh(QWidget):
         base = sueño * limitar((k - 0.35) / 0.65)
         e = suave(self.ext_enf)
         luz = franja(sesion.luz)
-        acento = QColor(luz[8])
+        acento = acento_de_luz(luz)
         corriendo = sesion.pausa is None
         progreso = sesion.restante() / max(1, sesion.duracion)
         if corriendo:                                     # una luz del color de la hora que respira en la orilla
@@ -5492,7 +6252,10 @@ class Brooh(QWidget):
             pintor.setPen(Qt.NoPen)
             pintor.setBrush(acento)
             pintor.drawRoundedRect(QRectF(isla.center().x() - 20, isla.bottom() - 3, 40, 2), 1, 1)
-        if e < 0.6:                                       # --- compacta ---
+        if e < 0.6 and self.vista("enf") == "mucho":     # --- Mucho: el cronómetro completo ---
+            pintor.setOpacity(base * (1 - e / 0.6))
+            self.pintar_mucho_enf(pintor, isla, sesion, acento, corriendo, progreso)
+        elif e < 0.6:                                       # --- compacta ---
             pintor.setOpacity(base * (1 - e / 0.6))
             centro = QPointF(isla.left() + 18, isla.top() + 17)
             pintor.setPen(QPen(QColor(255, 255, 255, 26), 2.6))
@@ -5532,10 +6295,8 @@ class Brooh(QWidget):
             pintor.setPen(acento if corriendo else COLOR_TEXTO_SUAVE)
             pintor.drawText(QRectF(x, isla.top() + 36, isla.right() - x - 10, 16), Qt.AlignLeft | Qt.AlignVCenter,
                             sesion.texto_proxima() if corriendo else "Toca ▶ para seguir")
-            eleccion = self.config.get("luz_enfoque", "auto")
             textos = {"enf_pausa": "⏸ Pausa" if corriendo else "▶ Seguir", "enf_mas": "+5 min", "enf_terminar": "■ Fin",
-                      "enf_luz": f"{luz[4]} {luz[1]}{' · auto' if eleccion == 'auto' else ''}",
-                      "enf_lado": "⇄", "enf_islas": "⏱ Ver en grande  ›"}
+                      "enf_islas": "⏱ Ver en grande  ›"}
             zonas = self.zonas_isla_enf()
             for zona, texto in textos.items():
                 if zona not in zonas:
@@ -5589,9 +6350,10 @@ class Brooh(QWidget):
             halo.setColorAt(1.0, con_transparencia(acento, 0))
             pintor.setBrush(halo)
             pintor.drawEllipse(centro, radio + 16, radio + 16)
+        claro = self.config["tema"] == "claro"
         cuerpo = QRadialGradient(centro + QPointF(-radio * 0.35, -radio * 0.45), radio * 1.6)
-        cuerpo.setColorAt(0, QColor(58, 64, 80))
-        cuerpo.setColorAt(1, QColor(20, 22, 29))
+        cuerpo.setColorAt(0, QColor(255, 255, 255) if claro else QColor(58, 64, 80))
+        cuerpo.setColorAt(1, COLOR_ISLA_ABAJO.darker(108) if claro else QColor(20, 22, 29))
         pintor.setBrush(cuerpo)
         pintor.drawEllipse(centro, radio + 5, radio + 5)
         bisel = QLinearGradient(centro + QPointF(0, -radio - 5), centro + QPointF(0, radio + 5))
@@ -5602,7 +6364,7 @@ class Brooh(QWidget):
         pintor.setBrush(Qt.NoBrush)
         pintor.drawEllipse(centro, radio + 5, radio + 5)
         anillo = QRectF(centro.x() - radio, centro.y() - radio, 2 * radio, 2 * radio)
-        pintor.setPen(QPen(QColor(0, 0, 0, 110), 7))       # canal hundido del anillo
+        pintor.setPen(QPen(QColor(0, 0, 0, 34 if claro else 110), 7))       # canal hundido del anillo
         pintor.drawEllipse(anillo)
         pintor.setPen(QPen(QColor(255, 255, 255, 16), 5))
         pintor.drawEllipse(anillo.translated(0, 0.6))
@@ -5630,8 +6392,8 @@ class Brooh(QWidget):
             pintor.setBrush(brillo)
             pintor.drawEllipse(punta, 7, 7)
         cara = QRadialGradient(centro + QPointF(0, -radio * 0.5), radio)
-        cara.setColorAt(0, QColor(42, 46, 58))
-        cara.setColorAt(1, QColor(24, 26, 33))
+        cara.setColorAt(0, QColor(255, 255, 255) if claro else QColor(42, 46, 58))
+        cara.setColorAt(1, COLOR_ISLA_ARRIBA if claro else QColor(24, 26, 33))
         pintor.setPen(Qt.NoPen)
         pintor.setBrush(cara)
         pintor.drawEllipse(centro, radio - 7, radio - 7)
@@ -5656,38 +6418,33 @@ class Brooh(QWidget):
         pintor.restore()
 
     def zonas_enfoque_vivo(self):
-        return {"v_pausa": rect_en_pantalla(112, 74, 170, 92), "v_mas": rect_en_pantalla(174, 74, 222, 92),
-                "v_terminar": rect_en_pantalla(226, 74, 270, 92), "v_escudo": rect_en_pantalla(274, 74, PANTALLA_ANCHO - MARGEN, 92),
-                "v_luz": rect_en_pantalla(112, 96, 222, 112), "v_intensidad": rect_en_pantalla(226, 96, 288, 112),
-                "v_islas": rect_en_pantalla(292, 96, PANTALLA_ANCHO - MARGEN, 112)}
+        return {"v_pausa": rect_en_pantalla(186, 62, 218, 94), "v_mas": rect_en_pantalla(240, 66, 264, 90),
+                "v_terminar": rect_en_pantalla(286, 66, 310, 90)}
 
     def pintar_enfoque_vivo(self, pintor):
+        """La sesión en grande y sencilla: el reloj de vidrio y tres botones redondos (pausa, +5, terminar)."""
         sesion = self.sesion
-        luz = franja(sesion.luz)
-        acento = QColor(luz[8])
+        acento = acento_de_luz(franja(sesion.luz))
         corriendo = sesion.pausa is None
-        self.pintar_anillo_3d(pintor, punto_en_pantalla(62, 73), 32, limitar(self.anillo_visto), acento, corriendo,
-                              sesion.texto_tiempo(), "en pausa" if not corriendo else "")
-        x = 112
-        pintor.setFont(self.fuente_titulo)
-        pintor.setPen(COLOR_TEXTO)
-        caja = rect_en_pantalla(x, 34, PANTALLA_ANCHO - MARGEN, 52)
-        pintor.drawText(caja, Qt.AlignLeft | Qt.AlignVCenter, pintor.fontMetrics().elidedText(sesion.tema, Qt.ElideRight, int(caja.width())))
+        self.pintar_anillo_3d(pintor, punto_en_pantalla(97, 72), 38, limitar(self.anillo_visto), acento, corriendo,
+                              sesion.texto_tiempo(), "en pausa" if not corriendo else "quedan")
         pintor.setFont(self.fuente_texto)
         pintor.setPen(acento if corriendo else COLOR_TEXTO_SUAVE)
-        linea = sesion.texto_proxima() if corriendo else "Toca ▶ para seguir"
-        pintor.drawText(rect_en_pantalla(x, 52, PANTALLA_ANCHO - MARGEN, 68), Qt.AlignLeft | Qt.AlignVCenter, linea)
+        linea = sesion.texto_proxima() if corriendo else "En pausa · sin prisa"
+        pintor.drawText(rect_en_pantalla(168, 36, PANTALLA_ANCHO - MARGEN, 52), Qt.AlignCenter,
+                        pintor.fontMetrics().elidedText(linea, Qt.ElideRight, 170))
         zonas = self.zonas_enfoque_vivo()
-        eleccion = self.config.get("luz_enfoque", "auto")
-        intensidad = dict((c, n) for c, n, _ in INTENSIDADES).get(self.config.get("intensidad_enfoque", "media"), "Media")
-        escudo = self.config.get("cerrar_distracciones", True)
-        textos = {"v_pausa": "⏸ Pausa" if corriendo else "▶ Seguir", "v_mas": "+5 min", "v_terminar": "■ Fin",
-                  "v_escudo": "🛡 Cierra: Sí" if escudo else "🛡 Cierra: No",
-                  "v_luz": f"{luz[4]} {luz[1]}{' · auto' if eleccion == 'auto' else ''}", "v_intensidad": f"◐ {intensidad}",
-                  "v_islas": "Islas ›"}
-        for zona, rect in zonas.items():
-            self.pintar_boton_relieve(pintor, rect, textos[zona], self.zona_bajo_mouse == zona,
-                                      principal=zona in ("v_pausa", "v_mas"), zona=zona)
+        self.pintar_boton_redondo(pintor, zonas["v_pausa"], "pause" if corriendo else "play", "v_pausa", acento, principal=True)
+        self.pintar_boton_redondo(pintor, zonas["v_mas"], "+5", "v_mas", acento)
+        self.pintar_boton_redondo(pintor, zonas["v_terminar"], "stop", "v_terminar", acento)
+        pintor.setFont(QFont(FUENTE_UI, 7))
+        pintor.setPen(COLOR_TEXTO_GRIS)
+        for zona, texto in (("v_pausa", "Pausa" if corriendo else "Seguir"), ("v_mas", "+5 min"), ("v_terminar", "Terminar")):
+            r = zonas[zona]
+            pintor.drawText(QRectF(r.center().x() - 30, r.bottom() + 3, 60, 12), Qt.AlignCenter, texto)
+
+    # Respira conmigo: 4 s inhalar, 2 s sostener, 6 s exhalar (12 s por ciclo, 5 ciclos = 1 minuto)
+    CICLO_RESPIRAR = [("Inhala…", 4), ("Sostén…", 2), ("Exhala…", 6)]
 
     def fase_respirar(self):
         """(texto, cuánto están inflados los ojos 0..1, segundos que faltan) o None al terminar."""
@@ -5736,6 +6493,10 @@ class Brooh(QWidget):
         """Brooh se hace a un lado, se toma la foto de la pantalla y aparece el recorte."""
         if self.recorte is not None:
             return
+        if ES_MAC and not permiso_de_pantalla_mac():
+            self.decir("Dame permiso de «Grabación de pantalla» en Ajustes del Sistema → Privacidad y seguridad, "
+                       "y vuelve a intentarlo 📸", segundos=8, importante=True)
+            return
         self.pantalla = "inicio"
         self.esconderse()
         QTimer.singleShot(260, self.tomar_foto)
@@ -5776,16 +6537,28 @@ class Brooh(QWidget):
         except Exception as error:
             registro.debug("Portapapeles: %s", error)
 
+    POR_PAGINA_COPIADOS = 3
+
     def zonas_captura(self):
-        zonas = {"c_recortar": rect_en_pantalla(MARGEN, 36, 190, 62)}
+        if not self.copiados:
+            self.ver_historial = False
+        if getattr(self, "ver_historial", False):                 # el historial, en su propia vista
+            zonas = {"c_volver": rect_en_pantalla(MARGEN, 34, MARGEN + 62, 48),
+                     "c_borrar": rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 50, 34, PANTALLA_ANCHO - MARGEN, 48)}
+            for i, copiado in enumerate(self.copiados[self.desde_copiado:self.desde_copiado + self.POR_PAGINA_COPIADOS]):
+                zonas[f"c_item_{self.desde_copiado + i}"] = rect_en_pantalla(MARGEN, 53 + i * 19, PANTALLA_ANCHO - MARGEN - 6, 70 + i * 19)
+            return zonas
+        zonas = {"c_recortar": rect_en_pantalla(MARGEN, 34, PANTALLA_ANCHO - MARGEN, 92)}
         if self.copiados:
-            zonas["c_borrar"] = rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 76, 40, PANTALLA_ANCHO - MARGEN, 58)
-        for i, copiado in enumerate(self.copiados[self.desde_copiado:self.desde_copiado + 2]):
-            zonas[f"c_item_{self.desde_copiado + i}"] = rect_en_pantalla(MARGEN - 4, 76 + i * 19, PANTALLA_ANCHO - MARGEN + 4, 94 + i * 19)
+            zonas["c_historial"] = rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 96, 95, PANTALLA_ANCHO - MARGEN, 109)
         return zonas
 
     def accion_captura(self, zona):
-        if zona == "c_recortar":
+        if zona == "c_historial":
+            self.ver_historial, self.desde_copiado = True, 0
+        elif zona == "c_volver":
+            self.ver_historial = False
+        elif zona == "c_recortar":
             self.iniciar_recorte()
         elif zona == "c_borrar":
             self.copiados.clear()
@@ -5801,88 +6574,150 @@ class Brooh(QWidget):
                 self.recopiado, self.ms_recopiado = copiado.get("texto"), 1300
 
     def pintar_pantalla_captura(self, pintor):
+        """Lo importante es recortar: una tarjeta grande. Lo que copiaste vive aparte (🕘 Copiado ›)."""
+        if getattr(self, "ver_historial", False) and self.copiados:
+            self.pintar_historial_copiado(pintor)
+            return
+        claro = self.config["tema"] == "claro"
+        zonas = self.zonas_captura()
+        boton = zonas["c_recortar"]
+        encima = self.zona_bajo_mouse == "c_recortar"
+        presionado = self.mouse_presionado and self.zona_presionada == "c_recortar" and encima
+        pop = self.rebote.get("c_recortar", 0.0)
+        pintor.save()
+        c = boton.center()
+        escala = 0.985 if presionado else 1 + 0.03 * math.sin(pop * math.pi) * pop
+        pintor.translate(c.x(), c.y() + (1.4 if presionado else 0))
+        pintor.scale(escala, escala)
+        pintor.translate(-c.x(), -c.y())
+        pintor.setPen(Qt.NoPen)
+        if encima and not presionado:
+            halo = QRadialGradient(c, boton.width() * 0.6)
+            halo.setColorAt(0, con_transparencia(COLOR_LUZ, 60))
+            halo.setColorAt(1, con_transparencia(COLOR_LUZ, 0))
+            pintor.setBrush(halo)
+            pintor.drawRoundedRect(boton.adjusted(-6, -5, 6, 7), 22, 22)
+        if not presionado:
+            pintor.setBrush(QColor(0, 0, 0, 90 if not claro else 40))
+            pintor.drawRoundedRect(boton.translated(0, 2), 16, 16)
+        cuerpo = QLinearGradient(boton.topLeft(), boton.bottomLeft())
+        cuerpo.setColorAt(0, (COLOR_LUZ_ENCIMA if encima else COLOR_LUZ).lighter(110))
+        cuerpo.setColorAt(1, COLOR_LUZ.darker(130 if presionado else 120))
+        pintor.setBrush(cuerpo)
+        pintor.drawRoundedRect(boton, 16, 16)
+        pintor.setPen(QPen(QColor(255, 255, 255, 110), 0.9))
+        pintor.drawLine(QPointF(boton.left() + 16, boton.top() + 0.8), QPointF(boton.right() - 16, boton.top() + 0.8))
+        # la mini pantalla con su marco de selección (izquierda)
+        mini = QRectF(boton.left() + 10, boton.top() + 9, 104, boton.height() - 18)
+        pintor.setPen(Qt.NoPen)
+        hundida = QLinearGradient(mini.topLeft(), mini.bottomLeft())
+        hundida.setColorAt(0, QColor(8, 12, 24, 200))
+        hundida.setColorAt(1, QColor(18, 26, 46, 170))
+        pintor.setBrush(hundida)
+        pintor.drawRoundedRect(mini, 9, 9)
+        for k, ancho in enumerate((0.7, 0.45, 0.6, 0.5)):
+            pintor.setBrush(QColor(255, 255, 255, 26))
+            pintor.drawRoundedRect(QRectF(mini.left() + 8, mini.top() + 7 + k * 8, (mini.width() - 16) * ancho, 3.2), 1.6, 1.6)
+        abre = 0.5 + 0.5 * math.sin(self.tiempo * (3.2 if encima else 1.6))
+        marco = mini.adjusted(16 - 6 * abre, 8 - 3 * abre, -16 + 6 * abre, -8 + 3 * abre)
+        pintor.setBrush(QColor(255, 255, 255, 30))
+        pintor.drawRect(marco)
+        lapiz = QPen(QColor(255, 255, 255, 230), 1.1)
+        lapiz.setDashPattern([3, 3])
+        lapiz.setDashOffset(-self.tiempo * (16 if encima else 7))
+        pintor.setPen(lapiz)
+        pintor.drawRect(marco)
+        esquina = QPen(QColor(255, 255, 255), 2.0)
+        esquina.setCapStyle(Qt.RoundCap)
+        pintor.setPen(esquina)
+        for x, y, dx, dy in ((marco.left(), marco.top(), 1, 1), (marco.right(), marco.top(), -1, 1),
+                             (marco.left(), marco.bottom(), 1, -1), (marco.right(), marco.bottom(), -1, -1)):
+            pintor.drawLine(QPointF(x, y), QPointF(x + 6 * dx, y))
+            pintor.drawLine(QPointF(x, y), QPointF(x, y + 6 * dy))
+        # tijera en su esfera + textos (derecha)
+        centro_t = QPointF(mini.right() + 26, boton.top() + 19)
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(QColor(0, 0, 0, 70))
+        pintor.drawEllipse(centro_t + QPointF(0, 1.4), 12, 12)
+        esfera = QRadialGradient(centro_t + QPointF(-3, -4), 16)
+        esfera.setColorAt(0, QColor(255, 255, 255))
+        esfera.setColorAt(1, QColor(222, 230, 245))
+        pintor.setBrush(esfera)
+        pintor.drawEllipse(centro_t, 12, 12)
+        pintor.save()
+        pintor.translate(centro_t)
+        pintor.rotate(math.sin(self.tiempo * 9) * 12 if encima else -20)
+        pintar_icono(pintor, "tijera", QPointF(0, 0), 0.72, COLOR_LUZ.darker(150))
+        pintor.restore()
+        pintor.setFont(QFont(FUENTE_UI, 10, QFont.Bold))
+        pintor.setPen(COLOR_SOBRE_LUZ)
+        pintor.drawText(QRectF(centro_t.x() + 18, boton.top() + 9, boton.right() - centro_t.x() - 26, 20),
+                        Qt.AlignLeft | Qt.AlignVCenter, "Recortar pantalla")
+        pintor.setFont(self.fuente_texto)
+        pintor.setPen(con_transparencia(COLOR_SOBRE_LUZ, 200))
+        pintor.drawText(QRectF(mini.right() + 12, boton.top() + 31, boton.right() - mini.right() - 22, 13),
+                        Qt.AlignLeft | Qt.AlignVCenter, "Arrastra sobre lo que quieras")
+        pintor.setFont(QFont(FUENTE_UI, 7))
+        pintor.setPen(con_transparencia(COLOR_SOBRE_LUZ, 170))
+        pintor.drawText(QRectF(mini.right() + 12, boton.top() + 44, boton.right() - mini.right() - 22, 11),
+                        Qt.AlignLeft | Qt.AlignVCenter, "Texto · Imagen · PDF · Pregúntale a tu IA")
+        pintor.restore()
+        if "c_historial" in zonas:                               # chiquito, abajo a la derecha
+            caja = zonas["c_historial"]
+            encima_h = self.zona_bajo_mouse == "c_historial"
+            pintor.setPen(Qt.NoPen)
+            pintor.setBrush(con_transparencia(COLOR_LUZ, 60) if encima_h else (QColor(255, 255, 255, 14) if not claro else QColor(0, 0, 0, 12)))
+            pintor.drawRoundedRect(caja, caja.height() / 2, caja.height() / 2)
+            pintor.setFont(self.fuente_texto)
+            pintor.setPen(COLOR_TEXTO if encima_h else COLOR_TEXTO_SUAVE)
+            pintor.drawText(caja, Qt.AlignCenter, f"🕘 Copiado ({len(self.copiados)})  ›")
+
+    def pintar_historial_copiado(self, pintor):
         claro = self.config["tema"] == "claro"
         tenue = lambda a: QColor(0, 0, 0, a) if claro else QColor(255, 255, 255, a)
         zonas = self.zonas_captura()
-        boton = zonas["c_recortar"]
-        presionado = self.mouse_presionado and self.zona_presionada == "c_recortar" and self.zona_bajo_mouse == "c_recortar"
-        pintor.setPen(Qt.NoPen)
-        if presionado:
-            boton = boton.translated(0, 1.4)
-        else:
-            if self.zona_bajo_mouse == "c_recortar":                   # brillo alrededor al pasar el mouse
-                pintor.setBrush(con_transparencia(COLOR_LUZ, 50))
-                pintor.drawRoundedRect(boton.adjusted(-3, -2, 3, 3), 15, 15)
-            pintor.setBrush(QColor(0, 0, 0, 80))
-            pintor.drawRoundedRect(boton.translated(0, 1.6), 13, 13)
-        color = COLOR_LUZ_ENCIMA if self.zona_bajo_mouse == "c_recortar" else COLOR_LUZ
-        vidrio = QLinearGradient(boton.topLeft(), boton.bottomLeft())
-        vidrio.setColorAt(0, color.lighter(115))
-        vidrio.setColorAt(1, color.darker(120 if not presionado else 140))
-        pintor.setBrush(vidrio)
-        pintor.drawRoundedRect(boton, 13, 13)
-        pintor.setPen(QPen(QColor(255, 255, 255, 90), 0.9))
-        pintor.drawLine(QPointF(boton.left() + 12, boton.top() + 0.8), QPointF(boton.right() - 12, boton.top() + 0.8))
-        giro = math.sin(self.tiempo * 6) * 8 if self.zona_bajo_mouse == "c_recortar" else 0   # la tijera "corta"
-        pintor.save()
-        pintor.translate(boton.left() + 20, boton.center().y())
-        pintor.rotate(giro)
-        pintar_icono(pintor, "tijera", QPointF(0, 0), 0.8, COLOR_SOBRE_LUZ)
-        pintor.restore()
-        pintor.setFont(self.fuente_negrita)
-        pintor.setPen(COLOR_SOBRE_LUZ)
-        pintor.drawText(boton.adjusted(34, 0, 0, 0), Qt.AlignVCenter | Qt.AlignLeft, "Recortar pantalla")
-        pintor.setFont(self.fuente_texto)
-        pintor.setPen(COLOR_TEXTO_SUAVE)
-        if "c_borrar" in zonas:
-            caja = zonas["c_borrar"]
-            pintor.setPen(COLOR_ROJO if self.zona_bajo_mouse == "c_borrar" else COLOR_TEXTO_SUAVE)
-            pintor.drawText(caja, Qt.AlignVCenter | Qt.AlignRight, "Borrar historial")
-        else:
-            pintor.drawText(rect_en_pantalla(200, 36, PANTALLA_ANCHO - MARGEN, 62), Qt.AlignVCenter | Qt.AlignLeft | Qt.TextWordWrap,
-                            "Copia el texto de lo que recortes")
+        for zona, texto, rojo in (("c_volver", "‹ Volver", False), ("c_borrar", "Borrar", True)):
+            caja = zonas[zona]
+            encima = self.zona_bajo_mouse == zona
+            pintor.setPen(Qt.NoPen)
+            pintor.setBrush((con_transparencia(COLOR_ROJO, 60) if rojo else con_transparencia(COLOR_LUZ, 60)) if encima else tenue(14))
+            pintor.drawRoundedRect(caja, caja.height() / 2, caja.height() / 2)
+            pintor.setFont(self.fuente_texto)
+            pintor.setPen((COLOR_ROJO if rojo else COLOR_TEXTO) if encima else COLOR_TEXTO_SUAVE)
+            pintor.drawText(caja, Qt.AlignCenter, texto)
         pintor.setFont(self.fuente_negrita)
         pintor.setPen(COLOR_TEXTO_GRIS)
-        pintor.drawText(rect_en_pantalla(MARGEN + 2, 64, 250, 75), Qt.AlignVCenter | Qt.AlignLeft, "COPIADO HACE POCO")
-        if not self.copiados:
-            pintor.setFont(self.fuente_texto)
-            pintor.setPen(COLOR_TEXTO_SUAVE)
-            pintor.drawText(rect_en_pantalla(MARGEN + 2, 78, PANTALLA_ANCHO - MARGEN, 108), Qt.AlignLeft | Qt.TextWordWrap,
-                            "Lo que copies aparecerá aquí para pegarlo otra vez (solo mientras Brooh está abierto).")
-            return
+        pintor.drawText(rect_en_pantalla(MARGEN + 70, 34, PANTALLA_ANCHO - MARGEN - 56, 48), Qt.AlignCenter, "COPIADO HACE POCO")
         ahora = time.monotonic()
         for zona, caja in zonas.items():
             if not zona.startswith("c_item_"):
                 continue
             copiado = self.copiados[int(zona[7:])]
             encima = self.zona_bajo_mouse == zona
-            if encima:
-                pintor.setPen(Qt.NoPen)
-                pintor.setBrush(COLOR_RESALTE)
-                pintor.drawRoundedRect(caja, 7, 7)
-            icono = QRectF(caja.left() + 6, caja.center().y() - 6, 12, 12)
+            recien = self.ms_recopiado > 0 and self.recopiado == copiado.get("texto")
+            pintor.setPen(Qt.NoPen)
+            pintor.setBrush(tenue(26 if encima else 10))
+            pintor.drawRoundedRect(caja, 8, 8)
+            icono = QRectF(caja.left() + 4, caja.top() + 3, caja.height() - 6, caja.height() - 6)
             if copiado["tipo"] == "imagen":
                 pintor.drawImage(icono, copiado["imagen"].scaled(24, 24, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation))
             else:
-                pintor.setFont(self.fuente_negrita)
-                pintor.setPen(COLOR_TEXTO_SUAVE)
-                pintor.drawText(icono, Qt.AlignCenter, "T")
-            recien = self.ms_recopiado > 0 and self.recopiado == copiado.get("texto")
+                pintor.setBrush(con_transparencia(COLOR_LUZ, 120))
+                pintor.drawRoundedRect(icono, 3, 3)
             minutos = int((ahora - copiado["hora"]) / 60)
-            derecha = "¡Copiado!" if recien else ("ahora" if minutos < 1 else f"hace {minutos} min")
+            derecha = "✓ Copiado" if recien else ("Copiar" if encima else ("ahora" if minutos < 1 else f"{minutos} min"))
             pintor.setFont(self.fuente_texto)
-            pintor.setPen(COLOR_VERDE if recien else COLOR_TEXTO_GRIS)
-            pintor.drawText(caja.adjusted(0, 0, -6, 0), Qt.AlignVCenter | Qt.AlignRight, derecha)
-            ancho = int(caja.width() - 100)
+            pintor.setPen(COLOR_VERDE if recien else (COLOR_LUZ if encima else COLOR_TEXTO_GRIS))
+            pintor.drawText(caja.adjusted(0, 0, -8, 0), Qt.AlignVCenter | Qt.AlignRight, derecha)
+            ancho = int(caja.width() - icono.width() - 80)
             pintor.setPen(COLOR_TEXTO)
-            una_linea = " ".join(copiado["texto"].split())
-            pintor.drawText(QRectF(caja.left() + 24, caja.top(), ancho, caja.height()), Qt.AlignVCenter | Qt.AlignLeft,
-                            pintor.fontMetrics().elidedText(una_linea, Qt.ElideRight, ancho))
-        if len(self.copiados) > 2:
+            pintor.drawText(QRectF(icono.right() + 7, caja.top(), ancho, caja.height()), Qt.AlignVCenter | Qt.AlignLeft,
+                            pintor.fontMetrics().elidedText(" ".join(copiado["texto"].split()), Qt.ElideRight, ancho))
+        if len(self.copiados) > self.POR_PAGINA_COPIADOS:
             pintor.setPen(Qt.NoPen)
-            for k in range(len(self.copiados) - 1):
-                pintor.setBrush(COLOR_TEXTO if k == self.desde_copiado else tenue(40))
-                pintor.drawEllipse(punto_en_pantalla(PANTALLA_ANCHO - 6, 80 + k * 6), 1.6, 1.6)
+            for k in range(len(self.copiados) - self.POR_PAGINA_COPIADOS + 1):
+                pintor.setBrush(COLOR_LUZ if k == self.desde_copiado else tenue(45))
+                pintor.drawEllipse(punto_en_pantalla(PANTALLA_ANCHO - MARGEN + 2, 60 + k * 6), 1.6, 1.6)
 
     # ---------- Pregúntale a Brooh ----------
     def abrir_chat(self, aviso="", mensaje=None):
@@ -5946,7 +6781,7 @@ class Brooh(QWidget):
                 pintor.setBrush(QColor(0, 0, 0, 70 if not claro else 40))
                 pintor.drawEllipse(centro + QPointF(0, 2), radio, radio)
             fondo = QLinearGradient(centro - QPointF(0, radio), centro + QPointF(0, radio))
-            fondo.setColorAt(0, QColor(232, 234, 239) if claro else QColor(44, 46, 55) if encima else QColor(34, 36, 44))
+            fondo.setColorAt(0, COLOR_ISLA_ARRIBA.lighter(112 if encima else 104) if not claro else COLOR_ISLA_ARRIBA)
             fondo.setColorAt(1, QColor(214, 218, 225) if claro else QColor(24, 25, 31))
             pintor.setBrush(fondo)
             pintor.setPen(QPen(COLOR_LUZ, 1.4) if activo else QPen(QColor(255, 255, 255, 18) if not claro else QColor(0, 0, 0, 18), 1))
@@ -6030,7 +6865,7 @@ class Brooh(QWidget):
         pintor.setBrush(QColor(0, 0, 0, 45 if not claro else 25))
         pintor.drawPath(forma.translated(0, 1.5))
         fondo = QLinearGradient(caja.topLeft(), caja.bottomLeft())
-        fondo.setColorAt(0, QColor(232, 234, 239) if claro else QColor(34, 35, 42))
+        fondo.setColorAt(0, COLOR_ISLA_ARRIBA)
         fondo.setColorAt(1, QColor(214, 218, 225) if claro else QColor(22, 23, 28))
         pintor.setBrush(fondo)
         pintor.drawPath(forma)
@@ -6129,7 +6964,7 @@ class Brooh(QWidget):
         carga = max(r.get("cpu") or 0, r.get("ram") or 0)
         colores = {"musica": self.color_portada or COLOR_LUZ, "hoy": QColor(79, 179, 230),
                    "rend": QColor(76, 196, 106) if carga < 70 else QColor(240, 190, 70) if carga < 90 else QColor(235, 90, 80),
-                   "enfoque": QColor(franja(self.sesion.luz)[8]) if self.sesion is not None else COLOR_LUZ}
+                   "enfoque": acento_de_luz(franja(self.sesion.luz)) if self.sesion is not None else COLOR_LUZ}
         pintor.save()
         pintor.setOpacity(k)
         for nombre, caja in self.rects_rayitas():
@@ -6162,12 +6997,16 @@ class Brooh(QWidget):
         """La isla de música de Brooh dormido, a la izquierda del mando (con un espacito entre los dos).
         Compacta: 196 x 42 (portada, canción, ecualizador). Extendida: 312 x 170 (todo para controlarla)."""
         k = suave(self.extension)
-        ancho, alto = mezclar(self.ancho_isla("musica"), 312, k), mezclar(42, 170, k)
-        derecha = VENTANA_ANCHO / 2 - TRAPECIO_ARRIBA / 2 - 8
+        ancho, alto = mezclar(self.ancho_isla("musica"), 312, k), mezclar(self.alto_isla("musica"), 170, k)
+        derecha = VENTANA_ANCHO / 2 - TRAPECIO_ARRIBA / 2 - 8 - self.empuje_islas()
         return QRectF(derecha - ancho, 0, ancho, alto)
 
     def zonas_isla_dormido(self):
         isla = self.rect_isla_dormido()
+        if self.extension < 0.05 and self.vista("musica") == "mucho" and self.alto_isla("musica") > 58:
+            zonas = dict(self.botones_mucho_musica(isla))
+            zonas["isla_abrir"] = isla
+            return zonas
         if self.extension < 0.95:
             return {"isla_abrir": isla} if self.extension < 0.05 else {}
         zonas = {"mus_app": QRectF(isla.left() + 14, isla.top() + 12, isla.width() - 76, 62),   # la canción: abre Spotify
@@ -6240,15 +7079,7 @@ class Brooh(QWidget):
                      "mus_app_t": QRectF(x - 6, tarjeta.top() + 6, tarjeta.right() - x + 2, 36)}   # la canción
             if self.musica.get("duracion", 0.0) > 0:
                 zonas["mus_progreso"] = QRectF(tarjeta.left() + 4, tarjeta.bottom() - 26, tarjeta.width() - 6, 14)
-            pastilla = rect_en_pantalla(326, 18, 348, 104)          # el volumen, parado como en tu celular
-            zonas["mus_mute"] = QRectF(pastilla.left(), pastilla.bottom() - 22, pastilla.width(), 22)
-            riel = QRectF(pastilla.left(), pastilla.top(), pastilla.width(), pastilla.height() - 22)
-            if self.volumen.disponible:
-                zonas["mus_vol"] = riel
-            else:
-                zonas["mus_vol_mas"] = QRectF(riel.left(), riel.top(), riel.width(), riel.height() / 2)
-                zonas["mus_vol_menos"] = QRectF(riel.left(), riel.center().y(), riel.width(), riel.height() / 2)
-            return zonas
+            return zonas                                            # (el volumen está en la isla de música)
         caja = self.rect_panel_musica()
         arte_derecha = caja.left() + 52
         zonas = {nombre: QRectF(arte_derecha + 4 + k * 30, caja.top() + 33, 26, 22)
@@ -6289,9 +7120,13 @@ class Brooh(QWidget):
 
     def wheelEvent(self, evento):
         """La rueda del mouse encima del panel de música sube o baja el volumen (y en Tareas, baja la lista)."""
-        if self.pantalla == "captura" and self.apertura > 0.9:
+        if self.pantalla == "enfoque" and self.sesion is None and self.apertura > 0.9:
+            self.accion_enfoque("e_mas" if evento.angleDelta().y() > 0 else "e_menos")
+            self.sonar("tic")
+            return
+        if self.pantalla == "captura" and self.apertura > 0.9 and getattr(self, "ver_historial", False):
             self.desde_copiado = int(limitar(self.desde_copiado + (1 if evento.angleDelta().y() < 0 else -1),
-                                             0, max(0, len(self.copiados) - 2)))
+                                             0, max(0, len(self.copiados) - self.POR_PAGINA_COPIADOS)))
             return
         if self.pantalla == "tareas" and self.apertura > 0.9 and self.modo_tarea is None:
             self.desde_tarea += 1 if evento.angleDelta().y() < 0 else -1
@@ -6582,10 +7417,9 @@ class Ventanilla(QWidget):
         Pocas: modo hojas (se ven todas)."""
         que, fuente, cantidad = self.lo_que_se_ve()
         cantidad = cantidad if que == "paginas" else len(fuente)
-        if cantidad > PAGINAS_PARA_LECTURA:
-            self.vista, self.zooms["lectura"] = "lectura", ZOOM_TODA
-        elif self.accion != "firma":
-            self.vista = "hojas"
+        # Siempre empieza en "lectura" (como un lector de PDF): la hoja completa, una debajo de otra.
+        # "Hojas" (ver todas de un vistazo) sigue a un clic.
+        self.vista, self.zooms["lectura"] = "lectura", ZOOM_TODA
         self.zoom_visto = self.zoom_real()
         self.desplazamiento = self.desplazamiento_mostrado = 0.0
         self.desplazamiento_x = self.desplazamiento_x_mostrado = 0.0
@@ -9090,7 +9924,35 @@ class LectorTexto(QThread):
         resultado = await motor.recognize_async(mapa)
         return "\n".join(linea.text for linea in resultado.lines)
 
+    def leer_mac(self):
+        """Mac: el lector de texto de Apple (Vision), el mismo que usa Fotos. Sin internet."""
+        try:
+            import Quartz
+            import Vision
+            from Foundation import NSURL
+        except ImportError:
+            raise RuntimeError("Falta el complemento de Apple para leer texto")
+        fuente = Quartz.CGImageSourceCreateWithURL(NSURL.fileURLWithPath_(str(self.ruta)), None)
+        imagen = Quartz.CGImageSourceCreateImageAtIndex(fuente, 0, None)
+        pedido = Vision.VNRecognizeTextRequest.alloc().init()
+        pedido.setRecognitionLevel_(0)                     # 0 = preciso
+        pedido.setUsesLanguageCorrection_(True)
+        try:
+            pedido.setRecognitionLanguages_(["es-ES", "en-US"])
+        except Exception:
+            pass
+        manejador = Vision.VNImageRequestHandler.alloc().initWithCGImage_options_(imagen, None)
+        manejador.performRequests_error_([pedido], None)
+        return "\n".join(str(linea.topCandidates_(1)[0].string()) for linea in (pedido.results() or []))
+
     def run(self):
+        if ES_MAC:
+            try:
+                self.listo.emit(self.leer_mac(), "")
+            except Exception as error:
+                registro.info("OCR Mac: %s", error)
+                self.listo.emit("", str(error))
+            return
         try:
             import asyncio
             self.listo.emit(asyncio.run(self.leer()), "")
@@ -9567,6 +10429,8 @@ XP_POR_NIVEL = 300                                    # 1 minuto de enfoque = 1 
 
 ARCHIVO_ENFOQUE = CARPETA_DATOS / "enfoque.json"     # memoria del modo enfoque: temas y sesiones
 CHIPS_DURACION = [(5, "5 min"), (30, "30 min"), (60, "1 hora"), (120, "2 horas")]
+MINUTOS_RAPIDOS = [25, 45, 60]                        # los 3 tiempos de un toque en la pantalla de enfoque
+PASOS_MINUTOS = [5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180]
 MINUTOS_ENTRE_PAUSAS = 15                             # cada cuánto Brooh te cuida (respirar, agua, estirarte)
 PAUSAS_CUIDADO = ["🌿 Respira hondo 3 veces conmigo", "💧 Toma un poco de agua", "🙆 Levántate y estírate un momento"]
 DISTRACCIONES = ("youtube", "tiktok", "instagram", "netflix", "twitch", "facebook", "reddit", "prime video",
@@ -9677,7 +10541,11 @@ ENTRETENIMIENTO = {"tiktok": "TikTok", "instagram": "Instagram", "netflix": "Net
                    "welcome to steam": "Steam", "steam community": "Steam", "epic games store": "Epic Games",
                    "cuevana": "Cuevana",
                    "pelisplus": "PelisPlus", "pornhub": "Sitio para adultos", "xvideos": "Sitio para adultos",
-                   "onlyfans": "OnlyFans", "kwai": "Kwai", "likee": "Likee", "• threads": "Threads"}
+                   "onlyfans": "OnlyFans", "kwai": "Kwai", "likee": "Likee", "• threads": "Threads",
+                   "now.gg": "now.gg", "geforce now": "GeForce NOW", "xbox cloud": "Xbox Cloud", "chess.com": "Chess.com",
+                   "lichess": "Lichess", "coolmath": "Coolmath Games", "kizi": "Kizi", "1v1.lol": "1v1.LOL",
+                   "krunker": "Krunker", "agar.io": "Agar.io", "slither.io": "Slither.io", "geometry dash": "Geometry Dash",
+                   "subway surfers": "Subway Surfers", "minecraft classic": "Minecraft"}
 SITIOS_DE_VIDEO = ("youtube", "vimeo", "dailymotion")       # aquí se revisa video por video (estricto)
 # Lo que SIEMPRE es entretenimiento, aunque el título diga "tutorial" (ej. "tutorial de Fortnite")
 PALABRAS_DE_OCIO = ("fortnite", "minecraft", "roblox", "gta", "free fire", "freefire", "valorant", "league of legends",
@@ -9730,6 +10598,16 @@ SEGUNDOS_DE_AVISO = 15                # ...avisa, y si sigues ahí 15 s más, la
 SEGUNDOS_DE_AVISO_REPETIDO = 6        # si regresas a lo mismo en menos de 2 min, el aviso es más corto
 
 
+PALABRAS_JUEGO_WEB = ("juego", "juegos", "jugar", "game", "games", "gaming", "unblocked", "minijuegos", "play free",
+                      "free online", "online game", ".io")
+CARPETAS_DE_JUEGOS = ("\\steamapps\\", "\\epic games\\", "\\riot games\\", "\\roblox\\", "\\gog galaxy\\games",
+                      "\\xboxgames\\", "\\ea games\\", "\\ubisoft game launcher\\games", "\\minecraft")
+
+
+def es_navegador(programa):
+    return programa in NAVEGADORES
+
+
 def tiene_palabra(texto, palabras):
     """¿Alguna palabra está en el texto? Se buscan con espacios alrededor (así 'mario' no salta en 'mariposa')."""
     texto = " " + " ".join(re.sub(r"[|·,.:;!?¡¿()\[\]\-—_/\"']+", " ", texto.lower()).split()) + " "
@@ -9744,12 +10622,18 @@ def clasificar_ventana(titulo, programa=""):
     Devuelve ('ok' | 'distrae' | 'duda', nombre del sitio, título del video)."""
     if programa in JUEGOS_PROGRAMAS:
         return "distrae", JUEGOS_PROGRAMAS[programa], ""
+    if programa.startswith("juego::"):                          # un juego instalado (Steam, Epic, App Store…)
+        return "distrae", programa[7:], ""
     texto = titulo.lower()
     if programa in NAVEGADORES or not programa:
         for clave, nombre in ENTRETENIMIENTO.items():
             if clave in texto:
                 return "distrae", nombre, ""
     sitio = next((v for v in SITIOS_DE_VIDEO if v in texto), None)
+    if sitio is None and (programa in NAVEGADORES or not programa) and titulo:   # juegos en la web
+        if (tiene_palabra(titulo, PALABRAS_JUEGO_WEB) or re.search(r"\w\.io\b", texto)) \
+                and not tiene_palabra(titulo, PALABRAS_DE_ESTUDIO):
+            return "distrae", "un juego en línea", ""
     if sitio is None or (programa and programa not in NAVEGADORES):
         return "ok", "", ""
     nombre = {"youtube": "YouTube", "vimeo": "Vimeo", "dailymotion": "Dailymotion"}[sitio]
@@ -9784,7 +10668,11 @@ def ventana_adelante():
             return ventana, "", "brooh"
         try:
             import psutil
-            programa = psutil.Process(pid.value).name().lower()
+            proceso = psutil.Process(pid.value)
+            programa = proceso.name().lower()
+            ruta = (proceso.exe() or "").lower()
+            if any(carpeta in ruta for carpeta in CARPETAS_DE_JUEGOS):   # Steam, Epic, Riot, Roblox, Xbox…
+                programa = "juego::" + proceso.name().rsplit(".", 1)[0].capitalize()
         except Exception:
             programa = ""
         return ventana, texto.value, programa
@@ -9796,6 +10684,9 @@ def cerrar_distraccion(ventana, titulo_esperado, programa):
     """Cierra SOLO la pestaña de adelante (Ctrl+W) si esa ventana sigue al frente mostrando lo mismo.
     Si es una app (no un navegador), la minimiza: nunca cierra programas ni pierde tu trabajo."""
     if ES_MAC:
+        if programa.startswith("juego::"):
+            applescript(f'tell application "System Events" to set visible of process "{ventana}" to false')
+            return True
         return cerrar_distraccion_mac(ventana, titulo_esperado)
     if sys.platform != "win32":
         return False
@@ -9806,11 +10697,9 @@ def cerrar_distraccion(ventana, titulo_esperado, programa):
             user32.ShowWindow(ventana, 6)                       # 6 = minimizar
             return True
         if user32.GetForegroundWindow() != ventana:            # cambiaste de ventana justo ahora: no hago nada
-            user32.SetForegroundWindow(ventana)
-            time.sleep(0.15)
-            if user32.GetForegroundWindow() != ventana:
-                return False
-        if ventana_adelante()[1] != titulo_esperado:            # cambiaste de pestaña: no cierro otra cosa
+            return False
+        titulo_ahora = ventana_adelante()[1]                    # cambiaste a una pestaña buena: no la cierro
+        if clasificar_ventana(titulo_ahora, programa)[0] == "ok":
             return False
         for tecla in (0x10, 0x12, 0x5B):                       # suelta Shift, Alt y Windows por si los tenías
             user32.keybd_event(tecla, 0, 2, 0)
@@ -9930,7 +10819,8 @@ class AvisoDistraccion(QWidget):
 
 VISTAS_ISLA = ["poco", "normal", "mucho"]
 NOMBRES_VISTA = {"poco": "Poco", "normal": "Normal", "mucho": "Mucho"}
-ANCHOS_ISLA = {"musica": (110, 196, 270), "hoy": (78, 138, 216), "rend": (58, 100, 200), "enf": (112, 176, 246)}
+ANCHOS_ISLA = {"musica": (110, 196, 286), "hoy": (78, 138, 220), "rend": (58, 100, 212), "enf": (112, 176, 250)}
+ALTOS_ISLA = {"musica": (42, 42, 64), "hoy": (34, 34, 62), "rend": (34, 34, 62), "enf": (34, 34, 62)}   # Mucho: más alta
 NOMBRE_ISLA = {"musica": "Música", "hoy": "Hoy", "rend": "Rendimiento", "enf": "Enfoque"}
 ZONA_A_ISLA = {"isla_abrir": "musica", "hoy_abrir": "hoy", "rend_abrir": "rend", "enf_abrir": "enf"}
 
@@ -10167,6 +11057,28 @@ NAVEGADORES_MAC = {"google chrome": "chrome", "microsoft edge": "chrome", "brave
                    "opera": "chrome", "arc": "chrome", "safari": "safari", "firefox": "otro"}
 
 
+_JUEGOS_MAC = {}
+
+
+def es_juego_mac(app):
+    """¿Esa app de Mac es un juego? Lo dice su propia ficha (Info.plist): categoría «games»."""
+    if app in _JUEGOS_MAC:
+        return _JUEGOS_MAC[app]
+    juego = False
+    try:
+        import plistlib
+        ruta = applescript('tell application "System Events" to get POSIX path of (application file of '
+                           '(first application process whose frontmost is true))')
+        if ruta:
+            with open(Path(ruta) / "Contents" / "Info.plist", "rb") as archivo:
+                ficha = plistlib.load(archivo)
+            juego = "games" in str(ficha.get("LSApplicationCategoryType", "")).lower()
+    except Exception:
+        pass
+    _JUEGOS_MAC[app] = juego or app.lower() in JUEGOS_PROGRAMAS
+    return _JUEGOS_MAC[app]
+
+
 def ventana_adelante_mac():
     """Mac: (app, título de la pestaña o ventana, app en minúsculas)."""
     app = applescript('tell application "System Events" to get name of first application process whose frontmost is true')
@@ -10174,6 +11086,8 @@ def ventana_adelante_mac():
         return 0, "", ""
     if app.lower() in ("python", "brooh"):
         return app, "", "brooh"
+    if es_juego_mac(app):
+        return app, app, "juego::" + app
     tipo = NAVEGADORES_MAC.get(app.lower())
     titulo = ""
     if tipo == "chrome":
@@ -10187,8 +11101,9 @@ def ventana_adelante_mac():
 
 
 def cerrar_distraccion_mac(app, titulo_esperado):
-    if ventana_adelante_mac()[1] != titulo_esperado:            # cambiaste de pestaña: no cierro otra cosa
-        return False
+    adelante = ventana_adelante_mac()
+    if adelante[0] != app or clasificar_ventana(adelante[1], adelante[2])[0] == "ok":
+        return False                                             # cambiaste a algo bueno: no cierro nada
     tipo = NAVEGADORES_MAC.get(app.lower())
     if tipo == "chrome":
         applescript(f'tell application "{app}" to close active tab of front window')
@@ -10265,6 +11180,10 @@ class VolumenMusica:
 
     def __init__(self):
         self.disponible = False
+        self.antes_de_silenciar = {}
+        if ES_MAC:                           # Mac: Spotify y Música tienen su propio volumen (AppleScript)
+            self.disponible = True
+            return
         if sys.platform == "win32":
             try:
                 from pycaw.pycaw import AudioUtilities
@@ -10307,8 +11226,20 @@ class VolumenMusica:
             self.hora_medidores = -99
             return None
 
+    @staticmethod
+    def app_mac(app):
+        return "Music" if "applemusic" in (app or "").lower() else ("Spotify" if "spotify" in (app or "").lower() else None)
+
     def leer(self, app):
         """(volumen de 0 a 1, silenciado) o (None, False) si no se puede saber."""
+        if ES_MAC:
+            nombre = self.app_mac(app)
+            texto = applescript(f'tell application "{nombre}" to sound volume') if nombre else ""
+            try:
+                valor = int(float(texto)) / 100
+                return valor, valor == 0 and app in self.antes_de_silenciar
+            except ValueError:
+                return None, False
         controles = self.controles(app)
         if not controles:
             return None, False
@@ -10318,6 +11249,12 @@ class VolumenMusica:
             return None, False
 
     def poner(self, app, valor):
+        if ES_MAC:
+            nombre = self.app_mac(app)
+            if nombre:
+                applescript(f'tell application "{nombre}" to set sound volume to {int(limitar(valor) * 100)}')
+                self.antes_de_silenciar.pop(app, None)
+            return
         for control in self.controles(app):
             try:
                 control.SetMasterVolume(float(limitar(valor)), None)
@@ -10327,6 +11264,18 @@ class VolumenMusica:
                 registro.debug("No pude cambiar el volumen: %s", error)
 
     def silenciar(self, app, silencio):
+        if ES_MAC:                           # Spotify no tiene "silencio": se baja a 0 y se recuerda el nivel
+            nombre = self.app_mac(app)
+            if not nombre:
+                return
+            if silencio:
+                actual = self.leer(app)[0]
+                self.antes_de_silenciar[app] = actual if actual else 0.5
+                applescript(f'tell application "{nombre}" to set sound volume to 0')
+            else:
+                nivel = self.antes_de_silenciar.pop(app, 0.5)
+                applescript(f'tell application "{nombre}" to set sound volume to {int(nivel * 100)}')
+            return
         for control in self.controles(app):
             try:
                 control.SetMute(1 if silencio else 0, None)
@@ -10563,6 +11512,14 @@ class LectorRendimiento(QThread):
     def leer_gpu(self, gpu):
         if gpu is None:
             return None
+        if gpu == "mac":                      # Mac: el chip dice cuánto usa su GPU (sin permisos especiales)
+            try:
+                salida = subprocess.run(["ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"],
+                                        capture_output=True, text=True, timeout=2).stdout
+                encontrado = re.search(r'"Device Utilization %"\s*=\s*(\d+)', salida)
+                return float(encontrado.group(1)) if encontrado else None
+            except Exception:
+                return None
         win32pdh, consulta, contador = gpu
         try:
             win32pdh.CollectQueryData(consulta)
@@ -10577,7 +11534,7 @@ class LectorRendimiento(QThread):
         except ImportError:
             self.datos.emit({"ok": False, "error": "Falta psutil"})
             return
-        gpu = self.abrir_gpu() if sys.platform == "win32" else None
+        gpu = self.abrir_gpu() if sys.platform == "win32" else ("mac" if ES_MAC else None)
         psutil.cpu_percent(None)
         red_antes, hora_antes = psutil.net_io_counters(), time.monotonic()
         disco = Path.home().anchor or "/"
@@ -10891,7 +11848,7 @@ class BarraJuego(QWidget):
 
     def __init__(self, brooh):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
-                         | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus)
+                         | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus | Qt.NoDropShadowWindowHint)
         self.brooh = brooh
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
@@ -11155,7 +12112,7 @@ class VentanaFoco(QWidget):
 
     def __init__(self, pantalla):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
-                         | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus)
+                         | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus | Qt.NoDropShadowWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         siempre_visible_en_mac(self)
@@ -12158,6 +13115,1036 @@ class IslaPomodoro(QWidget):
 # ------------------------------------------------------------------
 #  ARRANQUE
 # ------------------------------------------------------------------
+
+# ==================================================================
+#  VENTANAS DE BROOH: Ajustes y Políticas (mismo estilo de vidrio 3D)
+# ==================================================================
+ESCALAS = [("pequeno", "Pequeño", 0.85), ("estandar", "Estándar", 1.0), ("grande", "Grande", 1.25), ("ultra", "Ultra", 1.5)]
+POLITICAS_VERSION = "2026-12"
+URL_POLITICAS = "https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/politicas.md"
+URL_REPORTAR = "https://github.com/AlanMartinezzzz/MyBrooh/issues/new"
+
+
+def factor_de_escala(clave):
+    return next((f for c, _, f in ESCALAS if c == clave), 1.0)
+
+
+def reiniciar_brooh():
+    """Cierra Brooh y lo vuelve a abrir (para aplicar el tamaño nuevo)."""
+    if getattr(sys, "frozen", False):
+        QProcess.startDetached(sys.executable, sys.argv[1:])
+    else:
+        QProcess.startDetached(sys.executable, [str(Path(__file__).resolve())] + sys.argv[1:])
+    QApplication.quit()
+
+
+# ==================================================================
+#  SONIDOS: clics "satisfactorios" hechos con matemáticas (no hay archivos que descargar)
+# ==================================================================
+CARPETA_SONIDOS = CARPETA_DATOS / "sonidos"
+VERSION_SONIDOS = 2                     # si cambias la receta, sube este número para que se vuelvan a crear
+
+
+def _onda(duracion, muestra):
+    """Crea un sonido: 'muestra(t)' devuelve la amplitud (-1..1) en el segundo t. 44.1 kHz, 16 bits, mono."""
+    import struct
+    frecuencia = 44100
+    total = int(duracion * frecuencia)
+    datos = bytearray()
+    for i in range(total):
+        t = i / frecuencia
+        valor = max(-1.0, min(1.0, muestra(t))) * min(1.0, (total - i) / (0.008 * frecuencia))   # se apaga suave al final
+        datos += struct.pack("<h", int(valor * 32000))
+    cabecera = struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + len(datos), b"WAVE", b"fmt ", 16, 1, 1,
+                           frecuencia, frecuencia * 2, 2, 16, b"data", len(datos))
+    return cabecera + bytes(datos)
+
+
+PAQUETES_SONIDO = [("suave", "Gota"), ("burbuja", "Burbuja"), ("madera", "Madera"), ("cristal", "Cristal"),
+                   ("tecla", "Tecla")]
+VOLUMENES_SONIDO = {"bajo": 0.45, "medio": 0.75, "alto": 1.0}
+
+
+def _timbre(paquete):
+    """Cada paquete es un 'instrumento': nota(frecuencia, t) → amplitud. Todos con ataque suave (sin chasquidos)
+    y apagado rápido, para que sean agradables aunque los oigas cien veces."""
+    import random
+    azar = random.Random(11)
+    ruido = [azar.uniform(-1, 1) for _ in range(2048)]
+    ataque = lambda t: min(1.0, t / 0.003)              # 3 ms de entrada: nada de "clic" seco
+
+    if paquete == "burbuja":                             # una burbujita: el tono sube un poquito
+        def nota(f, t):
+            return ataque(t) * math.sin(2 * math.pi * (f * 0.7 * t + f * 2.2 * t * t)) * math.exp(-t * 34)
+        return nota, 0.11, 520
+    if paquete == "madera":                              # "toc" de madera: corto y cálido
+        def nota(f, t):
+            cuerpo = math.sin(2 * math.pi * f * t) + 0.35 * math.sin(2 * math.pi * f * 2.76 * t)
+            return ataque(t) * cuerpo * math.exp(-t * 55) * 0.8
+        return nota, 0.09, 640
+    if paquete == "cristal":                             # campanita muy suave
+        def nota(f, t):
+            return ataque(t) * (math.sin(2 * math.pi * f * t) + 0.25 * math.sin(2 * math.pi * f * 2.0 * t)) * math.exp(-t * 16) * 0.55
+        return nota, 0.26, 1320
+    if paquete == "tecla":                               # tecla suave de teclado (golpecito + tono grave)
+        def nota(f, t):
+            i = int(t * 44100)
+            suave_ruido = (ruido[i % 2048] + ruido[(i + 1) % 2048] + ruido[(i + 2) % 2048]) / 3
+            return ataque(t) * (0.55 * suave_ruido * math.exp(-t * 260) + 0.6 * math.sin(2 * math.pi * f * 0.5 * t) * math.exp(-t * 70))
+        return nota, 0.07, 360
+
+    def nota(f, t):                                      # "gota": redondita y grave (la de siempre, pero amable)
+        return ataque(t) * math.sin(2 * math.pi * (f * t - f * 1.6 * t * t)) * math.exp(-t * 42)
+    return nota, 0.1, 480
+
+
+def _recetas(paquete="suave", volumen=0.75):
+    nota, dur, f = _timbre(paquete)
+    nivel = 0.42 * volumen                               # bajito por defecto: acompaña, no molesta
+
+    def una(t):
+        return nivel * nota(f, t)
+
+    def tic(t):
+        return nivel * 0.55 * nota(f * 1.25, t)
+
+    def dos(f1, f2):
+        def muestra(t):
+            a = nota(f1, t)
+            b = nota(f2, t - 0.055) if t > 0.055 else 0.0
+            return nivel * 0.8 * (a * (1 if t < 0.055 else 0.4) + b)
+        return muestra
+
+    def exito(t):
+        total = 0.0
+        for i, factor in enumerate((1.0, 1.26, 1.5, 2.0)):
+            t0 = t - i * 0.085
+            if t0 > 0:
+                total += nota(f * factor, t0) * (0.9 if i < 3 else 0.7)
+        return nivel * 0.7 * total
+
+    return {"clic": (dur, una), "tic": (dur * 0.7, tic), "encender": (dur + 0.07, dos(f, f * 1.5)),
+            "apagar": (dur + 0.07, dos(f * 1.5, f)), "exito": (max(0.5, dur + 0.35), exito)}
+
+
+class Sonidos:
+    """Reproduce los sonidos de Brooh con lo que ya trae cada sistema (sin librerías extra):
+    Windows → winsound · Mac → NSSound. Si algo falla, simplemente no suena (nunca traba a Brooh).
+    Los .wav se crean la primera vez que eliges un paquete y volumen (después se reutilizan)."""
+
+    def __init__(self, config):
+        self.config = config
+        self.archivos, self.mac = {}, {}
+        self.ultimo = 0.0
+
+    def archivo(self, nombre):
+        paquete = self.config.get("sonido_estilo", "suave")
+        volumen = self.config.get("volumen_sonidos", "medio")
+        clave = (paquete, volumen, nombre)
+        if clave not in self.archivos:
+            try:
+                CARPETA_SONIDOS.mkdir(parents=True, exist_ok=True)
+                destino = CARPETA_SONIDOS / f"v{VERSION_SONIDOS}_{paquete}_{volumen}_{nombre}.wav"
+                if not destino.exists():
+                    duracion, muestra = _recetas(paquete, VOLUMENES_SONIDO.get(volumen, 0.75))[nombre]
+                    destino.write_bytes(_onda(duracion, muestra))
+                self.archivos[clave] = destino
+            except Exception as error:
+                registro.debug("Sin sonido %s: %s", clave, error)
+                self.archivos[clave] = None
+        return self.archivos[clave]
+
+    def sonar(self, nombre="clic"):
+        if not nombre or not self.config.get("sonidos", True):
+            return
+        ahora = time.monotonic()
+        if ahora - self.ultimo < 0.05:                # dos clics pegados suenan a uno
+            return
+        self.ultimo = ahora
+        archivo = self.archivo(nombre)
+        if archivo is None:
+            return
+        try:
+            if sys.platform == "win32":
+                import winsound
+                winsound.PlaySound(str(archivo), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+            elif ES_MAC:
+                sonido = self.mac.get(str(archivo))
+                if sonido is None:
+                    from AppKit import NSSound
+                    sonido = self.mac[str(archivo)] = NSSound.alloc().initWithContentsOfFile_byReference_(str(archivo), True)
+                sonido.stop()
+                sonido.play()
+        except Exception as error:
+            registro.debug("No sonó %s: %s", nombre, error)
+
+
+class VentanaPintada(QWidget):
+    """Base de las ventanas de Brooh: tarjeta de vidrio con sombra, encabezado para arrastrarla, ✕ para cerrar,
+    y botones que se iluminan, se hunden al presionarlos y hacen "pop" al soltarlos."""
+    ANCHO, ALTO, TITULO = 600, 420, ""
+
+    def __init__(self, brooh):
+        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        siempre_visible_en_mac(self)
+        self.setMouseTracking(True)
+        self.brooh = brooh
+        self.setFixedSize(self.ANCHO + 40, self.ALTO + 40)
+        self.encima = self.presionado = None
+        self.arrastre = None
+        self.rebote = {}
+        self.k = 0.0                                   # animación de entrada
+        self.fuente = QFont(FUENTE_UI, 10)
+        self.fuente_chica = QFont(FUENTE_UI, 9)
+        self.fuente_negrita = QFont(FUENTE_UI, 10, QFont.DemiBold)
+        self.fuente_titulo = QFont(FUENTE_UI, 14, QFont.Bold)
+        self.reloj = QTimer(self)
+        self.reloj.timeout.connect(self.paso)
+        self.reloj.start(MS_POR_PASO)
+
+    def tarjeta(self):
+        return QRectF(20, 16, self.ANCHO, self.ALTO)
+
+    def mostrar(self):
+        pantalla = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        area = pantalla.availableGeometry()
+        self.move(area.center().x() - self.width() // 2, area.center().y() - self.height() // 2)
+        self.k = 0.0
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        traer_brooh_al_frente()
+
+    def paso(self):
+        self.k += (1.0 - self.k) * 0.22
+        for zona in list(self.rebote):
+            self.rebote[zona] *= 0.86
+            if self.rebote[zona] < 0.02:
+                del self.rebote[zona]
+        self.update()
+
+    def zonas(self):
+        t = self.tarjeta()
+        return {"cerrar": QRectF(t.right() - 42, t.top() + 14, 26, 26)}
+
+    def zona_en(self, punto):
+        return next((z for z, r in self.zonas().items() if r.contains(punto)), None)
+
+    def mousePressEvent(self, evento):
+        if evento.button() != Qt.LeftButton:
+            return
+        self.presionado = self.zona_en(evento.position())
+        if self.presionado is None and evento.position().y() < self.tarjeta().top() + 52:
+            self.arrastre = evento.globalPosition().toPoint() - self.pos()
+
+    def mouseMoveEvent(self, evento):
+        if self.arrastre is not None:
+            self.move(evento.globalPosition().toPoint() - self.arrastre)
+            return
+        self.encima = self.zona_en(evento.position())
+        self.setCursor(Qt.PointingHandCursor if self.encima else Qt.ArrowCursor)
+
+    def mouseReleaseEvent(self, evento):
+        if self.arrastre is not None:
+            self.arrastre = None
+            return
+        zona = self.zona_en(evento.position())
+        if zona and zona == self.presionado:
+            self.rebote[zona] = 1.0
+            self.brooh.sonar(self.sonido_de(zona))
+            self.al_tocar(zona, evento.position())
+        self.presionado = None
+
+    def keyPressEvent(self, evento):
+        if evento.key() == Qt.Key_Escape:
+            self.al_tocar("cerrar", QPointF())
+
+    def sonido_de(self, zona):
+        return "tic" if zona.startswith("sec=") or "=" in zona else "clic"
+
+    def al_tocar(self, zona, punto):
+        if zona == "cerrar":
+            self.close()
+
+    # --- dibujo común ---
+    def paintEvent(self, evento):
+        pintor = QPainter(self)
+        pintor.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
+        t = self.tarjeta()
+        k = suave(limitar(self.k))
+        pintor.setOpacity(k)
+        c = t.center()
+        pintor.translate(c)
+        pintor.scale(0.96 + 0.04 * k, 0.96 + 0.04 * k)
+        pintor.translate(-c)
+        pintor.setPen(Qt.NoPen)
+        for i in range(12, 0, -1):                       # sombra suave (ventana que flota)
+            pintor.setBrush(QColor(0, 0, 0, 7))
+            pintor.drawRoundedRect(t.adjusted(-i, -i + 6, i, i + 8), 22 + i, 22 + i)
+        arriba, abajo = fondo_ventanas()
+        cuerpo = QLinearGradient(t.topLeft(), t.bottomLeft())
+        cuerpo.setColorAt(0, QColor(*arriba))
+        cuerpo.setColorAt(1, QColor(*abajo))
+        pintor.setBrush(cuerpo)
+        pintor.setPen(QPen(color_ventana("vidrio", 22), 1))
+        pintor.drawRoundedRect(t, 22, 22)
+        pintor.setPen(QPen(color_ventana("vidrio", 34), 1))
+        pintor.drawLine(QPointF(t.left() + 28, t.top() + 1), QPointF(t.right() - 28, t.top() + 1))
+        pintor.setFont(self.fuente_titulo)
+        pintor.setPen(color_ventana("texto"))
+        pintor.drawText(QRectF(t.left() + 24, t.top() + 12, 400, 30), Qt.AlignLeft | Qt.AlignVCenter, self.TITULO)
+        cerrar = self.zonas()["cerrar"]
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(color_ventana("vidrio", 30 if self.encima == "cerrar" else 12))
+        pintor.drawEllipse(cerrar.center(), 13, 13)
+        lapiz = QPen(color_ventana("texto"), 1.6)
+        lapiz.setCapStyle(Qt.RoundCap)
+        pintor.setPen(lapiz)
+        for dx, dy in ((-4, -4), (-4, 4)):
+            pintor.drawLine(cerrar.center() + QPointF(dx, dy), cerrar.center() - QPointF(dx, dy))
+        if ESTILO_ACTUAL == "pastel":                       # Pastel: unas estrellitas que titilan en la esquina
+            for i, (dx, dy, r) in enumerate(((-70, 22, 3.2), (-96, 34, 2.2), (-120, 18, 1.6))):
+                brillo = 0.5 + 0.5 * math.sin(time.monotonic() * 2 + i * 1.7)
+                self.estrellita(pintor, QPointF(t.right() + dx, t.top() + dy), r, int(90 + 140 * brillo))
+        self.pintar_contenido(pintor)
+
+    @staticmethod
+    def estrellita(pintor, centro, radio, alfa):
+        pintor.save()
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(con_transparencia(COLOR_LUZ.lighter(115), alfa))
+        puntas = []
+        for k in range(8):
+            r = radio * (2.2 if k % 2 == 0 else 0.6)
+            a = math.pi / 4 * k
+            puntas.append(centro + QPointF(math.cos(a) * r, math.sin(a) * r))
+        pintor.drawPolygon(QPolygonF(puntas))
+        pintor.restore()
+
+    def pintar_contenido(self, pintor):
+        pass
+
+    def boton(self, pintor, rect, texto, zona, principal=False, color=None):
+        """Botón con relieve: se ilumina, se hunde al presionarlo y hace pop al soltarlo."""
+        encima = self.encima == zona
+        presionado = encima and self.presionado == zona
+        pop = self.rebote.get(zona, 0.0)
+        pintor.save()
+        c = rect.center()
+        escala = 0.96 if presionado else 1 + 0.07 * math.sin(pop * math.pi) * pop
+        pintor.translate(c.x(), c.y() + (1.2 if presionado else 0))
+        pintor.scale(escala, escala)
+        pintor.translate(-c.x(), -c.y())
+        pintor.setPen(Qt.NoPen)
+        if not presionado:
+            pintor.setBrush(QColor(0, 0, 0, 70))
+            pintor.drawRoundedRect(rect.translated(0, 1.4), rect.height() / 2, rect.height() / 2)
+        base = color or (COLOR_LUZ if principal else color_ventana("vidrio", 30))
+        relieve = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        if principal or color:
+            relieve.setColorAt(0, base.lighter(118 if encima else 108))
+            relieve.setColorAt(1, base.darker(122))
+        else:
+            relieve.setColorAt(0, color_ventana("vidrio", 44 if encima else 30))
+            relieve.setColorAt(1, color_ventana("vidrio", 14))
+        pintor.setBrush(relieve)
+        pintor.drawRoundedRect(rect, rect.height() / 2, rect.height() / 2)
+        pintor.setPen(QPen(color_ventana("vidrio", 70 if (principal or color) else 30), 0.8))
+        pintor.drawLine(QPointF(rect.left() + rect.height() / 2, rect.top() + 0.8),
+                        QPointF(rect.right() - rect.height() / 2, rect.top() + 0.8))
+        pintor.setFont(self.fuente_negrita if principal else self.fuente)
+        pintor.setPen(COLOR_SOBRE_LUZ if (principal or color) else color_ventana("texto"))
+        pintor.drawText(rect, Qt.AlignCenter, texto)
+        pintor.restore()
+
+    def interruptor(self, pintor, rect, activo, zona):
+        """El mismo interruptor 3D de Brooh, dibujado más grande (se hizo para 24×13)."""
+        pintor.save()
+        pintor.translate(rect.topLeft())
+        pintor.scale(rect.width() / 24, rect.height() / 13)
+        self.brooh.pintar_interruptor(pintor, QRectF(0, 0, 24, 13), activo, "aj_" + zona)
+        pintor.restore()
+
+    def segmentos(self, pintor, rect, opciones, elegida, prefijo):
+        """Un control con canal hundido; la opción elegida "sale" con luz."""
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(color_ventana("canal"))
+        pintor.drawRoundedRect(rect, rect.height() / 2, rect.height() / 2)
+        ancho = rect.width() / len(opciones)
+        for i, (valor, texto) in enumerate(opciones):
+            celda = QRectF(rect.left() + i * ancho + 2, rect.top() + 2, ancho - 4, rect.height() - 4)
+            zona = f"{prefijo}={valor}"
+            if valor == elegida:
+                pintor.setBrush(QColor(0, 0, 0, 60))
+                pintor.drawRoundedRect(celda.translated(0, 1), celda.height() / 2, celda.height() / 2)
+                relieve = QLinearGradient(celda.topLeft(), celda.bottomLeft())
+                relieve.setColorAt(0, COLOR_LUZ.lighter(112))
+                relieve.setColorAt(1, COLOR_LUZ.darker(120))
+                pintor.setBrush(relieve)
+                pintor.drawRoundedRect(celda, celda.height() / 2, celda.height() / 2)
+            elif self.encima == zona:
+                pintor.setBrush(color_ventana("vidrio", 22))
+                pintor.drawRoundedRect(celda, celda.height() / 2, celda.height() / 2)
+            pintor.setFont(self.fuente_negrita if valor == elegida else self.fuente_chica)
+            pintor.setPen(COLOR_SOBRE_LUZ if valor == elegida else color_ventana("suave"))
+            pintor.drawText(celda, Qt.AlignCenter, texto)
+            pintor.setPen(Qt.NoPen)
+
+
+# ---------- El manual: un librito con todo lo que Brooh hace (y lo que usa de tu compu, y por qué) ----------
+# Cada página: (título, [párrafos]). Un párrafo que empieza con "• " es una viñeta; con "» " es un subtítulo.
+PAGINAS_MANUAL = [
+    ("Hola, soy Brooh 👋", [
+        "Vivo arriba, en el centro de tu pantalla. Cuando duermo soy un pequeño trapecio con ojitos; "
+        "a mis lados están mis islas (música, hoy, rendimiento y enfoque).",
+        "» Para despertarme",
+        "• Pasa el mouse por encima (o haz clic, si así lo elegiste en Ajustes).",
+        "• Al despertar ves mi pantalla y abajo mi barra: 📄 ⏱ ✂️ 💬 | ⚙ ⏻.",
+        "• Me vuelvo a dormir solo cuando te alejas.",
+        "» Este manual",
+        "Usa las flechas ‹ › (o las del teclado) para pasar las hojas. Esc lo cierra.",
+    ]),
+    ("Las islas", [
+        "Son tarjetitas junto a mí que te muestran cosas útiles sin abrir nada.",
+        "• Música: la canción, controles y volumen (Spotify, Apple Music, YouTube…).",
+        "• Hoy: la hora, la fecha y el clima de tu ciudad.",
+        "• Rendimiento: cuánto trabaja tu compu (CPU, GPU, memoria y red).",
+        "• Enfoque: aparece cuando estás en una sesión de concentración.",
+        "» Ver más o menos",
+        "Pasa el mouse por una isla: abajo sale una barrita con 3 botones (▪ ▪▪ ▪▪▪). "
+        "El primero muestra lo mínimo y el último lo más completo: la isla crece y lo muestra todo.",
+        "Toca la isla para extenderla. Enciéndelas o apágalas en Ajustes → Islas.",
+    ]),
+    ("Herramientas PDF 📄", [
+        "Dame archivos y te muestro solo lo que sirve para ellos.",
+        "• Arrástralos sobre mí, o toca 📄 y elígelos.",
+        "• Convertir a PDF: Word, Excel, PowerPoint, texto e imágenes (sin instalar nada más).",
+        "• Unir, separar, quitar u ordenar páginas, girar, hacerlo más ligero, pasarlo a imágenes, "
+        "ponerle o quitarle contraseña, y firmar.",
+        "• Primero ves el documento como para leer. Puedes cambiar a «Hojas» para verlas todas.",
+        "» Tus archivos",
+        "Nunca cambio el original: guardo uno nuevo junto a él (o donde elijas en Ajustes → PDF).",
+    ]),
+    ("Modo enfoque ⏱", [
+        "Para concentrarte: solo eliges cuánto tiempo y tocas Empezar.",
+        "• Usa − y +, la rueda del mouse o un tiempo rápido (25 min, 45 min, 1 h).",
+        "• Las orillas de tu pantalla se iluminan con la luz de la hora.",
+        "• Cada 15 minutos te cuido: respirar (te guío un minuto), tomar agua o estirarte.",
+        "• Pausa, +5 min o Terminar desde la isla o desde mi pantalla.",
+        "» El escudo 🛡",
+        "Si abres TikTok, Shorts, reels o un juego durante la sesión, primero te aviso; si sigues ahí, "
+        "cierro esa pestaña o minimizo el juego. Nunca cierro programas ni borro nada. "
+        "Se apaga en Ajustes → Modo enfoque.",
+    ]),
+    ("Captura inteligente ✂️", [
+        "Toca ✂️ y la tarjeta Recortar. Me hago a un lado y arrastras sobre lo que quieras.",
+        "• Copiar texto: leo las letras de la imagen y las pego donde quieras (Ctrl/⌘ + V).",
+        "• Copiar imagen, guardarla, llevarla a PDF o preguntarle a tu IA.",
+        "• Esc cancela.",
+        "» Copiado hace poco",
+        "Abajo, «🕘 Copiado» guarda lo último que copiaste. Toca una línea para copiarla otra vez. "
+        "Solo vive en la memoria: se borra al cerrarme.",
+    ]),
+    ("Pregúntale a Brooh 💬", [
+        "Abre tu IA favorita (Claude, ChatGPT o Gemini) en una ventanita junto a mí.",
+        "• Entras con tu propia cuenta, como en el navegador.",
+        "• Yo no leo tus conversaciones ni guardo tu contraseña: la página es de esa IA.",
+        "» Ajustes ⚙",
+        "Todo está ordenado en una ventana: General, Apariencia (estilo y tamaño), Islas, "
+        "Vista de islas, Modo enfoque, PDF, Privacidad y Acerca de. También eliges el tipo de sonido.",
+        "• Estilos: Formal (blanco y negro), Estándar y Pastel (con 5 colores). Cambian todo.",
+        "• Tamaño: Pequeño, Estándar, Grande o Ultra, para leer mejor.",
+    ]),
+    ("Lo que uso de tu compu (1/2)", [
+        "Quiero que te sientas seguro. Esto es todo lo que le pido a tu computadora y por qué:",
+        "• Título de la ventana de adelante — solo durante el modo enfoque, para saber si es una distracción. "
+        "No lo guardo ni lo envío.",
+        "• Tu música (control de medios) — para mostrar la canción y que puedas pausar o cambiarla.",
+        "• Volumen de la app de música — para subirlo o bajarlo desde la isla.",
+        "• Uso de CPU, GPU, memoria y red — solo números, para la isla Rendimiento.",
+        "• La pantalla — solo en el momento en que tú tocas Recortar.",
+    ]),
+    ("Lo que uso de tu compu (2/2)", [
+        "• El portapapeles — para «🕘 Copiado». Solo en memoria.",
+        "• Internet — para el clima (Open-Meteo, solo el nombre de tu ciudad) y la IA que tú abras.",
+        "• Iniciar con tu compu — solo si lo activas en Ajustes → General.",
+        "• Tus archivos — solo los que tú me das para convertir o editar.",
+        "» Permisos en Mac",
+        "Automatización (música y cerrar pestañas que distraen) y Grabación de pantalla (solo para ✂️). "
+        "Se quitan en Ajustes del Sistema → Privacidad y seguridad.",
+    ]),
+    ("Lo que NUNCA hago 🔒", [
+        "• No tengo cuentas ni servidores: no subo tus datos a ningún lado.",
+        "• No grabo tu pantalla ni lo que escribes.",
+        "• No abro ni reviso tus archivos por mi cuenta.",
+        "• No vendo ni comparto nada: no hay publicidad.",
+        "• No cierro programas ni borro tu trabajo.",
+        "» Tus datos",
+        "Viven en la carpeta .brooh de tu usuario. Ábrela en Ajustes → Privacidad; si la borras, "
+        "empiezo de cero.",
+    ]),
+    ("Trucos y ayuda", [
+        "• Clic en la ✕ de una pantalla: me duermo.",
+        "• 🌙 No molestar (debajo de mí): no despierto solo ni mando avisos.",
+        "• ▴ Enrollar: me escondo arriba y dejo solo una cejita.",
+        "• Si me pierdes: clic en mi ícono junto al reloj (bandeja del sistema).",
+        "» ¿Algo falló?",
+        "Cuéntanos en GitHub (Ajustes → Acerca de Brooh → Reportar). Es una beta: tu reporte me ayuda "
+        "a mejorar para todos. ¡Gracias por usarme! 💙",
+    ]),
+]
+
+
+class VentanaManual(VentanaPintada):
+    """El manual de Brooh como un libro: se abre con una animación, dos hojas a la vez y las hojas
+    se doblan al pasar página (‹ › o las flechas del teclado). La primera hoja es el índice."""
+    ANCHO, ALTO, TITULO = 780, 500, "📖 Manual de Brooh"
+
+    def __init__(self, brooh):
+        super().__init__(brooh)
+        self.paginas = [("Índice", [])] + PAGINAS_MANUAL
+        self.pliego = 0                     # qué par de hojas se ve (0 = índice + bienvenida)
+        self.giro = 1.0                     # 0..1 la hoja que se está doblando
+        self.direccion = 1
+        self.abre = 0.0                     # el libro abriéndose
+
+    def mostrar(self):
+        self.abre = 0.0
+        super().mostrar()
+
+    def paso(self):
+        self.abre += (1.0 - self.abre) * 0.12
+        if self.giro < 1.0:
+            self.giro = min(1.0, self.giro + 0.075)
+        super().paso()
+
+    def pliegos(self):
+        return (len(self.paginas) + 1) // 2
+
+    def libro(self):
+        t = self.tarjeta()
+        return QRectF(t.left() + 22, t.top() + 54, t.width() - 44, t.height() - 104)
+
+    def zonas(self):
+        zonas = super().zonas()
+        t, libro = self.tarjeta(), self.libro()
+        zonas["atras"] = QRectF(t.center().x() - 90, t.bottom() - 42, 34, 30)
+        zonas["adelante"] = QRectF(t.center().x() + 56, t.bottom() - 42, 34, 30)
+        if self.pliego == 0:                                      # índice: cada capítulo es tocable
+            for n in range(1, len(self.paginas)):
+                zonas[f"ir={n}"] = QRectF(libro.left() + 26, libro.top() + 64 + (n - 1) * 27, libro.width() / 2 - 52, 24)
+        return zonas
+
+    def ir(self, pliego):
+        pliego = int(limitar(pliego, 0, self.pliegos() - 1))
+        if pliego != self.pliego:
+            self.direccion = 1 if pliego > self.pliego else -1
+            self.anterior = self.pliego
+            self.pliego, self.giro = pliego, 0.0
+
+    def al_tocar(self, zona, punto):
+        if zona == "cerrar":
+            self.close()
+        elif zona == "atras":
+            self.ir(self.pliego - 1)
+        elif zona == "adelante":
+            self.ir(self.pliego + 1)
+        elif zona.startswith("ir="):
+            self.ir(int(zona[3:]) // 2)
+
+    def sonido_de(self, zona):
+        return "tic"
+
+    def keyPressEvent(self, evento):
+        if evento.key() in (Qt.Key_Right, Qt.Key_PageDown, Qt.Key_Space):
+            self.ir(self.pliego + 1)
+            self.brooh.sonar("tic")
+        elif evento.key() in (Qt.Key_Left, Qt.Key_PageUp):
+            self.ir(self.pliego - 1)
+            self.brooh.sonar("tic")
+        else:
+            super().keyPressEvent(evento)
+
+    def wheelEvent(self, evento):
+        self.ir(self.pliego + (1 if evento.angleDelta().y() < 0 else -1))
+
+    # --- dibujo ---
+    def pintar_hoja(self, pintor, caja, numero, izquierda):
+        """Una hoja de papel con su sombra hacia el lomo y el texto de la página 'numero'."""
+        pintor.save()
+        pintor.setPen(Qt.NoPen)
+        papel = QLinearGradient(caja.topLeft(), caja.topRight())
+        crema, sombra = QColor(250, 247, 240), QColor(226, 220, 208)
+        if ESTILO_ACTUAL == "pastel":
+            crema, sombra = QColor(255, 246, 250), QColor(238, 218, 230)
+        elif ESTILO_ACTUAL == "formal":
+            crema, sombra = QColor(252, 252, 252), QColor(222, 222, 222)
+        papel.setColorAt(0, sombra if not izquierda else crema)
+        papel.setColorAt(0.08 if not izquierda else 0.92, crema)
+        papel.setColorAt(1, crema if not izquierda else sombra)
+        pintor.setBrush(papel)
+        radio = 10
+        ruta = QPainterPath()
+        ruta.addRoundedRect(caja, radio, radio)
+        pintor.drawPath(ruta)
+        if numero >= len(self.paginas):
+            pintor.restore()
+            return
+        titulo, parrafos = self.paginas[numero]
+        texto = caja.adjusted(28 if izquierda else 34, 22, -(34 if izquierda else 28), -34)
+        tinta, suave = QColor(38, 36, 44), QColor(104, 100, 112)
+        acento = COLOR_LUZ if ESTILO_ACTUAL != "formal" else QColor(20, 20, 20)
+        if self.brooh.config["tema"] != "claro" and ESTILO_ACTUAL != "formal":
+            acento = acento.darker(135)
+        pintor.setFont(QFont(FUENTE_UI, 14, QFont.Bold))
+        pintor.setPen(tinta)
+        pintor.drawText(QRectF(texto.left(), texto.top(), texto.width(), 26), Qt.AlignLeft | Qt.AlignVCenter, titulo)
+        pintor.setBrush(acento)
+        pintor.setPen(Qt.NoPen)
+        pintor.drawRoundedRect(QRectF(texto.left(), texto.top() + 30, 36, 3), 1.5, 1.5)
+        y = texto.top() + 44
+        if numero == 0:                                           # el índice
+            pintor.setFont(QFont(FUENTE_UI, 10))
+            for n in range(1, len(self.paginas)):
+                fila = QRectF(texto.left() - 6, caja.top() + 64 + (n - 1) * 27, texto.width() + 12, 24)
+                if self.encima == f"ir={n}":
+                    pintor.setBrush(con_transparencia(acento, 40))
+                    pintor.setPen(Qt.NoPen)
+                    pintor.drawRoundedRect(fila, 8, 8)
+                pintor.setPen(tinta)
+                pintor.drawText(fila.adjusted(8, 0, -40, 0), Qt.AlignLeft | Qt.AlignVCenter, self.paginas[n][0])
+                pintor.setPen(suave)
+                pintor.drawText(fila.adjusted(0, 0, -8, 0), Qt.AlignRight | Qt.AlignVCenter, str(n + 1))
+        for parrafo in parrafos:
+            if parrafo.startswith("» "):
+                y += 6
+                pintor.setFont(QFont(FUENTE_UI, 10, QFont.Bold))
+                pintor.setPen(acento)
+                pintor.drawText(QRectF(texto.left(), y, texto.width(), 18), Qt.AlignLeft | Qt.AlignVCenter, parrafo[2:])
+                y += 21
+                continue
+            viñeta = parrafo.startswith("• ")
+            cuerpo = parrafo[2:] if viñeta else parrafo
+            pintor.setFont(QFont(FUENTE_UI, 9))
+            margen = 14 if viñeta else 0
+            caja_texto = pintor.fontMetrics().boundingRect(QRect(0, 0, int(texto.width() - margen), 1000),
+                                                           Qt.TextWordWrap, cuerpo)
+            if viñeta:
+                pintor.setPen(Qt.NoPen)
+                pintor.setBrush(acento)
+                pintor.drawEllipse(QPointF(texto.left() + 4, y + 8), 2.4, 2.4)
+            pintor.setPen(tinta if viñeta else suave.darker(115))
+            pintor.drawText(QRectF(texto.left() + margen, y, texto.width() - margen, caja_texto.height() + 2),
+                            Qt.AlignLeft | Qt.TextWordWrap, cuerpo)
+            y += caja_texto.height() + 6
+        pintor.setFont(QFont(FUENTE_UI, 8))
+        pintor.setPen(suave)
+        pintor.drawText(QRectF(caja.left(), caja.bottom() - 26, caja.width(), 16), Qt.AlignCenter, str(numero + 1))
+        pintor.restore()
+
+    def pintar_contenido(self, pintor):
+        libro = self.libro()
+        abre = suave(limitar(self.abre))
+        mitad = libro.width() / 2
+        izq = QRectF(libro.left(), libro.top(), mitad, libro.height())
+        der = QRectF(libro.center().x(), libro.top(), mitad, libro.height())
+        pintor.setPen(Qt.NoPen)                                   # sombra del libro y la tapa
+        pintor.setBrush(QColor(0, 0, 0, 90))
+        pintor.drawRoundedRect(libro.adjusted(-6, 2, 6, 10), 16, 16)
+        tapa = QLinearGradient(libro.topLeft(), libro.bottomLeft())
+        tapa.setColorAt(0, COLOR_LUZ.darker(150))
+        tapa.setColorAt(1, COLOR_LUZ.darker(230))
+        pintor.setBrush(tapa)
+        pintor.drawRoundedRect(libro.adjusted(-6, -4, 6, 6), 14, 14)
+        base = self.pliego * 2
+        viejo = getattr(self, "anterior", self.pliego) * 2
+        volteando = self.giro < 1.0
+        # debajo: mientras se voltea una hoja, del lado que se levanta se ve aún la página vieja
+        izquierda = viejo if (volteando and self.direccion > 0) else base
+        derecha = viejo + 1 if (volteando and self.direccion < 0) else base + 1
+        self.pintar_hoja(pintor, der, derecha, False)
+        pintor.save()
+        pintor.translate(libro.center().x(), 0)
+        pintor.scale(max(0.001, abre), 1)                         # al abrir, la hoja izquierda sale del lomo
+        pintor.translate(-libro.center().x(), 0)
+        self.pintar_hoja(pintor, izq, izquierda, True)
+        pintor.restore()
+        # la hoja que se dobla al pasar página
+        if volteando:
+            g = suave(self.giro)
+            pintor.save()
+            pintor.translate(libro.center().x(), 0)
+            if self.direccion > 0:                                # adelante: la derecha vieja se dobla hacia la izquierda
+                if g < 0.5:
+                    pintor.scale(1 - 2 * g, 1)
+                    pintor.translate(-libro.center().x(), 0)
+                    self.pintar_hoja(pintor, der, viejo + 1, False)
+                else:
+                    pintor.scale(-(1 - 2 * g), 1)
+                    pintor.translate(-libro.center().x(), 0)
+                    self.pintar_hoja(pintor, izq, base, True)
+            else:                                                 # atrás: la izquierda vieja se dobla a la derecha
+                if g < 0.5:
+                    pintor.scale(1 - 2 * g, 1)
+                    pintor.translate(-libro.center().x(), 0)
+                    self.pintar_hoja(pintor, izq, viejo, True)
+                else:
+                    pintor.scale(-(1 - 2 * g), 1)
+                    pintor.translate(-libro.center().x(), 0)
+                    self.pintar_hoja(pintor, der, base + 1, False)
+            pintor.restore()
+        lomo = QLinearGradient(QPointF(libro.center().x() - 10, 0), QPointF(libro.center().x() + 10, 0))
+        lomo.setColorAt(0, QColor(0, 0, 0, 0))
+        lomo.setColorAt(0.5, QColor(0, 0, 0, 55))
+        lomo.setColorAt(1, QColor(0, 0, 0, 0))
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(lomo)
+        pintor.drawRect(QRectF(libro.center().x() - 10, libro.top(), 20, libro.height()))
+        # flechas y "3 / 6"
+        zonas = self.zonas()
+        for zona, flecha, activa in (("atras", "‹", self.pliego > 0), ("adelante", "›", self.pliego < self.pliegos() - 1)):
+            if activa:
+                self.boton(pintor, zonas[zona], flecha, zona, principal=zona == "adelante")
+        t = self.tarjeta()
+        pintor.setFont(self.fuente)
+        pintor.setPen(color_ventana("suave"))
+        pintor.drawText(QRectF(t.center().x() - 50, t.bottom() - 42, 100, 30), Qt.AlignCenter,
+                        f"{self.pliego + 1} / {self.pliegos()}")
+
+
+class VentanaAjustes(VentanaPintada):
+    def sonido_de(self, zona):
+        if zona.startswith(("sonido_estilo=", "volumen_sonidos=")):
+            return None                                   # suena el nuevo, después de cambiarlo (vista previa)
+        fila = next((f for f in self.filas() if f[1] == zona), None)
+        if fila is not None and fila[0] == "interruptor":
+            return "apagar" if fila[4] else "encender"
+        return super().sonido_de(zona)
+
+    """Todos los ajustes de Brooh en un solo lugar, ordenados por secciones."""
+    ANCHO, ALTO, TITULO = 720, 560, "Ajustes"
+    SECCIONES = [("general", "⚙", "General"), ("apariencia", "◐", "Apariencia"), ("islas", "▭", "Islas"),
+                 ("vistas", "▤", "Vista de islas"), ("enfoque", "⏱", "Modo enfoque"), ("pdf", "📄", "PDF"),
+                 ("privacidad", "🔒", "Privacidad"), ("acerca", "ℹ", "Acerca de Brooh")]
+
+    def __init__(self, brooh):
+        super().__init__(brooh)
+        self.seccion = "general"
+        self.cambio_seccion = 1.0
+        self.escala_al_abrir = brooh.config.get("escala", "estandar")
+
+    def paso(self):
+        self.cambio_seccion += (1.0 - self.cambio_seccion) * 0.25
+        super().paso()
+
+    def filas(self):
+        b, c = self.brooh, self.brooh.config
+        mac = ES_MAC
+        vista = lambda isla: c.get("vista_islas", {}).get(isla, "normal")
+        tres = [("poco", "Poco"), ("normal", "Normal"), ("mucho", "Mucho")]
+        if self.seccion == "general":
+            return [("interruptor", "iniciar", "Iniciar con tu Mac" if mac else "Iniciar con Windows",
+                     "Brooh se abre solo al encender tu computadora", b.inicio_con_windows),
+                    ("interruptor", "abrir_al_pasar", "Despertar al pasar el mouse", "Si lo apagas, Brooh despierta con un clic",
+                     c["abrir_al_pasar"]),
+                    ("interruptor", "mover_libre", "Mover a Brooh libremente", "Arrástralo a cualquier parte de la pantalla",
+                     c["mover_libre"]),
+                    ("interruptor", "no_molestar", "No molestar", "No despierta solo ni manda avisos", c.get("no_molestar")),
+                    ("interruptor", "habla", "Brooh habla", "Burbujitas con ánimo y recordatorios", c.get("habla", True)),
+                    ("interruptor", "sonidos", "Sonidos", "Un sonidito suave al tocar botones", c.get("sonidos", True)),
+                    ("segmentos", "sonido_estilo", "Tipo de sonido", "Tócalos para oírlos", c.get("sonido_estilo", "suave"),
+                     PAQUETES_SONIDO),
+                    ("segmentos", "volumen_sonidos", "Volumen de los sonidos", "Qué tan fuerte suenan",
+                     c.get("volumen_sonidos", "medio"), [("bajo", "Bajo"), ("medio", "Medio"), ("alto", "Alto")]),
+                    ("interruptor", "intro", "Pantalla de inicio", "La presentación al abrir Brooh", c.get("intro", True)),
+                    ("boton", "manual", "📖 Manual de Brooh", "Todo lo que puede hacer y qué usa de tu compu", "Abrir")]
+        if self.seccion == "apariencia":
+            filas = [("segmentos", "estilo", "Estilo", "Cambia todo: Brooh, islas y ventanas",
+                      c.get("estilo", "estandar"), ESTILOS)]
+            if c.get("estilo") == "formal":
+                filas.append(("segmentos", "formal_tono", "Tono", "Blanco (papel y grafito) o Negro (ébano y plata)",
+                              c.get("formal_tono", "blanco"), TONOS_FORMAL))
+            if c.get("estilo") == "pastel":
+                filas.append(("colores", "color_pastel", "Tu color", "El color de tu Brooh Pastel",
+                              c.get("color_pastel", "rosa"), [(cl, n) for cl, n, _ in COLORES_PASTEL]))
+            filas += [
+
+                     ("segmentos", "escala", "Tamaño de Brooh", "Para leer mejor (al reiniciar)",
+                      c.get("escala", "estandar"), [(cl, n) for cl, n, _ in ESCALAS]),
+                     ("interruptor", "brooh_calido", "Luz cálida de noche", "Los ojos de Brooh se vuelven cálidos de noche",
+                      c.get("brooh_calido", True))]
+            if c.get("escala", "estandar") != self.escala_al_abrir:
+                filas.append(("boton", "reiniciar", "Aplicar el tamaño nuevo", "Brooh se cierra y se abre en un segundo",
+                              "Reiniciar Brooh"))
+            return filas
+        if self.seccion == "islas":
+            filas = [("segmentos", "estilo_musica", "Estilo de música", "Islas al ritmo o alitas clásicas",
+                      c["estilo_musica"], [("ritmo", "Al ritmo"), ("clasica", "Clásica")]),
+                     ("interruptor", "musica", "Isla de música", "Spotify, Apple Music, YouTube…", c["musica"]),
+                     ("interruptor", "hoy", "Isla Hoy", "Hora, fecha y clima", c["hoy"]),
+                     ("interruptor", "rendimiento", "Isla Rendimiento", "CPU, GPU, RAM, red y disco", c["rendimiento"]),
+                     ("segmentos", "islas_arriba", "Con ventanas arriba", "Qué hacen las islas si una ventana ocupa la parte de arriba",
+                      c.get("islas_arriba", "siempre"), [("siempre", "Se ven"), ("discretas", "Rayitas"), ("escondidas", "Ocultas")]),
+                     ("boton", "ciudad", "Ciudad del clima", c.get("ciudad_clima") or ciudad_de_mi_zona(), "Cambiar")]
+            if not mac:
+                filas.append(("interruptor", "modo_juego", "Modo juego", "Cuadros por segundo al jugar", c["modo_juego"]))
+            return filas
+        if self.seccion == "vistas":
+            return [("segmentos", f"vista_{isla}", nombre, desc, vista(isla), tres)
+                    for isla, nombre, desc in (("musica", "Música", "Portada · canción · progreso"),
+                                               ("hoy", "Hoy", "Hora · clima · día"),
+                                               ("rend", "Rendimiento", "CPU · CPU, GPU y RAM"),
+                                               ("enf", "Enfoque", "Tiempo · tema · próxima pausa"))]
+        if self.seccion == "enfoque":
+            luces = [("auto", "Auto")] + [(f[0], f[1][:4] + ".") if len(f[1]) > 6 else (f[0], f[1]) for f in FRANJAS[1:]] + [("madrugada", "Madr.")]
+            return [("segmentos", "luz_enfoque", "Luz de la pantalla", "Auto o la que prefieras",
+                     c.get("luz_enfoque", "auto"), luces),
+                    ("segmentos", "intensidad_enfoque", "Intensidad de la luz", "Qué tan fuertes son los bordes",
+                     c.get("intensidad_enfoque", "media"), [(cl, n) for cl, n, _ in INTENSIDADES]),
+                    ("interruptor", "pantalla_foco", "Bordes de luz", "Ilumina las orillas de la pantalla al concentrarte",
+                     c.get("pantalla_foco", True)),
+                    ("interruptor", "cerrar_distracciones", "Cerrar distracciones", "Si sigues en TikTok, Shorts o juegos, Brooh los cierra",
+                     c.get("cerrar_distracciones", True)),
+                    ("segmentos", "lado_enfoque", "Lugar de la isla", "Junto a la música o junto a Hoy",
+                     c.get("lado_enfoque", "izquierda"), [("izquierda", "Izquierda"), ("derecha", "Derecha")])]
+        if self.seccion == "pdf":
+            return [("interruptor", "unir_pdf", "Unir en un solo PDF", "Varios archivos se juntan en uno", c.get("unir_pdf")),
+                    ("boton", "carpeta_pdf", "Dónde guardar los PDF", c.get("carpeta_pdf") or "Junto al archivo original", "Elegir")]
+        if self.seccion == "privacidad":
+            return [("texto", "", "Tus datos se quedan en tu computadora",
+                     "Temas, progreso y ajustes viven en la carpeta .brooh de tu usuario. Brooh no los sube a ningún lado."),
+                    ("texto", "", "Internet", "Solo para el clima (Open-Meteo) y, si abres el chat, para entrar a tu IA."),
+                    ("boton", "carpeta_datos", "Mi carpeta de datos", str(CARPETA_DATOS), "Abrir"),
+                    ("boton", "politicas", "Políticas de Brooh", "Privacidad y términos de uso", "Leer")]
+        return [("texto", "", f"Brooh {NOMBRE_VERSION}", f"Versión {VERSION} · hecho por Alan Martínez"),
+                ("texto", "", "Es una beta", "Si algo falla, cuéntanos: así Brooh mejora para todos."),
+                ("boton", "reportar", "Reportar un problema", "Abre un reporte en GitHub", "Reportar")]
+
+    def rect_seccion(self, i):
+        t = self.tarjeta()
+        return QRectF(t.left() + 14, t.top() + 60 + i * 42, 176, 36)
+
+    def rect_fila(self, i):
+        t = self.tarjeta()
+        return QRectF(t.left() + 214, t.top() + 58 + i * 48, t.width() - 236, 43)
+
+    def control(self, fila, i):
+        caja = self.rect_fila(i)
+        tipo = fila[0]
+        if tipo == "interruptor":
+            return QRectF(caja.right() - 44, caja.center().y() - 11, 40, 22)
+        if tipo == "segmentos":
+            ancho = min(300.0, 74.0 * len(fila[5]))
+            return QRectF(caja.right() - ancho, caja.center().y() - 15, ancho, 30)
+        if tipo == "boton":
+            return QRectF(caja.right() - 124, caja.center().y() - 15, 124, 30)
+        if tipo == "colores":
+            return QRectF(caja.right() - 36 * len(fila[5]), caja.center().y() - 15, 36 * len(fila[5]), 30)
+        return None
+
+    def zonas(self):
+        zonas = super().zonas()
+        for i, (clave, _, _) in enumerate(self.SECCIONES):
+            zonas[f"sec={clave}"] = self.rect_seccion(i)
+        for i, fila in enumerate(self.filas()):
+            control = self.control(fila, i)
+            if control is None:
+                continue
+            if fila[0] in ("segmentos", "colores"):
+                ancho = control.width() / len(fila[5])
+                for j, (valor, _) in enumerate(fila[5]):
+                    zonas[f"{fila[1]}={valor}"] = QRectF(control.left() + j * ancho, control.top(), ancho, control.height())
+            else:
+                zonas[fila[1]] = control
+        return zonas
+
+    def al_tocar(self, zona, punto):
+        if zona == "cerrar":
+            self.close()
+        elif zona.startswith("sec="):
+            if zona[4:] != self.seccion:
+                self.seccion, self.cambio_seccion = zona[4:], 0.0
+        elif "=" in zona:
+            clave, valor = zona.split("=", 1)
+            self.brooh.aplicar_ajuste(clave, valor)
+        elif zona == "reiniciar":
+            reiniciar_brooh()
+        elif zona == "politicas":
+            QDesktopServices.openUrl(QUrl(URL_POLITICAS))
+        elif zona == "reportar":
+            QDesktopServices.openUrl(QUrl(URL_REPORTAR))
+        elif zona == "carpeta_datos":
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(CARPETA_DATOS)))
+        else:
+            fila = next((f for f in self.filas() if f[1] == zona), None)
+            if fila is not None and fila[0] == "interruptor":
+                self.brooh.aplicar_ajuste(zona, not fila[4])
+            elif fila is not None:
+                self.brooh.aplicar_ajuste(zona, None)        # botones: ciudad, carpeta_pdf
+
+    def pintar_contenido(self, pintor):
+        t = self.tarjeta()
+        pintor.setPen(QPen(color_ventana("vidrio", 16), 1))            # separador
+        pintor.drawLine(QPointF(t.left() + 200, t.top() + 56), QPointF(t.left() + 200, t.bottom() - 18))
+        for i, (clave, icono, nombre) in enumerate(self.SECCIONES):
+            caja = self.rect_seccion(i)
+            elegida = clave == self.seccion
+            pintor.setPen(Qt.NoPen)
+            if elegida:
+                pintor.setBrush(QColor(0, 0, 0, 60))
+                pintor.drawRoundedRect(caja.translated(0, 1.2), 12, 12)
+                relieve = QLinearGradient(caja.topLeft(), caja.bottomLeft())
+                relieve.setColorAt(0, color_ventana("vidrio", 34))
+                relieve.setColorAt(1, color_ventana("vidrio", 14))
+                pintor.setBrush(relieve)
+                pintor.drawRoundedRect(caja, 12, 12)
+                pintor.setBrush(COLOR_LUZ)
+                pintor.drawRoundedRect(QRectF(caja.left() + 4, caja.top() + 9, 3, caja.height() - 18), 1.5, 1.5)
+            elif self.encima == f"sec={clave}":
+                pintor.setBrush(color_ventana("vidrio", 14))
+                pintor.drawRoundedRect(caja, 12, 12)
+            pintor.setFont(self.fuente)
+            pintor.setPen(color_ventana("texto") if elegida else color_ventana("suave"))
+            pintor.drawText(QRectF(caja.left() + 16, caja.top(), 24, caja.height()), Qt.AlignCenter, icono)
+            pintor.setFont(self.fuente_negrita if elegida else self.fuente)
+            pintor.drawText(QRectF(caja.left() + 44, caja.top(), caja.width() - 48, caja.height()), Qt.AlignLeft | Qt.AlignVCenter, nombre)
+        pintor.setFont(self.fuente_chica)
+        pintor.setPen(color_ventana("tenue"))
+        pintor.drawText(QRectF(t.left() + 24, t.bottom() - 34, 170, 20), Qt.AlignLeft | Qt.AlignVCenter, f"Brooh {NOMBRE_VERSION}")
+        # filas de la sección (aparecen deslizándose un poco)
+        entra = suave(limitar(self.cambio_seccion))
+        pintor.save()
+        pintor.setOpacity(pintor.opacity() * entra)
+        pintor.translate(14 * (1 - entra), 0)
+        for i, fila in enumerate(self.filas()):
+            caja = self.rect_fila(i)
+            control = self.control(fila, i)
+            ancho_texto = (control.left() - caja.left() - 14) if control else caja.width()
+            pintor.setPen(Qt.NoPen)
+            pintor.setBrush(color_ventana("vidrio", 7))
+            pintor.drawRoundedRect(caja, 14, 14)
+            pintor.setFont(self.fuente_negrita)
+            pintor.setPen(color_ventana("texto"))
+            pintor.drawText(QRectF(caja.left() + 14, caja.top() + 4, ancho_texto, 18), Qt.AlignLeft | Qt.AlignVCenter,
+                            pintor.fontMetrics().elidedText(fila[2], Qt.ElideRight, int(ancho_texto)))
+            pintor.setFont(self.fuente_chica)
+            pintor.setPen(color_ventana("suave"))
+            pintor.drawText(QRectF(caja.left() + 14, caja.top() + 21, ancho_texto, 18), Qt.AlignLeft | Qt.AlignVCenter,
+                            pintor.fontMetrics().elidedText(str(fila[3]), Qt.ElideRight, int(ancho_texto)))
+            if fila[0] == "interruptor":
+                self.interruptor(pintor, control, bool(fila[4]), fila[1])
+            elif fila[0] == "segmentos":
+                self.segmentos(pintor, control, fila[5], fila[4], fila[1])
+            elif fila[0] == "boton":
+                self.boton(pintor, control, fila[4], fila[1], principal=fila[1] == "reiniciar")
+            elif fila[0] == "colores":                               # bolitas de color (la elegida con aro)
+                ancho = control.width() / len(fila[5])
+                for j, (valor, _) in enumerate(fila[5]):
+                    centro = QPointF(control.left() + ancho * (j + 0.5), control.center().y())
+                    color = QColor(*COLORES_PASTEL_DICT[valor])
+                    elegido = valor == fila[4]
+                    r = 11 if elegido or self.encima == f"{fila[1]}={valor}" else 9.5
+                    pintor.setPen(Qt.NoPen)
+                    pintor.setBrush(QColor(0, 0, 0, 40))
+                    pintor.drawEllipse(centro + QPointF(0, 1.4), r, r)
+                    esfera = QRadialGradient(centro + QPointF(-3, -4), r * 1.6)
+                    esfera.setColorAt(0, color.lighter(140))
+                    esfera.setColorAt(1, color.darker(110))
+                    pintor.setBrush(esfera)
+                    pintor.drawEllipse(centro, r, r)
+                    if elegido:
+                        pintor.setPen(QPen(color, 2))
+                        pintor.setBrush(Qt.NoBrush)
+                        pintor.drawEllipse(centro, r + 4, r + 4)
+        pintor.restore()
+
+
+class VentanaPoliticas(VentanaPintada):
+    """La primera vez: qué hace Brooh con tus datos y qué permisos pedirá. Hay que aceptarlo una sola vez."""
+    ANCHO, ALTO, TITULO = 560, 460, "Antes de empezar 👋"
+    PUNTOS = [("🔒", "Tus datos son tuyos", "Temas, progreso y ajustes se guardan solo en tu computadora."),
+              ("🌐", "Internet, solo lo necesario", "Para el clima y, si lo abres, para entrar a tu IA con tu cuenta."),
+              ("🛡", "El escudo del modo enfoque", "Durante una sesión lee el título de la ventana de adelante y puede "
+                                                 "cerrar pestañas o minimizar juegos que distraen (lo puedes apagar)."),
+              ("🔑", "Permisos que te pedirá", "Mac: Automatización y Grabación de pantalla. Windows: ninguno especial."),
+              ("🧪", "Es una beta", "Puede tener errores. Si encuentras uno, cuéntanos en GitHub.")]
+
+    def __init__(self, brooh, al_aceptar):
+        super().__init__(brooh)
+        self.al_aceptar = al_aceptar
+        self.acepta = False
+
+    def zonas(self):
+        t = self.tarjeta()
+        return {"cerrar": QRectF(t.right() - 42, t.top() + 14, 26, 26),
+                "leer": QRectF(t.left() + 24, t.bottom() - 108, 220, 22),
+                "casilla": QRectF(t.left() + 24, t.bottom() - 78, 300, 26),
+                "salir": QRectF(t.right() - 300, t.bottom() - 48, 110, 34),
+                "aceptar": QRectF(t.right() - 180, t.bottom() - 48, 156, 34)}
+
+    def al_tocar(self, zona, punto):
+        if zona in ("cerrar", "salir"):
+            QApplication.quit()
+        elif zona == "leer":
+            QDesktopServices.openUrl(QUrl(URL_POLITICAS))
+        elif zona == "casilla":
+            self.acepta = not self.acepta
+        elif zona == "aceptar" and self.acepta:
+            self.brooh.config["politicas"] = POLITICAS_VERSION
+            guardar_config(self.brooh.config)
+            self.close()
+            self.al_aceptar()
+
+    def pintar_contenido(self, pintor):
+        t = self.tarjeta()
+        pintor.setFont(self.fuente)
+        pintor.setPen(color_ventana("suave"))
+        pintor.drawText(QRectF(t.left() + 24, t.top() + 46, t.width() - 48, 20), Qt.AlignLeft | Qt.AlignVCenter,
+                        "Bienvenido a Brooh. Esto es lo importante, en corto:")
+        y = t.top() + 78
+        for icono, titulo, texto in self.PUNTOS:
+            pintor.setFont(QFont(FUENTE_UI, 13))
+            pintor.setPen(color_ventana("texto"))
+            pintor.drawText(QRectF(t.left() + 24, y, 30, 22), Qt.AlignCenter, icono)
+            pintor.setFont(self.fuente_negrita)
+            pintor.drawText(QRectF(t.left() + 62, y, t.width() - 90, 20), Qt.AlignLeft | Qt.AlignVCenter, titulo)
+            pintor.setFont(self.fuente_chica)
+            pintor.setPen(color_ventana("suave"))
+            caja = QRectF(t.left() + 62, y + 19, t.width() - 90, 32)
+            pintor.drawText(caja, Qt.AlignLeft | Qt.TextWordWrap, texto)
+            y += 54
+        zonas = self.zonas()
+        pintor.setFont(self.fuente)
+        pintor.setPen(COLOR_LUZ.lighter(115) if self.encima == "leer" else COLOR_LUZ)
+        pintor.drawText(zonas["leer"], Qt.AlignLeft | Qt.AlignVCenter, "Leer las políticas completas ↗")
+        casilla = zonas["casilla"]
+        cuadro = QRectF(casilla.left(), casilla.center().y() - 9, 18, 18)
+        pintor.setPen(QPen(COLOR_LUZ if self.acepta or self.encima == "casilla" else color_ventana("suave"), 1.4))
+        pintor.setBrush(COLOR_LUZ if self.acepta else Qt.NoBrush)
+        pintor.drawRoundedRect(cuadro, 5, 5)
+        if self.acepta:
+            lapiz = QPen(COLOR_SOBRE_LUZ, 2)
+            lapiz.setCapStyle(Qt.RoundCap)
+            pintor.setPen(lapiz)
+            pintor.drawPolyline(QPolygonF([cuadro.topLeft() + QPointF(4, 9), cuadro.topLeft() + QPointF(8, 13),
+                                           cuadro.topLeft() + QPointF(14, 5)]))
+        pintor.setFont(self.fuente)
+        pintor.setPen(color_ventana("texto"))
+        pintor.drawText(QRectF(casilla.left() + 28, casilla.top(), casilla.width() - 28, casilla.height()),
+                        Qt.AlignLeft | Qt.AlignVCenter, "Leí y acepto las políticas de Brooh")
+        self.boton(pintor, zonas["salir"], "Salir", "salir")
+        if self.acepta:
+            self.boton(pintor, zonas["aceptar"], "Aceptar y empezar", "aceptar", principal=True)
+        else:
+            pintor.setPen(Qt.NoPen)
+            pintor.setBrush(color_ventana("vidrio", 12))
+            pintor.drawRoundedRect(zonas["aceptar"], 17, 17)
+            pintor.setFont(self.fuente_negrita)
+            pintor.setPen(color_ventana("tenue"))
+            pintor.drawText(zonas["aceptar"], Qt.AlignCenter, "Aceptar y empezar")
+
+
 class IntroBrooh(QWidget):
     """La presentación al abrir Brooh (~3 s): una tarjeta de vidrio aparece, los ojos de Brooh despiertan,
     se escribe su nombre, te saluda según la hora y la tarjeta vuela arriba, a donde vive Brooh.
@@ -12165,11 +14152,12 @@ class IntroBrooh(QWidget):
     DURACION = 3.4
     ANCHO, ALTO = 460, 230
 
-    def __init__(self, al_terminar):
+    def __init__(self, al_terminar, preparar=None):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
         self.setAttribute(Qt.WA_TranslucentBackground)
         siempre_visible_en_mac(self)
         self.al_terminar = al_terminar
+        self.preparar = preparar                      # arranque rápido: Brooh se construye MIENTRAS se ve la intro
         pantalla = QGuiApplication.primaryScreen().availableGeometry()
         self.setGeometry(pantalla)
         self.inicio = time.monotonic()
@@ -12189,6 +14177,18 @@ class IntroBrooh(QWidget):
         self.reloj = QTimer(self)
         self.reloj.timeout.connect(self.update)
         self.reloj.start(MS_POR_PASO)
+        if preparar is not None:
+            QTimer.singleShot(80, self.cargar)        # primero se ve la tarjeta; luego carga lo pesado
+
+    def cargar(self):
+        """Construye Brooh. En una compu lenta tarda más: ese tiempo NO cuenta para la animación
+        (el reloj de la intro se "pausa"), así la presentación nunca se corta ni se salta."""
+        antes = time.monotonic()
+        try:
+            self.preparar()
+        finally:
+            self.preparar = None
+            self.inicio += time.monotonic() - antes
 
     def t(self):
         return time.monotonic() - self.inicio
@@ -12201,6 +14201,8 @@ class IntroBrooh(QWidget):
         t = self.t()
         if self.salto is not None:                    # al saltar: la salida empieza ya
             t = self.DURACION - 0.8 + (t - self.salto)
+        if self.preparar is not None:                 # todavía cargando: espera antes de la salida
+            t = min(t, self.DURACION - 0.81)
         if t >= self.DURACION:
             self.reloj.stop()
             self.hide()
@@ -12304,6 +14306,9 @@ if __name__ == "__main__":
         esperar_escritorio()
     if inicio_automatico_activo():             # actualiza el comando guardado (los viejos no esperaban)
         poner_inicio_automatico(True)
+    config_inicial = cargar_config()
+    if config_inicial.get("escala", "estandar") != "estandar":   # tamaño de Brooh: se fija ANTES de crear la app
+        os.environ["QT_SCALE_FACTOR"] = str(factor_de_escala(config_inicial["escala"]))
     QApplication.setAttribute(Qt.AA_ShareOpenGLContexts)   # lo pide el navegador integrado (Pregúntale a Brooh)
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)   # sigue vivo aunque cierres el selector de archivos
@@ -12313,10 +14318,27 @@ if __name__ == "__main__":
             NSApp.setActivationPolicy_(NSApplicationActivationPolicyAccessory)
         except Exception:
             pass
-    brooh = Brooh()
-    if brooh.config.get("intro", True) and ventana_en_pantalla_completa() is None:
-        intro = IntroBrooh(lambda: (brooh.show(), QTimer.singleShot(700, brooh.saludar)))   # la presentación
-        intro.show()
+    vivo = {}                                  # aquí queda Brooh cuando termina de construirse
+
+    def construir():
+        vivo["brooh"] = Brooh()
+
+    def arrancar():
+        if config_inicial.get("intro", True) and ventana_en_pantalla_completa() is None:
+            # arranque rápido (como Discord): la intro aparece al instante y Brooh carga detrás
+            vivo["intro"] = IntroBrooh(lambda: (vivo["brooh"].show(), QTimer.singleShot(700, vivo["brooh"].saludar)),
+                                       preparar=construir)
+            vivo["intro"].show()
+        else:
+            construir()
+            vivo["brooh"].show()
+
+    if config_inicial.get("politicas") != POLITICAS_VERSION:    # la primera vez: aceptar las políticas (una sola vez)
+        from types import SimpleNamespace
+        sonidos = Sonidos(config_inicial)
+        vivo["politicas"] = VentanaPoliticas(SimpleNamespace(config=config_inicial, pintar_interruptor=None,
+                                                             sonar=sonidos.sonar), arrancar)
+        vivo["politicas"].mostrar()
     else:
-        brooh.show()
+        arrancar()
     sys.exit(app.exec())
