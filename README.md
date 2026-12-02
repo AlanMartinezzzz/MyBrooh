@@ -9,16 +9,20 @@ Una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramien
 <p align="center">
   <a href="https://github.com/AlanMartinezzzz/MyBrooh/releases"><b>📥 Descargar para Windows o Mac</b></a>
   ·
-  <a href="docs/instalacion.md">Cómo instalar</a>
+  <a href="docs/instalacion.md">Cómo instalar (3 pasos)</a>
 </p>
 
 ---
 
-## 📥 Instalar
-1. Entra a **[Versiones (Releases)](https://github.com/AlanMartinezzzz/MyBrooh/releases)**.
-2. Descarga `Brooh-Windows.zip` o `Brooh-Mac.zip`.
-3. Sigue los pasos de **[Cómo instalar](docs/instalacion.md)** (incluye qué hacer con los avisos de seguridad
-   de Windows y macOS).
+## 📥 Instalar Brooh 1.0 Beta
+Solo tres pasos, sin instalar nada más:
+1. **Descarga** desde **[Brooh 1.0 Beta](https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.1)**
+   → **Assets**: `Brooh-Windows.zip` (Windows 10/11) o `Brooh-Mac.zip` (Mac con chip de Apple).
+2. **Descomprime** el archivo. En Mac, arrastra Brooh a **Aplicaciones**.
+3. **Libera a Brooh:** abre `Brooh.exe` (Windows) o **Brooh** (Mac).
+
+¿Te sale un aviso de seguridad la primera vez? Mira la **[guía de instalación](docs/instalacion.md)**: ahí está
+cómo resolverlo en 10 segundos y cómo dar los primeros pasos.
 
 ## ✨ Qué hace hoy
 - 😴 **Duerme** en un pequeño trapecio arriba de tu pantalla y despierta cuando pasas el mouse.
@@ -39,23 +43,13 @@ Una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramien
 - ⏰ Recordatorios
 
 ## 💻 Requisitos
-- Windows 10 u 11 **o macOS** (12 o más nuevo; ver [Desarrollo](docs/desarrollo.md#mac))
+- Windows 10 u 11, **o** una Mac con chip de Apple ([cómo instalar](docs/instalacion.md))
 - Para convertir documentos: [LibreOffice](https://www.libreoffice.org/) (gratis) **o** Microsoft Office (las imágenes no necesitan nada)
-
-## 🛠️ Ejecutarlo desde el código
-```bash
-pip install -r requirements.txt
-cd Brooh
-python main.py
-```
-O doble clic en `Brooh/probar.bat`.
-
-Para instalarlo como app (`.exe` con acceso directo): doble clic en `Brooh/actualizarBrooh.bat`.
 
 ## 📚 Documentación
 - [Cómo instalar (Windows y Mac)](docs/instalacion.md)
 - [Guía de uso](docs/guia-de-uso.md)
-- [Documentación para desarrolladores](docs/README.md)
+- [Documentación para desarrolladores](docs/README.md) (correr Brooh desde el código: [Desarrollo](docs/desarrollo.md))
 - [Registro de cambios](CHANGELOG.md)
 
 ## 🧱 Hecho con

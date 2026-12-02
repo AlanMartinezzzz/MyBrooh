@@ -7,6 +7,11 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Cambiado
+- Guía de instalación en 3 pasos (descargar, descomprimir y liberar a Brooh) con los avisos de seguridad de
+  Windows y Mac, primeros pasos, lo que trae la beta, cómo reportar fallas y cómo quitar Brooh. Las
+  instrucciones para correr Brooh desde el código quedan solo en `docs/desarrollo.md`.
+
 ## [1.0.0-beta.1] - 2026-12-01
 
 Primera versión beta pública (Windows y Mac).

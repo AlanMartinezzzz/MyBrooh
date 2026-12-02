@@ -1,69 +1,85 @@
-# Instalar Brooh
+# Instalar Brooh 1.0 Beta
 
-Hay dos formas: **descargar la app lista** (la más fácil) o **correrla desde el código** (para programar).
+Solo son tres pasos: **descargar, descomprimir y liberar a Brooh.** No hay que instalar nada más.
 
 ---
 
-## Opción 1: descargar la app lista
+## 1. Descarga
+Entra a **[Brooh 1.0 Beta](https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.1)**, baja hasta
+**Assets** y toca el archivo de tu computadora:
 
-Cada versión trae dos archivos (en **Assets**) en la página de
-**[Versiones (Releases)](https://github.com/AlanMartinezzzz/MyBrooh/releases)**:
-
-| Sistema | Archivo |
+| Tu computadora | Descarga |
 |---|---|
-| Windows 10 / 11 | `Brooh-Windows.zip` |
-| Mac con chip de Apple (M1, M2, M3… o A18 Pro, como el MacBook Neo) | `Brooh-Mac.zip` |
-
-### Windows
-1. Descarga `Brooh-Windows.zip` y descomprímelo (clic derecho → **Extraer todo**).
-2. Mueve la carpeta `Brooh` a donde quieras dejarla (por ejemplo, `Documentos`).
-3. Abre `Brooh.exe`.
-4. Si Windows muestra **«Windows protegió su PC»**, toca **Más información → Ejecutar de todas formas**.
-   Sale porque Brooh todavía no tiene firma digital de pago, no porque tenga algo malo.
-5. Para que se abra al encender la computadora: despierta a Brooh → ⚙ **Opciones** → **Iniciar con Windows**.
-
-> Para convertir Word, Excel o PowerPoint a PDF necesitas Microsoft Office o
-> [LibreOffice](https://www.libreoffice.org/) (gratis). Las imágenes no necesitan nada.
-
-### Mac
-1. Descarga `Brooh-Mac.zip`. Safari lo descomprime solo; si no, haz doble clic.
-2. Arrastra **Brooh** a tu carpeta **Aplicaciones**.
-3. La primera vez, **clic derecho sobre Brooh → Abrir → Abrir**. macOS lo pide porque Brooh todavía no está
-   firmado por Apple. Si aun así no te deja, abre **Terminal** y escribe:
-   ```
-   xattr -dr com.apple.quarantine /Applications/Brooh.app
-   ```
-4. Acepta los permisos que pide macOS:
-   - **Automatización** (Spotify, Música y tu navegador): para la isla de música y el escudo contra distracciones.
-   - **Accesibilidad** (solo si usas Firefox): para cerrar pestañas de distracción.
-
-   Si dijiste que no, los cambias en **Ajustes del Sistema → Privacidad y seguridad**.
-5. Brooh vive arriba, debajo de la barra de menús, y no aparece en el Dock. Para salir: despiértalo → ⏻.
-6. Para que se abra al entrar a tu Mac: ⚙ **Opciones** → **Iniciar con tu Mac**.
-
-**En Mac todavía no están:** leer texto en Captura (OCR), la GPU en Rendimiento y el Modo juego.
+| 🪟 Windows 10 u 11 | **`Brooh-Windows.zip`** |
+| 🍎 Mac con chip de Apple (M1, M2, M3, M4… o A18 Pro, como el MacBook Neo) | **`Brooh-Mac.zip`** |
 
 ---
 
-## Opción 2: desde el código (para programar)
+## 2. Descomprime
 
-Necesitas [Python 3.12](https://www.python.org/downloads/) y [Git](https://git-scm.com/).
+**🪟 Windows:** en **Descargas**, haz clic derecho sobre `Brooh-Windows.zip` → **Extraer todo…** → **Extraer**.
+Se abre la carpeta **Brooh**. Puedes moverla a donde quieras (por ejemplo, **Documentos**).
 
-```
-git clone https://github.com/AlanMartinezzzz/MyBrooh.git
-```
-
-| | Windows | Mac |
-|---|---|---|
-| Probar (modo depuración) | doble clic en `Brooh/probar.bat` | doble clic en `Brooh/probar.command` |
-| Construir e instalar | `Brooh/actualizarBrooh.bat` | `Brooh/actualizarBrooh.command` |
-
-En Mac, si un `.command` no abre, ejecuta una vez en Terminal: `chmod +x Brooh/*.command`.
+**🍎 Mac:** en **Descargas**, haz doble clic en `Brooh-Mac.zip` (Safari a veces lo descomprime solo).
+Arrastra **Brooh** a la carpeta **Aplicaciones**.
 
 ---
 
-## Desinstalar
-- **Windows:** apaga «Iniciar con Windows» en Opciones, cierra Brooh y borra su carpeta.
-- **Mac:** apaga «Iniciar con tu Mac» en Opciones, cierra Brooh y arrastra `Brooh.app` a la papelera.
-- Tus datos (temas del modo enfoque, progreso, configuración) están en la carpeta `.brooh` de tu usuario;
-  bórrala si quieres empezar de cero.
+## 3. Libera a Brooh
+
+**🪟 Windows**
+1. Dentro de la carpeta **Brooh**, abre **`Brooh.exe`** (el que tiene el ícono de Brooh).
+2. Si aparece **«Windows protegió su PC»**, toca **Más información** → **Ejecutar de todas formas**.
+   Solo pasa la primera vez.
+
+**🍎 Mac**
+1. En **Aplicaciones**, abre **Brooh** con doble clic.
+2. Si macOS dice que **no puede comprobar que Brooh no tenga software malicioso**:
+   - toca **Aceptar** (o **Listo**);
+   - abre **Ajustes del Sistema → Privacidad y seguridad**, baja hasta el final y toca **Abrir igualmente**;
+   - confirma con tu contraseña o Touch ID.
+
+   Solo pasa la primera vez.
+3. Cuando Brooh te pida permiso para controlar **Spotify**, **Música** o tu **navegador**, toca **Permitir**.
+   Es para la isla de música y el escudo contra distracciones.
+
+> **¿Por qué salen esos avisos?** Brooh es gratis y todavía no tiene la firma digital de pago de Microsoft
+> y de Apple. El aviso no significa que tenga algo malo.
+
+**¡Listo! 🎉** Verás una presentación corta y luego Brooh se acomoda arriba de tu pantalla.
+
+---
+
+## Primeros pasos con Brooh
+
+| Quiero… | Hago… |
+|---|---|
+| Despertar a Brooh | Paso el mouse por encima de Brooh (arriba, al centro) |
+| Ver mis islas (música, hora y clima, rendimiento) | Ya están junto a Brooh; toca una para ver más |
+| Que una isla muestre más o menos | Paso el mouse por la isla y uso **−** / **+** debajo |
+| Concentrarme | ⏱ **Modo enfoque**: escribo qué voy a hacer y toco **Empezar** |
+| Convertir o unir PDF | 📄 **Herramientas PDF**: arrastro mis archivos encima de Brooh |
+| Copiar el texto de una imagen o de la pantalla | ✂️ **Captura inteligente** → **Recortar pantalla** (solo Windows por ahora) |
+| Preguntarle algo a la IA | 💬 **Pregúntale a Brooh** (con mi cuenta de Claude, ChatGPT o Gemini) |
+| Que se abra al encender la compu | ⚙ **Opciones** → **Iniciar con Windows** / **Iniciar con tu Mac** |
+| Cerrar Brooh | Lo despierto → ⏻ |
+
+Guía completa: **[Cómo usar Brooh](guia-de-uso.md)**.
+
+---
+
+## Lo que trae esta beta
+- ✅ **Windows:** todo funciona.
+- ✅ **Mac:** todo, menos leer texto en Captura (OCR), la GPU en Rendimiento y el Modo juego. Llegan pronto.
+- 🔒 **Tus datos solo se guardan en tu computadora:** temas, progreso y configuración, en la carpeta `.brooh`
+  de tu usuario. Brooh no envía nada a ningún lado.
+
+## ¿Algo falló?
+Es una beta, así que tu ayuda vale mucho. Abre un **[reporte (Issue)](https://github.com/AlanMartinezzzz/MyBrooh/issues/new)**
+y cuenta qué pasó, en qué computadora, y si puedes agrega una captura.
+
+## Quitar Brooh
+1. En ⚙ **Opciones**, apaga **Iniciar con Windows** / **Iniciar con tu Mac**.
+2. Cierra Brooh (⏻).
+3. **Windows:** borra la carpeta **Brooh**. **Mac:** arrastra **Brooh** de Aplicaciones a la Papelera.
+4. (Opcional) Para borrar también tus datos, elimina la carpeta `.brooh` de tu usuario.
