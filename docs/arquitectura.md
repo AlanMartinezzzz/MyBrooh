@@ -216,6 +216,85 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 - Configuración: `musica`, `estilo_musica`, `hoy`, `ciudad_clima`, `rendimiento`, `modo_juego`; `version_config` permite
   migrar configuraciones viejas en `cargar_config()`.
 
+## Tareas y entregas (secciones 7 y 9)
+- Datos: `cargar_tareas()` / `guardar_tareas()` → `~/.brooh/tareas.json` (lista de `{id, texto, fecha, hecha, creada, minutos}`);
+  se guarda en un `.tmp` y se renombra para no dejarlo a medias. `dias_para()`, `texto_entrega()`, `orden_tareas()`.
+- Pantalla `tareas`: `zonas_tareas()`, `pintar_pantalla_tareas()`, `accion_tarea()`; escribir con `CampoTarea(QLineEdit)`
+  (Esc = cancelar) dentro de Brooh; `modo_tarea == "nueva"` mantiene a Brooh despierto. Otra fecha: `elegir_fecha()` (QCalendarWidget).
+- Conexiones: expresión `preocupado` y `ms_feliz`; `pintar_aviso_entregas()` (dormido); puntitos en la isla Hoy;
+  `IslaPomodoro.tarea_id` → `sumar_minutos_tarea()` al terminar un enfoque; `avisar_entregas_del_dia()` (config `aviso_tareas`).
+
+## Captura inteligente y chat (secciones 7 y 9)
+- `iniciar_recorte()` esconde a Brooh y `tomar_foto()` (`screen.grabWindow(0)`) abre `RecorteDePantalla(QWidget)`:
+  selección, barra de acciones y mensajes. `LectorTexto(QThread)` usa `Windows.Media.Ocr` (`modulos_ocr()`, winrt) sobre
+  un PNG (se agranda ×2 si es chico). Portapapeles con memoria: `QClipboard.dataChanged` → `al_copiar()` → `self.copiados`.
+- `crear_ventana_chat()` (carga Qt WebEngine solo al usarlo): `VentanaChat` con `EncabezadoChat`, un `QWebEngineProfile`
+  persistente en `~/.brooh/navegador` (cookies guardadas, user agent sin "QtWebEngine"), una `QWebEngineView` por IA
+  (`SERVICIOS_IA`) y `PaginaIA.createWindow` para ventanas de inicio de sesión. `QApplication` se crea con `AA_ShareOpenGLContexts`.
+
+## Metas, progreso y Brooh vivo (secciones 7 y 9)
+- `~/.brooh/metas.json`: lista de metas (`id`, `nombre`, `color`). Cada tarea guarda `meta` (id o `None`).
+- `~/.brooh/progreso.json`: `enfoque` {día: minutos}, `hechas` {día: n}, `xp`. `calcular_racha` cuenta días
+  seguidos con enfoque o tareas hechas; `nivel = xp // XP_POR_NIVEL + 1`.
+- `Brooh.registrar(tipo, cantidad)` suma progreso y XP y lanza burbujas/confeti al subir de nivel o de racha.
+- `filtro_tareas`: `"midia"`, `"todas"` o el id de una meta (`tareas_pendientes`).
+- Burbujas: `decir(texto, segundos, importante)` con límite de 25 s; `pintar_burbuja` con resorte.
+- Confeti: partículas con gravedad (`lanzar_confeti`, `mover_confeti`, `pintar_confeti`).
+- Tablero: `zonas_tablero` / `pintar_tablero` en la pantalla de inicio cuando no hay música.
+- Pantalla `respirar`: `CICLO_RESPIRAR` (4/2/6 s, 5 ciclos) y `fase_respirar`.
+- Ritmo `"cinco"` (5 min, 1 sesión) en `RITMOS` para «Solo 5 minutos»; no se guarda en la configuración.
+- Chat: `BOTONES_IA` con plantillas; `VentanaChat.escribir` inyecta el texto cuando la página terminó de cargar.
+
+## Modo enfoque (secciones 7 y 9)
+- `~/.brooh/enfoque.json`: `temas` {clave: nombre, minutos, plan, ultima, ultimos_min, quedaste} y `sesiones`
+  [{clave, fecha, min}] (últimas 500). `clave_tema` quita tildes y símbolos; `entender_enfoque` saca la duración
+  y el verbo del texto («estudiar matemática 1 hora» → «Matemática», 60).
+- Pantallas de Brooh `enfoque` («¿Qué vas a hacer?») y `enfoque_fin` («¿En qué te quedaste?»), con `campo_enfoque`.
+- **v30:** la sesión ya no usa la isla aparte. `SesionEnfoque` (reloj, pausas, distracción y luz) vive en
+  `Brooh.sesion`; `revisar_sesion` se llama en cada paso, `terminar_sesion` guarda y abre `enfoque_fin`.
+  Dibujo: `pintar_pildora` (dormido), `pintar_enfoque_vivo` y `pintar_anillo_3d` (despierto).
+- **v31:** la sesión se ve como la 4.ª isla (`vis_enf`, `ext_enf`, `enf_abierta`, `rect_isla_enf`,
+  `zonas_isla_enf`, `pintar_isla_enf`; orden 3 en `plegado` y rayita `enfoque`). Config `lado_enfoque`
+  (`izquierda` | `derecha`). `VENTANA_ANCHO` = 1400. Borrar tema: zonas `tema_x_*`, `e_deshacer` y
+  `tema_borrado` (6 s).
+- **v33:** `clasificar_ventana(titulo, programa)` es estricta y ya no usa el tema: `PALABRAS_DE_OCIO`
+  (gana siempre), `PALABRAS_DE_ESTUDIO`, `SITIOS_DE_VIDEO`, `JUEGOS_PROGRAMAS` y `juego_en_pantalla()`.
+  `tiene_palabra` busca palabras completas («mario» no salta en «mariposa»). Permiso solo para `duda`.
+- **v32 (escudo):** `clasificar_ventana(titulo, tema)` → `ok` | `distrae` | `duda` con `ENTRETENIMIENTO`
+  y `PALABRAS_DE_ESTUDIO`; `ventana_adelante()` (hwnd, título, programa); `cerrar_distraccion` envía Ctrl+W
+  solo si la ventana sigue al frente con el mismo título y es un navegador (`NAVEGADORES`), si no la minimiza.
+  `Brooh.revisar_distraccion` (cada segundo), `AvisoDistraccion` (tarjeta sin foco), `respuesta_aviso`.
+  `SesionEnfoque.aviso`, `permitidos`, `cerradas`. Config `cerrar_distracciones`.
+- Luz: `FRANJAS`, `franja()`, `INTENSIDADES`, `VentanaFoco.poner_luz`; config `luz_enfoque`,
+  `intensidad_enfoque`, `brooh_calido`. `aplicar_calidez` y `preparar_imagenes` (imágenes al tamaño exacto
+  según `devicePixelRatioF`, con los ojos teñidos de noche).
+- (Antes) `IslaPomodoro.empezar_sesion(tema, clave, minutos)`: una sola sesión; `revisar_enfoque` en cada paso lanza las
+  pausas (`PAUSAS_CUIDADO` cada `MINUTOS_ENTRE_PAUSAS`), revisa distracciones (`titulo_ventana_adelante` +
+  `DISTRACCIONES`) y la pantalla completa, y anima los bordes.
+- `VentanaFoco`: una ventana por monitor, `WindowTransparentForInput`, degradado radial azul y
+  `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` para no salir en capturas. Lista global `_FOCOS`.
+- Al cerrar la isla, `Brooh.al_terminar_enfoque` guarda la sesión y `al_cerrar_isla` abre `enfoque_fin`.
+- `TAREAS_ACTIVAS = False`: Tareas y entregas en pausa (no se cargan ni se guardan tareas).
+
+## Pulido v34
+- Isla «Abrir música»: `isla_iniciar_visible`, `rect_isla_iniciar`, `pintar_isla_iniciar`, `iniciar_musica`,
+  zona `mus_iniciar`. Config `ultima_app_musica`; `reproducir_al_abrir` manda «pausa» (alternar) cuando
+  la app aparece en pausa.
+- Ritmo: `actualizar_golpe` corre con cualquier estilo; `pintar_latido_isla` (en `pintar_fondo_isla` y la isla
+  de música); la barra late con `golpe`.
+- Expresiones nuevas en `EXPRESIONES`: `disfrutando`, `guino` (`ms_guino`), `emocionado`, `enfocado`.
+- Clic: `rebote` (pop al soltar, en `accion`), botones presionados (`mouse_presionado` + `zona_presionada`),
+  `pintar_boton_relieve(..., zona=)`, `pintar_interruptor` (perilla con `perillas`).
+- Rendimiento: medidores con `pintar_anillo_3d(..., aura=False)`.
+
+## v35: presentación, vistas y Mac
+- `IntroBrooh`: ventana sin bordes del tamaño de la pantalla; dibuja la presentación según el tiempo
+  (`DURACION` 3.4 s) y llama a `al_terminar` (muestra Brooh y saluda). Se omite si hay algo en pantalla completa.
+- Vistas: `VISTAS_ISLA`, `ANCHOS_ISLA`, config `vista_islas`; `ancho_isla()` animado (`animar_vistas`);
+  barrita `pintar_barra_vista` / `zonas_barra_vista` (zonas `vis_menos_*` y `vis_mas_*`).
+- Mac: `ES_MAC`, `applescript()`, `LectorMusicaMac` (reemplaza a `LectorMusica`), `ventana_adelante_mac`,
+  `cerrar_distraccion_mac`, `AGENTE_MAC` (LaunchAgent), `siempre_visible_en_mac`, `arriba_de_la_pantalla`.
+
 ## Datos
 | Archivo | Uso |
 |---|---|
@@ -234,5 +313,7 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 | pycaw, comtypes | Volumen y medidor de sonido por app |
 | psutil | CPU, RAM, disco y red (isla Rendimiento) |
 | pywin32 | Contadores de GPU (`win32pdh`) |
+| winrt-Windows.Media.Ocr (+ Graphics.Imaging, Storage) | Leer texto de capturas (OCR de Windows) |
+| PySide6 (Qt WebEngine) | Navegador integrado de Pregúntale a Brooh |
 | PresentMon (programa externo) | FPS en Modo juego (se descarga al activarlo) |
 | LibreOffice o Microsoft Office | Convertir documentos (programas externos) |

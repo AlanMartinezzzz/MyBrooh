@@ -10,6 +10,8 @@ rem Musica en la isla de estudio (lee lo que suena en Windows: Spotify, YouTube.
 python -c "import winrt.windows.media.control" >nul 2>&1 || python -m pip install --quiet winrt-runtime winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation
 python -c "import pycaw" >nul 2>&1 || python -m pip install --quiet pycaw comtypes
 python -c "import psutil, win32pdh" >nul 2>&1 || python -m pip install --quiet psutil pywin32
+rem Captura inteligente: el lector de texto (OCR) que trae Windows
+python -c "import winrt.windows.media.ocr, winrt.windows.graphics.imaging, winrt.windows.storage" >nul 2>&1 || python -m pip install --quiet winrt-Windows.Media.Ocr winrt-Windows.Graphics.Imaging winrt-Windows.Storage winrt-Windows.Foundation.Collections
 set BROOH_DEPURAR=1
 rem Para ver las zonas clicables marcadas en rojo, quita el "rem" de la siguiente linea:
 rem set BROOH_ZONAS=1

@@ -11,3 +11,8 @@ pycaw; sys_platform == 'win32'
 comtypes; sys_platform == 'win32'
 psutil
 pywin32; sys_platform == 'win32'
+winrt-Windows.Media.Ocr; sys_platform == 'win32'
+winrt-Windows.Graphics.Imaging; sys_platform == 'win32'
+winrt-Windows.Storage; sys_platform == 'win32'
+winrt-Windows.Foundation.Collections; sys_platform == 'win32'
+pyobjc-framework-Cocoa; sys_platform == 'darwin'

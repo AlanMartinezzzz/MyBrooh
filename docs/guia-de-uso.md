@@ -1,5 +1,13 @@
 # Guía de uso
 
+## Al abrir Brooh
+Aparece una presentación corta con los ojos de Brooh, su nombre y tu saludo; luego Brooh vuela a su lugar.
+Haz clic para saltarla.
+
+## Vistas de las islas
+Pasa el mouse por una isla y aparece abajo **− · +**: con **−** muestra menos (Poco) y con **+** muestra más
+(Mucho). Cada isla tiene lo suyo (por ejemplo, Rendimiento en «Mucho» muestra CPU, GPU y RAM). Se guarda.
+
 ## Brooh dormido
 Brooh descansa en un pequeño trapecio pegado al borde de arriba de tu pantalla, con los ojos cerrados.
 Pasa el mouse **justo encima del trapecio** para despertarlo (o haz clic, si desactivaste "Abrir al pasar el mouse").
@@ -90,19 +98,79 @@ a la izquierda las opciones y a la derecha **cómo va quedando el resultado**.
 **Requisitos:** imágenes y PDF no necesitan nada. Documentos: [LibreOffice](https://www.libreoffice.org/) (gratis) o Microsoft Office.
 **Si algo falla:** el mensaje aparece en la pantalla y el detalle queda en `C:\Users\<tu usuario>\.brooh\brooh.log`.
 
-## Isla de estudio (⏱)
-Toca ⏱ en la barra y elige el ritmo: **25/5**, **50/10** o **a tu gusto** (− / + para los minutos),
-cuántas **sesiones** quieres (1 a 8) y la **alarma** (◂ ▸ para cambiarla, ▶ para escucharla). Luego **Empezar**.
-Al terminar la última sesión, Brooh te felicita; ▶ empieza otra ronda igual.
-- **Izquierda:** lo que suena en tu computadora (abre Spotify y pon música; aparece solo). ⏮ ⏯ ⏭ la controlan.
-- **Derecha:** el reloj. ⏸ pausa, ⏭ salta a la siguiente fase, ■ vuelve a elegir el ritmo.
-- **Abajo:** ⇄ cambia el diseño (música a la izquierda o a la derecha, o solo el reloj),
-  ▴ la **enrolla** en una barrita arriba para que no estorbe (tócala para abrirla), ✕ termina (tócalo dos veces).
-- Al terminar cada periodo se abre sola, suena y te dice si toca descansar o volver a estudiar.
-- Mientras estudias, Brooh no se duerme. Su ícono de la bandeja te regresa a la isla.
-- **Volver a Brooh** (el botón del mandito): esconde la isla sin parar el reloj para que uses las herramientas PDF;
-  el ⏱ de Brooh dice cuánto falta y te regresa. Al terminar el periodo, la isla vuelve sola a avisarte.
-- En la música: toca la **barra** para adelantar o atrasar, y la **canción** para abrir Spotify.
+## Música cuando cierras tu app
+Si cierras Spotify, la isla de música no desaparece: dice **Abrir Spotify** con un botón ▶. Al tocarla se
+abre Spotify y empieza a sonar sin que tengas que ir a darle play.
+
+## Modo enfoque (⏱)
+Toca ⏱ en la barra y escribe qué vas a hacer, por ejemplo **«estudiar matemática 1 hora»**. Si escribes la
+duración, se marca sola; si no, elige **5 min**, **30 min**, **1 hora** o **2 horas**. Luego **Empezar** (o Enter).
+- **Brooh recuerda:** si ya hiciste ese tema, te dice cuándo fue, cuánto tiempo y en qué te quedaste.
+  Sin escribir nada, los chips **Seguir** te dejan retomar lo último con un toque.
+- **Pantalla en modo enfoque:** las orillas de Windows se pintan de un azul suave. No tapa nada, los clics pasan
+  y no sale en capturas. Se quita en pausa y con videos o juegos en pantalla completa.
+- **Brooh te cuida:** cada 15 minutos te recuerda respirar, tomar agua y levantarte a estirarte.
+- **Si te distraes:** si pasas más de 30 s en YouTube, TikTok, Instagram, Netflix y similares, Brooh pregunta
+  si sigues con lo tuyo (como mucho una vez cada 10 minutos).
+- **La isla:** a la izquierda tu música (toca la barra para adelantar, la canción para abrir Spotify);
+  a la derecha el reloj con el nombre del tema y cuánto falta para la próxima pausa. ⏸ pausa, ⏭ termina ya,
+  ■ termina y guarda lo que hiciste. ▴ la enrolla y **Volver a Brooh** la esconde sin parar el reloj.
+- **Al terminar:** confeti y Brooh pregunta **«¿En qué te quedaste?»**. Lo que escribas te lo recuerda la próxima vez.
+  También ves tu resumen de la semana por tema.
+- **Mientras corre:** aparece la **isla de enfoque** junto a tus otras islas (anillito, tema y tiempo).
+  Tócala para extenderla: reloj, próxima pausa, **Pausa**, **+5 min**, **Fin**, la **luz**,
+  **⇄** para ponerla junto a la música o junto a Hoy, y **Ver en grande** (con intensidad e **Islas ›**).
+  Se enrolla y se guarda en una rayita igual que las demás.
+- **🛡 Distracciones:** si abres entretenimiento (TikTok, Instagram, Netflix, Shorts…), a los 5 s Brooh
+  avisa con una cuenta regresiva de 15 s. **Ciérrala ya** la cierra al momento y **Es para estudiar** la
+  permite el resto de la sesión. Si no respondes y sigues ahí, cierra solo esa pestaña (o minimiza la app).
+  **Modo estricto:** un video solo se permite si su título muestra claramente estudio o trabajo
+  (tutorial, curso, clase, ejercicios, materias como Cálculo o Contabilidad, herramientas como Excel o
+  Python) y nada de ocio. Juegos, memes, reacciones, clips, tráilers, música oficial y shorts siempre se
+  cierran, aunque digan «tutorial». Los videos «random» también, salvo que toques **Sí es de estudio**.
+  Juegos y tiendas de juegos (Steam, Roblox, Minecraft…) se minimizan. En la pantalla grande, **🛡 Cierra: No** deja solo el aviso.
+  Brooh solo lee el título de la ventana, nunca tu historial ni las direcciones web.
+- **Tus temas:** sin escribir nada aparecen tus últimos temas; toca uno para seguir. Pasa el mouse y toca
+  **×** para borrarlo; tienes unos segundos para **Deshacer**.
+- **Luz según la hora:** azul de mañana, verde-azulado de tarde, ámbar al atardecer y más tenue de noche y de
+  madrugada. Nunca cambia a media concentración: espera a la siguiente pausa. Más detalles en
+  [Diseño de luz del modo enfoque](diseno-modo-enfoque.md).
+- En el tablero de Brooh, **Seguir con…** muestra tus últimos temas: ▶ empieza otra sesión igual.
+
+## Tareas y entregas (en pausa)
+> Esta herramienta está en pausa mientras preparamos una idea mejor. Tus tareas guardadas no se borran.
+
+Toca ✓ en la barra. Con **＋** escribes una tarea y escoges su fecha (Hoy, Mañana, 3 días, 1 semana, Sin fecha u Otra);
+**Enter** guarda y **Esc** cancela. Toca el círculo para marcarla como hecha. Al pasar el mouse por una tarea:
+**⏱** la estudias con el Pomodoro (los minutos se suman a la tarea) y **🗑** la borras. La rueda del mouse baja la lista.
+Si algo vence hoy o está atrasado, Brooh se preocupa, muestra un **"!"** junto al mando y te avisa una vez al día.
+La isla Hoy marca con un puntito los días con entregas.
+
+### Metas, Mi día y botones de cada tarea
+- **Filtro** (la pastilla junto a «Tareas»): cambia entre ☀ Mi día (las 3 más urgentes), Todas y cada meta.
+- Al crear una tarea, toca la pastilla de meta para elegir a cuál pertenece, o **+ Meta** para crear una nueva.
+- Al pasar el mouse por una tarea: **5'** empieza «Solo 5 minutos», ⏱ un Pomodoro con esa tarea,
+  🤖 «Estoy atascado» le pide a tu IA un plan en pasos, 🗑 la borra.
+
+### Tablero, racha y nivel
+Al despertar a Brooh (sin música) ves tu racha 🔥 (días seguidos con enfoque), los minutos de hoy, Mi día
+(toca el círculo para terminar una tarea), tu nivel ⭐ y **🌿 Respirar** (1 minuto de respiración guiada).
+Brooh te habla con burbujas cortas; se calla con No molestar y en pantalla completa.
+
+## Captura inteligente (✂️)
+Toca ✂️ y luego **Recortar pantalla** (Brooh se hace a un lado). Arrastra sobre lo que quieras y escoge:
+**Copiar texto** (Brooh lee el texto de la imagen; pégalo con Ctrl + V), **Copiar imagen**, **Guardar**
+(Imágenes › Brooh), **Llevar a PDF** o **Preguntar a mi IA**. **Esc** cancela.
+En la misma pantalla, **Copiado hace poco** guarda lo último que copiaste: tócalo para copiarlo otra vez
+(solo mientras Brooh está abierto; **Borrar historial** lo limpia).
+
+## Pregúntale a Brooh (💬)
+Abre tu IA favorita —**Claude**, **ChatGPT** o **Gemini**— con tu propia cuenta. La primera vez inicia sesión;
+Brooh la recuerda. Cambia de IA con los botones de arriba; ↗ abre la página en tu navegador y ⟳ la recarga.
+Si una IA no te deja iniciar sesión dentro de Brooh (algunas cuentas de Google lo bloquean), usa ↗.
+
+Arriba del chat hay botones rápidos que usan el texto que copiaste: **Explícamelo**, **Hazme examen**,
+**Paso a paso**, **Resúmelo** y **Revísalo**. Brooh escribe la pregunta; tú la revisas y presionas Enter.
 
 ## Opciones (⚙)
 | Opción | Qué hace |

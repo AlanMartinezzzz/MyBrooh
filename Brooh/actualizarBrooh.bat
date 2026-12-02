@@ -12,7 +12,7 @@ taskkill /IM Broo.exe /F >nul 2>&1
 
 echo Revisando que PyInstaller este instalado...
 python -m pip install --quiet pyinstaller PySide6 pypdf cryptography pillow
-python -m pip install --quiet winrt-runtime winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation pycaw comtypes psutil pywin32
+python -m pip install --quiet winrt-runtime winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation pycaw comtypes psutil pywin32 winrt-Windows.Media.Ocr winrt-Windows.Graphics.Imaging winrt-Windows.Storage winrt-Windows.Foundation.Collections
 
 echo Construyendo la nueva version...
 rem "python -m PyInstaller" funciona aunque "pyinstaller" no este en el PATH

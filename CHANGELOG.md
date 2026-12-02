@@ -7,7 +7,137 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [0.2.0] - 2026-12-01
+
 ### Agregado
+- **Instalación fácil:** GitHub construye `Brooh-Windows.zip` y `Brooh-Mac.zip` en cada versión
+  (`docs/construir-brooh.yml`) y hay una guía nueva: [Cómo instalar](docs/instalacion.md).
+- **Presentación al abrir Brooh** (~3 s): una tarjeta de vidrio aparece, los ojos de Brooh despiertan con la
+  luz de la hora, su nombre se escribe letra por letra, te saluda («Buenas noches, Alan» y la fecha), una línea
+  de carga prepara tus islas y la tarjeta vuela arriba, a donde vive Brooh. Un clic la salta. Se apaga con
+  `"intro": false` en la configuración.
+- **Vistas de cada isla:** al pasar el mouse por una isla aparece abajo **− Isla · Normal ●●○ +**:
+  - **Música:** Poco = portada y ecualizador · Normal = canción y artista · Mucho = además la barra de progreso.
+  - **Hoy:** Poco = la hora · Normal = hora y clima · Mucho = además el día.
+  - **Rendimiento:** Poco = anillito y luz · Normal = CPU % · Mucho = CPU, GPU y RAM.
+  - **Enfoque:** Poco = anillito y tiempo · Normal = tema y tiempo · Mucho = además la próxima pausa.
+  El cambio de tamaño se anima y se guarda.
+- **Brooh para Mac:**
+  - música de Spotify y de la app Música con AppleScript (con portada de Spotify);
+  - escudo de distracciones (Chrome, Edge, Brave, Safari, Firefox);
+  - «Iniciar con tu Mac» y volumen del sistema;
+  - LibreOffice para convertir documentos;
+  - Brooh queda bajo la barra de menús y no se esconde al cambiar de app;
+  - sin ícono en el Dock;
+  - scripts `probar.command`, `actualizarBrooh.command` y `subirGitHub.command`.
+
+### Agregado
+- **La isla de música no se pierde:** si cierras Spotify (u otra app de música), la isla queda como
+  **Abrir Spotify** con un botón ▶: un toque la abre y le da play solo. Si la app está en pausa, sigue sonando.
+- **Más expresiones de Brooh:** disfruta tu canción (ojos relajados), te guiña un ojo al empezar o guardar,
+  se emociona al pasar por «Empezar» o «Recortar», se concentra contigo en el enfoque y pone ojos ^ ^ al
+  terminar una sesión.
+- **Brooh sigue el ritmo en todos lados:** una lucecita bajo cada isla y el borde de la barra laten con tu
+  canción, y los botones crecen un poquito con cada golpe (también en el estilo Clásica).
+
+### Cambiado
+- **Rendimiento al estilo Brooh:** compacta con un anillito de CPU y una luz de estado que late (más rápido
+  si va pesado). Extendida con tres medidores de vidrio (CPU, GPU, RAM) y pastillas de red y disco.
+- **Clic más satisfactorio:** la barra es una cápsula de vidrio y sus botones son esferas que se hunden al
+  presionar y hacen «pop» al soltar. Lo mismo pasa con los botones de Opciones, Islas, el modo enfoque y
+  sus islas.
+- **Interruptores 3D** que se deslizan con una perilla de vidrio.
+- **PDF:** zona hundida para soltar archivos, ícono que flota y borde punteado que «camina» al acercarte.
+- **Captura:** botón «Recortar pantalla» de vidrio y una tijera que corta al pasar el mouse.
+- Discord ya no cuenta como distracción.
+
+### Corregido
+- El texto «¿Qué tema o proyecto tienes en mente?» se quedaba flotando debajo de Brooh y sobre otras pantallas.
+
+### Cambiado
+- **Escudo estricto:** el tema de la sesión ya no deja pasar videos. Un video solo se permite si su título
+  muestra claramente estudio o trabajo (tutorial, curso, clase, ejercicios, materias y herramientas) y
+  nada de ocio. La lista de ocio gana siempre: juegos, gameplay, memes, reacciones, clips, tráilers, música
+  oficial, episodios, shorts… («Tutorial de Fortnite» se cierra).
+- Los videos «random» (sin señales) también se cierran. Solo en ellos aparece «Sí es de estudio»; al
+  entretenimiento claro no se le puede dar permiso.
+- También cuentan como distracción los juegos y sus tiendas: Steam, Epic, Roblox, Minecraft, Riot, Discord,
+  sitios de juegos en el navegador y cualquier juego en pantalla completa (se minimizan).
+
+### Agregado
+- **🛡 Escudo contra distracciones** en el modo enfoque:
+  - TikTok, Instagram, Netflix, Twitch, X, Reddit, YouTube Shorts y similares cuentan como entretenimiento;
+  - los videos de YouTube con «tutorial», «curso», «clase», «cómo…» o palabras de tu tema se permiten;
+  - a los 5 s aparece una advertencia («TikTok no es Cálculo») con cuenta regresiva de 15 s y los botones
+    **Ciérrala ya** y **Es para estudiar**;
+  - si sigues ahí, Brooh cierra solo esa pestaña (Ctrl+W); si es una app, la minimiza;
+  - si regresas en menos de 2 min, el aviso dura 6 s;
+  - se puede dejar en «solo avisar» con **🛡 Cierra: Sí/No**.
+- **Isla de enfoque:** mientras corre una sesión hay una isla más, como las otras. Compacta muestra un
+  anillito, el tema y el tiempo; al tocarla se extiende con el reloj de vidrio, la próxima pausa, Pausa,
+  +5 min, Fin, la luz, **⇄** (junto a la música o junto a Hoy) y «Ver en grande». Se enrolla con las demás
+  y tiene su rayita.
+- **Borrar temas:** pasa el mouse por un tema en «Modo enfoque» y toca **×**. Tienes 6 s para **Deshacer**.
+
+### Cambiado
+- Nuevo diseño de la pantalla «Modo enfoque»: reloj 3D que muestra la duración, la pregunta
+  «¿Qué tema o proyecto tienes en mente?», un control de duración con relieve y «Empezar» con el color
+  de la hora.
+- La ventana de Brooh es más ancha (1400 px, transparente) para que quepan todas las islas.
+
+### Quitado
+- La píldora bajo el mando dormido (ahora es la isla de enfoque).
+- **Luz del modo enfoque según la hora** (Mañana, Tarde, Atardecer, Noche, Madrugada): azul de día y ámbar
+  tenue de noche, con intensidad Suave / Media / Fuerte. La luz se fija al empezar y solo cambia en una pausa,
+  con una mezcla de 60 s. Guía completa en `docs/diseno-modo-enfoque.md`.
+- **El modo enfoque vive en Brooh:** al dormirse, una píldora de vidrio bajo el mando muestra el tema y el
+  tiempo, y tus islas siguen a los lados. Al tocarla aparece la pantalla del enfoque: reloj 3D, Pausa,
+  +5 min, Terminar, luz, intensidad e **Islas ›** para configurarlas.
+- Brooh pone cara preocupada si te vas a YouTube o TikTok durante una sesión.
+
+### Cambiado
+- Brooh se ve más **nítido**: sus imágenes se ajustan una vez a la escala de tu pantalla.
+- Brooh es más **cálido** de noche: sus ojos y su brillo pasan a ámbar suave (`brooh_calido`).
+- Si cierras Brooh a mitad de una sesión, lo que llevabas se guarda.
+- **⏱ Modo enfoque** (reemplaza al Pomodoro): escribes qué vas a hacer («estudiar matemática 1 hora») y Brooh:
+  - recuerda cada tema: cuándo lo hiciste, cuánto tiempo y en qué te quedaste;
+  - pinta las orillas de la pantalla de azul suave (no tapa, deja pasar los clics y no sale en capturas);
+  - cada 15 min te recuerda respirar, tomar agua y estirarte;
+  - pregunta si sigues con lo tuyo cuando pasas más de 30 s en YouTube, TikTok y similares;
+  - al terminar pregunta «¿En qué te quedaste?» y muestra tu resumen de la semana.
+- Tablero: **Seguir con…** tus últimos temas (▶ para empezar otra vez).
+
+### Cambiado
+- La barra ahora tiene 4 herramientas: PDF, Modo enfoque, Captura inteligente y Pregúntale a Brooh.
+- **Tareas y entregas** queda en pausa (sin botón; tus tareas guardadas no se borran).
+- **🎯 Metas**: agrupa tus tareas en metas con color (ej. «Pasar Cálculo»). Cada meta muestra su avance (2/5) y
+  al terminar todas sus tareas Brooh hace una fiesta con confeti.
+- **☀ Mi día**: las 3 tareas más urgentes. La lista de tareas tiene un filtro (Mi día → Todas → cada meta).
+- **Tablero de Brooh**: al despertar a Brooh (sin música) se ve tu racha 🔥, los minutos de enfoque de hoy,
+  Mi día con palomita para marcar, tu nivel ⭐ y el botón 🌿 Respirar.
+- **Brooh habla**: burbujas cortas para saludar, felicitar, avisar entregas y animarte (se callan con No molestar
+  y en pantalla completa).
+- **Racha, XP y niveles**: ganas experiencia al enfocarte y al terminar tareas.
+- **Botones por tarea** (al pasar el mouse): **5'** (Solo 5 minutos), ⏱ (Pomodoro con esa tarea),
+  🤖 **Estoy atascado** (abre tu IA con un plan para dividir la tarea) y 🗑.
+- **🌿 Respira conmigo**: 1 minuto de respiración guiada (inhala 4 s, sostén 2 s, exhala 6 s).
+- **Chat: botones rápidos** que usan lo que copiaste: Explícamelo, Hazme examen, Paso a paso, Resúmelo, Revísalo.
+- **✂️ Captura inteligente** (botón nuevo de la barra): **Recortar pantalla** congela la pantalla, arrastras un
+  rectángulo y eliges: **Copiar texto** (lee el texto con el OCR que trae Windows, sin internet), Copiar imagen,
+  Guardar (en Imágenes › Brooh), **Llevar a PDF** (abre la ventanilla con la imagen) o **Preguntar a mi IA**.
+  Además, **"Copiado hace poco"**: lo último que copiaste (textos e imágenes) para pegarlo otra vez; solo en memoria.
+- **💬 Pregúntale a Brooh** (ya no dice "Próximamente"): una ventana con **tu** IA —Claude, ChatGPT o Gemini— usando
+  tu propia cuenta. Inicias sesión una vez y Brooh la recuerda (`~/.brooh/navegador`); cada IA tiene su pestaña;
+  ↗ abre la misma página en tu navegador. El botón 💬 la abre y la cierra sin perder la conversación.
+- La barra ahora tiene **5 herramientas**: PDF, Pomodoro, Tareas, Captura y Pregúntale a Brooh.
+- **✓ Tareas y entregas** (botón ✓ de la barra; ya no dice "Próximamente"):
+  - Agrega pendientes con ＋, escribe y escoge la fecha: Hoy, Mañana, 3 días, 1 semana, Sin fecha u Otra (calendario).
+  - Lista ordenada por fecha con etiquetas de color: **Atrasada** (rojo), **Hoy** (ámbar), Mañana / día de la semana.
+  - Al completarla: el círculo se llena, la palomita se dibuja, el texto se tacha y Brooh se alegra. La rueda baja la lista.
+  - Al pasar por una tarea: ⏱ **estudiar con el Pomodoro** (los minutos se suman a la tarea) y 🗑 borrar.
+  - Brooh se **preocupa** si hay algo para hoy o atrasado; dormido muestra un **"!"** que late junto al mando.
+  - La isla Hoy marca con un puntito los días con entregas y dice cuántas hay esta semana.
+  - Una notificación al día con lo que vence hoy (no con No molestar). Todo se guarda en `~/.brooh/tareas.json`.
 - Modo juego: si falta PresentMon o el permiso de Windows, Brooh lo explica una vez con una notificación (la barra no se puede tocar).
 - **Adelantar o atrasar la canción:** toca la barra de progreso (isla de música, panel despierto e isla de estudio).
 - **Abrir la app de música:** toca la portada o el nombre de la canción ("Abrir en Spotify ↗") y la app se pone al frente.
@@ -242,5 +372,6 @@ Primera versión (con el nombre Broo).
   ocultar, centrar y salir.
 - Ícono en la bandeja del sistema.
 
-[Sin publicar]: https://github.com/AlanMartinezzzz/MyBrooh/compare/605378c...HEAD
+[Sin publicar]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/AlanMartinezzzz/MyBrooh/compare/605378c...v0.2.0
 [0.1.0]: https://github.com/AlanMartinezzzz/MyBrooh/commit/605378c

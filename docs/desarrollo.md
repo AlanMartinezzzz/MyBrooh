@@ -16,6 +16,33 @@
 
 `actualizarBrooh.bat` construye en `%LOCALAPPDATA%\Brooh_construccion` e instala en `%LOCALAPPDATA%\Brooh`.
 
+## Mac
+Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de los `.bat`:
+
+| Windows | Mac | Qué hace |
+|---|---|---|
+| `probar.bat` | `probar.command` | Corre Brooh desde el código (modo depuración) |
+| `actualizarBrooh.bat` | `actualizarBrooh.command` | Construye `Brooh.app` y la instala en `~/Applications` |
+| `subirGitHub.bat` | `subirGitHub.command` | Guarda y sube todo a GitHub (`main`) |
+
+**Primera vez en el Mac**
+1. Instala Python 3 (python.org) y Git.
+2. Clona el repositorio y abre `Brooh/probar.command` con doble clic. Si macOS no lo deja abrirlo, ejecuta en
+   Terminal `chmod +x Brooh/*.command` (al subir desde Windows, `subirGitHub.bat` ya los marca como ejecutables).
+3. Acepta los permisos que pide macOS:
+   - **Automatización:** para leer Spotify o Música y las pestañas del navegador;
+   - **Accesibilidad:** solo para cerrar pestañas de Firefox.
+
+**Qué cambia en Mac**
+- Música: Spotify y Música por AppleScript (no hay volumen por app; se usa el del sistema).
+- Escudo: Chrome, Edge, Brave, Vivaldi, Opera, Arc y Safari cierran la pestaña con AppleScript; Firefox con
+  Cmd+W; las apps se ocultan.
+- No disponibles por ahora: lectura de texto (OCR) en Captura, la GPU en Rendimiento, el Modo juego y
+  Word/PowerPoint con Office (sí con LibreOffice).
+- El código usa `ES_MAC`, `FUENTE_UI`, `siempre_visible_en_mac()` y `arriba_de_la_pantalla()`.
+
+> Esta versión todavía no se ha probado en un Mac real: anota en Obsidian lo que falle.
+
 ## Cambiar colores
 Los colores están en `TEMAS` (sección 1 de `main.py`). Cambia el mismo nombre en `"oscuro"` y `"claro"`.
 Si cambias el fondo de la pantalla o del trapecio, cámbialo también en los scripts de `diseño/`.
@@ -57,6 +84,18 @@ Se usa [Versionado Semántico](https://semver.org/lang/es/): `MAYOR.MENOR.PARCHE
 
 Al publicar una versión: renombrar **[Sin publicar]** en `CHANGELOG.md` a `[X.Y.Z] - AAAA-MM-DD`
 y crear una sección **[Sin publicar]** vacía arriba.
+
+## Publicar una versión (Windows y Mac)
+GitHub construye Brooh en sus propias computadoras (Windows y Mac) con `.github/workflows/construir.yml`
+(copia en `docs/construir-brooh.yml`). Así no hace falta tener un Mac para crear la versión de Mac.
+1. Actualiza `CHANGELOG.md` (ver «Versiones») y sube todo con `subirGitHub.bat`.
+2. En GitHub: **Releases → Draft a new release → Choose a tag**, escribe `v0.2.0` (la versión nueva) →
+   **Create new tag**. De título pon `Brooh 0.2.0` y pega lo de esa versión del CHANGELOG.
+3. **Publish release**. En la pestaña **Actions** verás «Construir Brooh» trabajando (~10–15 min).
+4. Al terminar, la versión tiene `Brooh-Windows.zip` y `Brooh-Mac.zip` para descargar.
+
+Para probar la construcción sin publicar: **Actions → Construir Brooh → Run workflow**. Los archivos quedan
+como «Artifacts» al final de esa ejecución.
 
 ## Problemas conocidos
 | Problema | Solución |

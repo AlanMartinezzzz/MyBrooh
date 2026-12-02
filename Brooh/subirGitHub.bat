@@ -21,6 +21,8 @@ set /p MENSAJE=Describe en pocas palabras lo que hiciste hoy:
 if "%MENSAJE%"=="" set MENSAJE=Avances del %date%
 
 git add -A
+rem Los scripts de Mac (.command) se marcan como ejecutables para que abran con doble clic en el Mac
+git update-index --chmod=+x Brooh/probar.command Brooh/actualizarBrooh.command Brooh/subirGitHub.command >nul 2>&1
 git commit -m "%MENSAJE%"
 git push
 if errorlevel 1 (
