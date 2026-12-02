@@ -81,6 +81,7 @@ Se usa [Versionado Semántico](https://semver.org/lang/es/): `MAYOR.MENOR.PARCHE
 - **PARCHE** (0.2.**1**): se corrigen errores.
 - **MENOR** (0.**3**.0): se agrega algo nuevo sin romper lo anterior.
 - **MAYOR** (**1**.0.0): cambios grandes o la primera versión estable.
+- **-beta.N** (1.0.0-**beta.1**): versión de prueba antes de la estable.
 
 Al publicar una versión: renombrar **[Sin publicar]** en `CHANGELOG.md` a `[X.Y.Z] - AAAA-MM-DD`
 y crear una sección **[Sin publicar]** vacía arriba.
@@ -88,9 +89,10 @@ y crear una sección **[Sin publicar]** vacía arriba.
 ## Publicar una versión (Windows y Mac)
 GitHub construye Brooh en sus propias computadoras (Windows y Mac) con `.github/workflows/construir.yml`
 (copia en `docs/construir-brooh.yml`). Así no hace falta tener un Mac para crear la versión de Mac.
-1. Actualiza `CHANGELOG.md` (ver «Versiones») y sube todo con `subirGitHub.bat`.
-2. En GitHub: **Releases → Draft a new release → Choose a tag**, escribe `v0.2.0` (la versión nueva) →
-   **Create new tag**. De título pon `Brooh 0.2.0` y pega lo de esa versión del CHANGELOG.
+1. Actualiza `CHANGELOG.md` (ver «Versiones») y `VERSION` en `main.py`.
+2. Doble clic en **`Brooh/publicarVersion.bat`**: copia la receta a `.github/workflows/`, sube todo y abre
+   GitHub con la versión ya escrita (para otra versión, cambia `v1.0.0-beta.1` dentro del `.bat`).
+   A mano sería: **Releases → Draft a new release → Choose a tag** (`v1.0.0-beta.1`) → título.
 3. **Publish release**. En la pestaña **Actions** verás «Construir Brooh» trabajando (~10–15 min).
 4. Al terminar, la versión tiene `Brooh-Windows.zip` y `Brooh-Mac.zip` para descargar.
 

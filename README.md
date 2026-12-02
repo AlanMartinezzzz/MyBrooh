@@ -7,7 +7,7 @@
 Una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramientas en un inventario.</p>
 
 <p align="center">
-  <a href="https://github.com/AlanMartinezzzz/MyBrooh/releases/latest"><b>📥 Descargar para Windows o Mac</b></a>
+  <a href="https://github.com/AlanMartinezzzz/MyBrooh/releases"><b>📥 Descargar para Windows o Mac</b></a>
   ·
   <a href="docs/instalacion.md">Cómo instalar</a>
 </p>
@@ -15,7 +15,7 @@ Una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramien
 ---
 
 ## 📥 Instalar
-1. Entra a **[Versiones (Releases)](https://github.com/AlanMartinezzzz/MyBrooh/releases/latest)**.
+1. Entra a **[Versiones (Releases)](https://github.com/AlanMartinezzzz/MyBrooh/releases)**.
 2. Descarga `Brooh-Windows.zip` o `Brooh-Mac.zip`.
 3. Sigue los pasos de **[Cómo instalar](docs/instalacion.md)** (incluye qué hacer con los avisos de seguridad
    de Windows y macOS).

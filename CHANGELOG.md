@@ -7,9 +7,12 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
-## [0.2.0] - 2026-12-01
+## [1.0.0-beta.1] - 2026-12-01
+
+Primera versión beta pública (Windows y Mac).
 
 ### Agregado
+- **Versión visible:** «1.0 Beta» en la presentación y en el ícono de la bandeja (`VERSION` en `main.py`).
 - **Instalación fácil:** GitHub construye `Brooh-Windows.zip` y `Brooh-Mac.zip` en cada versión
   (`docs/construir-brooh.yml`) y hay una guía nueva: [Cómo instalar](docs/instalacion.md).
 - **Presentación al abrir Brooh** (~3 s): una tarjeta de vidrio aparece, los ojos de Brooh despiertan con la
@@ -372,6 +375,6 @@ Primera versión (con el nombre Broo).
   ocultar, centrar y salir.
 - Ícono en la bandeja del sistema.
 
-[Sin publicar]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/AlanMartinezzzz/MyBrooh/compare/605378c...v0.2.0
+[Sin publicar]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v1.0.0-beta.1...HEAD
+[1.0.0-beta.1]: https://github.com/AlanMartinezzzz/MyBrooh/compare/605378c...v1.0.0-beta.1
 [0.1.0]: https://github.com/AlanMartinezzzz/MyBrooh/commit/605378c

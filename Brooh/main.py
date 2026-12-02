@@ -81,6 +81,8 @@ TAMANO_DORMIDO = (100, 46)                      # zona de Brooh dormido (ancho, 
 TAMANO_DESPIERTO = (360, 156)                   # la pantalla cuando Brooh despierta (ancho, alto)
 MARGEN_SUPERIOR = 0                             # separación con el borde de arriba (modo fijo)
 ES_MAC = sys.platform == "darwin"               # Brooh también corre en Mac (ver docs/desarrollo.md)
+VERSION = "1.0.0-beta.1"                        # la versión publicada (igual que en CHANGELOG.md)
+NOMBRE_VERSION = "1.0 Beta"
 FUENTE_UI = "Helvetica Neue" if ES_MAC else "Segoe UI"   # la letra del sistema en cada uno
 TRAPECIO_ARRIBA, TRAPECIO_ABAJO, TRAPECIO_ALTO = 100, 76, 38   # forma de Brooh dormido (ancho arriba, ancho abajo, alto)
 # (Si cambias estos tamaños, cambia también los scripts de la carpeta diseño/ y vuelve a ejecutarlos)
@@ -1677,7 +1679,7 @@ class Brooh(QWidget):
             return
         icono = QIcon(str(CARPETA / "frames" / "icono.png"))   # logo nuevo (diseño/generar_icono.py)
         self.bandeja = QSystemTrayIcon(icono, self)
-        self.bandeja.setToolTip("Brooh")
+        self.bandeja.setToolTip(f"Brooh {NOMBRE_VERSION}")
         self.menu_bandeja = QMenu()
         self.menu_bandeja.addAction("Mostrar / ocultar Brooh", self.alternar_visible)
         self.menu_bandeja.addAction("Salir", QApplication.quit)
@@ -12258,6 +12260,15 @@ class IntroBrooh(QWidget):
             pintor.setPen(QColor(236, 238, 244))
             pintor.drawText(QPointF(x, 36 + 10 * (1 - k)), letra)
             x += metricas.horizontalAdvance(letra) + 1.5
+        k = suave(limitar((t - 1.15) / 0.4))            # la pastillita de la versión
+        pintor.setOpacity(entra * (1 - sale * 0.85) * k)
+        pintor.setFont(QFont(FUENTE_UI, 7, QFont.Bold))
+        etiqueta = QRectF(x + 8, 14, QFontMetricsF(QFont(FUENTE_UI, 7, QFont.Bold)).horizontalAdvance(NOMBRE_VERSION.upper()) + 12, 15)
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(con_transparencia(self.acento, 60))
+        pintor.drawRoundedRect(etiqueta, 7.5, 7.5)
+        pintor.setPen(self.acento.lighter(130))
+        pintor.drawText(etiqueta, Qt.AlignCenter, NOMBRE_VERSION.upper())
         # saludo y fecha
         k = suave(limitar((t - 1.25) / 0.45))
         pintor.setOpacity(entra * (1 - sale * 0.85) * k)

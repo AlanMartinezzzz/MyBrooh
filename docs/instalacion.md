@@ -6,13 +6,13 @@ Hay dos formas: **descargar la app lista** (la más fácil) o **correrla desde e
 
 ## Opción 1: descargar la app lista
 
-Cada versión trae dos archivos en la página de
-**[Versiones (Releases)](https://github.com/AlanMartinezzzz/MyBrooh/releases/latest)**:
+Cada versión trae dos archivos (en **Assets**) en la página de
+**[Versiones (Releases)](https://github.com/AlanMartinezzzz/MyBrooh/releases)**:
 
 | Sistema | Archivo |
 |---|---|
 | Windows 10 / 11 | `Brooh-Windows.zip` |
-| Mac (Apple M1, M2, M3…) | `Brooh-Mac.zip` |
+| Mac con chip de Apple (M1, M2, M3… o A18 Pro, como el MacBook Neo) | `Brooh-Mac.zip` |
 
 ### Windows
 1. Descarga `Brooh-Windows.zip` y descomprímelo (clic derecho → **Extraer todo**).
