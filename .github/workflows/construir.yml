@@ -1,12 +1,17 @@
 # Construye Brooh para Windows y Mac en los servidores de GitHub.
 # Se ejecuta solo al publicar una versión (Releases) y sube Brooh-Windows.zip y Brooh-Mac.zip a esa versión.
-# También se puede lanzar a mano: pestaña Actions → "Construir Brooh" → Run workflow.
+# También se puede lanzar a mano: Actions → "Construir Brooh" → Run workflow (con la versión, reemplaza sus .zip).
 name: Construir Brooh
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión a la que se suben los .zip (ej. v1.0.0-beta.1). Vacío = solo construir."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -37,10 +42,10 @@ jobs:
           name: Brooh-Windows
           path: Brooh-Windows.zip
       - name: Subir a la versión publicada
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload ${{ github.event.release.tag_name }} Brooh-Windows.zip --clobber
+        run: gh release upload ${{ github.event.release.tag_name || inputs.version }} Brooh-Windows.zip --clobber
 
   mac:
     name: Mac
@@ -58,17 +63,20 @@ jobs:
           python -m PyInstaller --noconfirm --clean --windowed --name Brooh
           --osx-bundle-identifier com.brooh.app --hidden-import psutil
           --icon "diseño/logo_512.png" --add-data "Frames:frames" main.py
-      - name: Sin ícono en el Dock y empaquetar
+      - name: Sin ícono en el Dock, volver a sellar y empaquetar
         working-directory: Brooh
         run: |
           /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" dist/Brooh.app/Contents/Info.plist
+          # Cambiar el Info.plist rompe la firma: hay que volver a firmar (si no, macOS dice "está dañado")
+          codesign --force --deep --sign - dist/Brooh.app
+          codesign --verify --deep --strict --verbose=2 dist/Brooh.app
           ditto -c -k --keepParent dist/Brooh.app ../Brooh-Mac.zip
       - uses: actions/upload-artifact@v4
         with:
           name: Brooh-Mac
           path: Brooh-Mac.zip
       - name: Subir a la versión publicada
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload ${{ github.event.release.tag_name }} Brooh-Mac.zip --clobber
+        run: gh release upload ${{ github.event.release.tag_name || inputs.version }} Brooh-Mac.zip --clobber
