@@ -64,6 +64,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QApplication, QWidget, QFileDialog, QSystemTrayIcon, QMenu, QLineEdit
 from PySide6.QtWidgets import QMessageBox, QInputDialog   # preguntas (Modo juego, ciudad del clima)
 from PySide6.QtWidgets import QDialog, QCalendarWidget, QVBoxLayout   # Tareas: elegir otra fecha
+from PySide6.QtMultimedia import QSoundEffect
 
 # Cuando es .exe, PyInstaller guarda las imágenes en sys._MEIPASS
 CARPETA = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
@@ -13235,6 +13236,7 @@ class Sonidos:
     def __init__(self, config):
         self.config = config
         self.archivos, self.mac = {}, {}
+        self.efectos = {}
         self.ultimo = 0.0
 
     def archivo(self, nombre):
@@ -13266,8 +13268,12 @@ class Sonidos:
             return
         try:
             if sys.platform == "win32":
-                import winsound
-                winsound.PlaySound(str(archivo), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+                efecto = self.efectos.get(str(archivo))
+                if efecto is None:
+                    efecto = QSoundEffect()
+                    efecto.setSource(QUrl.fromLocalFile(str(archivo)))
+                    self.efectos[str(archivo)] = efecto
+                efecto.play()
             elif ES_MAC:
                 sonido = self.mac.get(str(archivo))
                 if sonido is None:
