@@ -231,18 +231,30 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
   un PNG (se agranda ×2 si es chico). Portapapeles con memoria: `QClipboard.dataChanged` → `al_copiar()` → `self.copiados`.
 
 ## Brooh IA (`brooh_ia.py`)
-`main.py` la carga solo al usarla: `Brooh.abrir_ia()` crea `BarraIA` con los colores del estilo (`colores_ia()`), y
-`preparar_atajo_ia()` crea `AtajoGlobal`. El archivo tiene 6 partes:
+`main.py` solo usa una clase: `BroohIA(colores, fuente, al_cambiar_atajo, preparar_ventana)`.
+- `Brooh.abrir_ia()` la crea la primera vez y llama a `abrir()`. Si la IA no está activada, abre el asistente;
+  si lo está, muestra u oculta la barra.
+- `preparar_atajo_ia(encender)` registra el atajo solo si `ia_activada()` es verdadero, y `BroohIA` la vuelve a
+  llamar cuando activas o desactivas la IA.
+- Al salir (`aboutToQuit`), `BroohIA.cerrar()` espera a los hilos o los detiene.
+
+El archivo tiene 13 partes:
 
 | Parte | Qué hay |
 |---|---|
-| 1. Ajustes y memoria | `cargar_ajustes()` (`~/.brooh/ia/ajustes.json`: `modo`, `modelo_local`, `clave_nube`, `modelo_nube`); `Memoria` (`conversacion.json`, hasta 30 mensajes; `recuerdos.json`); `instrucciones()` arma el mensaje de sistema con la fecha y los recuerdos |
-| 2. Cerebros | Ollama en `127.0.0.1:11434` (`/api/tags`, `/api/chat`, `/api/pull`); `modelo_recomendado()` elige `qwen2.5:7b` (12 GB de RAM o más) o `qwen2.5:3b`; nube Gemini (`generativelanguage.googleapis.com/v1beta`, `streamGenerateContent?alt=sse`, cabecera `x-goog-api-key`); `modelo_nube()` busca el `gemini-X-flash` más nuevo |
-| 3. Enrutador | `elegir_cerebro(ajustes, local_listo, texto)` → `("local" \| "nube", motivo)` o `(None, qué falta)`. En `auto`, más de `LETRAS_PARA_NUBE` letras va a la nube si hay clave |
-| 4. Hilos | `HiloEstado` (modelos instalados), `HiloPrecarga` (`/api/generate` sin texto: sube el modelo a la tarjeta, `keep_alive` de 15 min), `HiloRespuesta` (va mandando la respuesta en trozos con `trozo`, y termina con `terminado` o `fallo`; sin `num_ctx`, Ollama elige el contexto que cabe en la tarjeta), `HiloDescarga` (progreso de `/api/pull`: emite bytes descargados y bytes totales de cada pedazo; `revisar_descarga` avisa cuando pasan 15 s sin avanzar) |
-| 5. Barra | `BarraIA(QWidget)` sin bordes: campo, acciones rápidas (`ACCIONES_RAPIDAS`), `QTextBrowser` con Markdown, panel ⚙ y pie con el cerebro y los recuerdos. A cada pregunta se le mandan los últimos 12 mensajes |
-| 6. Atajo | `AtajoGlobal(QAbstractNativeEventFilter)`: `RegisterHotKey` (Ctrl + Shift + Espacio) y `WM_HOTKEY` en `nativeEventFilter`. Solo en Windows |
-
+| 1. Datos y ajustes | `~/.brooh/ia/ajustes.json`: `activada` (`None` = aún no se preguntó), `modo` (`auto`/`local`/`nube`), `modelo_local`, `modelo_nube`, `clave_guardada` y `preguntar_nube`. `guardar_json()` escribe a un `.tmp` y lo reemplaza (en Mac/Linux con permisos `600`). `cargar_ajustes()` detecta la clave en texto plano de la versión anterior para cifrarla. |
+| 2. Clave con candado | `guardar_clave_segura()` / `leer_clave_segura()`. En Windows usa DPAPI (`CryptProtectData` con `ctypes`; se guarda `"dpapi:" + base64`). En Mac usa el Llavero (`security add/find/delete-generic-password`, servicio «Brooh IA»; se guarda `"llavero"`). Si no hay dónde cifrarla, la clave solo vive en memoria. |
+| 3. Memoria | `Memoria`: `conversaciones.json` (hasta 100, de 300 mensajes cada una; cada mensaje guarda `rol`, `texto`, `cerebro`, `modelo`, `hora`, `mostrar` y `nota`), `perfil.json` (`nombre`, `estilo`, `idioma`, `sobre_mi`), `recuerdos.json` y `documentos/` (el texto de cada archivo + `lista.json`). `leer_documento()` lee PDF (pypdf), `.docx` (el XML del zip) y texto. `exportar()` y `borrar_todo()`. `instrucciones(memoria, cerebro)` arma el mensaje de sistema con el perfil, los recuerdos y los documentos (6.000 letras para la PC, 300.000 para la nube). |
+| 4. Tu PC y cerebros | `revisar_pc()`: RAM, RAM libre, disco libre (carpeta de `OLLAMA_MODELS` o el usuario) y tarjeta gráfica (Windows: registro `{4d36e968…}` → `DriverDesc` y `HardwareInformation.qwMemorySize`; Mac: `sysctl`, chip M = memoria compartida). `CEREBROS` lista cada modelo con su descarga, `ram_min`, `ram_ideal` y `vram_ideal`. `que_tal_va()` devuelve `bien`/`justa`/`no`; `recomendar()` y `mas_pequeno_que()` eligen el modelo. También hay funciones para Ollama (`modelos_ollama`, `abrir_ollama`, `mantener_modelo`, `borrar_modelo`) y para Gemini (`modelo_nube`, que busca el `gemini-X-flash` más nuevo, y `probar_clave`). |
+| 5. Enrutador | `elegir_cerebro(modo, local_listo, hay_clave, texto, letras_documentos)`. Lo privado (`es_privado`: palabras como contraseña o tarjeta, correos, números largos) va a tu PC. Lo difícil (`es_dificil`: más de 1.500 letras, documentos largos o palabras como «analiza» o «programa») va a la nube si hay clave. Si no, responde tu PC. |
+| 6. Hilos | `Tarea` (corre una función y emite `listo`), `HiloRespuesta` (streaming de Ollama o Gemini; `fallo` emite un tipo de `ERRORES` y `terminado` incluye las palabras por segundo), `HiloDescarga` (`/api/pull`). |
+| 7. Núcleo | `NucleoIA(QObject)`: estado compartido y señales `cambio`, `avance` y `activacion`. Guarda los hilos vivos (`lanzar` / `_soltar_hilo`), vigila a Ollama cada 3 s mientras lo instalas, precarga el modelo (`keep_alive` 10 min), lo libera (`keep_alive` 0) y avisa si la memoria libre o la velocidad no alcanzan. |
+| 8. Estilo y piezas | `calcular_paleta()` (a partir de los colores de Brooh) y `hoja_de_estilo()`, sin emojis. Piezas: `boton`, `etiqueta`, `insignia` (LOCAL/NUBE), `tarjeta` y `Ojos`, que dibuja los ojitos y los anima mientras piensa. |
+| 9. Paneles | `PanelCerebro` (tu PC, tabla de requisitos, pasos de Ollama y descarga), `PanelNube` (guía para la clave), `PanelPrivacidad` (modo, preguntar antes de la nube, desactivar) y `PanelSobreTi` («Lo que sé de ti», con pestañas). |
+| 10. Asistente y Centro | `Asistente`: 3 pasos; «No, gracias» llama a `activar(False)` y no hace nada más. `CentroIA`: los ajustes, con un menú a la izquierda. |
+| 11. Barra | `BarraIA`: campo, acciones rápidas, documentos adjuntos, conversación con `Burbuja` (insignia, modelo, nota y «Copiar»), tarjeta de permiso para la nube y pie. Si la nube falla con `cuota`, `sin_internet` o `nube_caida`, repite la pregunta con tu PC. `reloj_liberar` suelta el modelo 3 min después de ocultarse. |
+| 12. Atajo | `AtajoGlobal`. En Windows: `RegisterHotKey` y `WM_HOTKEY` en `nativeEventFilter`. En Mac: Carbon `RegisterEventHotKey` + `InstallEventHandler` (con `ctypes`; sin permisos de accesibilidad). |
+| 13. BroohIA | La puerta para `main.py`: `abrir`, `abrir_asistente`, `abrir_ajustes`, `aplicar_colores` y `cerrar`. |
 ## Metas, progreso y Brooh vivo (secciones 7 y 9)
 - `~/.brooh/metas.json`: lista de metas (`id`, `nombre`, `color`). Cada tarea guarda `meta` (id o `None`).
 - `~/.brooh/progreso.json`: `enfoque` {día: minutos}, `hechas` {día: n}, `xp`. `calcular_racha` cuenta días
@@ -353,7 +365,7 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 |---|---|
 | `~/.brooh/config.json` | Configuración (`CONFIG_BASE` define los valores por defecto) |
 | `~/.brooh/brooh.log` | Registro: acciones, conversiones y errores |
-| `~/.brooh/ia/` | Brooh IA: `ajustes.json` (incluye la clave de la nube, en texto plano), `conversacion.json` y `recuerdos.json` |
+| `~/.brooh/ia/` | Brooh IA: `ajustes.json` (la clave va cifrada o en el Llavero), `conversaciones.json`, `perfil.json`, `recuerdos.json` y `documentos/` |
 | Registro `HKCU\...\Run\Brooh` | Inicio automático con Windows |
 
 ## Dependencias
@@ -373,4 +385,4 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 | certifi | Certificados HTTPS (clima) en la app empaquetada de Mac |
 | pyobjc (Cocoa, Vision, Quartz) | Mac: ventanas en todos los escritorios, OCR y permiso de grabación de pantalla |
 | LibreOffice, Microsoft Office, Pages/Keynote/Numbers | Convertir documentos (opcionales; se usan si están) |
-| Ollama (programa externo, opcional) | Cerebro local de Brooh IA; el modelo se descarga desde Brooh |
+| Ollama (programa externo, opcional) | Cerebro local de Brooh IA; el modelo se descarga desde Brooh. Modelos: `qwen2.5` 1.5b/7b/14b (Apache 2.0) y `llama3.2:3b` (Llama 3.2 Community License) |

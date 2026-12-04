@@ -1,6 +1,6 @@
 # Políticas de Brooh
 
-Versión de las políticas: **2026-12** · Aplica a Brooh 1.0 Beta 2 y posteriores.
+Versión de las políticas: **2026-12-04** · Aplica a Brooh 1.0 Beta 3 y posteriores.
 
 Brooh es un asistente de escritorio gratuito y de código abierto. Este documento explica, en lenguaje claro,
 qué hace Brooh con tu información y en qué condiciones lo puedes usar. La primera vez que abres Brooh te pide
@@ -18,34 +18,47 @@ aceptarlas; se piden de nuevo solo si cambian.
 | Para qué | A dónde | Qué se envía |
 |---|---|---|
 | Clima de la isla Hoy | Open-Meteo (open-meteo.com) | El nombre de tu ciudad o sus coordenadas |
-| Brooh IA con la nube (solo si pones tu clave) | Google (Gemini API) | Tu pregunta, la conversación reciente y tus recuerdos |
+| Brooh IA con la nube (solo si pones tu clave y lo permites) | Google (Gemini API) | Tu pregunta, la conversación reciente, tu perfil, tus recuerdos y los documentos adjuntos de esa conversación |
 | Brooh IA: descargar su cerebro (una vez) | Ollama (ollama.com) | Nada personal: solo la descarga del modelo |
 | Modo juego (Windows) | GitHub (PresentMon de Intel) | Nada personal: solo la descarga del programa |
 
-## 3. El escudo del modo enfoque
+## 3. Brooh IA (opcional)
+- Está **apagada** hasta que dices que sí. Si eliges «No, gracias», Brooh no descarga nada ni registra el atajo.
+- Por defecto todo se procesa **en tu computadora** con Ollama. Tus conversaciones, tu perfil, tus recuerdos y el
+  texto de tus documentos se guardan solo en `.brooh/ia`.
+- La **nube** (Gemini de Google) solo se usa si pones tu propia clave. Antes de enviar algo, Brooh te avisa qué
+  recibirá Google y te pide confirmar (puedes elegir «No volver a preguntar» o cambiarlo en Ajustes → Privacidad).
+  Lo que envías queda sujeto a los términos de Google; en el plan gratis, Google puede usarlo para mejorar sus
+  productos. Cada respuesta indica si vino de tu PC (LOCAL) o de la nube (NUBE).
+- Lo que parece privado (contraseñas, números de tarjeta, correos) lo responde tu PC cuando tiene cerebro.
+- Tu clave se guarda **cifrada**: con DPAPI de Windows (solo tu usuario puede leerla) o en el Llavero de macOS.
+  Nunca en texto plano.
+- En «Lo que sé de ti» puedes ver, editar, exportar y borrar todo lo que Brooh IA guarda.
+
+## 4. El escudo del modo enfoque
 Mientras hay una sesión de enfoque, Brooh lee el **título de la ventana de adelante** (por ejemplo, el nombre
 de la pestaña) para saber si es una distracción. Si lo es, te avisa y, si sigues ahí, cierra esa pestaña o
 minimiza el juego. No guarda ni envía esos títulos. Puedes apagarlo en Ajustes → Modo enfoque →
 «Cerrar distracciones».
 
-## 4. Permisos que te puede pedir
+## 5. Permisos que te puede pedir
 - **Mac:** *Automatización* (para controlar la música y cerrar pestañas que distraen) y *Grabación de pantalla*
-  (solo para la Captura inteligente ✂️). Puedes quitarlos en Ajustes del Sistema → Privacidad y seguridad.
+  (solo para la Captura inteligente). Puedes quitarlos en Ajustes del Sistema → Privacidad y seguridad.
 - **Windows:** ninguno especial. Iniciar con Windows se puede apagar en Ajustes → General.
 
-## 5. Archivos que conviertes o editas
+## 6. Archivos que conviertes o editas
 Las herramientas PDF trabajan con copias en tu computadora y guardan el resultado donde tú elijas. Brooh no
 modifica tus archivos originales.
 
-## 6. Es una beta
+## 7. Es una beta
 Brooh está en fase beta: puede tener errores. Se ofrece **tal cual**, sin garantías. Guarda copia de los
 archivos importantes antes de convertirlos o editarlos. Si encuentras un problema, repórtalo en
 [GitHub Issues](https://github.com/AlanMartinezzzz/MyBrooh/issues).
 
-## 7. Uso aceptable
+## 8. Uso aceptable
 Puedes usar Brooh para fines personales, de estudio o de trabajo. No lo uses para acceder a archivos o
 cuentas que no te pertenecen.
 
-## 8. Cambios a estas políticas
+## 9. Cambios a estas políticas
 Si estas políticas cambian, la versión de arriba cambia y Brooh te las mostrará otra vez antes de arrancar.
 Los cambios quedan registrados en el [registro de cambios](../CHANGELOG.md).

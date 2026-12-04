@@ -8,7 +8,10 @@
 - Internet para el clima (Open-Meteo) y para descargar PresentMon la primera vez que se activa el Modo juego
 - Opcional: LibreOffice o Microsoft Word (la conversión de `.docx`, `.xlsx`, `.pptx` y `.txt` ya viene incluida)
 - Opcional, para Brooh IA: [Ollama](https://ollama.com/download). Brooh descarga el modelo la primera vez; para
-  probar a mano, `ollama run qwen2.5:7b`. La IA no necesita paquetes de Python nuevos: usa `urllib`.
+  probar a mano, `ollama run qwen2.5:7b`. La IA no necesita paquetes de Python nuevos: usa `urllib`, `ctypes`
+  (DPAPI y el atajo) y `pypdf` (que ya usa Brooh).
+- Para ver el asistente de la primera vez otra vez, borra `activada` de `~/.brooh/ia/ajustes.json` (o el
+  archivo entero; la clave cifrada se pierde).
 
 ## Scripts
 | Script | Uso | Tiempo |

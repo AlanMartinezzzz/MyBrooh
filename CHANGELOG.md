@@ -8,27 +8,59 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Agregado
-- **Brooh IA (💬), primera fase.** Una barra flotante para preguntarle lo que sea. Se abre con 💬 o con
-  **Ctrl + Shift + Espacio** desde cualquier app (el atajo, por ahora, solo en Windows).
-  - **Piensa en tu PC** con [Ollama](https://ollama.com): gratis, privado y sin internet. Brooh detecta si está
-    instalado, lo abre si está cerrado y descarga su cerebro (Qwen 2.5, según la memoria de tu PC) con una barra de
-    progreso que muestra los GB descargados y la velocidad. Si la descarga se detiene, avisa que va lenta pero
-    sigue. Al abrir la barra, el modelo se precarga para que la primera respuesta llegue rápido.
-  - **Nube opcional:** puedes pegar una clave gratis de Google AI Studio (Gemini). Brooh usa sola el modelo
-    «flash» más nuevo.
-  - **Enrutador:** en modo automático responde tu PC, y los textos muy largos van a la nube si hay clave. También
-    puedes elegir «Solo mi PC» o «Solo la nube». Abajo se ve quién respondió.
-  - Las respuestas se escriben en vivo, y **Esc** las detiene.
-  - **Resumir**, **Traducir** y **Redactar** usan lo que escribiste o lo que copiaste.
-  - **Memoria:** la conversación sigue donde la dejaste. Con «recuerda que …» guarda datos que tiene en cuenta
-    después, y «olvida todo» los borra. Todo se guarda en `~/.brooh/ia/`.
+- **Brooh IA.** Un asistente que se abre con el botón de chat de la barra o con **Ctrl + Shift + Espacio** desde
+  cualquier app (Windows y Mac).
+  - **Opcional:** la primera vez Brooh pregunta si la quieres. Si eliges «No, gracias», no descarga nada, no
+    registra el atajo y todo sigue igual.
+  - **Asistente de 3 pasos:** activar, preparar tu PC y, si quieres, la nube.
+  - **Revisión de tu PC:** memoria (RAM), espacio libre, tarjeta gráfica y sistema. Con eso recomienda un cerebro
+    de esta tabla de requisitos mínimos e ideales:
+    - Mini (`qwen2.5:1.5b`);
+    - Ligero (`llama3.2:3b`);
+    - Estándar (`qwen2.5:7b`);
+    - Pro (`qwen2.5:14b`).
+
+    Avisa si tu PC va justa y sugiere uno más pequeño.
+  - **Piensa en tu PC** con [Ollama](https://ollama.com): gratis, privado y sin internet. Te guía paso a paso para
+    instalarlo, lo detecta solo, lo abre si está cerrado y descarga el cerebro con una barra que muestra los GB,
+    la velocidad y si la descarga va lenta. También puedes cambiar de cerebro o borrarlo.
+  - **Nube opcional (Gemini):** una guía paso a paso para conseguir la clave gratis de Google AI Studio, con
+    «Pegar» y «Probar y guardar».
+  - **Enrutador híbrido:** lo simple y lo privado (contraseñas, números de tarjeta, correos…) lo responde tu PC.
+    Lo largo o difícil va a la nube solo si hay clave y das permiso. También puedes elegir «Solo mi PC» o
+    «Solo la nube».
+  - **Aviso antes de la nube:** explica qué recibirá Google y deja elegir entre «Enviar a la nube», «Responder con
+    mi PC» o «Cancelar», con la opción «No volver a preguntar».
+  - **Cada respuesta lleva su marca:** LOCAL o NUBE.
+  - **Si la nube falla** (sin cuota gratis o sin internet), responde tu PC y lo explica en palabras simples.
+  - **Mensajes de error claros:** dicen qué pasó y qué hacer, con un botón «Reintentar».
+  - **Memoria local** en `~/.brooh/ia/`: historial de conversaciones, tus preferencias (nombre, estilo de
+    respuesta, idioma y lo que quieras contarle), recuerdos («recuerda que …») y documentos adjuntos.
+  - **«Lo que sé de ti»:** muestra todo lo guardado y permite editarlo, seguir una conversación, exportar todo a
+    un archivo JSON y borrar todo.
+  - **Adjuntar archivo:** lee PDF, Word (.docx) y texto. Tu PC usa el principio de los documentos largos, y la
+    nube puede leerlos completos.
+  - **Rendimiento:** el cerebro se carga al abrir la barra y se libera de la memoria 3 minutos después de
+    cerrarla. Si tu PC tiene poca memoria libre o responde lento, Brooh lo avisa.
+  - Resumir, Traducir y Redactar usan lo que escribiste o lo que copiaste. **Esc** detiene una respuesta.
   - Capítulo nuevo en el Manual.
 
+### Cambiado
+- **Sin emojis:** se quitaron de burbujas, avisos, títulos y del Manual. Los íconos de las secciones de Ajustes
+  y de la isla Hoy son ahora símbolos sencillos.
+- **Políticas (versión 2026-12-04):** nueva sección «Brooh IA (opcional)». Explica qué se procesa en tu PC, qué
+  recibe Google si usas la nube, cómo se guarda tu clave y cómo ver o borrar tus datos. Brooh vuelve a pedir que las
+  aceptes una vez.
+- La pausa del modo enfoque se marca con «‖». Las estadísticas dicen «Racha: N días» y «Hoy: N min».
 ### Quitado
 - El antiguo **Pregúntale a Brooh**, que abría Claude, ChatGPT o Gemini en un navegador. Lo reemplaza Brooh IA.
   También se quitaron «Preguntar a mi IA» en Captura inteligente y «Estoy atascado» en las tareas.
 
 ### Corregido
+- **Seguridad:** la clave de la nube ya no se guarda en texto plano. En Windows se cifra con DPAPI (solo tu usuario
+  puede leerla) y en Mac se guarda en el Llavero. Si tenías una clave de antes, se cifra sola al abrir Brooh.
+- Brooh IA espera a que terminen sus tareas en segundo plano antes de cerrarse, para que el programa no se caiga
+  al salir.
 - **Mac:** las islas ya no saltan de lugar cuando se abre una ventana de Brooh. Si macOS mueve la ventana de
   Brooh por su cuenta, Brooh vuelve a su posición.
 

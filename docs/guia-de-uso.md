@@ -165,7 +165,7 @@ Si algo vence hoy o está atrasado, Brooh se preocupa, muestra un **"!"** junto 
 La isla Hoy marca con un puntito los días con entregas.
 
 ### Metas, Mi día y botones de cada tarea
-- **Filtro** (la pastilla junto a «Tareas»): cambia entre ☀ Mi día (las 3 más urgentes), Todas y cada meta.
+- **Filtro** (la pastilla junto a «Tareas»): cambia entre Mi día (las 3 más urgentes), Todas y cada meta.
 - Al crear una tarea, toca la pastilla de meta para elegir a cuál pertenece, o **+ Meta** para crear una nueva.
 - Al pasar el mouse por una tarea: **5'** empieza «Solo 5 minutos», ⏱ un Pomodoro con esa tarea y 🗑 la borra.
 
@@ -178,29 +178,69 @@ Brooh te habla con burbujas cortas; se calla con No molestar y en pantalla compl
 Toca ✂️ y luego la tarjeta grande **Recortar pantalla** (Brooh se hace a un lado). Arrastra sobre lo que quieras y escoge:
 **Copiar texto** (Brooh lee el texto de la imagen; pégalo con Ctrl + V), **Copiar imagen**, **Guardar**
 (Imágenes › Brooh) o **Llevar a PDF**. **Esc** cancela.
-Si copiaste algo, abajo aparece **🕘 Copiado (n) ›**: ábrelo para ver lo último que copiaste y tocar una
+Si copiaste algo, abajo aparece **Copiado (n) ›**: ábrelo para ver lo último que copiaste y tocar una
 línea para copiarla otra vez (**‹ Volver** regresa, **Borrar** lo limpia). Solo vive mientras Brooh está abierto.
 
 ## Brooh IA (💬)
-Toca 💬 o presiona **Ctrl + Shift + Espacio** desde cualquier app (el atajo, por ahora, solo en Windows). Aparece
-una barra: escribe tu pregunta y presiona **Enter**. La respuesta se escribe en vivo; **Esc** la detiene y, si
-no está respondiendo, cierra la barra.
+Toca 💬 o presiona **Ctrl + Shift + Espacio** desde cualquier app (en Mac, **Control + Shift + Espacio**).
 
-**¿Quién piensa?** Toca **⚙** para elegir:
-- **Tu PC** (recomendado): gratis, privado y sin internet. Necesita [Ollama](https://ollama.com/download).
-  Brooh te ayuda: si no lo tienes, abre su página de descarga; si está cerrado, lo abre; y la primera vez
-  descarga su «cerebro» (2–5 GB, una sola vez) con una barra de progreso.
-- **La nube** (opcional): pega una clave gratis de Google AI Studio (**Conseguir clave**). Sirve para textos muy
-  largos o computadoras sencillas. Lo que mandes a la nube lo recibe Google.
-- **Automático:** responde tu PC, y los textos muy largos van a la nube si pusiste clave. Abajo ves quién respondió.
+**Es opcional.** La primera vez aparece un asistente de 3 pasos:
+1. **¿Quieres activar Brooh IA?** Con **No, gracias** Brooh no descarga nada, no registra el atajo y sigue igual.
+   Puedes activarla después desde el mismo botón.
+2. **Tu PC y su cerebro.** Brooh revisa tu memoria (RAM), el espacio libre, tu tarjeta gráfica y tu sistema, y te
+   recomienda un cerebro. Si no tienes [Ollama](https://ollama.com/download) (gratis), te guía para instalarlo y lo
+   detecta solo. Luego toca **Descargar cerebro** (una sola vez). Si prefieres no instalar nada, elige **Usaré
+   solo la nube**.
+3. **La nube (opcional).** Una guía paso a paso para sacar tu clave gratis de Google AI Studio: **Abrir Google AI
+   Studio**, entrar con tu cuenta de Google, **Create API key**, copiarla y luego **Pegar** y **Probar y guardar**
+   en Brooh.
 
-**Botones rápidos:** **Resumir**, **Traducir** y **Redactar** usan lo que escribiste o, si el campo está vacío,
-lo que copiaste (Ctrl + C).
+**Requisitos de cada cerebro**
 
-**Memoria:** Brooh recuerda la conversación hasta que tocas **Nueva conversación**. Escribe «recuerda que …»
-para que tenga algo en cuenta siempre (por ejemplo, «recuerda que estudio Ingeniería»); el botón 🧠 los
-muestra y «olvida todo» los borra. Todo se guarda solo en tu computadora.
+| Cerebro | Descarga | RAM mínima | Para ir fluido |
+|---|---|---|---|
+| Mini (`qwen2.5:1.5b`) | 1 GB | 4 GB | 6 GB, o tarjeta gráfica de 2 GB |
+| Ligero (`llama3.2:3b`) | 2 GB | 6 GB | 8 GB, o tarjeta gráfica de 4 GB |
+| Estándar (`qwen2.5:7b`) | 4.7 GB | 10 GB | 16 GB, o tarjeta gráfica de 6 GB |
+| Pro (`qwen2.5:14b`) | 9 GB | 18 GB | 32 GB, o tarjeta gráfica de 12 GB |
 
+Sistema: Windows 10/11 de 64 bits, o macOS 14 (Sonoma) o más nuevo. Sin tarjeta gráfica también funciona, pero
+más lento. En los Mac con chip M, la gráfica usa la misma memoria y va muy bien. Necesitas el espacio de la
+descarga más 2 GB libres. Si tu PC va justa, Brooh lo avisa y sugiere un cerebro más pequeño.
+
+**La barra.** Escribe y presiona **Enter**. La respuesta se escribe en vivo; **Esc** la detiene y, si no está
+respondiendo, cierra la barra.
+- Cada respuesta dice **LOCAL** (respondió tu PC; no salió de aquí) o **NUBE** (respondió Gemini; Google recibió la
+  pregunta). **Copiar** copia la respuesta.
+- **Resumir**, **Traducir** y **Redactar** usan lo que escribiste o, si el campo está vacío, lo que copiaste.
+- **Adjuntar archivo** lee un PDF, un Word (.docx) o un texto para preguntarle sobre él. Si es largo, tu PC lee
+  el principio y la nube puede leerlo completo.
+- **Nueva conversación** empieza de cero; las anteriores se guardan.
+- Si algo falla, el mensaje dice qué pasó y qué hacer, con un botón **Reintentar**.
+
+**¿Quién responde?** En **Ajustes → Privacidad**:
+- **Automático** (recomendado): tu PC responde lo simple y lo privado (contraseñas, números de tarjeta, correos…).
+  Lo largo o difícil va a la nube solo si tienes clave y das permiso.
+- **Solo mi PC:** nada sale de tu computadora.
+- **Solo la nube:** útil si tu PC es muy sencilla.
+
+Antes de mandar algo a la nube, Brooh te avisa qué recibirá Google y te deja elegir **Enviar a la nube**,
+**Responder con mi PC** o **Cancelar** (con **No volver a preguntar**). Si se acaba el límite gratis de la nube o no
+hay internet, responde tu PC y te lo dice.
+
+**Lo que sé de ti.** Todo se guarda solo en tu computadora y lo ves en una pantalla:
+- **Sobre ti:** cómo quieres que te llame, si prefieres respuestas breves o detalladas, el idioma y lo que
+  quieras contarle.
+- **Recuerdos:** lo que le pediste recordar («recuerda que …»). Doble clic para editarlos.
+- **Conversaciones:** el historial; puedes renombrarlas, seguir una o borrarla.
+- **Documentos:** los archivos adjuntos (solo su texto).
+- **Exportar todo** guarda una copia en un archivo JSON y **Borrar todo** lo elimina.
+
+**Tu clave** se guarda con candado: cifrada por Windows para tu usuario, o en el Llavero en Mac. Nunca queda en
+texto plano.
+
+**Memoria del equipo:** el cerebro se carga al abrir la barra y se libera 3 minutos después de cerrarla. Para
+apagar la IA: **Ajustes → Privacidad → Desactivar Brooh IA**.
 ## Manual (📖)
 Ajustes → General → **Manual de Brooh** abre un librito con todo explicado en orden: cómo despertar a Brooh, las
 islas, cada herramienta, **qué usa Brooh de tu computadora y por qué**, y lo que nunca hace. Pasa las hojas con
@@ -230,6 +270,7 @@ Para volver a mostrar Brooh oculto: clic en su ícono de la bandeja del sistema.
 | Qué | Dónde |
 |---|---|
 | Configuración | `C:\Users\<tu usuario>\.brooh\config.json` |
+| Brooh IA (conversaciones, recuerdos, perfil, documentos y ajustes) | `C:\Users\<tu usuario>\.brooh\ia\` |
 | Registro (lo que pasa y errores) | `C:\Users\<tu usuario>\.brooh\brooh.log` |
 | PresentMon (Modo juego) | `C:\Users\<tu usuario>\.brooh\PresentMon` |
 | Programa instalado | `C:\Users\<tu usuario>\AppData\Local\Brooh` |

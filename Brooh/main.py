@@ -3226,7 +3226,7 @@ class Brooh(QWidget):
                 pintor.setFont(self.fuente_texto)
                 pintor.setPen(COLOR_TEXTO_SUAVE)
                 pintor.drawText(QRectF(isla.right() - 150, isla.top() + 6, 136, 20), Qt.AlignRight | Qt.AlignVCenter,
-                                "🎮 " + self.barra_juego.datos["juego"])
+                                "" + self.barra_juego.datos["juego"])
 
             def mbps(valor):
                 return "--" if valor is None else (f"{valor:.1f}" if valor < 100 else f"{round(valor)}")
@@ -4379,9 +4379,9 @@ class Brooh(QWidget):
             return
         if abrir_app_de_musica(app):
             self.reproducir_al_abrir = time.monotonic() + 25
-            self.decir(f"Abriendo {nombre}… 🎵", segundos=3, importante=True)
+            self.decir(f"Abriendo {nombre}…", segundos=3, importante=True)
         else:
-            self.decir(f"No pude abrir {nombre} 😕", segundos=3, importante=True)
+            self.decir(f"No pude abrir {nombre}", segundos=3, importante=True)
 
     def pintar_isla_iniciar(self, pintor, sueño):
         """'Abrir Spotify': logo de la app, su nombre y un botón ▶ de vidrio. Un toque y suena."""
@@ -4737,8 +4737,8 @@ class Brooh(QWidget):
 
     def texto_chip_otra(self):
         if self.chip_fecha == "otra" and self.fecha_otra:
-            return "📅 " + QLocale(QLocale.Spanish).toString(QDate.fromString(self.fecha_otra, "yyyy-MM-dd"), "d MMM").rstrip(".")
-        return "📅 Otra"
+            return "" + QLocale(QLocale.Spanish).toString(QDate.fromString(self.fecha_otra, "yyyy-MM-dd"), "d MMM").rstrip(".")
+        return "Otra"
 
     def empezar_tarea_nueva(self):
         self.modo_tarea = "nueva"
@@ -5091,7 +5091,7 @@ class Brooh(QWidget):
 
     def texto_filtro(self):
         if self.filtro_tareas == "midia":
-            return "☀  Mi día"
+            return "Mi día"
         if self.filtro_tareas == "todas":
             pendientes = len([t for t in self.tareas if not t.get("hecha")])
             return f"Todas  ·  {pendientes}"
@@ -5120,7 +5120,7 @@ class Brooh(QWidget):
             self.decir(frase("nivel", n=self.nivel()), segundos=5, importante=True)
             self.lanzar_confeti(None, 50)
         elif racha > racha_antes and racha >= 2:
-            self.decir(f"🔥 ¡Racha de {racha} días!", segundos=5, importante=True)
+            self.decir(f"¡Racha de {racha} días!", segundos=5, importante=True)
 
     def nivel(self):
         return 1 + int(self.progreso.get("xp", 0)) // XP_POR_NIVEL
@@ -5152,7 +5152,7 @@ class Brooh(QWidget):
             t = self.ultimos_temas(1)[0]
             texto = f"{saludo_del_momento()} Ayer: {t['nombre']} {texto_duracion(t.get('ultimos_min', 0))}. ¿Seguimos?"
         elif racha >= 2:
-            texto = f"{saludo_del_momento()} 🔥 Llevas {racha} días seguidos"
+            texto = f"{saludo_del_momento()} Llevas {racha} días seguidos"
         else:
             texto = f"{saludo_del_momento()} ¿Qué logramos hoy?"
         self.decir(texto, segundos=6, importante=True)
@@ -5282,7 +5282,7 @@ class Brooh(QWidget):
         racha = calcular_racha(self.progreso)
         x = caja.left() + 7
         pintor.setFont(self.fuente_texto)
-        for texto in (f"🔥 {racha} {'día' if racha == 1 else 'días'}", f"⏱ {self.enfoque_hoy()} min hoy"):
+        for texto in (f"Racha: {racha} {'día' if racha == 1 else 'días'}", f"Hoy: {self.enfoque_hoy()} min"):
             ancho = QFontMetricsF(self.fuente_texto).horizontalAdvance(texto) + 12
             pastilla = QRectF(x, caja.top() + 6, ancho, 16)
             pintor.setPen(Qt.NoPen)
@@ -5300,7 +5300,7 @@ class Brooh(QWidget):
             pintor.setFont(self.fuente_texto)
             pintor.setPen(COLOR_TEXTO_SUAVE)
             pintor.drawText(QRectF(caja.left() + 9, caja.top() + 41, caja.width() - 18, 32), Qt.AlignLeft | Qt.TextWordWrap,
-                            "¿Qué vas a hacer hoy? Dímelo y yo te cuido 🌿")
+                            "¿Qué vas a hacer hoy? Dímelo y yo te cuido")
         for tema in temas:
             fila = zonas[f"md_tema_{tema['clave']}"]
             encima = self.zona_bajo_mouse == f"md_tema_{tema['clave']}"
@@ -5328,7 +5328,7 @@ class Brooh(QWidget):
         pintor.setFont(self.fuente_texto)
         pintor.setPen(COLOR_TEXTO_SUAVE)
         abajo = QRectF(caja.left() + 9, caja.bottom() - 20, 60, 16)
-        pintor.drawText(abajo, Qt.AlignLeft | Qt.AlignVCenter, f"⭐ Nivel {nivel}")
+        pintor.drawText(abajo, Qt.AlignLeft | Qt.AlignVCenter, f"Nivel {nivel}")
         riel = QRectF(abajo.right() + 2, abajo.center().y() - 1.5, 40, 3)
         pintor.setPen(Qt.NoPen)
         pintor.setBrush(tenue(26))
@@ -5339,7 +5339,7 @@ class Brooh(QWidget):
         pintor.setBrush(tenue(30) if self.zona_bajo_mouse == "md_respirar" else tenue(14))
         pintor.drawRoundedRect(boton, 8, 8)
         pintor.setPen(COLOR_TEXTO)
-        pintor.drawText(boton, Qt.AlignCenter, "🌿 Respirar")
+        pintor.drawText(boton, Qt.AlignCenter, "Respirar")
 
     # ---------- Modo enfoque (le dices qué vas a hacer; Brooh recuerda y te cuida) ----------
     def ultimos_temas(self, cuantos=3):
@@ -5402,7 +5402,7 @@ class Brooh(QWidget):
         self.ms_mantener_abierto = 2500                  # un momento despierto para ver el anillo llenarse
         self.ms_guino = 700
         recuerdo = f"Seguías en: {conocido['quedaste']}" if conocido and conocido.get("quedaste") else ""
-        animo = "¡A concentrarnos! 💪" if nombre == "Enfoque" else f"¡A darle con {nombre}! 💪"
+        animo = "¡A concentrarnos!" if nombre == "Enfoque" else f"¡A darle con {nombre}!"
         self.decir(recuerdo or ("Solo 5 min: ¡empezar es lo más difícil!" if minutos <= 5 else animo),
                    segundos=4, importante=True)
         registro.info("Modo enfoque: %s (%d min, luz %s)", nombre, minutos, luz)
@@ -5432,7 +5432,7 @@ class Brooh(QWidget):
             tocar_alarma(str(QSettings("Brooh", "Pomodoro").value("alarma", "campanita")))
             self.lanzar_confeti(None, 45)
             if getattr(self, "bandeja", None) is not None:
-                self.bandeja.showMessage("Brooh", f"¡{texto_duracion(minutos)} de {sesion.tema}! 🎉", QSystemTrayIcon.Information, 5000)
+                self.bandeja.showMessage("Brooh", f"¡{texto_duracion(minutos)} de {sesion.tema}!", QSystemTrayIcon.Information, 5000)
         self.pantalla = "enfoque_fin"
         tema = self.enfoque["temas"].get(self.cierre_enfoque["clave"], {})
         self.campo_enfoque.setText(tema.get("quedaste", ""))
@@ -5500,7 +5500,7 @@ class Brooh(QWidget):
             if sesion.aviso is not None:                 # te saliste (y no regresaste en 2 s): ¡bien!
                 if ahora - sesion.aviso.get("visto", ahora) > 2:
                     sesion.aviso, sesion.distraido_desde = None, None
-                    self.decir("¡Eso! De vuelta a lo tuyo 💪", segundos=2.5, importante=True)
+                    self.decir("¡Eso! De vuelta a lo tuyo", segundos=2.5, importante=True)
             else:
                 sesion.distraido_desde = None
             return
@@ -5519,7 +5519,7 @@ class Brooh(QWidget):
         sesion.ultimo_aviso["todo"] = ahora
         sesion.aviso = {"ventana": ventana, "titulo": titulo, "programa": programa, "sitio": sitio, "video": video,
                         "hasta": ahora + segundos, "tipo": tipo, "visto": ahora}
-        encabezado = "👀 Este video no parece de estudio" if tipo == "duda" else f"👀 {sitio} no es {sesion.tema}"
+        encabezado = "Este video no parece de estudio" if tipo == "duda" else f"{sitio} no es {sesion.tema}"
         if self.config.get("cerrar_distracciones", True):
             detalle = ("Ya te avisé: " if repetido else "") + ("lo cierro en {s} s si sigues aquí" if es_navegador(programa)
                                                                else "lo minimizo en {s} s si sigues aquí")
@@ -5552,7 +5552,7 @@ class Brooh(QWidget):
             sesion.cerradas += 1
             sesion.distraido_desde = time.monotonic() - SEGUNDOS_ANTES_DE_AVISAR   # si sigue otro video: aviso corto
             accion = "Cerré" if es_navegador(programa) else "Minimicé"
-            self.decir(f"🛡 {accion} {aviso['sitio']}. ¡De vuelta a {sesion.tema}!", segundos=4, importante=True)
+            self.decir(f"{accion} {aviso['sitio']}. ¡De vuelta a {sesion.tema}!", segundos=4, importante=True)
             registro.info("Distracción cerrada: %s", aviso["sitio"])
 
     def respuesta_aviso(self, zona):
@@ -5565,7 +5565,7 @@ class Brooh(QWidget):
         elif zona == "permitir" and sesion.aviso.get("tipo") == "duda":   # solo un video "random", nunca ocio
             sesion.permitidos.add(sesion.aviso["video"] or sesion.aviso["sitio"])
             sesion.aviso, sesion.distraido_desde = None, None
-            self.decir("Ok, confío en ti 🤝", segundos=2.5, importante=True)
+            self.decir("Ok, confío en ti", segundos=2.5, importante=True)
 
     def animar_aviso(self):
         """La tarjeta de advertencia aparece y se va suave."""
@@ -5604,7 +5604,7 @@ class Brooh(QWidget):
         elif zona == "v_escudo":                         # cerrar distracciones: sí / no (solo avisar)
             self.config["cerrar_distracciones"] = not self.config.get("cerrar_distracciones", True)
             guardar_config(self.config)
-            self.decir("🛡 Cerraré las distracciones" if self.config["cerrar_distracciones"] else "Solo te avisaré 👀",
+            self.decir("Cerraré las distracciones" if self.config["cerrar_distracciones"] else "Solo te avisaré",
                        segundos=2.5, importante=True)
         elif zona == "v_intensidad":
             claves = [c for c, _, _ in INTENSIDADES]
@@ -5617,7 +5617,7 @@ class Brooh(QWidget):
             sesion.alternar_pausa()
         elif zona == "v_mas":
             sesion.sumar(5)
-            self.decir("+5 min. ¡Tú puedes! 💪", segundos=2.5, importante=True)
+            self.decir("+5 min. ¡Tú puedes!", segundos=2.5, importante=True)
         elif zona == "v_terminar":
             self.terminar_sesion(completa=False)
 
@@ -5670,7 +5670,7 @@ class Brooh(QWidget):
             if zona == "f_guardar" and texto and tema is not None:
                 tema["quedaste"] = texto
                 escribir_json(ARCHIVO_ENFOQUE, self.enfoque)
-                self.decir("¡Anotado! Te lo recuerdo la próxima 📝", segundos=3, importante=True)
+                self.decir("¡Anotado! Te lo recuerdo la próxima", segundos=3, importante=True)
                 self.ms_guino = 800
             self.cierre_enfoque = None
             self.salir_de_enfoque()
@@ -6030,7 +6030,7 @@ class Brooh(QWidget):
         pintor.setFont(self.fuente_negrita)
         pintor.setPen(COLOR_TEXTO_SUAVE)
         pintor.drawText(QRectF(caja.left() + 8, caja.top(), 30, caja.height()), Qt.AlignLeft | Qt.AlignVCenter,
-                        {"musica": "♪", "hoy": "☀", "rend": "◔", "enf": "⏱"}[isla])
+                        {"musica": "♪", "hoy": "☼", "rend": "◔", "enf": "◷"}[isla])
         canal = QRectF(caja.left() + 35, caja.top() + 2, caja.width() - 37, caja.height() - 4)
         pintor.setPen(Qt.NoPen)
         pintor.setBrush(QColor(0, 0, 0, 60 if not claro else 16))
@@ -6268,7 +6268,7 @@ class Brooh(QWidget):
             lapiz.setCapStyle(Qt.RoundCap)
             pintor.setPen(lapiz)
             pintor.drawArc(QRectF(centro.x() - 7, centro.y() - 7, 14, 14), 90 * 16, int(360 * 16 * progreso))
-            tiempo = ("⏸ " if not corriendo else "") + sesion.texto_tiempo()
+            tiempo = ("‖ " if not corriendo else "") + sesion.texto_tiempo()
             pintor.setFont(self.fuente_hoy)
             ancho_tiempo = pintor.fontMetrics().horizontalAdvance(tiempo)
             pintor.setPen(COLOR_TEXTO)
@@ -6298,8 +6298,8 @@ class Brooh(QWidget):
             pintor.setPen(acento if corriendo else COLOR_TEXTO_SUAVE)
             pintor.drawText(QRectF(x, isla.top() + 36, isla.right() - x - 10, 16), Qt.AlignLeft | Qt.AlignVCenter,
                             sesion.texto_proxima() if corriendo else "Toca ▶ para seguir")
-            textos = {"enf_pausa": "⏸ Pausa" if corriendo else "▶ Seguir", "enf_mas": "+5 min", "enf_terminar": "■ Fin",
-                      "enf_islas": "⏱ Ver en grande  ›"}
+            textos = {"enf_pausa": "‖ Pausa" if corriendo else "▶ Seguir", "enf_mas": "+5 min", "enf_terminar": "■ Fin",
+                      "enf_islas": "Ver en grande  ›"}
             zonas = self.zonas_isla_enf()
             for zona, texto in textos.items():
                 if zona not in zonas:
@@ -6468,7 +6468,7 @@ class Brooh(QWidget):
         if fase is None:
             pintor.setFont(self.fuente_titulo)
             pintor.setPen(COLOR_TEXTO)
-            pintor.drawText(rect_en_pantalla(0, 50, PANTALLA_ANCHO, 74), Qt.AlignCenter, "¡Bien hecho! 🌿")
+            pintor.drawText(rect_en_pantalla(0, 50, PANTALLA_ANCHO, 74), Qt.AlignCenter, "¡Bien hecho!")
             pintor.setFont(self.fuente_texto)
             pintor.setPen(COLOR_TEXTO_SUAVE)
             pintor.drawText(rect_en_pantalla(0, 74, PANTALLA_ANCHO, 92), Qt.AlignCenter, "Un minuto para ti. Ya puedes seguir.")
@@ -6498,7 +6498,7 @@ class Brooh(QWidget):
             return
         if ES_MAC and not permiso_de_pantalla_mac():
             self.decir("Dame permiso de «Grabación de pantalla» en Ajustes del Sistema → Privacidad y seguridad, "
-                       "y vuelve a intentarlo 📸", segundos=8, importante=True)
+                       "y vuelve a intentarlo", segundos=8, importante=True)
             return
         self.pantalla = "inicio"
         self.esconderse()
@@ -6673,7 +6673,7 @@ class Brooh(QWidget):
             pintor.drawRoundedRect(caja, caja.height() / 2, caja.height() / 2)
             pintor.setFont(self.fuente_texto)
             pintor.setPen(COLOR_TEXTO if encima_h else COLOR_TEXTO_SUAVE)
-            pintor.drawText(caja, Qt.AlignCenter, f"🕘 Copiado ({len(self.copiados)})  ›")
+            pintor.drawText(caja, Qt.AlignCenter, f"Copiado ({len(self.copiados)})  ›")
 
     def pintar_historial_copiado(self, pintor):
         claro = self.config["tema"] == "claro"
@@ -6728,27 +6728,30 @@ class Brooh(QWidget):
         return {"claro": ventana_clara(), "acento": QColor(COLOR_LUZ), "fondo": fondo_ventanas()}
 
     def abrir_ia(self, texto=None):
-        """Abre (o cierra) la barra de Brooh IA. La primera vez carga brooh_ia.py."""
+        """Abre (o cierra) Brooh IA. La primera vez carga brooh_ia.py; si aún no la activaste, sale el asistente."""
         if self.ia is None:
             try:
                 import brooh_ia
-                self.ia = brooh_ia.BarraIA(self.colores_ia(), FUENTE_UI)
-                siempre_visible_en_mac(self.ia)
+                self.ia = brooh_ia.BroohIA(self.colores_ia(), FUENTE_UI, self.preparar_atajo_ia, siempre_visible_en_mac)
             except Exception:
                 registro.exception("No pude abrir Brooh IA")
                 self.avisar("Brooh IA", "No pude abrirla (mira brooh.log)")
                 return
-        if texto is None and self.ia.isVisible():
-            self.ia.hide()
-        else:
-            self.ia.aplicar_colores(self.colores_ia())
-            self.ia.mostrar(texto)
+        self.ia.aplicar_colores(self.colores_ia())
+        self.ia.abrir(texto)
 
-    def preparar_atajo_ia(self):
-        """Ctrl + Shift + Espacio abre Brooh IA desde cualquier app (por ahora solo en Windows)."""
+    def preparar_atajo_ia(self, encender=None):
+        """Ctrl + Shift + Espacio abre Brooh IA desde cualquier app (Windows y Mac).
+        Solo si dijiste que sí a Brooh IA: si no, Brooh no registra nada."""
         try:
             import brooh_ia
-            self.atajo_ia = brooh_ia.AtajoGlobal(self.abrir_ia)
+            if encender is None:
+                encender = brooh_ia.ia_activada()
+            if encender and self.atajo_ia is None:
+                self.atajo_ia = brooh_ia.AtajoGlobal(self.abrir_ia)
+            elif not encender and self.atajo_ia is not None:
+                self.atajo_ia.quitar()
+                self.atajo_ia = None
         except Exception:
             registro.exception("No pude preparar el atajo de Brooh IA")
 
@@ -9284,7 +9287,7 @@ class Ventanilla(QWidget):
         if not self.firma_trazos:
             pintor.setFont(self.fuente_chica)
             pintor.setPen(QColor(150, 155, 165))
-            pintor.drawText(rect.adjusted(0, 0, 0, -rect.height() * 0.3), Qt.AlignCenter, "Firma aquí con el mouse ✍")
+            pintor.drawText(rect.adjusted(0, 0, 0, -rect.height() * 0.3), Qt.AlignCenter, "Firma aquí con el mouse")
         lapiz = QPen(QColor(*COLORES_FIRMA[self.firma_color]), 2.2)
         lapiz.setCapStyle(Qt.RoundCap)
         lapiz.setJoinStyle(Qt.RoundJoin)
@@ -10137,7 +10140,7 @@ class RecorteDePantalla(QWidget):
             medida = f"{self.seleccion.width()} × {self.seleccion.height()}"
             self.pastilla(pintor, medida, QPointF(self.seleccion.left() + 40, max(14, self.seleccion.top() - 14)), self.fuente_chica)
         if self.paso == "eligiendo" and self.seleccion.isNull():
-            self.pastilla(pintor, "✂  Arrastra para recortar  ·  Esc para salir", QPointF(self.width() / 2, 40), self.fuente)
+            self.pastilla(pintor, "Arrastra para recortar  ·  Esc para salir", QPointF(self.width() / 2, 40), self.fuente)
         elif self.paso == "acciones":
             rects, fondo = self.rects_acciones()
             pintor.setPen(QPen(QColor(255, 255, 255, 20), 1))
@@ -10204,7 +10207,7 @@ CHIPS_DURACION = [(5, "5 min"), (30, "30 min"), (60, "1 hora"), (120, "2 horas")
 MINUTOS_RAPIDOS = [25, 45, 60]                        # los 3 tiempos de un toque en la pantalla de enfoque
 PASOS_MINUTOS = [5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180]
 MINUTOS_ENTRE_PAUSAS = 15                             # cada cuánto Brooh te cuida (respirar, agua, estirarte)
-PAUSAS_CUIDADO = ["🌿 Respira hondo 3 veces conmigo", "💧 Toma un poco de agua", "🙆 Levántate y estírate un momento"]
+PAUSAS_CUIDADO = ["Respira hondo 3 veces conmigo", "Toma un poco de agua", "Levántate y estírate un momento"]
 DISTRACCIONES = ("youtube", "tiktok", "instagram", "netflix", "twitch", "facebook", "reddit", "prime video",
                  "disney+", "twitter")                # si pasas 30 s aquí, Brooh pregunta si sigues con lo tuyo
 
@@ -10212,11 +10215,11 @@ DISTRACCIONES = ("youtube", "tiktok", "instagram", "netflix", "twitch", "faceboo
 # La luz del modo enfoque según la hora: (clave, nombre, desde hh, mm, símbolo, color de la viñeta,
 #  intensidad (0-1 en las esquinas), temperatura, acento del anillo, calidez de Brooh 0-1)
 FRANJAS = [
-    ("madrugada", "Madrugada", 0, 0, "🌙", "#A8603E", 0.24, "2200 K", "#D69A78", 0.40),
-    ("manana", "Mañana", 6, 0, "☀", "#5B9BE0", 0.50, "6000 K", "#7DB6FF", 0.00),
-    ("tarde", "Tarde", 12, 0, "🌤", "#4C9FB8", 0.44, "5000 K", "#6CC7CF", 0.05),
-    ("atardecer", "Atardecer", 17, 30, "🌇", "#E0965E", 0.40, "4000 K", "#F2AE76", 0.15),
-    ("noche", "Noche", 20, 0, "☾", "#C47A48", 0.32, "3000 K", "#E8A97A", 0.28),
+    ("madrugada", "Madrugada", 0, 0, "", "#A8603E", 0.24, "2200 K", "#D69A78", 0.40),
+    ("manana", "Mañana", 6, 0, "", "#5B9BE0", 0.50, "6000 K", "#7DB6FF", 0.00),
+    ("tarde", "Tarde", 12, 0, "", "#4C9FB8", 0.44, "5000 K", "#6CC7CF", 0.05),
+    ("atardecer", "Atardecer", 17, 30, "", "#E0965E", 0.40, "4000 K", "#F2AE76", 0.15),
+    ("noche", "Noche", 20, 0, "", "#C47A48", 0.32, "3000 K", "#E8A97A", 0.28),
 ]
 INTENSIDADES = [("suave", "Suave", 0.6), ("media", "Media", 1.0), ("fuerte", "Fuerte", 1.35)]
 
@@ -10299,7 +10302,7 @@ class SesionEnfoque:
     def texto_proxima(self):
         falta = (self.proxima_pausa - self.hecho()) / 60
         if self.restante() - falta * 60 <= 60:
-            return "Ya casi terminas 💪"
+            return "Ya casi terminas"
         nombre = PAUSAS_CUIDADO[self.indice_pausa % len(PAUSAS_CUIDADO)]
         return f"{nombre.split()[0]} {['Respirar', 'Agua', 'Estirarte'][self.indice_pausa % 3]} en {max(1, math.ceil(falta))} min"
 
@@ -10701,14 +10704,14 @@ def calcular_racha(progreso):
 
 
 FRASES = {                                            # lo que dice Brooh (se escoge una al azar)
-    "hecha": ["¡Una menos! 💪", "¡Eso! Sigue así", "¡Bien hecho!", "¡Tachada! ✓", "¡Me encanta verte avanzar!"],
-    "nueva": ["¡Anotado! 📝", "Listo, yo te la cuido", "Guardada. ¡Tú puedes!"],
-    "todo_hoy": ["¡Terminaste todo lo de hoy! 🎉", "¡Día completo! Descansa un poco 🌿"],
-    "meta": ["¡Meta cumplida! 🏆", "¡Lo lograste! Esa meta es tuya 🏆"],
-    "animo": ["¿Le damos un rato a {t}? ⏱", "Un pasito hoy con {t} 🚀", "¿Y si empiezas solo 5 min de {t}?"],
-    "animo_libre": ["¿Qué vas a hacer hoy? Toca ⏱ y te acompaño", "¿Y si empiezas solo 5 minutos? ⏱"],
+    "hecha": ["¡Una menos!", "¡Eso! Sigue así", "¡Bien hecho!", "¡Tachada! ✓", "¡Me encanta verte avanzar!"],
+    "nueva": ["¡Anotado!", "Listo, yo te la cuido", "Guardada. ¡Tú puedes!"],
+    "todo_hoy": ["¡Terminaste todo lo de hoy!", "¡Día completo! Descansa un poco"],
+    "meta": ["¡Meta cumplida!", "¡Lo lograste! Esa meta es tuya"],
+    "animo": ["¿Le damos un rato a {t}?", "Un pasito hoy con {t}", "¿Y si empiezas solo 5 min de {t}?"],
+    "animo_libre": ["¿Qué vas a hacer hoy? Toca el reloj y te acompaño", "¿Y si empiezas solo 5 minutos?"],
     "manana": ["Mañana entregas «{t}». ¿Avanzamos un poco?"],
-    "nivel": ["¡Subiste a nivel {n}! ⭐"],
+    "nivel": ["¡Subiste a nivel {n}!"],
 }
 
 
@@ -12123,7 +12126,7 @@ class IslaPomodoro(QWidget):
         self.iniciar_fase("enfoque")
         if not self.focos:
             self.focos = [VentanaFoco(pantalla) for pantalla in QGuiApplication.screens()]
-        self.aviso = recuerdo or ("Solo 5 min: ¡empezar es lo más difícil!" if minutos <= 5 else f"¡A darle con {tema}! 💪")
+        self.aviso = recuerdo or ("Solo 5 min: ¡empezar es lo más difícil!" if minutos <= 5 else f"¡A darle con {tema}!")
         self.ms_aviso = 4000
 
     def minutos_hechos(self):
@@ -12165,7 +12168,7 @@ class IslaPomodoro(QWidget):
                     self.distraido_desde = ahora
                 elif ahora - self.distraido_desde > 30 and ahora - self.ultima_distraccion > 600:
                     self.ultima_distraccion = ahora
-                    self.cuidar(f"👀 ¿Sigues con {self.tema}?")
+                    self.cuidar(f"¿Sigues con {self.tema}?")
             else:
                 self.distraido_desde = None
         # los bordes azules: solo mientras te enfocas (no en pausa, ni con un video o juego en pantalla completa)
@@ -12212,7 +12215,7 @@ class IslaPomodoro(QWidget):
             self.paso, self.pausa = "terminado", 0.0
             self.brooh.al_terminar_enfoque(self.tema, self.clave_tema, estudiado)
             self.registrado = True
-            self.avisar(f"¡{texto_duracion(estudiado)} de {self.tema}! 🎉")
+            self.avisar(f"¡{texto_duracion(estudiado)} de {self.tema}!")
             self.brooh.lanzar_confeti(None, 25)
             self.ms_auto_cerrar = 4500                 # y Brooh te pregunta en qué te quedaste
             return
@@ -12221,8 +12224,8 @@ class IslaPomodoro(QWidget):
                 self.paso, self.pausa = "terminado", 0.0
                 registro.info("Pomodoro: terminado (%d sesiones)", self.sesiones)
                 minutos = self.sesiones * self.duraciones()[0] // 60
-                self.avisar("¡Terminaste! 🎉",
-                            f"¡Terminaste! {self.sesiones} {'sesión' if self.sesiones == 1 else 'sesiones'} · {minutos} min de estudio 🎉")
+                self.avisar("¡Terminaste!",
+                            f"¡Terminaste! {self.sesiones} {'sesión' if self.sesiones == 1 else 'sesiones'} · {minutos} min de estudio")
                 return
             nueva = "largo" if self.sesion % SESIONES_POR_RONDA == 0 else "descanso"
             mensaje = "¡Bien hecho! Hora de descansar" if nueva == "descanso" else "¡Muy bien! Descanso largo"
@@ -12661,7 +12664,7 @@ class IslaPomodoro(QWidget):
             elif disponible is None:
                 titulo, detalle = "Buscando música…", ""
             else:
-                titulo, detalle = "Sin música", "Abre Spotify y pon algo\npara estudiar 🎧"   # (solo apps de música)
+                titulo, detalle = "Sin música", "Abre Spotify y pon algo\npara estudiar"   # (solo apps de música)
             pintor.setFont(self.fuente_negrita)
             pintor.setPen(COLOR_TEXTO)
             pintor.drawText(QRectF(caja.left() + 52, caja.top() + 26, caja.width() - 60, 18), Qt.AlignLeft, titulo)
@@ -12753,7 +12756,7 @@ class IslaPomodoro(QWidget):
             proxima = PAUSAS_CUIDADO[self.indice_pausa % len(PAUSAS_CUIDADO)].split()[0]
             linea = ("¡Lo lograste!" if terminado else
                      (f"{proxima} en {max(1, math.ceil(falta))} min" if self.restante() - falta * 60 > 60
-                      else "Ya casi terminas 💪"))
+                      else "Ya casi terminas"))
         if getattr(self, "tarea_texto", None):          # estudiando para una tarea: se ve cuál
             linea += f" · {self.tarea_texto}"
         pintor.drawText(QRectF(x, caja.top() + 31, caja.right() - x - 6, 14), Qt.AlignLeft,
@@ -12863,7 +12866,7 @@ class IslaPomodoro(QWidget):
         if self.paso == "corriendo":
             pintor.setFont(self.fuente_negrita)
             pintor.setPen(COLOR_TEXTO)
-            tiempo = ("⏸ " if self.pausa is not None else "") + self.texto_tiempo()
+            tiempo = ("‖ " if self.pausa is not None else "") + self.texto_tiempo()
             pintor.drawText(QRectF(x, r.top(), 70, r.height() - 2), Qt.AlignLeft | Qt.AlignVCenter, tiempo)
             x += pintor.fontMetrics().horizontalAdvance(tiempo) + 8
             pintor.setFont(self.fuente_etiqueta)
@@ -12892,7 +12895,7 @@ class IslaPomodoro(QWidget):
 #  VENTANAS DE BROOH: Ajustes y Políticas (mismo estilo de vidrio 3D)
 # ==================================================================
 ESCALAS = [("pequeno", "Pequeño", 0.85), ("estandar", "Estándar", 1.0), ("grande", "Grande", 1.25), ("ultra", "Ultra", 1.5)]
-POLITICAS_VERSION = "2026-12"
+POLITICAS_VERSION = "2026-12-04"                 # 1.0 Beta 3: se agregó Brooh IA (se piden otra vez)
 URL_POLITICAS = "https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/politicas.md"
 URL_REPORTAR = "https://github.com/AlanMartinezzzz/MyBrooh/issues/new"
 
@@ -13272,12 +13275,12 @@ class VentanaPintada(QWidget):
 # ---------- El manual: un librito con todo lo que Brooh hace (y lo que usa de tu compu, y por qué) ----------
 # Cada página: (título, [párrafos]). Un párrafo que empieza con "• " es una viñeta; con "» " es un subtítulo.
 PAGINAS_MANUAL = [
-    ("Hola, soy Brooh 👋", [
+    ("Hola, soy Brooh", [
         "Vivo arriba, en el centro de tu pantalla. Cuando duermo soy un pequeño trapecio con ojitos; "
         "a mis lados están mis islas (música, hoy, rendimiento y enfoque).",
         "» Para despertarme",
         "• Pasa el mouse por encima (o haz clic, si así lo elegiste en Ajustes).",
-        "• Al despertar ves mi pantalla y abajo mi barra: 📄 ⏱ ✂️ 💬 | ⚙ ⏻.",
+        "• Al despertar ves mi pantalla y abajo mi barra: PDF, enfoque, captura, IA, ajustes y apagar.",
         "• Me vuelvo a dormir solo cuando te alejas.",
         "» Este manual",
         "Usa las flechas ‹ › (o las del teclado) para pasar las hojas. Esc lo cierra.",
@@ -13293,9 +13296,9 @@ PAGINAS_MANUAL = [
         "El primero muestra lo mínimo y el último lo más completo: la isla crece y lo muestra todo.",
         "Toca la isla para extenderla. Enciéndelas o apágalas en Ajustes → Islas.",
     ]),
-    ("Herramientas PDF 📄", [
+    ("Herramientas PDF", [
         "Dame archivos y te muestro solo lo que sirve para ellos.",
-        "• Arrástralos sobre mí, o toca 📄 y elígelos.",
+        "• Arrástralos sobre mí, o toca el botón PDF de mi barra y elígelos.",
         "• Convertir a PDF: Word, Excel, PowerPoint, texto e imágenes (sin instalar nada más).",
         "• Unir, separar, quitar u ordenar páginas, girar, hacerlo más ligero, pasarlo a imágenes, "
         "ponerle o quitarle contraseña, y firmar.",
@@ -13303,36 +13306,36 @@ PAGINAS_MANUAL = [
         "» Tus archivos",
         "Nunca cambio el original: guardo uno nuevo junto a él (o donde elijas en Ajustes → PDF).",
     ]),
-    ("Modo enfoque ⏱", [
+    ("Modo enfoque", [
         "Para concentrarte: solo eliges cuánto tiempo y tocas Empezar.",
         "• Usa − y +, la rueda del mouse o un tiempo rápido (25 min, 45 min, 1 h).",
         "• Las orillas de tu pantalla se iluminan con la luz de la hora.",
         "• Cada 15 minutos te cuido: respirar (te guío un minuto), tomar agua o estirarte.",
         "• Pausa, +5 min o Terminar desde la isla o desde mi pantalla.",
-        "» El escudo 🛡",
+        "» El escudo",
         "Si abres TikTok, Shorts, reels o un juego durante la sesión, primero te aviso; si sigues ahí, "
         "cierro esa pestaña o minimizo el juego. Nunca cierro programas ni borro nada. "
         "Se apaga en Ajustes → Modo enfoque.",
     ]),
-    ("Captura inteligente ✂️", [
-        "Toca ✂️ y la tarjeta Recortar. Me hago a un lado y arrastras sobre lo que quieras.",
+    ("Captura inteligente", [
+        "Toca la tijera y la tarjeta Recortar. Me hago a un lado y arrastras sobre lo que quieras.",
         "• Copiar texto: leo las letras de la imagen y las pego donde quieras (Ctrl/⌘ + V).",
         "• Copiar imagen, guardarla o llevarla a PDF.",
         "• Esc cancela.",
         "» Copiado hace poco",
-        "Abajo, «🕘 Copiado» guarda lo último que copiaste. Toca una línea para copiarla otra vez. "
+        "Abajo, «Copiado» guarda lo último que copiaste. Toca una línea para copiarla otra vez. "
         "Solo vive en la memoria: se borra al cerrarme.",
     ]),
-    ("Brooh IA 🧠", [
-        "Toca 💬 o presiona Ctrl + Shift + Espacio (en Windows) y pregúntame lo que sea.",
-        "• Pienso en tu PC con Ollama: gratis, privado y sin internet. La primera vez te ayudo a prepararlo.",
-        "• Si quieres, pega en ⚙ una clave gratis de la nube para textos muy largos o PCs sencillas.",
-        "• Resumir, Traducir y Redactar usan lo que escribiste o lo que copiaste.",
+    ("Brooh IA", [
+        "Toca el globo de chat de mi barra o presiona Ctrl + Shift + Espacio desde cualquier app.",
+        "• Es opcional: la primera vez te pregunto. Si dices que no, no descargo nada.",
+        "• Pienso en tu PC con Ollama (gratis, privado, sin internet) y elijo el cerebro que va bien en ella.",
+        "• La nube (Gemini) es opcional y siempre te aviso antes. Cada respuesta dice LOCAL o NUBE.",
+        "• Resumir, Traducir, Redactar y Adjuntar archivo (PDF, Word o texto).",
         "» Memoria",
-        "Escribe «recuerda que …» y lo tendré en cuenta. «olvida todo» lo borra. "
-        "Todo se guarda solo en tu PC.",
+        "Escribe «recuerda que …». En «Lo que sé de ti» ves, editas, exportas o borras todo; vive solo en tu PC.",
     ]),
-    ("Ajustes ⚙", [
+    ("Ajustes", [
         "Todo está ordenado en una ventana: General, Apariencia (estilo y tamaño), Islas, "
         "Vista de islas, Modo enfoque, PDF, Privacidad y Acerca de. También eliges el tipo de sonido.",
         "• Estilos: Formal (blanco y negro), Estándar y Pastel (con 5 colores). Cambian todo.",
@@ -13348,15 +13351,15 @@ PAGINAS_MANUAL = [
         "• La pantalla — solo en el momento en que tú tocas Recortar.",
     ]),
     ("Lo que uso de tu compu (2/2)", [
-        "• El portapapeles — para «🕘 Copiado». Solo en memoria.",
+        "• El portapapeles — para «Copiado». Solo en memoria.",
         "• Internet — para el clima (Open-Meteo, solo el nombre de tu ciudad) y, si pones tu clave, la nube de Brooh IA.",
         "• Iniciar con tu compu — solo si lo activas en Ajustes → General.",
         "• Tus archivos — solo los que tú me das para convertir o editar.",
         "» Permisos en Mac",
-        "Automatización (música y cerrar pestañas que distraen) y Grabación de pantalla (solo para ✂️). "
+        "Automatización (música y cerrar pestañas que distraen) y Grabación de pantalla (solo para Captura). "
         "Se quitan en Ajustes del Sistema → Privacidad y seguridad.",
     ]),
-    ("Lo que NUNCA hago 🔒", [
+    ("Lo que NUNCA hago", [
         "• No tengo cuentas ni servidores: no subo tus datos a ningún lado.",
         "• No grabo tu pantalla ni lo que escribes.",
         "• No abro ni reviso tus archivos por mi cuenta.",
@@ -13368,12 +13371,12 @@ PAGINAS_MANUAL = [
     ]),
     ("Trucos y ayuda", [
         "• Clic en la ✕ de una pantalla: me duermo.",
-        "• 🌙 No molestar (debajo de mí): no despierto solo ni mando avisos.",
+        "• No molestar (debajo de mí): no despierto solo ni mando avisos.",
         "• ▴ Enrollar: me escondo arriba y dejo solo una cejita.",
         "• Si me pierdes: clic en mi ícono junto al reloj (bandeja del sistema).",
         "» ¿Algo falló?",
         "Cuéntanos en GitHub (Ajustes → Acerca de Brooh → Reportar). Es una beta: tu reporte me ayuda "
-        "a mejorar para todos. ¡Gracias por usarme! 💙",
+        "a mejorar para todos. ¡Gracias por usarme!",
     ]),
 ]
 
@@ -13381,7 +13384,7 @@ PAGINAS_MANUAL = [
 class VentanaManual(VentanaPintada):
     """El manual de Brooh como un libro: se abre con una animación, dos hojas a la vez y las hojas
     se doblan al pasar página (‹ › o las flechas del teclado). La primera hoja es el índice."""
-    ANCHO, ALTO, TITULO = 780, 500, "📖 Manual de Brooh"
+    ANCHO, ALTO, TITULO = 780, 500, "Manual de Brooh"
 
     def __init__(self, brooh):
         super().__init__(brooh)
@@ -13606,9 +13609,9 @@ class VentanaAjustes(VentanaPintada):
 
     """Todos los ajustes de Brooh en un solo lugar, ordenados por secciones."""
     ANCHO, ALTO, TITULO = 720, 560, "Ajustes"
-    SECCIONES = [("general", "⚙", "General"), ("apariencia", "◐", "Apariencia"), ("islas", "▭", "Islas"),
-                 ("vistas", "▤", "Vista de islas"), ("enfoque", "⏱", "Modo enfoque"), ("pdf", "📄", "PDF"),
-                 ("privacidad", "🔒", "Privacidad"), ("acerca", "ℹ", "Acerca de Brooh")]
+    SECCIONES = [("general", "◎", "General"), ("apariencia", "◐", "Apariencia"), ("islas", "▭", "Islas"),
+                 ("vistas", "▤", "Vista de islas"), ("enfoque", "◷", "Modo enfoque"), ("pdf", "▣", "PDF"),
+                 ("privacidad", "◈", "Privacidad"), ("acerca", "ℹ", "Acerca de Brooh")]
 
     def __init__(self, brooh):
         super().__init__(brooh)
@@ -13640,7 +13643,7 @@ class VentanaAjustes(VentanaPintada):
                     ("segmentos", "volumen_sonidos", "Volumen de los sonidos", "Qué tan fuerte suenan",
                      c.get("volumen_sonidos", "medio"), [("bajo", "Bajo"), ("medio", "Medio"), ("alto", "Alto")]),
                     ("interruptor", "intro", "Pantalla de inicio", "La presentación al abrir Brooh", c.get("intro", True)),
-                    ("boton", "manual", "📖 Manual de Brooh", "Todo lo que puede hacer y qué usa de tu compu", "Abrir")]
+                    ("boton", "manual", "Manual de Brooh", "Todo lo que puede hacer y qué usa de tu compu", "Abrir")]
         if self.seccion == "apariencia":
             filas = [("segmentos", "estilo", "Estilo", "Cambia todo: Brooh, islas y ventanas",
                       c.get("estilo", "estandar"), ESTILOS)]
@@ -13844,13 +13847,13 @@ class VentanaAjustes(VentanaPintada):
 
 class VentanaPoliticas(VentanaPintada):
     """La primera vez: qué hace Brooh con tus datos y qué permisos pedirá. Hay que aceptarlo una sola vez."""
-    ANCHO, ALTO, TITULO = 560, 460, "Antes de empezar 👋"
-    PUNTOS = [("🔒", "Tus datos son tuyos", "Temas, progreso y ajustes se guardan solo en tu computadora."),
-              ("🌐", "Internet, solo lo necesario", "Para el clima y, solo si tú pones una clave, la nube de Brooh IA."),
-              ("🛡", "El escudo del modo enfoque", "Durante una sesión lee el título de la ventana de adelante y puede "
+    ANCHO, ALTO, TITULO = 560, 460, "Antes de empezar"
+    PUNTOS = [("•", "Tus datos son tuyos", "Temas, progreso y ajustes se guardan solo en tu computadora."),
+              ("•", "Internet, solo lo necesario", "Para el clima y, solo si tú pones una clave, la nube de Brooh IA."),
+              ("•", "El escudo del modo enfoque", "Durante una sesión lee el título de la ventana de adelante y puede "
                                                  "cerrar pestañas o minimizar juegos que distraen (lo puedes apagar)."),
-              ("🔑", "Permisos que te pedirá", "Mac: Automatización y Grabación de pantalla. Windows: ninguno especial."),
-              ("🧪", "Es una beta", "Puede tener errores. Si encuentras uno, cuéntanos en GitHub.")]
+              ("•", "Permisos que te pedirá", "Mac: Automatización y Grabación de pantalla. Windows: ninguno especial."),
+              ("•", "Es una beta", "Puede tener errores. Si encuentras uno, cuéntanos en GitHub.")]
 
     def __init__(self, brooh, al_aceptar):
         super().__init__(brooh)

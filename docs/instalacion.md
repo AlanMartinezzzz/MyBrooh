@@ -61,7 +61,7 @@ Arrastra **Brooh** a la carpeta **Aplicaciones**.
 | Concentrarme | ⏱ **Modo enfoque**: escribo qué voy a hacer y toco **Empezar** |
 | Convertir o unir PDF | 📄 **Herramientas PDF**: arrastro mis archivos encima de Brooh |
 | Copiar el texto de una imagen o de la pantalla | ✂️ **Captura inteligente** → **Recortar pantalla** (solo Windows por ahora) |
-| Preguntarle algo a la IA | 💬 **Brooh IA** o **Ctrl + Shift + Espacio** (la primera vez, ⚙ te ayuda a prepararla) |
+| Preguntarle algo a la IA | 💬 **Brooh IA** o **Ctrl + Shift + Espacio** (es opcional: la primera vez te pregunta si la quieres y te guía en 3 pasos) |
 | Que se abra al encender la compu | ⚙ **Opciones** → **Iniciar con Windows** / **Iniciar con tu Mac** |
 | Cerrar Brooh | Lo despierto → ⏻ |
 

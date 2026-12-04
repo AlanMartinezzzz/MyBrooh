@@ -1,51 +1,70 @@
-"""Brooh IA — Fase 1.
+"""Brooh IA — Beta 3.
 
-La IA de Brooh vive en este archivo (main.py solo la abre). Partes:
-  1. Ajustes y memoria       (~/.brooh/ia/)
-  2. Los dos cerebros        Ollama en tu PC · la nube (Gemini) con tu clave
-  3. El enrutador            decide qué cerebro responde
-  4. Hilos                   hablar con los cerebros sin congelar a Brooh
-  5. La barra                la ventana flotante donde escribes
-  6. El atajo global         Ctrl + Shift + Espacio (Windows)
+La IA de Brooh vive en este archivo (main.py solo la abre con BroohIA). Partes:
+   1. Datos y ajustes            todo en tu PC: ~/.brooh/ia/
+   2. La clave con candado       Windows: DPAPI · Mac: Llavero (nunca en texto plano)
+   3. Memoria                    conversaciones, perfil, recuerdos y documentos
+   4. Tu PC y los cerebros       requisitos, Ollama (local) y Gemini (nube)
+   5. El enrutador               ¿responde tu PC o la nube?
+   6. Hilos                      hablar con los cerebros sin congelar a Brooh
+   7. El núcleo                  el estado que comparten la barra y las ventanas
+   8. Estilo y piezas            colores de Brooh, sin emojis
+   9. Paneles                    Cerebro, Nube, Privacidad y «Lo que sé de ti»
+  10. Asistente y Centro         la primera vez (3 pasos) y los ajustes
+  11. La barra                   donde escribes y lees las respuestas
+  12. El atajo global            Ctrl + Shift + Espacio (Windows y Mac)
+  13. BroohIA                    la única puerta que usa main.py
 """
+import base64
 import json
 import logging
+import math
 import os
+import platform
 import re
+import shutil
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
+import zipfile
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, Signal, QTimer, QRectF, QAbstractNativeEventFilter, QProcess, QUrl
+from PySide6.QtCore import (Qt, QObject, QThread, Signal, QTimer, QRectF, QAbstractNativeEventFilter, QProcess,
+                            QUrl)
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QGuiApplication, QDesktopServices, QLinearGradient, QCursor
-from PySide6.QtWidgets import (QApplication, QWidget, QLineEdit, QTextBrowser, QPushButton, QLabel,
-                               QVBoxLayout, QHBoxLayout, QComboBox, QProgressBar)
+from PySide6.QtWidgets import (QApplication, QWidget, QLineEdit, QPushButton, QLabel, QVBoxLayout, QHBoxLayout,
+                               QComboBox, QProgressBar, QCheckBox, QRadioButton, QButtonGroup, QStackedWidget,
+                               QTabWidget, QListWidget, QListWidgetItem, QPlainTextEdit, QTextBrowser, QScrollArea,
+                               QFrame, QGridLayout, QMessageBox, QFileDialog, QSizePolicy)
 
 registro = logging.getLogger("brooh")
+ES_WINDOWS, ES_MAC = sys.platform == "win32", sys.platform == "darwin"
+SIN_VENTANA = getattr(subprocess, "CREATE_NO_WINDOW", 0)          # Windows: que no parpadee una consola negra
 
-# ------------------------------------------------------------------
-#  1. AJUSTES Y MEMORIA (todo se guarda en tu PC: ~/.brooh/ia/)
-# ------------------------------------------------------------------
+
+# ======================================================================
+#  1. DATOS Y AJUSTES (todo se guarda en tu PC: ~/.brooh/ia/)
+# ======================================================================
 CARPETA_IA = Path.home() / ".brooh" / "ia"
 ARCHIVO_AJUSTES = CARPETA_IA / "ajustes.json"
-ARCHIVO_CONVERSACION = CARPETA_IA / "conversacion.json"
+ARCHIVO_CONVERSACIONES = CARPETA_IA / "conversaciones.json"
+ARCHIVO_CONVERSACION_VIEJA = CARPETA_IA / "conversacion.json"   # Fase 1 (se pasa solo al formato nuevo)
 ARCHIVO_RECUERDOS = CARPETA_IA / "recuerdos.json"
+ARCHIVO_PERFIL = CARPETA_IA / "perfil.json"
+CARPETA_DOCUMENTOS = CARPETA_IA / "documentos"
+ARCHIVO_DOCUMENTOS = CARPETA_DOCUMENTOS / "lista.json"
 
 AJUSTES_POR_DEFECTO = {
+    "activada": None,          # None = aún no te preguntamos · True = la quieres · False = dijiste que no
     "modo": "auto",            # "auto" (el enrutador decide), "local" (solo tu PC) o "nube" (solo la nube)
-    "modelo_local": None,      # None = Brooh escoge según tu PC
-    "clave_nube": "",          # tu clave gratis de Google AI Studio (Gemini). Se queda en tu PC.
-    "modelo_nube": None,       # None = el "flash" más nuevo que tenga tu clave
+    "modelo_local": None,      # None = el que Brooh recomienda para tu PC
+    "modelo_nube": None,       # None = el «flash» más nuevo que acepte tu clave
+    "clave_guardada": "",      # la clave CIFRADA ("dpapi:…") o "llavero" (Mac). Nunca la clave tal cual.
+    "preguntar_nube": True,    # avisar antes de mandar algo a Google
 }
-MENSAJES_EN_MEMORIA = 30       # cuántos mensajes de la conversación se guardan
-MENSAJES_AL_CEREBRO = 12       # cuántos se le mandan en cada pregunta (lo más reciente)
-LETRAS_PARA_NUBE = 12_000      # en "auto": textos más largos que esto van a la nube (si hay clave)
-
-OLLAMA = "http://127.0.0.1:11434"
-NUBE = "https://generativelanguage.googleapis.com/v1beta"
-MODELO_NUBE_RESPALDO = "gemini-2.5-flash"
 
 
 def leer_json(ruta, por_defecto):
@@ -60,10 +79,12 @@ def leer_json(ruta, por_defecto):
 
 def guardar_json(ruta, datos):
     try:
-        CARPETA_IA.mkdir(parents=True, exist_ok=True)
+        ruta.parent.mkdir(parents=True, exist_ok=True)
         temporal = ruta.with_suffix(".tmp")            # primero a un temporal: así nunca queda a medias
         temporal.write_text(json.dumps(datos, indent=2, ensure_ascii=False), encoding="utf-8")
         temporal.replace(ruta)
+        if not ES_WINDOWS:
+            os.chmod(ruta, 0o600)                       # Mac/Linux: solo tu usuario puede leerlo
     except Exception:
         registro.exception("IA: no pude guardar %s", ruta.name)
 
@@ -72,59 +93,500 @@ def cargar_ajustes():
     ajustes = dict(AJUSTES_POR_DEFECTO)
     guardados = leer_json(ARCHIVO_AJUSTES, {})
     ajustes.update({k: v for k, v in guardados.items() if k in AJUSTES_POR_DEFECTO})
+    if guardados.get("clave_nube"):                     # Fase 1 la guardaba sin candado: se cifra al arrancar
+        ajustes["clave_vieja"] = guardados["clave_nube"]
+    if ajustes["activada"] is None and (guardados.get("clave_nube") or ARCHIVO_CONVERSACION_VIEJA.exists()):
+        ajustes["activada"] = True                      # ya la usabas en la Fase 1: no te volvemos a preguntar
     return ajustes
 
 
+def ia_activada():
+    """¿Dijiste que sí a Brooh IA? (main.py lo pregunta para saber si prepara el atajo)."""
+    return cargar_ajustes().get("activada") is True
+
+
+def ahora_texto():
+    return time.strftime("%Y-%m-%d %H:%M")
+
+
+# ======================================================================
+#  2. LA CLAVE CON CANDADO
+#  Windows cifra con DPAPI: solo TU usuario de Windows puede descifrarla.
+#  Mac la guarda en el Llavero (Keychain), como Safari guarda tus contraseñas.
+# ======================================================================
+SERVICIO_LLAVERO, CUENTA_LLAVERO = "Brooh IA", "brooh"
+
+
+def _dpapi(datos, cifrar):
+    import ctypes
+    from ctypes import wintypes
+
+    class Blob(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    crypt32, kernel32 = ctypes.windll.crypt32, ctypes.windll.kernel32
+    memoria = ctypes.create_string_buffer(datos, len(datos))
+    entrada = Blob(len(datos), ctypes.cast(memoria, ctypes.POINTER(ctypes.c_char)))
+    salida = Blob()
+    funcion = crypt32.CryptProtectData if cifrar else crypt32.CryptUnprotectData
+    funcion.argtypes = [ctypes.POINTER(Blob), ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+                        wintypes.DWORD, ctypes.POINTER(Blob)]
+    funcion.restype = wintypes.BOOL
+    if not funcion(ctypes.byref(entrada), None, None, None, None, 0x1, ctypes.byref(salida)):   # 0x1 = sin ventanas
+        raise OSError("Windows no pudo cifrar/descifrar la clave")
+    try:
+        return ctypes.string_at(salida.pbData, salida.cbData)
+    finally:
+        kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+        kernel32.LocalFree(ctypes.cast(salida.pbData, ctypes.c_void_p))
+
+
+def guardar_clave_segura(clave):
+    """Guarda la clave con candado y devuelve lo que va en ajustes.json (nunca la clave tal cual)."""
+    if not clave:
+        borrar_clave_segura()
+        return ""
+    if ES_WINDOWS:
+        return "dpapi:" + base64.b64encode(_dpapi(clave.encode("utf-8"), True)).decode("ascii")
+    if ES_MAC:
+        subprocess.run(["security", "add-generic-password", "-U", "-a", CUENTA_LLAVERO, "-s", SERVICIO_LLAVERO,
+                        "-w", clave], check=True, capture_output=True, timeout=15)
+        return "llavero"
+    raise OSError("este sistema no tiene dónde guardar la clave con candado")
+
+
+def leer_clave_segura(guardada):
+    try:
+        if guardada.startswith("dpapi:") and ES_WINDOWS:
+            return _dpapi(base64.b64decode(guardada[6:]), False).decode("utf-8")
+        if guardada == "llavero" and ES_MAC:
+            r = subprocess.run(["security", "find-generic-password", "-a", CUENTA_LLAVERO, "-s", SERVICIO_LLAVERO, "-w"],
+                               capture_output=True, text=True, timeout=15)
+            return r.stdout.strip() if r.returncode == 0 else ""
+    except Exception:
+        registro.exception("IA: no pude abrir la clave guardada")
+    return ""
+
+
+def borrar_clave_segura():
+    if ES_MAC:
+        try:
+            subprocess.run(["security", "delete-generic-password", "-a", CUENTA_LLAVERO, "-s", SERVICIO_LLAVERO],
+                           capture_output=True, timeout=15)
+        except Exception:
+            pass
+
+
+# ======================================================================
+#  3. MEMORIA: conversaciones, lo que sabe de ti, recuerdos y documentos
+# ======================================================================
+LIMITE_CONVERSACIONES = 100
+MENSAJES_POR_CONVERSACION = 300
+MENSAJES_AL_CEREBRO = 12           # lo más reciente que se manda en cada pregunta
+LETRAS_DOCS_LOCAL = 6_000          # tu PC tiene poca memoria de trabajo: solo el principio de los documentos
+LETRAS_DOCS_NUBE = 300_000
+LETRAS_DOCUMENTO_MAX = 2_000_000
+
+PERFIL_POR_DEFECTO = {"nombre": "", "estilo": "normal", "idioma": "auto", "sobre_mi": ""}
+ESTILOS = {"breve": ("Breve", "Responde corto: de 1 a 3 frases o una lista pequeña."),
+           "normal": ("Normal", "Responde claro y sin rodeos."),
+           "detallado": ("Detallado", "Explica con detalle, paso a paso y con ejemplos.")}
+IDIOMAS = {"auto": "El idioma en que te escriben", "es": "Siempre en español", "en": "Siempre en inglés"}
+TIPOS_DOCUMENTO = "Documentos (*.txt *.md *.pdf *.docx *.csv *.json *.html *.py *.js)"
+
+
+def leer_documento(ruta):
+    """El texto de un archivo: PDF (con pypdf), Word .docx (sin programas extra) o cualquier texto."""
+    ruta = Path(ruta)
+    extension = ruta.suffix.lower()
+    if extension == ".pdf":
+        from pypdf import PdfReader
+        lector = PdfReader(str(ruta))
+        if lector.is_encrypted:
+            lector.decrypt("")
+        texto = "\n\n".join((pagina.extract_text() or "") for pagina in lector.pages)
+    elif extension == ".docx":
+        with zipfile.ZipFile(ruta) as archivo:
+            xml = archivo.read("word/document.xml").decode("utf-8", "replace")
+        xml = re.sub(r"</w:p>", "\n", xml)
+        xml = re.sub(r"<w:tab/>", "\t", xml)
+        texto = re.sub(r"<[^>]+>", "", xml)
+        texto = (texto.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+                 .replace("&quot;", '"').replace("&apos;", "'"))
+    else:
+        texto = ruta.read_text(encoding="utf-8", errors="replace")
+    texto = re.sub(r"\n{3,}", "\n\n", texto).strip()
+    if not texto:
+        raise ValueError("vacío")
+    return texto[:LETRAS_DOCUMENTO_MAX]
+
+
 class Memoria:
-    """La conversación (para seguir donde te quedaste) y los recuerdos («recuerda que…»)."""
+    """Todo lo que Brooh IA guarda de ti. Se puede ver, editar, exportar y borrar desde «Lo que sé de ti»."""
 
     def __init__(self):
-        self.mensajes = leer_json(ARCHIVO_CONVERSACION, [])[-MENSAJES_EN_MEMORIA:]
-        self.recuerdos = leer_json(ARCHIVO_RECUERDOS, [])
+        self.conversaciones = leer_json(ARCHIVO_CONVERSACIONES, None)
+        if not isinstance(self.conversaciones, list):
+            self.conversaciones = []
+            viejos = leer_json(ARCHIVO_CONVERSACION_VIEJA, [])
+            if viejos:                                   # Fase 1: una sola conversación sin fecha
+                conversacion = self._nueva()
+                conversacion["mensajes"] = [{"rol": m.get("rol", "tu"), "texto": m.get("texto", ""), "cerebro": None,
+                                             "modelo": "", "hora": ""} for m in viejos]
+                conversacion["titulo"] = self._titulo(conversacion)
+                self.conversaciones.append(conversacion)
+                self._guardar_conversaciones()
+        self.recuerdos = [r for r in leer_json(ARCHIVO_RECUERDOS, []) if isinstance(r, str)]
+        self.perfil = {**PERFIL_POR_DEFECTO, **leer_json(ARCHIVO_PERFIL, {})}
+        self.documentos = leer_json(ARCHIVO_DOCUMENTOS, [])
+        self.actual = self.conversaciones[-1] if self.conversaciones else None
 
-    def agregar(self, rol, texto):
-        self.mensajes.append({"rol": rol, "texto": texto})
-        self.mensajes = self.mensajes[-MENSAJES_EN_MEMORIA:]
-        guardar_json(ARCHIVO_CONVERSACION, self.mensajes)
+    # ---------- conversaciones ----------
+    @staticmethod
+    def _nueva():
+        return {"id": uuid.uuid4().hex[:12], "titulo": "Conversación nueva", "creada": ahora_texto(),
+                "mensajes": [], "documentos": []}
+
+    @staticmethod
+    def _titulo(conversacion):
+        for mensaje in conversacion["mensajes"]:
+            if mensaje["rol"] == "tu":
+                texto = " ".join((mensaje.get("mostrar") or mensaje["texto"]).split())
+                return texto[:60] + ("…" if len(texto) > 60 else "")
+        return "Conversación nueva"
+
+    def _guardar_conversaciones(self):
+        self.conversaciones = self.conversaciones[-LIMITE_CONVERSACIONES:]
+        guardar_json(ARCHIVO_CONVERSACIONES, self.conversaciones)
+
+    @property
+    def mensajes(self):
+        return self.actual["mensajes"] if self.actual else []
+
+    def asegurar_conversacion(self):
+        if self.actual is None:
+            self.actual = self._nueva()
+            self.conversaciones.append(self.actual)
+        return self.actual
+
+    def agregar(self, rol, texto, cerebro=None, modelo="", mostrar=None, nota=""):
+        conversacion = self.asegurar_conversacion()
+        mensaje = {"rol": rol, "texto": texto, "cerebro": cerebro, "modelo": modelo, "hora": ahora_texto()}
+        if mostrar:
+            mensaje["mostrar"] = mostrar
+        if nota:
+            mensaje["nota"] = nota
+        conversacion["mensajes"] = (conversacion["mensajes"] + [mensaje])[-MENSAJES_POR_CONVERSACION:]
+        if conversacion["titulo"] == "Conversación nueva":
+            conversacion["titulo"] = self._titulo(conversacion)
+        self._guardar_conversaciones()
 
     def nueva_conversacion(self):
-        self.mensajes = []
-        guardar_json(ARCHIVO_CONVERSACION, [])
+        self.actual = None
+
+    def abrir_conversacion(self, identificador):
+        self.actual = next((c for c in self.conversaciones if c["id"] == identificador), self.actual)
+
+    def renombrar_conversacion(self, identificador, titulo):
+        for conversacion in self.conversaciones:
+            if conversacion["id"] == identificador and titulo.strip():
+                conversacion["titulo"] = titulo.strip()[:80]
+        self._guardar_conversaciones()
+
+    def borrar_conversacion(self, identificador):
+        self.conversaciones = [c for c in self.conversaciones if c["id"] != identificador]
+        if self.actual is not None and self.actual["id"] == identificador:
+            self.actual = None
+        self._guardar_conversaciones()
+
+    # ---------- perfil y recuerdos ----------
+    def guardar_perfil(self, perfil):
+        self.perfil = {**PERFIL_POR_DEFECTO, **perfil}
+        guardar_json(ARCHIVO_PERFIL, self.perfil)
 
     def recordar(self, texto):
-        texto = texto.strip().rstrip(".")
+        texto = " ".join(texto.split()).rstrip(".")
         if texto and texto not in self.recuerdos:
             self.recuerdos.append(texto)
             guardar_json(ARCHIVO_RECUERDOS, self.recuerdos)
 
-    def olvidar_todo(self):
-        self.recuerdos = []
-        guardar_json(ARCHIVO_RECUERDOS, [])
+    def cambiar_recuerdos(self, lista):
+        self.recuerdos = [" ".join(r.split()) for r in lista if r.strip()]
+        guardar_json(ARCHIVO_RECUERDOS, self.recuerdos)
+
+    # ---------- documentos ----------
+    def agregar_documento(self, ruta):
+        texto = leer_documento(ruta)
+        documento = {"id": uuid.uuid4().hex[:12], "nombre": Path(ruta).name, "agregado": ahora_texto(),
+                     "letras": len(texto)}
+        CARPETA_DOCUMENTOS.mkdir(parents=True, exist_ok=True)
+        (CARPETA_DOCUMENTOS / f"{documento['id']}.txt").write_text(texto, encoding="utf-8")
+        self.documentos.append(documento)
+        guardar_json(ARCHIVO_DOCUMENTOS, self.documentos)
+        conversacion = self.asegurar_conversacion()
+        conversacion.setdefault("documentos", []).append(documento["id"])
+        self._guardar_conversaciones()
+        return documento
+
+    def texto_documento(self, identificador):
+        try:
+            return (CARPETA_DOCUMENTOS / f"{identificador}.txt").read_text(encoding="utf-8")
+        except Exception:
+            return ""
+
+    def documentos_de_la_conversacion(self):
+        ids = (self.actual or {}).get("documentos", [])
+        return [d for d in self.documentos if d["id"] in ids]
+
+    def soltar_documento(self, identificador):
+        """Lo quita de esta conversación (el documento sigue guardado)."""
+        if self.actual is not None:
+            self.actual["documentos"] = [i for i in self.actual.get("documentos", []) if i != identificador]
+            self._guardar_conversaciones()
+
+    def borrar_documento(self, identificador):
+        self.documentos = [d for d in self.documentos if d["id"] != identificador]
+        (CARPETA_DOCUMENTOS / f"{identificador}.txt").unlink(missing_ok=True)
+        for conversacion in self.conversaciones:
+            conversacion["documentos"] = [i for i in conversacion.get("documentos", []) if i != identificador]
+        guardar_json(ARCHIVO_DOCUMENTOS, self.documentos)
+        self._guardar_conversaciones()
+
+    # ---------- exportar y borrar ----------
+    def exportar(self, ruta, ajustes):
+        datos = {"exportado": ahora_texto(), "programa": "Brooh IA", "perfil": self.perfil, "recuerdos": self.recuerdos,
+                 "conversaciones": self.conversaciones,
+                 "documentos": [{**d, "texto": self.texto_documento(d["id"])} for d in self.documentos],
+                 "ajustes": {k: v for k, v in ajustes.items() if k not in ("clave_guardada", "clave_vieja")}}
+        Path(ruta).write_text(json.dumps(datos, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def borrar_todo(self):
+        self.conversaciones, self.recuerdos, self.documentos = [], [], []
+        self.perfil, self.actual = dict(PERFIL_POR_DEFECTO), None
+        for archivo in (ARCHIVO_CONVERSACIONES, ARCHIVO_CONVERSACION_VIEJA, ARCHIVO_RECUERDOS, ARCHIVO_PERFIL):
+            archivo.unlink(missing_ok=True)
+        shutil.rmtree(CARPETA_DOCUMENTOS, ignore_errors=True)
 
 
-PATRON_RECORDAR = re.compile(r"^\s*(recuerda|acuérdate de|acuerdate de|no olvides)\s+que\s+(.+)$", re.IGNORECASE | re.DOTALL)
+PATRON_RECORDAR = re.compile(r"^\s*(recuerda|acuérdate de|acuerdate de|no olvides)\s+que\s+(.+)$",
+                             re.IGNORECASE | re.DOTALL)
 
 
-def instrucciones(memoria):
-    """Lo que la IA sabe antes de cada pregunta: quién es, la fecha y tus recuerdos."""
-    hoy = time.strftime("%Y-%m-%d")
-    texto = ("Eres Brooh, el asistente que vive arriba en la pantalla de la persona. Eres amable, claro y breve. "
-             "Responde en el idioma en que te escriben (español si no sabes). Usa Markdown sencillo: listas y "
-             "negritas, sin tablas enormes. Si no sabes algo, dilo; no inventes. "
-             f"Hoy es {hoy}.")
+def instrucciones(memoria, cerebro):
+    """Lo que la IA sabe antes de cada pregunta. Devuelve (texto, recortado): recortado = un documento
+    no cupo entero en tu PC."""
+    perfil = memoria.perfil
+    partes = ["Eres Brooh, el asistente que vive arriba en la pantalla de la persona. Eres amable, claro y útil. "
+              "Usa Markdown sencillo (listas, negritas, bloques de código); evita tablas enormes y no uses emojis. "
+              "Si no sabes algo, dilo; no inventes. " + ESTILOS.get(perfil.get("estilo"), ESTILOS["normal"])[1],
+              {"es": "Responde siempre en español.", "en": "Always answer in English."}.get(
+                  perfil.get("idioma"), "Responde en el idioma en que te escriben (si dudas, en español)."),
+              f"Hoy es {time.strftime('%Y-%m-%d')}."]
+    if perfil.get("nombre"):
+        partes.append(f"La persona se llama {perfil['nombre']}.")
+    if perfil.get("sobre_mi"):
+        partes.append("Lo que la persona cuenta de sí misma:\n" + perfil["sobre_mi"].strip())
     if memoria.recuerdos:
-        texto += "\nLo que la persona te pidió recordar:\n" + "\n".join(f"- {r}" for r in memoria.recuerdos)
-    return texto
+        partes.append("Lo que la persona te pidió recordar:\n" + "\n".join(f"- {r}" for r in memoria.recuerdos))
+    recortado = False
+    documentos = memoria.documentos_de_la_conversacion()
+    if documentos:
+        cupo = LETRAS_DOCS_LOCAL if cerebro == "local" else LETRAS_DOCS_NUBE
+        bloques = []
+        for documento in documentos:
+            texto = memoria.texto_documento(documento["id"])
+            parte = texto[:max(0, cupo)]
+            recortado = recortado or len(parte) < len(texto)
+            cupo -= len(parte)
+            bloques.append(f"### Documento: {documento['nombre']}\n{parte}")
+        partes.append("La persona te compartió estos documentos; úsalos para responder:\n\n" + "\n\n".join(bloques))
+    return "\n".join(partes), recortado
 
 
-# ------------------------------------------------------------------
-#  2. LOS DOS CEREBROS
-# ------------------------------------------------------------------
-def pedir(url, datos=None, cabeceras=None, tiempo=10):
+# ======================================================================
+#  4. TU PC Y LOS CEREBROS
+# ======================================================================
+OLLAMA = "http://127.0.0.1:11434"
+NUBE = "https://generativelanguage.googleapis.com/v1beta"
+MODELO_NUBE_RESPALDO = "gemini-2.5-flash"
+MANTENER_CARGADO = "10m"           # Ollama suelta el cerebro de la memoria tras 10 min sin usarse
+LIBERAR_AL_OCULTAR_MS = 3 * 60_000  # y Brooh lo suelta antes: 3 min después de cerrar la barra
+
+# Requisitos de cada cerebro (todos con licencia que permite usarlos gratis, también en trabajo).
+# ram_min: con menos, no cabe. ram_ideal / vram_ideal: con eso va fluido (vram = memoria de la tarjeta gráfica).
+CEREBROS = [
+    {"id": "qwen2.5:1.5b", "nombre": "Mini", "descarga_gb": 1.0, "ram_min": 4, "ram_ideal": 6, "vram_ideal": 2,
+     "licencia": "Apache 2.0", "para": "Respuestas cortas en PCs sencillas"},
+    {"id": "llama3.2:3b", "nombre": "Ligero", "descarga_gb": 2.0, "ram_min": 6, "ram_ideal": 8, "vram_ideal": 4,
+     "licencia": "Llama 3.2 Community", "para": "Uso diario en laptops normales"},
+    {"id": "qwen2.5:7b", "nombre": "Estándar", "descarga_gb": 4.7, "ram_min": 10, "ram_ideal": 16, "vram_ideal": 6,
+     "licencia": "Apache 2.0", "para": "Buen español: tareas, resúmenes y redacción"},
+    {"id": "qwen2.5:14b", "nombre": "Pro", "descarga_gb": 9.0, "ram_min": 18, "ram_ideal": 32, "vram_ideal": 12,
+     "licencia": "Apache 2.0", "para": "El más listo, para PCs potentes"},
+]
+SISTEMA_MINIMO = "Windows 10/11 de 64 bits, o macOS 14 (Sonoma) o más nuevo"
+
+
+def cerebro_por_id(identificador):
+    return next((c for c in CEREBROS if c["id"] == identificador), None)
+
+
+def nombre_cerebro(identificador):
+    cerebro = cerebro_por_id(identificador)
+    return f"{cerebro['nombre']} ({identificador})" if cerebro else (identificador or "")
+
+
+def _sysctl(nombre):
+    try:
+        return subprocess.run(["sysctl", "-n", nombre], capture_output=True, text=True, timeout=5).stdout.strip()
+    except Exception:
+        return ""
+
+
+def _memoria_windows():
+    import ctypes
+
+    class Estado(ctypes.Structure):
+        _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+    estado = Estado()
+    estado.dwLength = ctypes.sizeof(Estado)
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(estado))
+    return estado.ullTotalPhys / 2 ** 30, estado.ullAvailPhys / 2 ** 30
+
+
+def memoria_libre_gb():
+    """La memoria libre AHORA (para avisar si la PC va justa). None si no se sabe."""
+    try:
+        if ES_WINDOWS:
+            return _memoria_windows()[1]
+        if ES_MAC:
+            salida = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout
+            pagina = int(re.search(r"page size of (\d+)", salida).group(1))
+            libres = sum(int(n) for n in re.findall(r"Pages (?:free|inactive|speculative):\s+(\d+)", salida))
+            return libres * pagina / 2 ** 30
+    except Exception:
+        pass
+    return None
+
+
+def _graficas_windows():
+    """(nombre, GB) de la tarjeta gráfica con más memoria, leído del registro de Windows (sin abrir programas)."""
+    import winreg
+    mejor = ("", 0.0)
+    base = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, base) as clase:
+        for i in range(winreg.QueryInfoKey(clase)[0]):
+            subclave = winreg.EnumKey(clase, i)
+            if not subclave.isdigit():
+                continue
+            try:
+                with winreg.OpenKey(clase, subclave) as tarjeta:
+                    nombre = winreg.QueryValueEx(tarjeta, "DriverDesc")[0]
+                    memoria = 0
+                    for valor in ("HardwareInformation.qwMemorySize", "HardwareInformation.MemorySize"):
+                        try:
+                            dato = winreg.QueryValueEx(tarjeta, valor)[0]
+                            memoria = int.from_bytes(dato, "little") if isinstance(dato, bytes) else int(dato)
+                            break
+                        except OSError:
+                            continue
+                    if memoria / 2 ** 30 > mejor[1]:
+                        mejor = (nombre, memoria / 2 ** 30)
+                    elif not mejor[0]:
+                        mejor = (nombre, mejor[1])
+            except OSError:
+                continue
+    return mejor
+
+
+def revisar_pc():
+    """Lo que Brooh necesita saber de tu PC para recomendarte un cerebro."""
+    pc = {"sistema": "", "procesador": "", "ram_gb": 8.0, "ram_libre_gb": None, "disco_libre_gb": 0.0,
+          "grafica": "", "vram_gb": 0.0, "apple_silicon": False, "sistema_viejo": False}
+    try:
+        if ES_WINDOWS:
+            version = sys.getwindowsversion()
+            pc["sistema"] = "Windows 11" if version.build >= 22000 else f"Windows {platform.release()}"
+            pc["sistema_viejo"] = version.major < 10 or platform.machine().lower() not in ("amd64", "x86_64", "arm64")
+            pc["ram_gb"], pc["ram_libre_gb"] = _memoria_windows()
+            pc["procesador"] = platform.processor()
+            try:
+                pc["grafica"], pc["vram_gb"] = _graficas_windows()
+            except Exception:
+                registro.info("IA: no pude leer la tarjeta gráfica")
+        elif ES_MAC:
+            version = platform.mac_ver()[0]
+            pc["sistema"] = f"macOS {version}"
+            try:
+                pc["sistema_viejo"] = int(version.split(".")[0]) < 14
+            except ValueError:
+                pass
+            pc["ram_gb"] = int(_sysctl("hw.memsize") or 8 * 2 ** 30) / 2 ** 30
+            pc["ram_libre_gb"] = memoria_libre_gb()
+            pc["procesador"] = _sysctl("machdep.cpu.brand_string")
+            if pc["procesador"].startswith("Apple") or platform.machine() == "arm64":
+                pc["apple_silicon"] = True
+                pc["grafica"] = (pc["procesador"] or "Chip Apple") + " (memoria compartida)"
+                pc["vram_gb"] = pc["ram_gb"] * 0.66          # en los chips M la gráfica usa la misma memoria
+        else:
+            pc["sistema"] = platform.system()
+            pc["ram_gb"] = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2 ** 30
+    except Exception:
+        registro.exception("IA: no pude revisar la PC")
+    try:
+        carpeta = Path(os.environ.get("OLLAMA_MODELS") or Path.home())
+        while not carpeta.exists() and carpeta != carpeta.parent:
+            carpeta = carpeta.parent
+        pc["disco_libre_gb"] = shutil.disk_usage(carpeta).free / 2 ** 30
+    except Exception:
+        pc["disco_libre_gb"] = 0.0
+    return pc
+
+
+def que_tal_va(cerebro, pc):
+    """'bien', 'justa' (cabe pero puede ir lento) o 'no' (no cabe en memoria o en el disco)."""
+    if not pc or not cerebro:
+        return "bien"
+    ram = pc["ram_gb"] + 0.9                             # Windows reporta un poco menos de lo que dice la caja
+    if ram < cerebro["ram_min"]:
+        return "no"
+    if pc["vram_gb"] >= cerebro["vram_ideal"] or ram >= cerebro["ram_ideal"]:
+        return "bien"
+    return "justa"
+
+
+def cabe_en_disco(cerebro, pc):
+    return not pc or pc["disco_libre_gb"] >= cerebro["descarga_gb"] + 2
+
+
+def recomendar(pc):
+    """El cerebro más listo que va bien en tu PC (o el más pequeño que al menos cabe)."""
+    mejor = None
+    for cerebro in CEREBROS:
+        if que_tal_va(cerebro, pc) == "bien" and cabe_en_disco(cerebro, pc):
+            mejor = cerebro
+    if mejor is None:
+        mejor = next((c for c in CEREBROS if que_tal_va(c, pc) == "justa" and cabe_en_disco(c, pc)), None)
+    return mejor
+
+
+def mas_pequeno_que(identificador, pc):
+    """Un cerebro más pequeño que sí vaya bien (para sugerirlo cuando la PC va justa)."""
+    actual = cerebro_por_id(identificador)
+    candidatos = [c for c in CEREBROS if (not actual or c["descarga_gb"] < actual["descarga_gb"])
+                  and que_tal_va(c, pc) == "bien"]
+    return candidatos[-1] if candidatos else None
+
+
+def pedir(url, datos=None, cabeceras=None, tiempo=10, metodo=None):
     """Una petición HTTP (GET si no hay datos, POST con JSON si hay). Devuelve la respuesta abierta."""
     cuerpo = json.dumps(datos).encode("utf-8") if datos is not None else None
-    solicitud = urllib.request.Request(url, data=cuerpo, headers={"Content-Type": "application/json",
-                                                                  "User-Agent": "Brooh", **(cabeceras or {})})
+    solicitud = urllib.request.Request(url, data=cuerpo, method=metodo, headers={
+        "Content-Type": "application/json", "User-Agent": "Brooh", **(cabeceras or {})})
     return urllib.request.urlopen(solicitud, timeout=tiempo)
 
 
@@ -137,66 +599,66 @@ def modelos_ollama():
         return None
 
 
+def _programa_ollama():
+    """Dónde está el programa de Ollama (o None)."""
+    if ES_WINDOWS:
+        for carpeta in (Path(os.environ.get("LOCALAPPDATA", ""), "Programs", "Ollama"),
+                        Path(os.environ.get("ProgramFiles", r"C:\Program Files"), "Ollama")):
+            for nombre in ("ollama app.exe", "ollama.exe"):
+                if (carpeta / nombre).exists():
+                    return carpeta / nombre
+    elif ES_MAC:
+        for app in (Path("/Applications/Ollama.app"), Path.home() / "Applications" / "Ollama.app"):
+            if app.exists():
+                return app
+    encontrado = shutil.which("ollama")
+    return Path(encontrado) if encontrado else None
+
+
 def ollama_instalado():
-    """¿Está el programa de Ollama en esta PC (aunque esté cerrado)?"""
-    if sys.platform == "win32":
-        return Path(os.environ.get("LOCALAPPDATA", ""), "Programs", "Ollama", "ollama.exe").exists()
-    if sys.platform == "darwin":
-        return Path("/Applications/Ollama.app").exists()
-    return any(Path(p, "ollama").exists() for p in os.environ.get("PATH", "").split(os.pathsep))
+    return _programa_ollama() is not None
 
 
 def abrir_ollama():
-    """Si Ollama está instalado pero cerrado, lo abre (él se queda en la bandeja)."""
-    if sys.platform == "win32":
-        app = Path(os.environ.get("LOCALAPPDATA", ""), "Programs", "Ollama", "ollama app.exe")
-        if app.exists():
-            return QProcess.startDetached(str(app), [])[0]
-    elif sys.platform == "darwin":
-        return QProcess.startDetached("open", ["-a", "Ollama"])[0]
-    return QProcess.startDetached("ollama", ["serve"])[0]
-
-
-def memoria_de_la_pc_gb():
+    """Si Ollama está instalado pero cerrado, lo abre (se queda escondido en la bandeja / barra de menú)."""
+    programa = _programa_ollama()
+    if programa is None:
+        return False
+    if ES_MAC and programa.suffix == ".app":
+        return QProcess.startDetached("open", ["-g", str(programa)])[0]       # -g: sin pasar al frente
+    if programa.name == "ollama app.exe":
+        return QProcess.startDetached(str(programa), [])[0]
     try:
-        if sys.platform == "win32":
-            import ctypes
-
-            class Estado(ctypes.Structure):
-                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
-                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
-                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
-                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
-                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
-            estado = Estado()
-            estado.dwLength = ctypes.sizeof(Estado)
-            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(estado))
-            return estado.ullTotalPhys / 2 ** 30
-        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2 ** 30
+        subprocess.Popen([str(programa), "serve"], creationflags=SIN_VENTANA, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+        return True
     except Exception:
-        return 8.0
+        return False
 
 
-def modelo_recomendado():
-    """El modelo que Brooh descarga si no tienes ninguno: más grande si tu PC aguanta."""
-    return "qwen2.5:7b" if memoria_de_la_pc_gb() >= 12 else "qwen2.5:3b"
+def mantener_modelo(modelo, tiempo):
+    """Carga el modelo en memoria (tiempo = "10m") o lo suelta ya (tiempo = 0)."""
+    try:
+        with pedir(OLLAMA + "/api/generate", {"model": modelo, "keep_alive": tiempo}, tiempo=180) as respuesta:
+            respuesta.read()
+        return True
+    except Exception as error:
+        registro.info("IA: keep_alive=%s de %s no funcionó (%s)", tiempo, modelo, error)
+        return False
 
 
-def modelo_local(ajustes, instalados):
-    """El modelo que se usa: el que elegiste, el recomendado si ya está, o el primero que tengas."""
-    if not instalados:
-        return None
-    for preferido in (ajustes.get("modelo_local"), modelo_recomendado()):
-        if preferido and preferido in instalados:
-            return preferido
-    texto = [m for m in instalados if "embed" not in m]          # los "embed" no sirven para platicar
-    return texto[0] if texto else None
+def borrar_modelo(modelo):
+    try:
+        with pedir(OLLAMA + "/api/delete", {"model": modelo}, tiempo=30, metodo="DELETE") as respuesta:
+            respuesta.read()
+        return True
+    except Exception as error:
+        registro.info("IA: no pude borrar %s (%s)", modelo, error)
+        return False
 
 
-def modelo_nube(clave, elegido=None):
+def modelo_nube(clave):
     """El modelo «flash» más nuevo que acepta tu clave (así no se queda viejo)."""
-    if elegido:
-        return elegido
     try:
         with pedir(NUBE + "/models?pageSize=200", cabeceras={"x-goog-api-key": clave}, tiempo=8) as respuesta:
             modelos = json.loads(respuesta.read()).get("models", [])
@@ -204,100 +666,177 @@ def modelo_nube(clave, elegido=None):
                    if "generateContent" in m.get("supportedGenerationMethods", [])]
         flash = [n for n in nombres if re.fullmatch(r"gemini-[\d.]+-flash", n)]
         if flash:
-            return max(flash, key=lambda n: [float(x) for x in re.findall(r"[\d.]+", n)[0].split(".") if x])
+            return max(flash, key=lambda n: [int(x) for x in re.findall(r"\d+", n)])
     except Exception as error:
         registro.info("IA: no pude ver los modelos de la nube (%s)", error)
     return MODELO_NUBE_RESPALDO
 
 
-# ------------------------------------------------------------------
-#  3. EL ENRUTADOR: ¿quién responde?
-# ------------------------------------------------------------------
-def elegir_cerebro(ajustes, local_listo, texto):
-    """Devuelve ("local" | "nube", por qué) o (None, qué falta)."""
-    hay_clave = bool(ajustes.get("clave_nube"))
-    modo = ajustes.get("modo", "auto")
+def probar_clave(clave):
+    """(bien, mensaje para la persona)."""
+    clave = clave.strip()
+    if not clave:
+        return False, "Pega tu clave en el cuadro primero."
+    if not re.fullmatch(r"[A-Za-z0-9_\-]{30,60}", clave):
+        return False, "Eso no parece una clave de Google AI Studio. Debe empezar con «AIza» y no tener espacios."
+    try:
+        with pedir(NUBE + "/models?pageSize=1", cabeceras={"x-goog-api-key": clave}, tiempo=10) as respuesta:
+            respuesta.read()
+        return True, "La clave funciona."
+    except urllib.error.HTTPError as error:
+        if error.code in (400, 401, 403):
+            return False, "Google dice que esa clave no es válida. Vuelve a copiarla completa desde AI Studio."
+        if error.code == 429:
+            return True, "La clave funciona (por ahora usaste mucho; espera un poco antes de preguntar)."
+        return False, f"Google no respondió bien ({error.code}). Prueba en unos minutos."
+    except Exception:
+        return False, "No hay conexión con Google. Revisa tu internet y vuelve a probar."
+
+
+# ======================================================================
+#  5. EL ENRUTADOR: ¿responde tu PC o la nube?
+#  Lo simple y lo privado va a tu PC. Lo difícil va a la nube solo si hay clave y tú lo permites.
+# ======================================================================
+PALABRAS_PRIVADAS = re.compile(
+    r"contraseñ|password|\bpin\b|tarjeta de (crédito|débito|credito|debito)|cuenta bancaria|\bclabe\b|\bcvv\b|"
+    r"\bdni\b|\bcurp\b|\brfc\b|\bnif\b|pasaporte|seguro social|historial médico|historia clínica|diagnóstico|"
+    r"\bprivad[oa]\b|\bsecreto\b|confidencial", re.IGNORECASE)
+DATOS_PERSONALES = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+|\b(?:\d[ -]?){12,19}\b|\+?\d[\d ()-]{8,}\d")
+PALABRAS_DIFICILES = re.compile(
+    r"\b(analiza|investiga|compara|demuestra|resuelve|calcula|programa|código|codigo|depura|optimiza|"
+    r"algoritmo|estrategia|plan detallado|paso a paso|ensayo|explica a fondo|razona|argumenta)\b", re.IGNORECASE)
+LETRAS_DIFICIL = 1_500
+
+
+def es_privado(texto):
+    return bool(PALABRAS_PRIVADAS.search(texto) or DATOS_PERSONALES.search(texto))
+
+
+def es_dificil(texto, letras_documentos=0):
+    return (len(texto) > LETRAS_DIFICIL or letras_documentos > LETRAS_DOCS_LOCAL
+            or (PALABRAS_DIFICILES.search(texto) is not None and len(texto) > 60))
+
+
+def elegir_cerebro(modo, local_listo, hay_clave, texto, letras_documentos=0):
+    """Devuelve (cerebro, motivo). cerebro: "local", "nube" o None (falta algo; el motivo dice qué)."""
     if modo == "local":
         return ("local", "elegiste solo tu PC") if local_listo else (None, "falta_local")
     if modo == "nube":
         return ("nube", "elegiste solo la nube") if hay_clave else (None, "falta_clave")
-    if hay_clave and len(texto) > LETRAS_PARA_NUBE:
-        return "nube", "texto muy largo para tu PC"
+    privado = es_privado(texto)
+    if privado and local_listo:
+        return "local", "privado"
+    if not privado and hay_clave and es_dificil(texto, letras_documentos):
+        return "nube", "dificil"
     if local_listo:
-        return "local", "rápido y privado"
+        return "local", "simple"
     if hay_clave:
-        return "nube", "tu PC aún no tiene cerebro"
+        return "nube", "privado_sin_local" if privado else "sin_local"
     return None, "falta_todo"
 
 
-# ------------------------------------------------------------------
-#  4. HILOS (para que Brooh no se congele mientras la IA piensa)
-# ------------------------------------------------------------------
-class HiloEstado(QThread):
-    """Revisa en segundo plano si Ollama está abierto y qué modelos tiene."""
+MOTIVOS = {"privado": "Tu PC: tu mensaje parece tener datos privados, así que no sale de aquí",
+           "simple": "Tu PC: rápido y privado", "dificil": "Nube: pregunta larga o difícil",
+           "sin_local": "Nube: tu PC aún no tiene cerebro", "privado_sin_local": "Nube: tu PC aún no tiene cerebro",
+           "elegiste solo tu PC": "Tu PC: elegiste «Solo mi PC»", "elegiste solo la nube": "Nube: elegiste «Solo la nube»",
+           "respaldo": "Tu PC: la nube no estaba disponible", "tu_eleccion": "Tu PC: lo elegiste en el aviso"}
+
+
+# ======================================================================
+#  6. HILOS (para que Brooh no se congele mientras la IA piensa)
+# ======================================================================
+class Tarea(QThread):
+    """Corre una función en segundo plano y avisa con su resultado (o con el error)."""
     listo = Signal(object)
 
-    def run(self):
-        self.listo.emit(modelos_ollama())
-
-
-class HiloPrecarga(QThread):
-    """Sube el modelo a la memoria de la tarjeta antes de que preguntes (así la 1.ª respuesta no tarda)."""
-
-    def __init__(self, modelo):
+    def __init__(self, funcion, *argumentos):
         super().__init__()
-        self.modelo = modelo
+        self.funcion, self.argumentos = funcion, argumentos
 
     def run(self):
         try:
-            with pedir(OLLAMA + "/api/generate", {"model": self.modelo, "keep_alive": "15m"}, tiempo=180) as respuesta:
-                respuesta.read()
+            resultado = self.funcion(*self.argumentos)
         except Exception as error:
-            registro.info("IA: no pude precargar %s (%s)", self.modelo, error)
+            registro.exception("IA: falló una tarea en segundo plano")
+            resultado = error
+        self.listo.emit(resultado)
+
+
+ERRORES = {   # (qué pasó, qué hacer) — en palabras simples
+    "ollama_cerrado": ("Tu PC no pudo responder porque Ollama está cerrado.",
+                       "Lo estoy abriendo. Espera unos segundos y toca «Reintentar»."),
+    "sin_modelo": ("Tu PC no encontró su cerebro (quizá se borró).",
+                   "Abre Ajustes, sección Cerebro, y descárgalo otra vez."),
+    "local_error": ("Tu PC tuvo un problema al responder.",
+                    "Toca «Reintentar». Si se repite, cierra Ollama y vuelve a abrirlo."),
+    "clave": ("La nube no aceptó tu clave.",
+              "Abre Ajustes, sección Nube, y pega otra vez tu clave (empieza con «AIza»)."),
+    "cuota": ("Se acabó por ahora el límite gratis de la nube.",
+              "Se renueva solo (normalmente al día siguiente). Mientras, tu PC puede responder."),
+    "sin_internet": ("No hay conexión con la nube.", "Revisa tu internet. Mientras, tu PC puede responder."),
+    "nube_caida": ("La nube de Google está ocupada o con fallas.", "Prueba en unos minutos. Mientras, tu PC puede responder."),
+    "nube_error": ("La nube no pudo responder esta pregunta.", "Prueba a escribirla de otra forma, o usa tu PC."),
+    "bloqueada": ("La nube no quiso responder esto (por sus reglas de seguridad).",
+                  "Prueba a escribirlo de otra forma, o usa tu PC."),
+}
+ERRORES_CON_RESPALDO = ("cuota", "sin_internet", "nube_caida")   # si pasan, responde tu PC (si tiene cerebro)
 
 
 class HiloRespuesta(QThread):
     """Le pregunta a un cerebro y va mandando la respuesta en trocitos (como si escribiera)."""
     trozo = Signal(str)
-    terminado = Signal(str)
-    fallo = Signal(str)
+    terminado = Signal(str, float)     # (texto completo, palabras por segundo; 0 = no se sabe)
+    fallo = Signal(str)                # el tipo de error (ver ERRORES)
 
     def __init__(self, cerebro, modelo, clave, sistema, mensajes):
         super().__init__()
         self.cerebro, self.modelo, self.clave = cerebro, modelo, clave
         self.sistema, self.mensajes = sistema, mensajes
         self.parar = False
+        self.velocidad = 0.0
+        self.bloqueada = False
 
     def run(self):
         texto = ""
         try:
-            trozos = self.desde_ollama() if self.cerebro == "local" else self.desde_nube()
-            for trozo in trozos:
+            for trozo in (self.desde_ollama() if self.cerebro == "local" else self.desde_nube()):
                 if self.parar:
                     break
-                texto += trozo
-                self.trozo.emit(trozo)
-            self.terminado.emit(texto)
+                if trozo:
+                    texto += trozo
+                    self.trozo.emit(trozo)
+            if not texto.strip() and self.bloqueada and not self.parar:
+                self.fallo.emit("bloqueada")
+                return
+            self.terminado.emit(texto, self.velocidad)
         except urllib.error.HTTPError as error:
             detalle = error.read().decode("utf-8", "replace")[:300]
             registro.warning("IA: la %s respondió %s: %s", self.cerebro, error.code, detalle)
-            if self.cerebro == "nube" and error.code in (400, 401, 403):
-                self.fallo.emit("Tu clave de la nube no funciona. Revísala en ⚙.")
+            if self.cerebro == "local":
+                self.fallo.emit("sin_modelo" if error.code == 404 else "local_error")
+            elif error.code in (400, 401, 403) and ("key" in detalle.lower() or error.code != 400):
+                self.fallo.emit("clave")
             elif error.code == 429:
-                self.fallo.emit("La nube dice que usaste mucho por hoy (límite gratis). Prueba más tarde o usa tu PC.")
+                self.fallo.emit("cuota")
+            elif error.code >= 500:
+                self.fallo.emit("nube_caida")
             else:
-                self.fallo.emit(f"La {'PC' if self.cerebro == 'local' else 'nube'} respondió con un error ({error.code}).")
+                self.fallo.emit("nube_error")
         except Exception as error:
             registro.warning("IA: falló la %s (%s)", self.cerebro, error)
-            self.fallo.emit("No pude hablar con " + ("Ollama: ¿sigue abierto?" if self.cerebro == "local"
-                                                      else "la nube: ¿tienes internet?"))
+            if self.cerebro == "local":
+                self.fallo.emit("ollama_cerrado" if isinstance(error, (urllib.error.URLError, ConnectionError))
+                                else "local_error")
+            else:
+                self.fallo.emit("sin_internet" if isinstance(error, (urllib.error.URLError, ConnectionError, TimeoutError))
+                                else "nube_error")
 
     def desde_ollama(self):
         conversacion = [{"role": "system", "content": self.sistema}] + [
             {"role": "user" if m["rol"] == "tu" else "assistant", "content": m["texto"]} for m in self.mensajes]
         # (sin "num_ctx": Ollama elige el tamaño de memoria que cabe en tu tarjeta; pedir más lo hace lento)
-        datos = {"model": self.modelo, "messages": conversacion, "stream": True, "keep_alive": "15m"}
-        with pedir(OLLAMA + "/api/chat", datos, tiempo=180) as respuesta:
+        datos = {"model": self.modelo, "messages": conversacion, "stream": True, "keep_alive": MANTENER_CARGADO}
+        with pedir(OLLAMA + "/api/chat", datos, tiempo=300) as respuesta:
             for linea in respuesta:
                 if self.parar:
                     return
@@ -307,6 +846,8 @@ class HiloRespuesta(QThread):
                         raise RuntimeError(parte["error"])
                     yield parte.get("message", {}).get("content", "")
                     if parte.get("done"):
+                        if parte.get("eval_duration"):
+                            self.velocidad = parte.get("eval_count", 0) / (parte["eval_duration"] / 1e9)
                         return
 
     def desde_nube(self):
@@ -314,25 +855,31 @@ class HiloRespuesta(QThread):
                       for m in self.mensajes]
         datos = {"contents": contenidos, "systemInstruction": {"parts": [{"text": self.sistema}]}}
         url = f"{NUBE}/models/{self.modelo}:streamGenerateContent?alt=sse"
-        with pedir(url, datos, cabeceras={"x-goog-api-key": self.clave}, tiempo=120) as respuesta:
+        with pedir(url, datos, cabeceras={"x-goog-api-key": self.clave}, tiempo=180) as respuesta:
             for linea in respuesta:
                 if self.parar:
                     return
                 linea = linea.decode("utf-8").strip()
-                if linea.startswith("data:"):
-                    parte = json.loads(linea[5:])
-                    for candidato in parte.get("candidates", [])[:1]:
-                        for pieza in candidato.get("content", {}).get("parts", []):
+                if not linea.startswith("data:"):
+                    continue
+                parte = json.loads(linea[5:])
+                if parte.get("promptFeedback", {}).get("blockReason"):
+                    self.bloqueada = True
+                for candidato in parte.get("candidates", [])[:1]:
+                    if candidato.get("finishReason") in ("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"):
+                        self.bloqueada = True
+                    for pieza in candidato.get("content", {}).get("parts", []):
+                        if not pieza.get("thought"):
                             yield pieza.get("text", "")
 
 
 ESTADOS_OLLAMA = {"pulling manifest": "Preparando la descarga…", "verifying sha256 digest": "Revisando que llegó completo…",
-                  "writing manifest": "Guardando…", "success": "¡Listo!"}
+                  "writing manifest": "Guardando…", "success": "Listo"}
 
 
 class HiloDescarga(QThread):
-    """Descarga un modelo en Ollama y avisa cuánto lleva."""
-    avance = Signal(str, float, float)   # (qué está haciendo, bytes descargados, bytes en total; 0 = sin total)
+    """Descarga un cerebro en Ollama y avisa cuánto lleva."""
+    avance = Signal(str, float, float)   # (qué hace, bytes descargados, bytes en total; 0 = sin total)
     terminado = Signal(bool, str)
 
     def __init__(self, modelo):
@@ -354,488 +901,1992 @@ class HiloDescarga(QThread):
             self.terminado.emit(True, "")
         except Exception as error:
             registro.warning("IA: no pude descargar %s (%s)", self.modelo, error)
-            self.terminado.emit(False, str(error))
+            texto = str(error).lower()
+            if "space" in texto or "espacio" in texto:
+                self.terminado.emit(False, "No hay espacio suficiente en el disco. Libera espacio y vuelve a intentar.")
+            elif isinstance(error, urllib.error.URLError):
+                self.terminado.emit(False, "Se cortó la conexión con Ollama o con internet. Vuelve a tocar «Descargar»: "
+                                           "sigue donde se quedó.")
+            else:
+                self.terminado.emit(False, "La descarga se detuvo. Vuelve a tocar «Descargar»: sigue donde se quedó.")
 
 
-# ------------------------------------------------------------------
-#  5. LA BARRA (la ventanita flotante)
-# ------------------------------------------------------------------
-ACCIONES_RAPIDAS = [
-    ("resumir", "Resumir", "Resume esto en 5 puntos clave, claros y cortos:"),
-    ("traducir", "Traducir", "Traduce esto al español (si ya está en español, tradúcelo al inglés). Solo la traducción:"),
-    ("redactar", "Redactar", "Redacta esto de forma clara, correcta y natural, sin cambiar lo que quiero decir:"),
-]
-ANCHO_BARRA = 660
-ALTO_RESPUESTA_MAX = 420
+# ======================================================================
+#  7. EL NÚCLEO: el estado de Brooh IA (lo comparten la barra, el asistente y el Centro)
+# ======================================================================
+class NucleoIA(QObject):
+    cambio = Signal()                  # algo cambió: vuelvan a dibujarse
+    avance = Signal(str, float)        # descarga: (texto, fracción 0..1; -1 = sin porcentaje)
+    activacion = Signal(bool)          # activaste o desactivaste Brooh IA
 
-
-class BarraIA(QWidget):
-    """La barra de Brooh IA: escribes arriba y la respuesta crece debajo."""
-
-    def __init__(self, colores, fuente="Segoe UI"):
-        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setWindowTitle("Brooh IA")
+    def __init__(self):
+        super().__init__()
         self.ajustes = cargar_ajustes()
         self.memoria = Memoria()
-        self.instalados = None             # None = Ollama cerrado; [] = abierto sin modelos
-        self.hilo = self.hilo_estado = self.hilo_descarga = None
-        self.respuesta_actual = ""
-        self.fuente = fuente
-        self.colores = {}
-
-        caja = QVBoxLayout(self)
-        caja.setContentsMargins(22, 18, 22, 16)
-        caja.setSpacing(10)
-        fila = QHBoxLayout()
-        fila.setSpacing(10)
-        self.ojos = QLabel("◕ ◕")
-        self.ojos.setObjectName("ojos")
-        self.campo = QLineEdit()
-        self.campo.setPlaceholderText("Pregúntale a Brooh…  (Enter para enviar · Esc para cerrar)")
-        self.campo.returnPressed.connect(self.enviar)
-        self.boton_ajustes = self.boton("⚙", self.alternar_ajustes, "Ajustes de Brooh IA")
-        fila.addWidget(self.ojos)
-        fila.addWidget(self.campo, 1)
-        fila.addWidget(self.boton_ajustes)
-        caja.addLayout(fila)
-
-        self.fila_acciones = QHBoxLayout()
-        self.fila_acciones.setSpacing(6)
-        for clave, nombre, _ in ACCIONES_RAPIDAS:
-            self.fila_acciones.addWidget(self.boton(nombre, lambda _=False, c=clave: self.accion_rapida(c),
-                                                    "Usa lo que escribiste o, si no hay nada, lo que copiaste",
-                                                    chip=True))
-        self.fila_acciones.addStretch(1)
-        self.boton_nueva = self.boton("Nueva conversación", self.nueva_conversacion, "Empezar de cero", chip=True)
-        self.fila_acciones.addWidget(self.boton_nueva)
-        caja.addLayout(self.fila_acciones)
-
-        self.respuesta = QTextBrowser()
-        self.respuesta.setOpenExternalLinks(True)
-        self.respuesta.hide()
-        caja.addWidget(self.respuesta, 1)
-
-        self.panel_ajustes = self.crear_panel_ajustes()
-        self.panel_ajustes.hide()
-        caja.addWidget(self.panel_ajustes)
-
-        pie = QHBoxLayout()
-        self.estado = QLabel("")
-        self.estado.setObjectName("estado")
-        self.boton_recuerdos = self.boton("", self.ver_recuerdos, "Lo que le pediste recordar", chip=True)
-        pie.addWidget(self.estado, 1)
-        pie.addWidget(self.boton_recuerdos)
-        caja.addLayout(pie)
-
-        self.aplicar_colores(colores)
-        self.actualizar_pie()
-        self.ajustar_alto()
-
-    # ---------- piezas ----------
-    def boton(self, texto, accion, ayuda="", chip=False):
-        boton = QPushButton(texto)
-        boton.setCursor(Qt.PointingHandCursor)
-        boton.setToolTip(ayuda)
-        boton.setObjectName("chip" if chip else "icono")
-        boton.clicked.connect(accion)
-        return boton
-
-    def crear_panel_ajustes(self):
-        panel = QWidget()
-        caja = QVBoxLayout(panel)
-        caja.setContentsMargins(0, 4, 0, 0)
-        caja.setSpacing(8)
-        fila = QHBoxLayout()
-        fila.addWidget(QLabel("Quién responde:"))
-        self.selector_modo = QComboBox()
-        for clave, nombre in (("auto", "Automático (tu PC; lo muy largo a la nube)"), ("local", "Solo mi PC (privado)"),
-                              ("nube", "Solo la nube")):
-            self.selector_modo.addItem(nombre, clave)
-        self.selector_modo.setCurrentIndex(max(0, self.selector_modo.findData(self.ajustes["modo"])))
-        self.selector_modo.currentIndexChanged.connect(self.cambiar_modo)
-        fila.addWidget(self.selector_modo, 1)
-        caja.addLayout(fila)
-
-        self.texto_local = QLabel("")
-        self.texto_local.setWordWrap(True)
-        caja.addWidget(self.texto_local)
-        fila = QHBoxLayout()
-        self.boton_local = self.boton("", self.accion_local, chip=True)
-        self.barra_descarga = QProgressBar()
-        self.barra_descarga.setTextVisible(False)
-        self.barra_descarga.setFixedHeight(6)
-        self.barra_descarga.hide()
-        fila.addWidget(self.boton_local)
-        fila.addWidget(self.barra_descarga, 1)
-        caja.addLayout(fila)
-
-        nube = QLabel("Nube (opcional): pega tu clave gratis de Google AI Studio. Se guarda solo en tu PC. "
-                      "Ojo: lo que mandes a la nube lo recibe Google.")
-        nube.setWordWrap(True)
-        caja.addWidget(nube)
-        fila = QHBoxLayout()
-        self.campo_clave = QLineEdit(self.ajustes["clave_nube"])
-        self.campo_clave.setEchoMode(QLineEdit.Password)
-        self.campo_clave.setPlaceholderText("Tu clave (empieza con AIza…)")
-        fila.addWidget(self.campo_clave, 1)
-        fila.addWidget(self.boton("Guardar", self.guardar_clave, chip=True))
-        fila.addWidget(self.boton("Conseguir clave", lambda: QDesktopServices.openUrl(
-            QUrl("https://aistudio.google.com/apikey")), "Se abre en tu navegador", chip=True))
-        caja.addLayout(fila)
-        return panel
-
-    def aplicar_colores(self, colores):
-        """colores: {"claro": bool, "acento": QColor, "fondo": (rgb arriba, rgb abajo)} — vienen del estilo de Brooh."""
-        self.colores = colores
-        claro = colores.get("claro", False)
-        acento = colores.get("acento", QColor(79, 179, 230))
-        texto = "#16161c" if claro else "#eceef4"
-        suave = "#5c5c68" if claro else "#aab0bc"
-        vidrio = "rgba(0,0,0,0.05)" if claro else "rgba(255,255,255,0.07)"
-        vidrio_encima = "rgba(0,0,0,0.10)" if claro else "rgba(255,255,255,0.14)"
-        self.setStyleSheet(f"""
-            QWidget {{ color: {texto}; font-family: '{self.fuente}'; font-size: 10pt; }}
-            QLabel#ojos {{ color: {acento.name()}; font-size: 15pt; font-weight: bold; }}
-            QLabel#estado {{ color: {suave}; font-size: 8.5pt; }}
-            QLineEdit {{ background: {vidrio}; border: 1px solid {vidrio_encima}; border-radius: 12px;
-                         padding: 9px 12px; font-size: 11pt; selection-background-color: {acento.name()}; }}
-            QLineEdit:focus {{ border: 1px solid {acento.name()}; }}
-            QPushButton#chip {{ background: {vidrio}; border: none; border-radius: 11px; padding: 5px 12px; font-size: 9pt; }}
-            QPushButton#chip:hover {{ background: {vidrio_encima}; }}
-            QPushButton#icono {{ background: transparent; border: none; font-size: 14pt; padding: 2px 6px; color: {suave}; }}
-            QPushButton#icono:hover {{ color: {acento.name()}; }}
-            QTextBrowser {{ background: transparent; border: none; font-size: 10.5pt; }}
-            QComboBox {{ background: {vidrio}; border: none; border-radius: 8px; padding: 4px 8px; }}
-            QProgressBar {{ background: {vidrio}; border: none; border-radius: 3px; }}
-            QProgressBar::chunk {{ background: {acento.name()}; border-radius: 3px; }}
-            QScrollBar:vertical {{ width: 6px; background: transparent; }}
-            QScrollBar::handle:vertical {{ background: {vidrio_encima}; border-radius: 3px; }}
-            QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
-        """)
-        self.update()
-
-    def paintEvent(self, evento):
-        pintor = QPainter(self)
-        pintor.setRenderHint(QPainter.Antialiasing)
-        caja = QRectF(self.rect()).adjusted(6, 6, -6, -6)
-        for i in range(6, 0, -1):                                  # sombrita suave
-            pintor.setPen(Qt.NoPen)
-            pintor.setBrush(QColor(0, 0, 0, 7))
-            pintor.drawRoundedRect(caja.adjusted(-i, -i + 2, i, i + 2), 22 + i, 22 + i)
-        arriba, abajo = self.colores.get("fondo", ((36, 38, 48), (20, 21, 27)))
-        degradado = QLinearGradient(caja.topLeft(), caja.bottomLeft())
-        degradado.setColorAt(0, QColor(*arriba))
-        degradado.setColorAt(1, QColor(*abajo))
-        ruta = QPainterPath()
-        ruta.addRoundedRect(caja, 22, 22)
-        pintor.fillPath(ruta, degradado)
-        acento = QColor(self.colores.get("acento", QColor(79, 179, 230)))
-        acento.setAlpha(90 if self.hilo is not None else 40)        # el borde brilla mientras piensa
-        pintor.setPen(acento)
-        pintor.setBrush(Qt.NoBrush)
-        pintor.drawRoundedRect(caja, 22, 22)
-        pintor.end()
-
-    # ---------- mostrar y esconder ----------
-    def mostrar(self, texto=None):
-        pantalla = (QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()).availableGeometry()
-        self.ajustar_alto()
-        self.move(pantalla.center().x() - self.width() // 2, pantalla.top() + int(pantalla.height() * 0.18))
-        self.show()
-        self.raise_()
-        self.activateWindow()
-        self.campo.setFocus()
-        if texto:
-            self.campo.setText(texto)
-        self.revisar_estado()
-
-    def alternar(self):
-        if self.isVisible() and self.isActiveWindow():
-            self.hide()
+        self.instalados = None         # None = Ollama cerrado · [] = abierto sin modelos
+        self.pc = None                 # lo que se sabe de tu PC (revisar_pc)
+        self.clave = ""
+        self.hilos = set()
+        self.revisando_ollama = self.revisando_pc = False
+        self.hilo_descarga = None
+        self.descarga = {}
+        self.texto_descarga = ""
+        self.precargado = {}           # modelo -> cuándo se cargó
+        self.aviso = ""                # aviso de rendimiento ("tu PC va justa…")
+        vieja = self.ajustes.pop("clave_vieja", "")
+        if vieja:                      # Fase 1 la guardó sin candado: la ciframos y la quitamos del archivo
+            self.cambiar_clave(vieja)
         else:
-            self.mostrar()
+            self.clave = leer_clave_segura(self.ajustes.get("clave_guardada", ""))
+        self.reloj_ollama = QTimer(self)
+        self.reloj_ollama.timeout.connect(self.revisar_ollama)
 
-    def keyPressEvent(self, evento):
-        if evento.key() == Qt.Key_Escape:
-            if self.hilo is not None:
-                self.hilo.parar = True                 # Esc también corta una respuesta larga
-            else:
-                self.hide()
+    # ---------- básicos ----------
+    def guardar(self):
+        guardar_json(ARCHIVO_AJUSTES, {k: v for k, v in self.ajustes.items() if k in AJUSTES_POR_DEFECTO})
+
+    @property
+    def activada(self):
+        return self.ajustes.get("activada") is True
+
+    def activar(self, si):
+        self.ajustes["activada"] = bool(si)
+        self.guardar()
+        if not si:
+            self.liberar()
+        self.activacion.emit(bool(si))
+        self.cambio.emit()
+
+    def lanzar(self, hilo):
+        self.hilos.add(hilo)                      # guardarlo: si Python lo borra mientras corre, Brooh se cierra
+        hilo.finished.connect(self._soltar_hilo)  # (método, no lambda: así corre en el hilo principal)
+        hilo.start()
+        return hilo
+
+    def _soltar_hilo(self):
+        hilo = self.sender()
+        if hilo is not None:
+            hilo.wait()
+            self.hilos.discard(hilo)
+
+    def tarea(self, funcion, *argumentos, al_terminar=None):
+        hilo = Tarea(funcion, *argumentos)
+        if al_terminar:
+            hilo.listo.connect(al_terminar)
+        return self.lanzar(hilo)
+
+    # ---------- tu PC ----------
+    def revisar_pc(self):
+        if self.revisando_pc:
             return
-        super().keyPressEvent(evento)
+        self.revisando_pc = True
+        self.tarea(revisar_pc, al_terminar=self._al_saber_pc)
 
-    def ajustar_alto(self):
-        alto = 132
-        if self.respuesta.isVisible():
-            documento = self.respuesta.document()
-            documento.setTextWidth(ANCHO_BARRA - 60)
-            alto += min(ALTO_RESPUESTA_MAX, int(documento.size().height()) + 16) + 10
-        if self.panel_ajustes.isVisible():
-            alto += self.panel_ajustes.sizeHint().height() + 10
-        self.setFixedSize(ANCHO_BARRA, alto)
+    def _al_saber_pc(self, pc):
+        self.revisando_pc = False
+        if isinstance(pc, dict):
+            self.pc = pc
+            self.cambio.emit()
 
-    # ---------- estado de los cerebros ----------
-    def revisar_estado(self):
-        if self.hilo_estado is not None:
-            return
-        self.hilo_estado = HiloEstado()
-        self.hilo_estado.listo.connect(self.al_saber_estado)
-        self.hilo_estado.finished.connect(lambda: setattr(self, "hilo_estado", None))
-        self.hilo_estado.start()
+    def recomendado(self):
+        return recomendar(self.pc) if self.pc else cerebro_por_id("qwen2.5:7b")
 
-    def al_saber_estado(self, instalados):
-        self.instalados = instalados
-        self.actualizar_pie()
-        self.precargar()
-
-    def precargar(self):
-        """Si responde tu PC, el modelo se carga ya (y se queda 15 min); no se repite si se cargó hace poco."""
-        modelo = self.modelo()
-        cerebro, _ = elegir_cerebro(self.ajustes, modelo is not None, "")
-        if cerebro != "local" or time.monotonic() - getattr(self, "precargado", -999) < 600:
-            return
-        self.precargado = time.monotonic()
-        self.hilo_precarga = HiloPrecarga(modelo)
-        self.hilo_precarga.start()
+    def modelo_elegido(self):
+        """El que quieres usar: el que elegiste o el recomendado para tu PC."""
+        recomendado = self.recomendado()
+        return self.ajustes.get("modelo_local") or (recomendado["id"] if recomendado else CEREBROS[0]["id"])
 
     def modelo(self):
-        return modelo_local(self.ajustes, self.instalados or [])
+        """El modelo que realmente responde: el elegido si ya lo tienes; si no, el mejor que tengas."""
+        instalados = [m for m in (self.instalados or []) if "embed" not in m]
+        if not instalados:
+            return None
+        elegido = self.modelo_elegido()
+        for nombre in (elegido, elegido + ":latest"):
+            if nombre in instalados:
+                return nombre
+        conocidos = [c["id"] for c in reversed(CEREBROS) if c["id"] in instalados]
+        return conocidos[0] if conocidos else instalados[0]
 
-    def actualizar_pie(self):
+    def estado_local(self):
+        """'sin_ollama', 'cerrado', 'sin_modelo' o 'listo'."""
+        if self.instalados is None:
+            return "cerrado" if ollama_instalado() else "sin_ollama"
+        return "listo" if self.modelo() else "sin_modelo"
+
+    @property
+    def hay_clave(self):
+        return bool(self.clave)
+
+    # ---------- Ollama ----------
+    def revisar_ollama(self):
+        if self.revisando_ollama:
+            return
+        self.revisando_ollama = True
+        self.tarea(modelos_ollama, al_terminar=self._al_saber_ollama)
+
+    def _al_saber_ollama(self, instalados):
+        self.revisando_ollama = False
+        cambio = instalados != self.instalados
+        self.instalados = instalados if isinstance(instalados, list) else None
+        if cambio:
+            self.cambio.emit()
+
+    def vigilar_ollama(self, si):
+        """Mientras esperas a que instales/abras Ollama, revisa cada 3 s (así Brooh lo nota solo)."""
+        if si and not self.reloj_ollama.isActive():
+            self.reloj_ollama.start(3000)
+        elif not si:
+            self.reloj_ollama.stop()
+
+    def abrir_ollama(self):
+        abierto = abrir_ollama()
+        for espera in (2500, 5000, 9000, 15000):
+            QTimer.singleShot(espera, self.revisar_ollama)
+        return abierto
+
+    def precargar(self):
+        """Sube el modelo a la memoria antes de que preguntes (así la 1.ª respuesta no tarda)."""
         modelo = self.modelo()
-        if self.instalados is None:
-            local = ("Ollama está cerrado: ábrelo para que piense en tu PC." if ollama_instalado() else
-                     "Para pensar en tu PC (gratis y privado) instala Ollama; luego Brooh descarga su cerebro.")
-            boton = "Abrir Ollama" if ollama_instalado() else "Instalar Ollama"
-        elif modelo is None:
-            local = f"Ollama está listo. Falta descargar el cerebro ({modelo_recomendado()}, unos 2–5 GB, una sola vez)."
-            boton = "Descargar cerebro"
-        else:
-            local = f"Tu PC piensa con {modelo}."
-            boton = "Revisar otra vez"
-        if self.hilo_descarga is None:                       # (durante una descarga, ese texto es el del avance)
-            self.texto_local.setText("🖥 " + local)
-            self.boton_local.setText(boton)
-        nube = "con nube" if self.ajustes.get("clave_nube") else "sin nube"
-        self.estado.setText(f"🖥 {modelo or 'tu PC sin cerebro'} · ☁ {nube}  —  ⚙ para cambiarlo")
-        n = len(self.memoria.recuerdos)
-        self.boton_recuerdos.setText(f"🧠 {n} recuerdo{'s' if n != 1 else ''}")
-        self.boton_recuerdos.setVisible(n > 0)
+        if not modelo or self.ajustes.get("modo") == "nube":
+            return
+        if time.monotonic() - self.precargado.get(modelo, -9999) < 300:
+            return
+        self.precargado[modelo] = time.monotonic()
+        self.revisar_memoria_libre(modelo)
+        self.tarea(mantener_modelo, modelo, MANTENER_CARGADO)
 
-    def accion_local(self):
-        if self.instalados is None:
-            if ollama_instalado():
-                abrir_ollama()
-                QTimer.singleShot(4000, self.revisar_estado)
-                self.texto_local.setText("🖥 Abriendo Ollama…")
-            else:
-                QDesktopServices.openUrl(QUrl("https://ollama.com/download"))
-                self.texto_local.setText("🖥 Instálalo desde la página que abrí y luego toca «Revisar otra vez».")
-                self.boton_local.setText("Revisar otra vez")
-        elif self.modelo() is None:
-            self.descargar_modelo(modelo_recomendado())
-        else:
-            self.revisar_estado()
+    def liberar(self):
+        """Saca el modelo de la memoria (lo pide la barra cuando dejas de usarla)."""
+        modelo = self.modelo()
+        if modelo and self.precargado.pop(modelo, None) is not None:
+            registro.info("IA: suelto %s de la memoria", modelo)
+            self.tarea(mantener_modelo, modelo, 0)
 
-    def descargar_modelo(self, modelo):
+    def revisar_memoria_libre(self, modelo):
+        cerebro = cerebro_por_id(modelo.replace(":latest", ""))
+        libre = memoria_libre_gb()
+        if not cerebro or libre is None:
+            return
+        en_tarjeta = self.pc and not self.pc["apple_silicon"] and self.pc["vram_gb"] >= cerebro["vram_ideal"]
+        necesario = 1.5 if en_tarjeta else cerebro["descarga_gb"] + 1     # en la tarjeta gráfica casi no usa RAM
+        if libre < necesario:
+            pequeno = mas_pequeno_que(cerebro["id"], self.pc)
+            self.aviso = (f"Tu PC tiene poca memoria libre ahora ({libre:.1f} GB): puede ir lento. Cierra programas "
+                          "que no uses" + (f" o usa el cerebro {pequeno['nombre']}." if pequeno else "."))
+            self.cambio.emit()
+
+    def avisar_lentitud(self, velocidad):
+        if 0 < velocidad < 4 and not self.aviso:
+            pequeno = mas_pequeno_que(self.modelo() or "", self.pc)
+            self.aviso = ("Tu PC va lenta con este cerebro" + (f": prueba el cerebro {pequeno['nombre']} en Ajustes."
+                                                                 if pequeno else ". Cierra programas que no uses."))
+            self.cambio.emit()
+
+    # ---------- descargar cerebros ----------
+    def descargar(self, modelo):
         if self.hilo_descarga is not None:
             return
         self.hilo_descarga = HiloDescarga(modelo)
-        self.hilo_descarga.avance.connect(self.al_avanzar_descarga)
-        self.hilo_descarga.terminado.connect(self.al_terminar_descarga)
-        self.boton_local.setText("Descargando…")
-        self.boton_local.setEnabled(False)
-        self.barra_descarga.show()
-        self.descarga = {"hecho": 0.0, "cuando": time.monotonic(), "velocidad": 0.0, "texto": ""}
+        self.hilo_descarga.avance.connect(self._al_avanzar)
+        self.hilo_descarga.terminado.connect(self._al_terminar_descarga)
+        self.descarga = {"modelo": modelo, "hecho": 0.0, "cuando": time.monotonic(), "velocidad": 0.0, "texto": ""}
+        self.texto_descarga = "Preparando la descarga…"
         self.reloj_descarga = QTimer(self)                     # cada 2 s: ¿sigue avanzando?
-        self.reloj_descarga.timeout.connect(self.revisar_descarga)
+        self.reloj_descarga.timeout.connect(self._revisar_descarga)
         self.reloj_descarga.start(2000)
-        self.hilo_descarga.start()
+        self.lanzar(self.hilo_descarga)
+        self.avance.emit(self.texto_descarga, -1)
+        self.cambio.emit()
 
-    def al_avanzar_descarga(self, estado, hecho, total):
+    def _al_avanzar(self, estado, hecho, total):
         d = self.descarga
+        ahora = time.monotonic()
         if total > 0:
-            ahora = time.monotonic()
             if total != d.get("total"):                         # otro pedazo del modelo (cada uno trae su total)
                 d.update(total=total, hecho=0.0, velocidad=0.0, cuando=ahora)
             if hecho > d["hecho"]:                              # llegaron datos nuevos: calcular la velocidad
                 segundos = max(0.5, ahora - d["cuando"])
                 d["velocidad"] = 0.7 * d["velocidad"] + 0.3 * (hecho - d["hecho"]) / segundos if d["hecho"] else 0.0
                 d["hecho"], d["cuando"] = hecho, ahora
-            self.barra_descarga.setRange(0, 1000)
-            self.barra_descarga.setValue(int(hecho / total * 1000))
-            d["texto"] = (f"🖥 Descargando el cerebro: {hecho / total * 100:.0f} % "
-                          f"({hecho / 2 ** 30:.2f} de {total / 2 ** 30:.2f} GB)")
-            velocidad = f" · {d['velocidad'] / 2 ** 20:.1f} MB/s" if d["velocidad"] > 0 else ""
-            if time.monotonic() - d["cuando"] < 4:              # trabada: mejor no mostrar una velocidad vieja
-                self.texto_local.setText(d["texto"] + velocidad)
+            d["texto"] = f"Descargando: {hecho / total * 100:.0f} % ({hecho / 2 ** 30:.2f} de {total / 2 ** 30:.2f} GB)"
+            velocidad = f" · {d['velocidad'] / 2 ** 20:.1f} MB/s" if d["velocidad"] > 0 and ahora - d["cuando"] < 4 else ""
+            self.texto_descarga = d["texto"] + velocidad
+            self.avance.emit(self.texto_descarga, hecho / total)
         else:
-            self.barra_descarga.setRange(0, 0)                    # "pensando" sin porcentaje
-            d["texto"] = "🖥 " + (estado or "Preparando…")
-            d["cuando"] = time.monotonic()
-            self.texto_local.setText(d["texto"])
+            d["texto"] = estado or "Preparando…"
+            d["cuando"] = ahora
+            self.texto_descarga = d["texto"]
+            self.avance.emit(self.texto_descarga, -1)
 
-    def revisar_descarga(self):
+    def _revisar_descarga(self):
         """Si pasan 15 s sin llegar nada, avisa que va lenta (Ollama reintenta solo los pedazos trabados)."""
-        quieto = time.monotonic() - self.descarga["cuando"]
+        quieto = time.monotonic() - self.descarga.get("cuando", time.monotonic())
         if quieto > 15:
-            self.texto_local.setText(self.descarga["texto"] + f"\n⏳ Va lenta ({int(quieto)} s sin avanzar), pero sigue: "
-                                     "Ollama reintenta solo los últimos pedazos. Puedes cerrar esta barra.")
+            self.texto_descarga = (self.descarga.get("texto", "") + f"\nVa lenta ({int(quieto)} s sin avanzar), "
+                                   "pero sigue: Ollama reintenta solo los últimos pedazos. Puedes cerrar esta ventana.")
+            self.avance.emit(self.texto_descarga, -2)            # -2 = no tocar el porcentaje
 
-    def al_terminar_descarga(self, bien, error):
+    def _al_terminar_descarga(self, bien, error):
         self.hilo_descarga = None
         self.reloj_descarga.stop()
-        self.boton_local.setEnabled(True)
-        self.barra_descarga.hide()
-        if not bien:
-            self.texto_local.setText("🖥 No se pudo descargar: " + error[:120])
-        self.revisar_estado()
+        self.texto_descarga = "" if bien else error
+        if bien:
+            self.ajustes["modelo_local"] = self.descarga.get("modelo")
+            self.guardar()
+        self.avance.emit(self.texto_descarga, 1.0 if bien else -3)   # -3 = falló
+        self.revisar_ollama()
+        self.cambio.emit()
 
-    # ---------- ajustes ----------
-    def alternar_ajustes(self):
-        self.panel_ajustes.setVisible(not self.panel_ajustes.isVisible())
-        if self.panel_ajustes.isVisible():
-            self.revisar_estado()
+    def borrar_cerebro(self, modelo):
+        self.tarea(borrar_modelo, modelo, al_terminar=self._al_borrar_cerebro)
+
+    def _al_borrar_cerebro(self, _resultado):
+        self.revisar_ollama()
+
+    # ---------- la nube ----------
+    def cambiar_clave(self, clave):
+        """Guarda (o quita, si viene vacía) tu clave con candado. Devuelve (bien, mensaje)."""
+        clave = clave.strip()
+        try:
+            self.ajustes["clave_guardada"] = guardar_clave_segura(clave)
+            self.clave = clave
+            self.ajustes["modelo_nube"] = None
+            self.guardar()
+            self.cambio.emit()
+            return True, ("Clave guardada con candado en esta PC." if clave else "Quité tu clave de esta PC.")
+        except Exception:
+            registro.exception("IA: no pude guardar la clave con candado")
+            self.clave = clave                                    # se usa en esta sesión, pero no se guarda
+            self.ajustes["clave_guardada"] = ""
+            self.guardar()                                        # (y se quita la vieja sin candado, si había)
+            self.cambio.emit()
+            return False, ("No pude guardar la clave con candado en este sistema. La usaré hasta que cierres Brooh, "
+                           "pero no la guardo sin protección.")
+
+
+# ======================================================================
+#  8. ESTILO Y PIEZAS (los colores vienen del estilo de Brooh; nada de emojis)
+# ======================================================================
+PALETA = {}
+
+
+def calcular_paleta(colores):
+    claro = colores.get("claro", False)
+    acento = QColor(colores.get("acento", QColor(79, 179, 230)))
+    arriba, abajo = colores.get("fondo", ((36, 38, 48), (20, 21, 27)))
+    PALETA.update({
+        "claro": claro, "acento": acento.name(), "acento_suave": f"rgba({acento.red()},{acento.green()},{acento.blue()},0.16)",
+        "texto": "#16161c" if claro else "#eceef4", "suave": "#5c5c68" if claro else "#a3a9b6",
+        "tenue": "#8a8a96" if claro else "#767c8a",
+        "vidrio": "rgba(0,0,0,0.05)" if claro else "rgba(255,255,255,0.06)",
+        "vidrio_encima": "rgba(0,0,0,0.10)" if claro else "rgba(255,255,255,0.13)",
+        "linea": "rgba(0,0,0,0.10)" if claro else "rgba(255,255,255,0.09)",
+        "arriba": "rgb({},{},{})".format(*arriba), "abajo": "rgb({},{},{})".format(*abajo),
+        "local": "#2f9e74" if claro else "#46c08f", "nube": "#6f5fe0" if claro else "#9a8cff",
+        "peligro": "#c84a4a" if claro else "#ef7b7b", "aviso": "#a8741a" if claro else "#e8b45a",
+        "texto_boton": "#ffffff" if claro or acento.lightness() < 150 else "#101014",
+    })
+    return PALETA
+
+
+def hoja_de_estilo(fuente):
+    p = PALETA
+    return f"""
+        QWidget {{ color: {p['texto']}; font-family: '{fuente}'; font-size: 10pt; }}
+        QWidget#ventanaIA {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {p['arriba']}, stop:1 {p['abajo']}); }}
+        QLabel#titulo {{ font-size: 17pt; font-weight: 600; }}
+        QLabel#subtitulo {{ font-size: 12pt; font-weight: 600; }}
+        QLabel#suave {{ color: {p['suave']}; }}
+        QLabel#pequeno {{ color: {p['suave']}; font-size: 8.5pt; }}
+        QLabel#paso {{ color: {p['acento']}; font-size: 8.5pt; font-weight: 600; }}
+        QLabel#aviso {{ color: {p['aviso']}; }}
+        QLabel#error {{ color: {p['peligro']}; }}
+        QLabel#bien {{ color: {p['local']}; }}
+        QLabel#numero {{ background: {p['acento_suave']}; color: {p['acento']}; border-radius: 11px;
+                         font-weight: 600; font-size: 9pt; min-width: 22px; max-width: 22px; min-height: 22px; max-height: 22px; }}
+        QLabel#insigniaLocal, QLabel#insigniaNube {{ color: white; border-radius: 8px; padding: 1px 8px;
+                         font-size: 7.5pt; font-weight: 700; }}
+        QLabel#insigniaLocal {{ background: {p['local']}; }}
+        QLabel#insigniaNube {{ background: {p['nube']}; }}
+        QFrame#tarjeta {{ background: {p['vidrio']}; border: 1px solid {p['linea']}; border-radius: 14px; }}
+        QFrame#tarjetaAviso {{ background: {p['vidrio']}; border: 1px solid {p['aviso']}; border-radius: 14px; }}
+        QFrame#burbujaTu {{ background: {p['acento_suave']}; border-radius: 14px; }}
+        QFrame#burbujaBrooh {{ background: transparent; }}
+        QFrame#separador {{ background: {p['linea']}; max-height: 1px; min-height: 1px; border: none; }}
+        QLineEdit, QPlainTextEdit {{ background: {p['vidrio']}; border: 1px solid {p['vidrio_encima']}; border-radius: 10px;
+                         padding: 7px 10px; selection-background-color: {p['acento']}; }}
+        QLineEdit:focus, QPlainTextEdit:focus {{ border: 1px solid {p['acento']}; }}
+        QLineEdit#campoBarra {{ font-size: 11.5pt; padding: 10px 14px; border-radius: 13px; }}
+        QPushButton {{ background: {p['vidrio']}; border: 1px solid {p['linea']}; border-radius: 10px; padding: 7px 14px; }}
+        QPushButton:hover {{ background: {p['vidrio_encima']}; }}
+        QPushButton:disabled {{ color: {p['tenue']}; }}
+        QPushButton#principal {{ background: {p['acento']}; color: {p['texto_boton']}; border: none; font-weight: 600; }}
+        QPushButton#principal:hover {{ background: {p['acento']}; border: 1px solid {p['texto']}; }}
+        QPushButton#principal:disabled {{ background: {p['vidrio_encima']}; color: {p['tenue']}; }}
+        QPushButton#chip {{ border: none; border-radius: 11px; padding: 5px 12px; font-size: 9pt; }}
+        QPushButton#enlace {{ background: transparent; border: none; color: {p['acento']}; padding: 4px 6px; }}
+        QPushButton#enlace:hover {{ color: {p['texto']}; }}
+        QPushButton#peligro {{ color: {p['peligro']}; }}
+        QPushButton#menu {{ background: transparent; border: none; border-radius: 10px; padding: 9px 14px; text-align: left; }}
+        QPushButton#menu:hover {{ background: {p['vidrio']}; }}
+        QPushButton#menu:checked {{ background: {p['acento_suave']}; color: {p['acento']}; font-weight: 600; }}
+        QComboBox {{ background: {p['vidrio']}; border: 1px solid {p['linea']}; border-radius: 9px; padding: 5px 10px; }}
+        QComboBox QAbstractItemView {{ background: {p['abajo']}; color: {p['texto']}; selection-background-color: {p['acento']};
+                         border: 1px solid {p['linea']}; outline: none; }}
+        QCheckBox, QRadioButton {{ spacing: 8px; }}
+        QProgressBar {{ background: {p['vidrio_encima']}; border: none; border-radius: 3px; max-height: 6px; }}
+        QProgressBar::chunk {{ background: {p['acento']}; border-radius: 3px; }}
+        QTabWidget::pane {{ border: 1px solid {p['linea']}; border-radius: 12px; top: -1px; }}
+        QTabBar::tab {{ background: transparent; padding: 7px 14px; margin-right: 4px; border-radius: 9px; color: {p['suave']}; }}
+        QTabBar::tab:selected {{ background: {p['acento_suave']}; color: {p['acento']}; font-weight: 600; }}
+        QListWidget {{ background: {p['vidrio']}; border: 1px solid {p['linea']}; border-radius: 10px; padding: 4px; outline: none; }}
+        QListWidget::item {{ padding: 6px 8px; border-radius: 7px; }}
+        QListWidget::item:selected {{ background: {p['acento_suave']}; color: {p['texto']}; }}
+        QTextBrowser {{ background: transparent; border: none; }}
+        QScrollArea {{ background: transparent; border: none; }}
+        QScrollArea > QWidget, QScrollArea > QWidget > QWidget#contenido {{ background: transparent; }}
+        QScrollBar:vertical {{ width: 7px; background: transparent; margin: 2px; }}
+        QScrollBar::handle:vertical {{ background: {p['vidrio_encima']}; border-radius: 3px; min-height: 30px; }}
+        QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
+        QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+        QToolTip {{ background: {p['abajo']}; color: {p['texto']}; border: 1px solid {p['linea']}; padding: 4px 8px; }}
+    """
+
+
+def boton(texto, accion, tipo="", ayuda=""):
+    b = QPushButton(texto)
+    b.setCursor(Qt.PointingHandCursor)
+    if tipo:
+        b.setObjectName(tipo)
+    if ayuda:
+        b.setToolTip(ayuda)
+    b.clicked.connect(accion)
+    return b
+
+
+def etiqueta(texto="", tipo="", ajustar=True, rico=False):
+    e = QLabel(texto)
+    if tipo:
+        e.setObjectName(tipo)
+    e.setWordWrap(ajustar)
+    if rico:
+        e.setTextFormat(Qt.RichText)
+        e.setOpenExternalLinks(True)
+    return e
+
+
+def insignia(cerebro):
+    e = QLabel("LOCAL" if cerebro == "local" else "NUBE")
+    e.setObjectName("insigniaLocal" if cerebro == "local" else "insigniaNube")
+    e.setToolTip("Respondió tu PC: no salió de aquí." if cerebro == "local"
+                 else "Respondió la nube de Google (Gemini): Google recibió la pregunta.")
+    e.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+    return e
+
+
+def tarjeta(tipo="tarjeta", margen=16, espacio=8):
+    marco = QFrame()
+    marco.setObjectName(tipo)
+    caja = QVBoxLayout(marco)
+    caja.setContentsMargins(margen, margen - 2, margen, margen - 2)
+    caja.setSpacing(espacio)
+    return marco, caja
+
+
+def fila(*piezas, espacio=8, estirar_en=None):
+    caja = QHBoxLayout()
+    caja.setSpacing(espacio)
+    for i, pieza in enumerate(piezas):
+        if pieza is None:
+            caja.addStretch(1)
+        elif isinstance(pieza, QWidget):
+            caja.addWidget(pieza, 1 if i == estirar_en else 0)
+        else:
+            caja.addLayout(pieza)
+    return caja
+
+
+def repulir(pieza, nombre=None):
+    """Cambiar el objectName no cambia el color solo: hay que «repulir» el estilo."""
+    if nombre:
+        pieza.setObjectName(nombre)
+    pieza.style().unpolish(pieza)
+    pieza.style().polish(pieza)
+
+
+def separador():
+    linea = QFrame()
+    linea.setObjectName("separador")
+    return linea
+
+
+def paso_numerado(numero, texto):
+    n = QLabel(str(numero))
+    n.setObjectName("numero")
+    n.setAlignment(Qt.AlignCenter)
+    t = etiqueta(texto, rico=True)
+    caja = QHBoxLayout()
+    caja.setSpacing(10)
+    caja.addWidget(n, 0, Qt.AlignTop)
+    caja.addWidget(t, 1)
+    return caja, t
+
+
+class Ojos(QWidget):
+    """Los ojitos de Brooh (dibujados, no emojis): parpadean y miran a los lados mientras piensa."""
+
+    def __init__(self, tamano=26):
+        super().__init__()
+        self.setFixedSize(tamano + 12, tamano)
+        self.pensando = False
+        self.fase = 0.0
+        self.cuenta = 0
+        self.parpadeo = 0
+        self.reloj = QTimer(self)
+        self.reloj.timeout.connect(self.paso)
+        self.reloj.start(60)
+
+    def paso(self):
+        if not self.isVisible():
+            return
+        self.fase += 0.18
+        self.cuenta += 1
+        if self.parpadeo > 0:
+            self.parpadeo -= 1
+        elif self.cuenta % 70 == 0:                  # parpadea cada ~4 segundos
+            self.parpadeo = 3
+        self.update()
+
+    def paintEvent(self, evento):
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing)
+        color = QColor(PALETA.get("acento", "#4fb3e6"))
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(color)
+        alto = self.height() * (0.18 if self.parpadeo else 0.62)
+        ancho = self.height() * 0.30
+        mirar = math.sin(self.fase * 1.6) * 3 if self.pensando else 0
+        for x in (self.width() * 0.32, self.width() * 0.68):
+            pintor.drawRoundedRect(QRectF(x - ancho / 2 + mirar, (self.height() - alto) / 2, ancho, alto),
+                                   ancho / 2, ancho / 2)
+        pintor.end()
+
+
+class VentanaIA(QWidget):
+    """Base de las ventanas grandes (asistente y Centro): fondo con el estilo de Brooh."""
+
+    def __init__(self, nucleo, fuente, titulo, ancho=780, alto=580):
+        super().__init__(None, Qt.Window)
+        self.nucleo, self.fuente = nucleo, fuente
+        self.setObjectName("ventanaIA")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self.setWindowTitle(titulo)
+        self.resize(ancho, alto)
+        self.setMinimumSize(640, 480)
+        self.refrescar_estilo()
+
+    def refrescar_estilo(self):
+        self.setStyleSheet(hoja_de_estilo(self.fuente))
+
+    def centrar(self):
+        pantalla = (QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()).availableGeometry()
+        self.move(pantalla.center().x() - self.width() // 2, pantalla.center().y() - self.height() // 2)
+
+    def traer(self):
+        if not self.isVisible():
+            self.centrar()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+
+def con_desplazamiento(contenido):
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.NoFrame)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    area.viewport().setAutoFillBackground(False)
+    contenido.setObjectName("contenido")
+    contenido.setAutoFillBackground(False)
+    area.setWidget(contenido)
+    return area
+
+
+# ======================================================================
+#  9. PANELES (se usan en el asistente y en el Centro de Brooh IA)
+# ======================================================================
+class PanelCerebro(QWidget):
+    """Tu PC, los requisitos de cada cerebro y Ollama, con pasos guiados."""
+    listo = Signal()
+
+    def __init__(self, nucleo, compacto=False):
+        super().__init__()
+        self.nucleo, self.compacto = nucleo, compacto
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.setSpacing(12)
+
+        marco, interior = tarjeta()
+        interior.addWidget(etiqueta("Tu computadora", "subtitulo"))
+        self.datos_pc = QGridLayout()
+        self.datos_pc.setHorizontalSpacing(18)
+        self.datos_pc.setVerticalSpacing(4)
+        self.valores = {}
+        for i, (clave, nombre) in enumerate((("ram", "Memoria (RAM)"), ("disco", "Espacio libre"),
+                                             ("grafica", "Tarjeta gráfica"), ("sistema", "Sistema"))):
+            self.datos_pc.addWidget(etiqueta(nombre, "suave", ajustar=False), i // 2, (i % 2) * 2)
+            self.valores[clave] = etiqueta("revisando…")
+            self.datos_pc.addWidget(self.valores[clave], i // 2, (i % 2) * 2 + 1)
+        self.datos_pc.setColumnStretch(1, 1)
+        self.datos_pc.setColumnStretch(3, 1)
+        interior.addLayout(self.datos_pc)
+        interior.addWidget(separador())
+        self.texto_recomendado = etiqueta("", rico=True)
+        interior.addWidget(self.texto_recomendado)
+        self.texto_aviso = etiqueta("", "aviso")
+        self.texto_aviso.hide()
+        interior.addWidget(self.texto_aviso)
+        self.selector = QComboBox()
+        self.selector.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.selector.setMinimumContentsLength(18)          # que un nombre largo no ensanche la ventana
+        self.selector.currentIndexChanged.connect(self.al_elegir)
+        self.boton_requisitos = boton("Ver requisitos de cada cerebro", self.alternar_requisitos, "enlace")
+        interior.addLayout(fila(etiqueta("Cerebro:", ajustar=False), self.selector, None, self.boton_requisitos,
+                                estirar_en=1))
+        self.tabla = etiqueta("", rico=True)
+        self.tabla.hide()
+        interior.addWidget(self.tabla)
+        caja.addWidget(marco)
+
+        marco, interior = tarjeta()
+        self.titulo_pasos = etiqueta("Para que tu PC piense", "subtitulo")
+        interior.addWidget(self.titulo_pasos)
+        self.texto_paso = etiqueta("", rico=True)
+        interior.addWidget(self.texto_paso)
+        self.barra = QProgressBar()
+        self.barra.setTextVisible(False)
+        self.barra.hide()
+        interior.addWidget(self.barra)
+        self.texto_avance = etiqueta("", "pequeno")
+        self.texto_avance.hide()
+        interior.addWidget(self.texto_avance)
+        self.boton_accion = boton("", self.accion, "principal")
+        self.boton_revisar = boton("Revisar otra vez", self.revisar)
+        self.boton_borrar = boton("Borrar este cerebro", self.borrar, "peligro",
+                                  "Libera espacio en el disco. Lo puedes volver a descargar cuando quieras.")
+        interior.addLayout(fila(self.boton_accion, self.boton_revisar, None, self.boton_borrar))
+        caja.addWidget(marco)
+        caja.addStretch(1)
+
+        nucleo.cambio.connect(self.pintar)
+        nucleo.avance.connect(self.al_avanzar)
+        self.pintar()
+
+    def showEvent(self, evento):
+        super().showEvent(evento)
+        self.revisar()
+
+    def hideEvent(self, evento):
+        super().hideEvent(evento)
+        self.nucleo.vigilar_ollama(False)
+
+    def revisar(self):
+        self.nucleo.revisar_pc()
+        self.nucleo.revisar_ollama()
+
+    def alternar_requisitos(self):
+        self.tabla.setVisible(not self.tabla.isVisible())
+        self.boton_requisitos.setText("Ocultar requisitos" if self.tabla.isVisible() else "Ver requisitos de cada cerebro")
+
+    def cerebro_del_selector(self):
+        return self.selector.currentData() or self.nucleo.modelo_elegido()
+
+    def pintar(self):
+        n, pc = self.nucleo, self.nucleo.pc
+        if pc:
+            libre = f" ({pc['ram_libre_gb']:.1f} GB libres ahora)" if pc.get("ram_libre_gb") is not None else ""
+            self.valores["ram"].setText(f"{pc['ram_gb']:.1f} GB{libre}")
+            self.valores["disco"].setText(f"{pc['disco_libre_gb']:.0f} GB")
+            if pc["apple_silicon"]:
+                self.valores["grafica"].setText(pc["grafica"])
+            elif pc["grafica"]:
+                memoria = f" · {pc['vram_gb']:.0f} GB" if pc["vram_gb"] >= 1 else ""
+                self.valores["grafica"].setText(pc["grafica"] + memoria)
+            else:
+                self.valores["grafica"].setText("No encontrada (usará el procesador)")
+            self.valores["sistema"].setText(pc["sistema"] or "—")
+        recomendado = n.recomendado()
+        if pc and pc.get("sistema_viejo"):
+            self.texto_recomendado.setText(f"Tu sistema es antiguo para Ollama (pide {SISTEMA_MINIMO}). "
+                                           "Puedes usar la nube gratis en el siguiente paso.")
+        elif recomendado:
+            self.texto_recomendado.setText(
+                f"Te recomiendo el cerebro <b>{recomendado['nombre']}</b> ({recomendado['id']}): "
+                f"{recomendado['para'].lower()}. Descarga de {recomendado['descarga_gb']:.1f} GB, una sola vez.")
+        else:
+            motivo = ("poco espacio en el disco" if pc and pc["ram_gb"] + 0.9 >= CEREBROS[0]["ram_min"]
+                      else "poca memoria")
+            self.texto_recomendado.setText(f"Tu PC tiene {motivo} para pensar sola. Usa la nube gratis "
+                                           "(sección Nube), o libera espacio y vuelve a revisar.")
+        self.llenar_selector()
+        self.pintar_tabla()
+        self.pintar_pasos()
+
+    def llenar_selector(self):
+        n = self.nucleo
+        elegido = self.selector.currentData() or n.modelo()
+        if elegido is None:
+            elegido = n.modelo_elegido()
+        instalados = n.instalados or []
+        self.selector.blockSignals(True)
+        self.selector.clear()
+        recomendado = n.recomendado()
+        for c in CEREBROS:
+            notas = []
+            if recomendado and c["id"] == recomendado["id"]:
+                notas.append("recomendado")
+            estado = que_tal_va(c, n.pc)
+            if estado == "justa":
+                notas.append("va justa")
+            elif estado == "no":
+                notas.append("no cabe")
+            if c["id"] in instalados:
+                notas.append("descargado")
+            self.selector.addItem(f"{c['nombre']} · {c['descarga_gb']:.1f} GB" + (f"  ({', '.join(notas)})" if notas else ""),
+                                  c["id"])
+        for otro in instalados:
+            if not cerebro_por_id(otro) and "embed" not in otro:
+                self.selector.addItem(f"{otro}  (descargado)", otro)
+        indice = self.selector.findData(elegido)
+        self.selector.setCurrentIndex(indice if indice >= 0 else 0)
+        self.selector.blockSignals(False)
+        self.pintar_aviso()
+
+    def al_elegir(self):
+        modelo = self.cerebro_del_selector()
+        if modelo in (self.nucleo.instalados or []):           # ya lo tienes: se usa desde ya
+            self.nucleo.ajustes["modelo_local"] = modelo
+            self.nucleo.guardar()
+            self.nucleo.cambio.emit()
+        else:
+            self.pintar_aviso()
+            self.pintar_pasos()
+
+    def pintar_aviso(self):
+        cerebro = cerebro_por_id(self.cerebro_del_selector())
+        estado = que_tal_va(cerebro, self.nucleo.pc)
+        pequeno = mas_pequeno_que(cerebro["id"], self.nucleo.pc) if cerebro else None
+        if cerebro and estado == "no":
+            texto = f"Este cerebro no cabe en la memoria de tu PC (pide {cerebro['ram_min']} GB)."
+        elif cerebro and estado == "justa":
+            texto = "Tu PC va justa para este cerebro: funcionará, pero puede ir lento."
+        elif cerebro and not cabe_en_disco(cerebro, self.nucleo.pc):
+            texto = f"No hay espacio: este cerebro pide {cerebro['descarga_gb'] + 2:.0f} GB libres en el disco."
+        else:
+            texto = ""
+        if texto and pequeno:
+            texto += f" Te sugiero {pequeno['nombre']} ({pequeno['descarga_gb']:.1f} GB)."
+        self.texto_aviso.setText(texto)
+        self.texto_aviso.setVisible(bool(texto))
+
+    def pintar_tabla(self):
+        p, pc = PALETA, self.nucleo.pc
+        recomendado = self.nucleo.recomendado()
+        filas = ""
+        for c in CEREBROS:
+            estado = {"bien": "Va bien", "justa": "Va justa", "no": "No cabe"}[que_tal_va(c, pc)] if pc else ""
+            if recomendado and c["id"] == recomendado["id"]:
+                estado = f"<b style='color:{p['acento']}'>Recomendado</b>"
+            filas += (f"<tr><td><b>{c['nombre']}</b><br><span style='color:{p['suave']}'>{c['id']}</span></td>"
+                      f"<td>{c['descarga_gb']:.1f} GB</td><td>{c['ram_min']} GB</td>"
+                      f"<td>{c['ram_ideal']} GB, o tarjeta de {c['vram_ideal']} GB</td><td>{estado}</td></tr>")
+        self.tabla.setText(
+            f"<table cellspacing='0' cellpadding='5' width='100%'>"
+            f"<tr style='color:{p['suave']}'><td>Cerebro</td><td>Descarga</td><td>RAM mínima</td><td>Para ir fluido</td>"
+            f"<td>En tu PC</td></tr>{filas}</table>"
+            f"<p style='color:{p['suave']}'>Sistema: {SISTEMA_MINIMO}. Sin tarjeta gráfica también funciona, más lento. "
+            "En Mac con chip M la gráfica usa la misma memoria (va muy bien); en Mac con Intel usa solo el procesador.</p>")
+
+    def pintar_pasos(self):
+        n = self.nucleo
+        estado = n.estado_local()
+        modelo_deseado = self.cerebro_del_selector()
+        cerebro = cerebro_por_id(modelo_deseado)
+        descargando = n.hilo_descarga is not None
+        sistema = "Mac" if ES_MAC else "Windows"
+        self.boton_borrar.setVisible(estado == "listo" and modelo_deseado in (n.instalados or []) and not descargando)
+        self.boton_accion.setEnabled(not descargando)
+        n.vigilar_ollama(estado in ("sin_ollama", "cerrado") and self.isVisible())
+        if estado == "sin_ollama":
+            archivo = "el archivo de Ollama" if ES_MAC else "<b>OllamaSetup.exe</b>"
+            instalar = ("ábrelo y arrastra Ollama a <b>Aplicaciones</b>; luego ábrelo una vez" if ES_MAC
+                        else "ábrelo y toca <b>Install</b> (tarda un minuto)")
+            self.texto_paso.setText(
+                "Tu PC piensa con <b>Ollama</b>, un programa gratis y de código abierto. Se instala una sola vez:"
+                f"<ol><li>Toca <b>Descargar Ollama</b>: se abre su página oficial. Elige <b>{sistema}</b>.</li>"
+                f"<li>Cuando baje {archivo}, {instalar}.</li>"
+                "<li>Vuelve aquí: Brooh lo nota solo y sigue con el cerebro.</li></ol>")
+            self.boton_accion.setText("Descargar Ollama")
+        elif estado == "cerrado":
+            self.texto_paso.setText("Ollama está instalado pero cerrado. Ábrelo y Brooh sigue solo.")
+            self.boton_accion.setText("Abrir Ollama")
+        elif descargando:
+            self.texto_paso.setText(f"Descargando el cerebro <b>{nombre_cerebro(n.descarga.get('modelo'))}</b>. "
+                                    "Puedes seguir usando tu PC; si cierras esta ventana, la descarga sigue.")
+            self.boton_accion.setText("Descargando…")
+        elif modelo_deseado not in (n.instalados or []):
+            tamano = f"{cerebro['descarga_gb']:.1f} GB" if cerebro else "unos GB"
+            actual = n.modelo()
+            antes = f"Ahora tu PC piensa con <b>{nombre_cerebro(actual)}</b>. " if actual else "Ollama está listo. "
+            self.texto_paso.setText(antes + f"Para usar <b>{nombre_cerebro(modelo_deseado)}</b> falta descargarlo "
+                                    f"({tamano}, una sola vez). Con internet normal tarda de 5 a 20 minutos.")
+            self.boton_accion.setText(f"Descargar cerebro ({tamano})")
+        else:
+            self.texto_paso.setText(f"Listo: tu PC piensa con <b>{nombre_cerebro(n.modelo())}</b>, "
+                                    "sin internet y sin que nada salga de aquí.")
+            self.boton_accion.setText("Listo")
+        if not descargando:
+            self.barra.hide()
+            if not n.texto_descarga:
+                self.texto_avance.hide()
+
+    def accion(self):
+        n = self.nucleo
+        estado = n.estado_local()
+        if estado == "sin_ollama":
+            QDesktopServices.openUrl(QUrl("https://ollama.com/download"))
+            n.vigilar_ollama(True)
+            self.texto_avance.setText("Esperando a que instales Ollama… (Brooh revisa cada 3 segundos)")
+            self.texto_avance.show()
+        elif estado == "cerrado":
+            if n.abrir_ollama():
+                self.texto_avance.setText("Abriendo Ollama…")
+            else:
+                self.texto_avance.setText("No pude abrir Ollama. Ábrelo tú desde el menú Inicio (o Aplicaciones en Mac).")
+            self.texto_avance.show()
+        elif self.cerebro_del_selector() not in (n.instalados or []):
+            cerebro = cerebro_por_id(self.cerebro_del_selector())
+            if cerebro and not cabe_en_disco(cerebro, n.pc):
+                self.texto_avance.setText(f"No hay espacio suficiente: libera {cerebro['descarga_gb'] + 2:.0f} GB y "
+                                          "toca «Revisar otra vez».")
+                self.texto_avance.show()
+                return
+            n.descargar(self.cerebro_del_selector())
+        else:
+            self.listo.emit()
+
+    def borrar(self):
+        modelo = self.cerebro_del_selector()
+        respuesta = QMessageBox.question(self, "Borrar cerebro",
+                                         f"¿Borrar {nombre_cerebro(modelo)} de tu PC? Se liberan unos GB. "
+                                         "Lo puedes volver a descargar cuando quieras.")
+        if respuesta == QMessageBox.Yes:
+            if self.nucleo.ajustes.get("modelo_local") == modelo:
+                self.nucleo.ajustes["modelo_local"] = None
+                self.nucleo.guardar()
+            self.nucleo.borrar_cerebro(modelo)
+
+    def al_avanzar(self, texto, fraccion):
+        if fraccion == -3:                                      # falló
+            self.barra.hide()
+            self.texto_avance.setObjectName("error")
+        else:
+            self.texto_avance.setObjectName("pequeno")
+            if fraccion >= 0 and fraccion < 1:
+                self.barra.setRange(0, 1000)
+                self.barra.setValue(int(fraccion * 1000))
+                self.barra.show()
+            elif fraccion == -1:
+                self.barra.setRange(0, 0)
+                self.barra.show()
+            elif fraccion >= 1:
+                self.barra.hide()
+        repulir(self.texto_avance)
+        self.texto_avance.setText(texto)
+        self.texto_avance.setVisible(bool(texto))
+        self.pintar_pasos()
+
+
+class PanelNube(QWidget):
+    """La nube es opcional: guía paso a paso para conseguir la clave gratis de Google AI Studio."""
+    listo = Signal()
+
+    def __init__(self, nucleo):
+        super().__init__()
+        self.nucleo = nucleo
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.setSpacing(12)
+
+        marco, interior = tarjeta()
+        interior.addWidget(etiqueta("Cómo conseguir tu clave gratis (5 minutos)", "subtitulo"))
+        pasos = [
+            "Toca <b>Abrir Google AI Studio</b>. Se abre en tu navegador.",
+            "Entra con tu cuenta de Google (la de Gmail sirve). Si es la primera vez, acepta los términos.",
+            "Toca <b>Create API key</b> (Crear clave de API). Si te pregunta por un proyecto, elige el que "
+            "aparece o toca <b>Create project</b>.",
+            "Junto a la clave toca el botón de <b>copiar</b>. La clave empieza con <b>AIza</b>.",
+            "Vuelve aquí, toca <b>Pegar</b> y luego <b>Probar y guardar</b>.",
+        ]
+        for i, texto in enumerate(pasos, 1):
+            interior.addLayout(paso_numerado(i, texto)[0])
+        interior.addLayout(fila(boton("Abrir Google AI Studio", lambda: QDesktopServices.openUrl(
+            QUrl("https://aistudio.google.com/apikey")), "", "Se abre en tu navegador"), None))
+        caja.addWidget(marco)
+
+        marco, interior = tarjeta()
+        self.estado_clave = etiqueta("")
+        interior.addWidget(self.estado_clave)
+        self.campo = QLineEdit()
+        self.campo.setEchoMode(QLineEdit.Password)
+        self.campo.setPlaceholderText("Pega aquí tu clave (AIza…)")
+        self.campo.returnPressed.connect(self.probar)
+        self.boton_ver = boton("Ver", self.alternar_ver, "", "Mostrar u ocultar lo que pegaste")
+        interior.addLayout(fila(self.campo, boton("Pegar", self.pegar), self.boton_ver, estirar_en=0))
+        self.resultado = etiqueta("")
+        self.resultado.hide()
+        interior.addWidget(self.resultado)
+        self.boton_probar = boton("Probar y guardar", self.probar, "principal")
+        self.boton_quitar = boton("Quitar mi clave", self.quitar, "peligro")
+        interior.addLayout(fila(self.boton_probar, None, self.boton_quitar))
+        interior.addWidget(etiqueta(
+            "Es gratis, con un límite de preguntas por día. Lo que mandes a la nube lo recibe Google y, en el plan "
+            "gratis, puede usarlo para mejorar sus productos: no mandes datos privados. Brooh siempre te avisa antes "
+            "(puedes cambiarlo en Privacidad). Tu clave se guarda con candado en esta PC "
+            + ("(Llavero de macOS)." if ES_MAC else "(cifrada por Windows para tu usuario)."), "pequeno"))
+        caja.addWidget(marco)
+        caja.addStretch(1)
+        nucleo.cambio.connect(self.pintar)
+        self.pintar()
+
+    def pintar(self):
+        if self.nucleo.hay_clave:
+            fin = self.nucleo.clave[-4:]
+            self.estado_clave.setText(f"Tienes una clave guardada (termina en …{fin}). Puedes cambiarla o quitarla.")
+            self.estado_clave.setObjectName("bien")
+        else:
+            self.estado_clave.setText("Todavía no tienes clave. Sin clave, todo lo responde tu PC.")
+            self.estado_clave.setObjectName("suave")
+        repulir(self.estado_clave)
+        self.boton_quitar.setVisible(self.nucleo.hay_clave)
+
+    def pegar(self):
+        self.campo.setText(QGuiApplication.clipboard().text().strip())
+        self.campo.setFocus()
+
+    def alternar_ver(self):
+        oculto = self.campo.echoMode() == QLineEdit.Password
+        self.campo.setEchoMode(QLineEdit.Normal if oculto else QLineEdit.Password)
+        self.boton_ver.setText("Ocultar" if oculto else "Ver")
+
+    def mostrar_resultado(self, texto, bien):
+        self.resultado.setText(texto)
+        self.resultado.setObjectName("bien" if bien else "error")
+        repulir(self.resultado)
+        self.resultado.show()
+
+    def probar(self):
+        clave = self.campo.text().strip()
+        self.boton_probar.setEnabled(False)
+        self.boton_probar.setText("Probando…")
+        self.clave_probando = clave
+        self.nucleo.tarea(probar_clave, clave, al_terminar=self.al_probar)
+
+    def al_probar(self, resultado):
+        clave = self.clave_probando
+        self.boton_probar.setEnabled(True)
+        self.boton_probar.setText("Probar y guardar")
+        bien, mensaje = resultado if isinstance(resultado, tuple) else (False, "No pude probar la clave.")
+        if not bien:
+            self.mostrar_resultado(mensaje, False)
+            return
+        guardada, aviso = self.nucleo.cambiar_clave(clave)
+        self.campo.clear()
+        self.mostrar_resultado(mensaje + " " + aviso, guardada)
+        if guardada:
+            self.listo.emit()
+
+    def quitar(self):
+        if QMessageBox.question(self, "Quitar clave", "¿Quitar tu clave de esta PC? La nube dejará de usarse "
+                                "hasta que pegues otra.") == QMessageBox.Yes:
+            _, aviso = self.nucleo.cambiar_clave("")
+            self.mostrar_resultado(aviso, True)
+
+
+class PanelPrivacidad(QWidget):
+    def __init__(self, nucleo):
+        super().__init__()
+        self.nucleo = nucleo
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.setSpacing(12)
+
+        marco, interior = tarjeta()
+        interior.addWidget(etiqueta("Quién responde", "subtitulo"))
+        self.grupo = QButtonGroup(self)
+        opciones = [("auto", "Automático (recomendado)",
+                     "Tu PC responde lo simple y lo privado. Lo largo o difícil va a la nube, solo si tienes clave "
+                     "y nos das permiso."),
+                    ("local", "Solo mi PC", "Nada sale de tu computadora. Funciona sin internet."),
+                    ("nube", "Solo la nube", "Todo lo responde Gemini (Google). Útil si tu PC es muy sencilla.")]
+        for clave, titulo, detalle in opciones:
+            opcion = QRadioButton(titulo)
+            opcion.setProperty("clave", clave)
+            opcion.setChecked(nucleo.ajustes.get("modo") == clave)
+            self.grupo.addButton(opcion)
+            interior.addWidget(opcion)
+            texto = etiqueta(detalle, "pequeno")
+            texto.setContentsMargins(26, 0, 0, 4)
+            interior.addWidget(texto)
+        self.grupo.buttonToggled.connect(self.cambiar_modo)
+        interior.addWidget(separador())
+        self.preguntar = QCheckBox("Preguntarme antes de mandar algo a la nube")
+        self.preguntar.setChecked(nucleo.ajustes.get("preguntar_nube", True))
+        self.preguntar.toggled.connect(self.cambiar_preguntar)
+        interior.addWidget(self.preguntar)
+        interior.addWidget(etiqueta("Cada respuesta lleva su marca: LOCAL (tu PC) o NUBE (Google).", "pequeno"))
+        caja.addWidget(marco)
+
+        marco, interior = tarjeta()
+        interior.addWidget(etiqueta("Apagar Brooh IA", "subtitulo"))
+        interior.addWidget(etiqueta("Quita el atajo de teclado y suelta el cerebro de la memoria. Tus datos se quedan "
+                                    "(los borras en «Lo que sé de ti») y los cerebros descargados también (los borras "
+                                    "en Cerebro). Puedes volver a activarla desde el botón IA de Brooh.", "pequeno"))
+        interior.addLayout(fila(boton("Desactivar Brooh IA", self.desactivar, "peligro"), None))
+        caja.addWidget(marco)
+        caja.addStretch(1)
+
+    def cambiar_modo(self, opcion, marcada):
+        if marcada:
+            self.nucleo.ajustes["modo"] = opcion.property("clave")
+            self.nucleo.guardar()
+            self.nucleo.cambio.emit()
+
+    def cambiar_preguntar(self, si):
+        self.nucleo.ajustes["preguntar_nube"] = bool(si)
+        self.nucleo.guardar()
+
+    def sincronizar(self):
+        for opcion in self.grupo.buttons():
+            opcion.blockSignals(True)
+            opcion.setChecked(opcion.property("clave") == self.nucleo.ajustes.get("modo"))
+            opcion.blockSignals(False)
+        self.preguntar.blockSignals(True)
+        self.preguntar.setChecked(self.nucleo.ajustes.get("preguntar_nube", True))
+        self.preguntar.blockSignals(False)
+
+    def desactivar(self):
+        if QMessageBox.question(self, "Desactivar Brooh IA", "¿Desactivar Brooh IA? Brooh seguirá funcionando igual; "
+                                "solo se apaga la IA.") == QMessageBox.Yes:
+            self.nucleo.activar(False)
+            self.window().close()
+
+
+class PanelSobreTi(QWidget):
+    """«Lo que sé de ti»: todo lo guardado, a la vista. Se puede editar, exportar y borrar."""
+    abrir_conversacion = Signal(str)
+
+    def __init__(self, nucleo):
+        super().__init__()
+        self.nucleo = nucleo
+        self.memoria = nucleo.memoria
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.setSpacing(10)
+        caja.addWidget(etiqueta(f"Todo esto se guarda solo en esta computadora, en <b>{CARPETA_IA}</b>. Brooh no lo "
+                                "sube a ningún lado. Solo viaja a Google lo que tú mandas a la nube al preguntar.",
+                                "suave", rico=True))
+        self.pestanas = QTabWidget()
+        self.pestanas.addTab(self.crear_perfil(), "Sobre ti")
+        self.pestanas.addTab(self.crear_recuerdos(), "Recuerdos")
+        self.pestanas.addTab(self.crear_conversaciones(), "Conversaciones")
+        self.pestanas.addTab(self.crear_documentos(), "Documentos")
+        caja.addWidget(self.pestanas, 1)
+        caja.addLayout(fila(boton("Abrir la carpeta", self.abrir_carpeta), boton("Exportar todo", self.exportar,
+                            ayuda="Guarda una copia de todo en un archivo .json"), None,
+                            boton("Borrar todo", self.borrar_todo, "peligro")))
+
+    @staticmethod
+    def _pagina():
+        pagina = QWidget()
+        caja = QVBoxLayout(pagina)
+        caja.setContentsMargins(14, 14, 14, 14)
+        caja.setSpacing(8)
+        return pagina, caja
+
+    # ---------- Sobre ti ----------
+    def crear_perfil(self):
+        pagina, caja = self._pagina()
+        self.campo_nombre = QLineEdit()
+        self.campo_nombre.setPlaceholderText("Cómo quieres que te llame (opcional)")
+        self.selector_estilo = QComboBox()
+        for clave, (nombre, _) in ESTILOS.items():
+            self.selector_estilo.addItem(nombre, clave)
+        self.selector_idioma = QComboBox()
+        for clave, nombre in IDIOMAS.items():
+            self.selector_idioma.addItem(nombre, clave)
+        self.campo_sobre_mi = QPlainTextEdit()
+        self.campo_sobre_mi.setPlaceholderText("Ej.: Estudio ingeniería, trabajo en ventas, me gusta que me expliquen "
+                                               "con ejemplos…")
+        rejilla = QGridLayout()
+        rejilla.setHorizontalSpacing(12)
+        rejilla.setVerticalSpacing(8)
+        for i, (nombre, pieza) in enumerate((("Tu nombre", self.campo_nombre), ("Respuestas", self.selector_estilo),
+                                             ("Idioma", self.selector_idioma))):
+            rejilla.addWidget(etiqueta(nombre, "suave", ajustar=False), i, 0)
+            rejilla.addWidget(pieza, i, 1)
+        caja.addLayout(rejilla)
+        caja.addWidget(etiqueta("Lo que quieras que sepa de ti", "suave"))
+        caja.addWidget(self.campo_sobre_mi, 1)
+        self.guardado_perfil = etiqueta("", "bien")
+        caja.addLayout(fila(boton("Guardar", self.guardar_perfil, "principal"), self.guardado_perfil, None))
+        return pagina
+
+    def guardar_perfil(self):
+        self.memoria.guardar_perfil({"nombre": self.campo_nombre.text().strip(),
+                                     "estilo": self.selector_estilo.currentData(),
+                                     "idioma": self.selector_idioma.currentData(),
+                                     "sobre_mi": self.campo_sobre_mi.toPlainText().strip()})
+        self.guardado_perfil.setText("Guardado.")
+        QTimer.singleShot(2500, lambda: self.guardado_perfil.setText(""))
+
+    # ---------- Recuerdos ----------
+    def crear_recuerdos(self):
+        pagina, caja = self._pagina()
+        caja.addWidget(etiqueta("Lo que me pediste recordar. Doble clic para editar. En la barra también puedes "
+                                "escribir «recuerda que…».", "suave"))
+        self.lista_recuerdos = QListWidget()
+        self.lista_recuerdos.itemChanged.connect(self.guardar_recuerdos)
+        caja.addWidget(self.lista_recuerdos, 1)
+        self.campo_recuerdo = QLineEdit()
+        self.campo_recuerdo.setPlaceholderText("Agregar un recuerdo nuevo…")
+        self.campo_recuerdo.returnPressed.connect(self.agregar_recuerdo)
+        caja.addLayout(fila(self.campo_recuerdo, boton("Agregar", self.agregar_recuerdo),
+                            boton("Borrar el elegido", self.borrar_recuerdo, "peligro"), estirar_en=0))
+        return pagina
+
+    def guardar_recuerdos(self, *_):
+        self.memoria.cambiar_recuerdos([self.lista_recuerdos.item(i).text() for i in range(self.lista_recuerdos.count())])
+        self.nucleo.cambio.emit()
+
+    def agregar_recuerdo(self):
+        texto = self.campo_recuerdo.text().strip()
+        if texto:
+            self.memoria.recordar(texto)
+            self.campo_recuerdo.clear()
+            self.pintar_recuerdos()
+            self.nucleo.cambio.emit()
+
+    def borrar_recuerdo(self):
+        fila_elegida = self.lista_recuerdos.currentRow()
+        if fila_elegida >= 0:
+            self.lista_recuerdos.takeItem(fila_elegida)
+            self.guardar_recuerdos()
+
+    def pintar_recuerdos(self):
+        self.lista_recuerdos.blockSignals(True)
+        self.lista_recuerdos.clear()
+        for recuerdo in self.memoria.recuerdos:
+            item = QListWidgetItem(recuerdo)
+            item.setFlags(item.flags() | Qt.ItemIsEditable)
+            self.lista_recuerdos.addItem(item)
+        self.lista_recuerdos.blockSignals(False)
+
+    # ---------- Conversaciones ----------
+    def crear_conversaciones(self):
+        pagina, caja = self._pagina()
+        self.lista_conversaciones = QListWidget()
+        self.lista_conversaciones.currentItemChanged.connect(self.ver_conversacion)
+        self.lista_conversaciones.itemChanged.connect(self.renombrar_conversacion)
+        self.vista_conversacion = QTextBrowser()
+        partes = QHBoxLayout()
+        partes.setSpacing(10)
+        partes.addWidget(self.lista_conversaciones, 2)
+        partes.addWidget(self.vista_conversacion, 3)
+        caja.addLayout(partes, 1)
+        caja.addLayout(fila(boton("Seguir esta conversación", self.seguir_conversacion, "principal"),
+                            etiqueta("Doble clic en el nombre para cambiarlo.", "pequeno"), None,
+                            boton("Borrar la elegida", self.borrar_conversacion, "peligro")))
+        return pagina
+
+    def pintar_conversaciones(self):
+        self.lista_conversaciones.blockSignals(True)
+        self.lista_conversaciones.clear()
+        for conversacion in reversed(self.memoria.conversaciones):
+            item = QListWidgetItem(conversacion["titulo"])
+            item.setData(Qt.UserRole, conversacion["id"])
+            item.setToolTip(f"{conversacion['creada']} · {len(conversacion['mensajes'])} mensajes")
+            item.setFlags(item.flags() | Qt.ItemIsEditable)
+            self.lista_conversaciones.addItem(item)
+        self.lista_conversaciones.blockSignals(False)
+        self.vista_conversacion.clear()
+
+    def _conversacion_elegida(self):
+        item = self.lista_conversaciones.currentItem()
+        identificador = item.data(Qt.UserRole) if item else None
+        return next((c for c in self.memoria.conversaciones if c["id"] == identificador), None)
+
+    def ver_conversacion(self, *_):
+        conversacion = self._conversacion_elegida()
+        if not conversacion:
+            self.vista_conversacion.clear()
+            return
+        partes = [f"*{conversacion['creada']} · {len(conversacion['mensajes'])} mensajes*\n"]
+        for m in conversacion["mensajes"]:
+            quien = "**Tú**" if m["rol"] == "tu" else ("**Brooh** (" + ("local" if m.get("cerebro") == "local" else
+                                                                     "nube" if m.get("cerebro") == "nube" else "—") + ")")
+            partes.append(f"{quien}  \n{m.get('mostrar') or m['texto']}\n")
+        self.vista_conversacion.setMarkdown("\n".join(partes))
+
+    def renombrar_conversacion(self, item):
+        self.memoria.renombrar_conversacion(item.data(Qt.UserRole), item.text())
+
+    def seguir_conversacion(self):
+        conversacion = self._conversacion_elegida()
+        if conversacion:
+            self.abrir_conversacion.emit(conversacion["id"])
+
+    def borrar_conversacion(self):
+        conversacion = self._conversacion_elegida()
+        if conversacion and QMessageBox.question(self, "Borrar conversación", f"¿Borrar «{conversacion['titulo']}»? "
+                                                 "No se puede deshacer.") == QMessageBox.Yes:
+            self.memoria.borrar_conversacion(conversacion["id"])
+            self.pintar_conversaciones()
+            self.nucleo.cambio.emit()
+
+    # ---------- Documentos ----------
+    def crear_documentos(self):
+        pagina, caja = self._pagina()
+        caja.addWidget(etiqueta("Los archivos que adjuntaste en la barra (se guarda solo su texto).", "suave"))
+        self.lista_documentos = QListWidget()
+        self.lista_documentos.currentItemChanged.connect(self.ver_documento)
+        self.vista_documento = QPlainTextEdit()
+        self.vista_documento.setReadOnly(True)
+        partes = QHBoxLayout()
+        partes.setSpacing(10)
+        partes.addWidget(self.lista_documentos, 2)
+        partes.addWidget(self.vista_documento, 3)
+        caja.addLayout(partes, 1)
+        caja.addLayout(fila(boton("Agregar documento", self.agregar_documento), None,
+                            boton("Borrar el elegido", self.borrar_documento, "peligro")))
+        return pagina
+
+    def pintar_documentos(self):
+        self.lista_documentos.clear()
+        for documento in reversed(self.memoria.documentos):
+            item = QListWidgetItem(f"{documento['nombre']}  ·  {documento['letras']:,} letras".replace(",", "."))
+            item.setData(Qt.UserRole, documento["id"])
+            item.setToolTip(f"Agregado {documento['agregado']}")
+            self.lista_documentos.addItem(item)
+        self.vista_documento.clear()
+
+    def ver_documento(self, item, *_):
+        if item:
+            self.vista_documento.setPlainText(self.memoria.texto_documento(item.data(Qt.UserRole))[:200_000])
+
+    def agregar_documento(self):
+        ruta, _ = QFileDialog.getOpenFileName(self, "Agregar documento", str(Path.home()), TIPOS_DOCUMENTO)
+        if ruta:
+            try:
+                self.memoria.agregar_documento(ruta)
+            except Exception:
+                registro.exception("IA: no pude leer el documento")
+                QMessageBox.information(self, "Agregar documento", "No pude leer el texto de ese archivo. Si es un PDF "
+                                        "escaneado (una foto), no tiene texto que leer.")
+            self.pintar_documentos()
+
+    def borrar_documento(self):
+        item = self.lista_documentos.currentItem()
+        if item and QMessageBox.question(self, "Borrar documento", "¿Borrar este documento de Brooh IA? (Tu archivo "
+                                         "original no se toca.)") == QMessageBox.Yes:
+            self.memoria.borrar_documento(item.data(Qt.UserRole))
+            self.pintar_documentos()
+            self.nucleo.cambio.emit()
+
+    # ---------- todo ----------
+    def pintar(self):
+        perfil = self.memoria.perfil
+        self.campo_nombre.setText(perfil.get("nombre", ""))
+        self.selector_estilo.setCurrentIndex(max(0, self.selector_estilo.findData(perfil.get("estilo"))))
+        self.selector_idioma.setCurrentIndex(max(0, self.selector_idioma.findData(perfil.get("idioma"))))
+        self.campo_sobre_mi.setPlainText(perfil.get("sobre_mi", ""))
+        self.pintar_recuerdos()
+        self.pintar_conversaciones()
+        self.pintar_documentos()
+
+    def abrir_carpeta(self):
+        CARPETA_IA.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(CARPETA_IA)))
+
+    def exportar(self):
+        ruta, _ = QFileDialog.getSaveFileName(self, "Exportar lo que sabe Brooh IA",
+                                              str(Path.home() / f"Brooh IA {time.strftime('%Y-%m-%d')}.json"),
+                                              "Archivo JSON (*.json)")
+        if ruta:
+            try:
+                self.memoria.exportar(ruta, self.nucleo.ajustes)
+                QMessageBox.information(self, "Exportar", "Listo: guardé una copia de todo en\n" + ruta)
+            except Exception:
+                registro.exception("IA: no pude exportar")
+                QMessageBox.information(self, "Exportar", "No pude guardar el archivo ahí. Prueba en otra carpeta.")
+
+    def borrar_todo(self):
+        if QMessageBox.question(self, "Borrar todo", "¿Borrar TODO lo que sabe Brooh IA de ti (conversaciones, "
+                                "recuerdos, perfil y documentos)? No se puede deshacer. Tu clave de la nube y los "
+                                "cerebros descargados no se tocan.") == QMessageBox.Yes:
+            self.memoria.borrar_todo()
+            self.pintar()
+            self.nucleo.cambio.emit()
+
+
+# ======================================================================
+#  10. EL ASISTENTE (primera vez, 3 pasos) Y EL CENTRO DE BROOH IA
+# ======================================================================
+class Asistente(VentanaIA):
+    """1) ¿La quieres?  2) Tu PC y su cerebro  3) Nube (opcional). Si dices que no, no se toca nada."""
+    terminado = Signal(bool)          # True = activada y lista
+
+    def __init__(self, nucleo, fuente):
+        super().__init__(nucleo, fuente, "Brooh IA", 760, 640)
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(34, 26, 34, 22)
+        caja.setSpacing(14)
+        cabeza = QHBoxLayout()
+        self.ojos = Ojos(30)
+        cabeza.addWidget(self.ojos)
+        textos = QVBoxLayout()
+        textos.setSpacing(2)
+        self.indicador = etiqueta("", "paso")
+        self.titulo = etiqueta("", "titulo")
+        textos.addWidget(self.indicador)
+        textos.addWidget(self.titulo)
+        cabeza.addLayout(textos, 1)
+        caja.addLayout(cabeza)
+
+        self.paginas = QStackedWidget()
+        self.paginas.addWidget(self.crear_bienvenida())
+        self.panel_cerebro = PanelCerebro(nucleo, compacto=True)
+        self.panel_cerebro.listo.connect(self.siguiente)
+        self.paginas.addWidget(con_desplazamiento(self.panel_cerebro))
+        self.panel_nube = PanelNube(nucleo)
+        self.paginas.addWidget(con_desplazamiento(self.panel_nube))
+        caja.addWidget(self.paginas, 1)
+
+        self.boton_atras = boton("Atrás", self.atras)
+        self.boton_secundario = boton("", self.secundario)
+        self.boton_siguiente = boton("", self.siguiente, "principal")
+        caja.addLayout(fila(self.boton_atras, None, self.boton_secundario, self.boton_siguiente))
+        nucleo.cambio.connect(self.pintar)
+        self.ir_a(0)
+
+    def crear_bienvenida(self):
+        pagina = QWidget()
+        caja = QVBoxLayout(pagina)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.setSpacing(12)
+        caja.addWidget(etiqueta("Un asistente que te ayuda con tareas, textos y dudas, desde cualquier app con "
+                                "<b>" + ("Control" if ES_MAC else "Ctrl") + " + Shift + Espacio</b>.", "suave", rico=True))
+        marco, interior = tarjeta(espacio=12)
+        puntos = [("Piensa en tu computadora", "Tus conversaciones no salen de aquí. Funciona sin internet y es gratis."),
+                  ("Se adapta a tu PC", "Revisa tu memoria y tu tarjeta gráfica y elige el cerebro que va bien."),
+                  ("La nube es opcional", "Si quieres más potencia, usa Gemini de Google con tu clave gratis. "
+                                          "Siempre te avisa antes de mandar algo."),
+                  ("Tú tienes el control", "En «Lo que sé de ti» ves, editas, exportas o borras todo lo que recuerda.")]
+        for i, (titulo, detalle) in enumerate(puntos, 1):
+            interior.addLayout(paso_numerado(i, f"<b>{titulo}</b><br><span style='color:{PALETA['suave']}'>"
+                                                f"{detalle}</span>")[0])
+        caja.addWidget(marco)
+        caja.addWidget(etiqueta("Si eliges «No, gracias», Brooh no descarga nada ni cambia nada: sigue igual que "
+                                "siempre. Puedes activarla después desde el botón IA.", "pequeno"))
+        caja.addStretch(1)
+        return pagina
+
+    def ir_a(self, indice):
+        self.paginas.setCurrentIndex(indice)
+        self.indicador.setText(f"PASO {indice + 1} DE 3")
+        self.titulo.setText(["¿Quieres activar Brooh IA?", "Tu PC y su cerebro", "La nube (opcional)"][indice])
+        self.pintar()
+
+    def pintar(self):
+        indice = self.paginas.currentIndex()
+        self.boton_atras.setVisible(indice > 0)
+        if indice == 0:
+            self.boton_secundario.setText("No, gracias")
+            self.boton_siguiente.setText("Sí, activar")
+        elif indice == 1:
+            listo = self.nucleo.estado_local() == "listo"
+            self.boton_secundario.setText("Usaré solo la nube" if not listo else "")
+            self.boton_secundario.setVisible(not listo)
+            self.boton_siguiente.setText("Siguiente")
+        else:
+            self.boton_secundario.setVisible(not self.nucleo.hay_clave)
+            self.boton_secundario.setText("Ahora no")
+            self.boton_siguiente.setText("Terminar")
+        if indice == 0:
+            self.boton_secundario.setVisible(True)
+
+    def atras(self):
+        self.ir_a(max(0, self.paginas.currentIndex() - 1))
+
+    def secundario(self):
+        indice = self.paginas.currentIndex()
+        if indice == 0:                                 # «No, gracias»: no se toca nada
+            self.nucleo.activar(False)
+            self.terminado.emit(False)
+            self.hide()
+        elif indice == 1:
+            self.nucleo.ajustes["modo"] = "nube"
+            self.nucleo.guardar()
+            self.ir_a(2)
+        else:
+            self.terminar()
+
+    def siguiente(self):
+        indice = self.paginas.currentIndex()
+        if indice == 0:
+            self.nucleo.activar(True)
+            self.ir_a(1)
+        elif indice == 1:
+            if self.nucleo.ajustes.get("modo") == "nube" and self.nucleo.estado_local() == "listo":
+                self.nucleo.ajustes["modo"] = "auto"
+                self.nucleo.guardar()
+            self.ir_a(2)
+        else:
+            self.terminar()
+
+    def terminar(self):
+        n = self.nucleo
+        if n.ajustes.get("modo") == "nube" and not n.hay_clave and n.estado_local() == "listo":
+            n.ajustes["modo"] = "auto"
+            n.guardar()
+        self.hide()
+        self.terminado.emit(True)
+
+    def closeEvent(self, evento):
+        if self.paginas.currentIndex() == 0 and not self.nucleo.activada:
+            self.nucleo.vigilar_ollama(False)            # cerrar en el paso 1 = no activarla (sin guardar nada)
+        evento.accept()
+
+
+class CentroIA(VentanaIA):
+    """Los ajustes de Brooh IA: Cerebro, Nube, Privacidad y Lo que sé de ti."""
+    abrir_conversacion = Signal(str)
+    SECCIONES = ["Cerebro", "Nube", "Privacidad", "Lo que sé de ti"]
+
+    def __init__(self, nucleo, fuente):
+        super().__init__(nucleo, fuente, "Brooh IA — Ajustes", 900, 640)
+        caja = QHBoxLayout(self)
+        caja.setContentsMargins(18, 20, 24, 20)
+        caja.setSpacing(18)
+        menu = QVBoxLayout()
+        menu.setSpacing(4)
+        cabeza = QHBoxLayout()
+        cabeza.addWidget(Ojos(22))
+        cabeza.addWidget(etiqueta("Brooh IA", "subtitulo", ajustar=False))
+        cabeza.addStretch(1)
+        menu.addLayout(cabeza)
+        menu.addSpacing(10)
+        self.botones = []
+        for i, nombre in enumerate(self.SECCIONES):
+            b = boton(nombre, lambda _=False, i=i: self.ir_a(i), "menu")
+            b.setCheckable(True)
+            b.setMinimumWidth(170)
+            self.botones.append(b)
+            menu.addWidget(b)
+        menu.addStretch(1)
+        self.resumen = etiqueta("", "pequeno")
+        menu.addWidget(self.resumen)
+        caja.addLayout(menu)
+
+        derecha = QVBoxLayout()
+        derecha.setSpacing(12)
+        self.titulo = etiqueta("", "titulo")
+        derecha.addWidget(self.titulo)
+        self.paginas = QStackedWidget()
+        self.panel_privacidad = PanelPrivacidad(nucleo)
+        self.panel_sobre_ti = PanelSobreTi(nucleo)
+        self.panel_sobre_ti.abrir_conversacion.connect(self.abrir_conversacion)
+        for panel in (PanelCerebro(nucleo), PanelNube(nucleo), self.panel_privacidad):
+            self.paginas.addWidget(con_desplazamiento(panel))
+        self.paginas.addWidget(self.panel_sobre_ti)
+        derecha.addWidget(self.paginas, 1)
+        caja.addLayout(derecha, 1)
+        nucleo.cambio.connect(self.pintar_resumen)
+        self.ir_a(0)
+
+    def ir_a(self, indice):
+        for i, b in enumerate(self.botones):
+            b.setChecked(i == indice)
+        self.titulo.setText(self.SECCIONES[indice])
+        self.paginas.setCurrentIndex(indice)
+        if indice == 2:
+            self.panel_privacidad.sincronizar()
+        if indice == 3:
+            self.panel_sobre_ti.pintar()
+        self.pintar_resumen()
+
+    def pintar_resumen(self):
+        n = self.nucleo
+        local = {"listo": f"Tu PC: {nombre_cerebro(n.modelo())}", "sin_modelo": "Tu PC: falta el cerebro",
+                 "cerrado": "Tu PC: Ollama cerrado", "sin_ollama": "Tu PC: sin Ollama"}[n.estado_local()]
+        nube = "Nube: con clave" if n.hay_clave else "Nube: sin clave"
+        self.resumen.setText(f"{local}\n{nube}")
+
+
+# ======================================================================
+#  11. LA BARRA (la ventanita flotante)
+# ======================================================================
+ACCIONES_RAPIDAS = [
+    ("resumir", "Resumir", "Resume esto en 5 puntos clave, claros y cortos:"),
+    ("traducir", "Traducir", "Traduce esto al español (si ya está en español, tradúcelo al inglés). Solo la traducción:"),
+    ("redactar", "Redactar", "Redacta esto de forma clara, correcta y natural, sin cambiar lo que quiero decir:"),
+]
+ANCHO_BARRA = 700
+ALTO_CONVERSACION_MAX = 440
+MENSAJES_EN_PANTALLA = 30
+
+
+class Burbuja(QFrame):
+    """Un mensaje: lo tuyo a la derecha; lo de Brooh a la izquierda, con su marca LOCAL o NUBE."""
+
+    def __init__(self, rol, texto, cerebro=None, modelo="", nota="", motivo=""):
+        super().__init__()
+        self.rol = rol
+        self.setObjectName("burbujaTu" if rol == "tu" else "burbujaBrooh")
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(14, 9, 14, 9) if rol == "tu" else caja.setContentsMargins(2, 4, 2, 4)
+        caja.setSpacing(6)
+        if rol != "tu" and cerebro in ("local", "nube"):
+            cabeza = QHBoxLayout()
+            cabeza.setSpacing(8)
+            marca = insignia(cerebro)
+            if motivo:
+                marca.setToolTip(MOTIVOS.get(motivo, marca.toolTip()))
+            cabeza.addWidget(marca)
+            cabeza.addWidget(etiqueta(nombre_cerebro(modelo) if cerebro == "local" else modelo, "pequeno", ajustar=False))
+            cabeza.addStretch(1)
+            self.boton_copiar = boton("Copiar", self.copiar, "enlace", "Copiar la respuesta")
+            cabeza.addWidget(self.boton_copiar)
+            caja.addLayout(cabeza)
+        self.nota = etiqueta(nota, "aviso")
+        self.nota.setVisible(bool(nota))
+        caja.addWidget(self.nota)
+        self.cuerpo = QLabel()
+        self.cuerpo.setWordWrap(True)
+        self.cuerpo.setTextFormat(Qt.PlainText if rol == "tu" else Qt.MarkdownText)
+        self.cuerpo.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        self.cuerpo.setOpenExternalLinks(True)
+        self.cuerpo.setSizePolicy(QSizePolicy.Preferred if rol == "tu" else QSizePolicy.Expanding, QSizePolicy.Preferred)
+        caja.addWidget(self.cuerpo)
+        self.texto = ""
+        self.poner_texto(texto)
+
+    def poner_texto(self, texto):
+        self.texto = texto
+        self.cuerpo.setText(texto or "…")
+
+    def poner_nota(self, nota, tipo="aviso"):
+        self.nota.setObjectName(tipo)
+        repulir(self.nota)
+        self.nota.setText(nota)
+        self.nota.setVisible(bool(nota))
+
+    def copiar(self):
+        QGuiApplication.clipboard().setText(self.texto)
+        self.boton_copiar.setText("Copiado")
+        QTimer.singleShot(1500, lambda: self.boton_copiar.setText("Copiar"))
+
+
+class BarraIA(QWidget):
+    """La barra de Brooh IA: escribes arriba y la conversación crece debajo."""
+    pedir_ajustes = Signal(int)        # abrir el Centro en una sección (0 Cerebro … 3 Lo que sé de ti)
+
+    def __init__(self, nucleo, fuente="Segoe UI"):
+        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setWindowTitle("Brooh IA")
+        self.nucleo, self.memoria, self.fuente = nucleo, nucleo.memoria, fuente
+        self.hilo = None
+        self.burbuja_actual = None
+        self.pendiente = None          # pregunta esperando tu permiso para ir a la nube
+        self.ultima = None             # la última pregunta (para «Reintentar»)
+        self.conversacion_pregunta = None
+        self.respuesta_actual = ""
+
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(24, 20, 24, 16)
+        caja.setSpacing(10)
+        self.ojos = Ojos(26)
+        self.campo = QLineEdit()
+        self.campo.setObjectName("campoBarra")
+        self.campo.setPlaceholderText("Pregúntale a Brooh…")
+        self.campo.returnPressed.connect(self.enviar)
+        caja.addLayout(fila(self.ojos, self.campo, espacio=10, estirar_en=1))
+
+        acciones = [boton(nombre, lambda _=False, c=clave: self.accion_rapida(c), "chip",
+                          "Usa lo que escribiste o, si no hay nada, lo que copiaste") for clave, nombre, _ in ACCIONES_RAPIDAS]
+        self.boton_adjuntar = boton("Adjuntar archivo", self.adjuntar, "chip", "PDF, Word o texto: Brooh lo lee contigo")
+        self.boton_nueva = boton("Nueva conversación", self.nueva_conversacion, "chip", "Empezar de cero")
+        caja.addLayout(fila(*acciones, self.boton_adjuntar, None, self.boton_nueva, espacio=6))
+
+        self.fila_documentos = QHBoxLayout()
+        self.fila_documentos.setSpacing(6)
+        caja.addLayout(self.fila_documentos)
+
+        self.contenedor = QWidget()
+        self.lista = QVBoxLayout(self.contenedor)
+        self.lista.setContentsMargins(0, 0, 8, 0)
+        self.lista.setSpacing(12)
+        self.lista.addStretch(1)
+        self.area = con_desplazamiento(self.contenedor)
+        self.area.hide()
+        caja.addWidget(self.area, 1)
+
+        self.tarjeta_nube, interior = tarjeta("tarjetaAviso", 14, 6)
+        self.titulo_nube = etiqueta("Esto irá a la nube de Google", "subtitulo")
+        self.texto_nube = etiqueta("", "suave")
+        self.no_preguntar = QCheckBox("No volver a preguntar")
+        interior.addWidget(self.titulo_nube)
+        interior.addWidget(self.texto_nube)
+        self.boton_usar_pc = boton("Responder con mi PC", lambda: self.decidir_nube("local"))
+        interior.addLayout(fila(self.no_preguntar, None, boton("Cancelar", lambda: self.decidir_nube(None)),
+                                self.boton_usar_pc, boton("Enviar a la nube", lambda: self.decidir_nube("nube"),
+                                                          "principal")))
+        self.tarjeta_nube.hide()
+        caja.addWidget(self.tarjeta_nube)
+
+        self.vacio = etiqueta("", "suave", rico=True)
+        caja.addWidget(self.vacio)
+
+        self.estado = etiqueta("", "pequeno")
+        self.boton_reintentar = boton("Reintentar", self.reintentar, "chip")
+        self.boton_reintentar.hide()
+        caja.addLayout(fila(self.estado, self.boton_reintentar,
+                            boton("Lo que sé de ti", lambda: self.pedir_ajustes.emit(3), "chip"),
+                            boton("Ajustes", lambda: self.pedir_ajustes.emit(0), "chip"), estirar_en=0))
+
+        self.reloj_pintar = QTimer(self)               # los trocitos se dibujan juntos (cada 60 ms), no uno por uno
+        self.reloj_pintar.setSingleShot(True)
+        self.reloj_pintar.timeout.connect(self.pintar_trozos)
+        self.reloj_liberar = QTimer(self)              # 3 min sin usar la barra: soltar el cerebro de la memoria
+        self.reloj_liberar.setSingleShot(True)
+        self.reloj_liberar.timeout.connect(self.liberar_si_no_se_usa)
+
+        nucleo.cambio.connect(self.actualizar_pie)
+        self.refrescar_estilo()
+        self.cargar_conversacion()
+
+    # ---------- estilo ----------
+    def refrescar_estilo(self):
+        self.setStyleSheet(hoja_de_estilo(self.fuente))
+        self.update()
+
+    def paintEvent(self, evento):
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing)
+        caja = QRectF(self.rect()).adjusted(8, 8, -8, -8)
+        pintor.setPen(Qt.NoPen)
+        for i in range(8, 0, -1):                                  # sombra suave
+            pintor.setBrush(QColor(0, 0, 0, 6))
+            pintor.drawRoundedRect(caja.adjusted(-i, -i + 3, i, i + 3), 24 + i, 24 + i)
+        degradado = QLinearGradient(caja.topLeft(), caja.bottomLeft())
+        degradado.setColorAt(0, QColor(PALETA.get("arriba", "#24262f")))
+        degradado.setColorAt(1, QColor(PALETA.get("abajo", "#14151b")))
+        ruta = QPainterPath()
+        ruta.addRoundedRect(caja, 24, 24)
+        pintor.fillPath(ruta, degradado)
+        acento = QColor(PALETA.get("acento", "#4fb3e6"))
+        acento.setAlpha(110 if self.hilo is not None else 45)       # el borde brilla mientras piensa
+        pintor.setPen(acento)
+        pintor.setBrush(Qt.NoBrush)
+        pintor.drawRoundedRect(caja, 24, 24)
+        pintor.end()
+
+    # ---------- mostrar y esconder ----------
+    def mostrar(self, texto=None):
+        pantalla = (QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()).availableGeometry()
+        self.reloj_liberar.stop()
+        self.actualizar_pie()
+        self.ajustar_alto()
+        self.move(pantalla.center().x() - self.width() // 2, pantalla.top() + int(pantalla.height() * 0.16))
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.campo.setFocus()
+        if texto:
+            self.campo.setText(texto)
+        self.nucleo.revisar_ollama()
+        if self.nucleo.pc is None:
+            self.nucleo.revisar_pc()
+        QTimer.singleShot(400, self.nucleo.precargar)
+
+    def hideEvent(self, evento):
+        super().hideEvent(evento)
+        self.reloj_liberar.start(LIBERAR_AL_OCULTAR_MS)
+
+    def liberar_si_no_se_usa(self):
+        if not self.isVisible() and self.hilo is None:
+            self.nucleo.liberar()
+
+    def keyPressEvent(self, evento):
+        if evento.key() == Qt.Key_Escape:
+            if self.hilo is not None:
+                self.hilo.parar = True                 # Esc corta una respuesta larga
+            elif self.tarjeta_nube.isVisible():
+                self.decidir_nube(None)
+            else:
+                self.hide()
+            return
+        super().keyPressEvent(evento)
+
+    def closeEvent(self, evento):
+        evento.ignore()
+        self.hide()
+
+    def ajustar_alto(self):
+        """La barra crece con la conversación (hasta un tope; después aparece la barrita para bajar)."""
+        if not self.area.isHidden():
+            ancho = ANCHO_BARRA - 48 - 16
+            contenido = (self.lista.totalHeightForWidth(ancho) if self.lista.hasHeightForWidth()
+                         else self.contenedor.sizeHint().height())
+            self.area.setFixedHeight(min(ALTO_CONVERSACION_MAX, max(60, contenido)))
+        caja = self.layout()
+        caja.activate()
+        alto = caja.totalHeightForWidth(ANCHO_BARRA) if caja.hasHeightForWidth() else caja.sizeHint().height()
+        self.setFixedSize(ANCHO_BARRA, max(150, alto))
+
+    # ---------- la conversación en pantalla ----------
+    def cargar_conversacion(self):
+        while self.lista.count() > 1:
+            item = self.lista.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for m in self.memoria.mensajes[-MENSAJES_EN_PANTALLA:]:
+            self.agregar_burbuja(m["rol"], m.get("mostrar") or m["texto"], m.get("cerebro"), m.get("modelo", ""),
+                                 m.get("nota", ""), desplazar=False)
+        self.pintar_documentos()
+        self.pintar_vacio()
+        self.ajustar_alto()
+        QTimer.singleShot(0, self.bajar_del_todo)
+
+    def agregar_burbuja(self, rol, texto, cerebro=None, modelo="", nota="", motivo="", desplazar=True):
+        burbuja = Burbuja(rol, texto, cerebro, modelo, nota, motivo)
+        if rol == "tu":                                # tu mensaje a la derecha: un espacio a la izquierda lo empuja
+            renglon = QWidget()
+            caja = QHBoxLayout(renglon)
+            caja.setContentsMargins(0, 0, 0, 0)
+            caja.addStretch(1)
+            caja.addWidget(burbuja)
+            burbuja.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
+            burbuja.setMaximumWidth(int(ANCHO_BARRA * 0.72))
+            self.lista.insertWidget(self.lista.count() - 1, renglon)
+            burbuja.renglon = renglon
+        else:
+            self.lista.insertWidget(self.lista.count() - 1, burbuja)
+        self.area.show()
+        self.pintar_vacio()
+        if desplazar:
+            self.ajustar_alto()
+            QTimer.singleShot(0, self.bajar_del_todo)
+        return burbuja
+
+    def bajar_del_todo(self):
+        barra = self.area.verticalScrollBar()
+        barra.setValue(barra.maximum())
+
+    def pintar_vacio(self):
+        hay = self.lista.count() > 1
+        self.area.setVisible(hay)
+        n = self.nucleo
+        if hay:
+            self.vacio.hide()
+            return
+        if not n.activada:
+            texto = "Brooh IA está apagada. Toca <b>Ajustes</b> para activarla."
+        elif n.estado_local() != "listo" and not n.hay_clave:
+            texto = "Aún no tengo cerebro. Toca <b>Ajustes</b>: te guío para prepararlo en unos minutos."
+        else:
+            texto = ("Pregúntame lo que quieras. Por ejemplo: <i>«Ayúdame a planear mi semana»</i>, "
+                     "<i>«Explícame esto como a un niño»</i>, o copia un texto y toca <b>Resumir</b>.<br>"
+                     "Para que recuerde algo escribe <i>«recuerda que…»</i>.")
+        self.vacio.setText(texto)
+        self.vacio.show()
+
+    def pintar_documentos(self):
+        while self.fila_documentos.count():
+            item = self.fila_documentos.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        documentos = self.memoria.documentos_de_la_conversacion()
+        for documento in documentos:
+            nombre = documento["nombre"] if len(documento["nombre"]) <= 34 else documento["nombre"][:31] + "…"
+            self.fila_documentos.addWidget(boton(f"{nombre}   ×", lambda _=False, i=documento["id"]: self.soltar_documento(i),
+                                                 "chip", "Quitar de esta conversación (sigue guardado en «Lo que sé de ti»)"))
+        if documentos:
+            self.fila_documentos.addStretch(1)
+
+    # ---------- pie ----------
+    def actualizar_pie(self):
+        n = self.nucleo
+        estado = n.estado_local()
+        local = {"listo": f"Tu PC: {nombre_cerebro(n.modelo())}", "sin_modelo": "Tu PC: falta el cerebro",
+                 "cerrado": "Tu PC: Ollama cerrado", "sin_ollama": "Tu PC: sin cerebro"}[estado]
+        nube = "nube lista" if n.hay_clave else "sin nube"
+        modo = {"auto": "automático", "local": "solo tu PC", "nube": "solo nube"}.get(n.ajustes.get("modo"), "")
+        if self.hilo is None:
+            texto = f"{local}  ·  {nube}  ·  {modo}"
+            if n.aviso:
+                texto += f"\n{n.aviso}"
+            self.estado.setText(texto)
+        if not self.lista.count() > 1:
+            self.pintar_vacio()
+
+    # ---------- documentos ----------
+    def adjuntar(self):
+        ruta, _ = QFileDialog.getOpenFileName(self, "Adjuntar archivo", str(Path.home()), TIPOS_DOCUMENTO)
+        self.mostrar()
+        if not ruta:
+            return
+        try:
+            documento = self.memoria.agregar_documento(ruta)
+        except Exception:
+            registro.exception("IA: no pude leer %s", ruta)
+            self.mensaje_de_brooh("No pude leer el texto de ese archivo. Si es un PDF escaneado (una foto), no tiene "
+                                  "texto que leer. Prueba con otro archivo o copia el texto y pégalo aquí.")
+            return
+        extra = ""
+        if documento["letras"] > LETRAS_DOCS_LOCAL:
+            extra = (" Es largo: tu PC lee solo el principio" + (", y la nube lo lee completo si le das permiso."
+                                                               if self.nucleo.hay_clave else "."))
+        self.pintar_documentos()
+        self.mensaje_de_brooh(f"Leí **{documento['nombre']}**. Pregúntame lo que quieras sobre él.{extra}")
+
+    def soltar_documento(self, identificador):
+        self.memoria.soltar_documento(identificador)
+        self.pintar_documentos()
         self.ajustar_alto()
 
-    def cambiar_modo(self):
-        self.ajustes["modo"] = self.selector_modo.currentData()
-        guardar_json(ARCHIVO_AJUSTES, self.ajustes)
-        self.actualizar_pie()
-
-    def guardar_clave(self):
-        self.ajustes["clave_nube"] = self.campo_clave.text().strip()
-        self.ajustes["modelo_nube"] = None
-        guardar_json(ARCHIVO_AJUSTES, self.ajustes)
-        self.actualizar_pie()
-        self.mostrar_texto("Listo: guardé tu clave. " if self.ajustes["clave_nube"] else "Quité la clave de la nube.")
+    def mensaje_de_brooh(self, texto):
+        """Un aviso de Brooh en la conversación (no se guarda ni lo responde ningún cerebro)."""
+        self.agregar_burbuja("brooh", texto)
 
     # ---------- preguntar ----------
     def accion_rapida(self, clave):
         pedido = next(p for c, _, p in ACCIONES_RAPIDAS if c == clave)
         texto = self.campo.text().strip() or QGuiApplication.clipboard().text().strip()
         if not texto:
-            self.mostrar_texto("Escribe o copia (Ctrl + C) el texto primero, y vuelve a tocar el botón.")
+            self.mensaje_de_brooh("Escribe o copia el texto primero (Ctrl + C), y vuelve a tocar el botón.")
             return
         self.campo.clear()
-        self.preguntar(f"{pedido}\n\n{texto}", mostrar=f"**{dict((c, n) for c, n, _ in ACCIONES_RAPIDAS)[clave]}:** "
-                                                       f"{texto[:160]}{'…' if len(texto) > 160 else ''}")
+        nombre = next(n for c, n, _ in ACCIONES_RAPIDAS if c == clave)
+        self.preguntar(f"{pedido}\n\n{texto}", mostrar=f"{nombre}: {texto[:160]}{'…' if len(texto) > 160 else ''}")
 
     def enviar(self):
         texto = self.campo.text().strip()
         if not texto or self.hilo is not None:
             return
         self.campo.clear()
-        if texto.lower().rstrip(".!") in ("olvida todo", "olvídalo todo", "olvidalo todo"):   # sin preguntarle a nadie
-            self.memoria.olvidar_todo()
-            self.actualizar_pie()
-            self.mostrar_texto("Listo, olvidé todo lo que me pediste recordar.")
+        if texto.lower().rstrip(".!") in ("olvida todo", "olvídalo todo", "olvidalo todo"):
+            self.memoria.cambiar_recuerdos([])
+            self.mensaje_de_brooh("Listo, olvidé todo lo que me pediste recordar. (Tus conversaciones se borran en "
+                                  "«Lo que sé de ti».)")
             return
         recordar = PATRON_RECORDAR.match(texto)
         if recordar:
             self.memoria.recordar(recordar.group(2))
-            self.actualizar_pie()
         self.preguntar(texto)
 
-    def preguntar(self, texto, mostrar=None):
-        if self.hilo is not None:                      # todavía está respondiendo lo anterior
+    def preguntar(self, texto, mostrar=None, forzar=None, motivo_forzado=None):
+        """forzar: "local" o "nube" para saltarse el enrutador (después del aviso o al usar el respaldo)."""
+        if self.hilo is not None:
             return
-        cerebro, motivo = elegir_cerebro(self.ajustes, self.modelo() is not None, texto)
+        n = self.nucleo
+        if not n.activada:
+            self.pedir_ajustes.emit(-1)
+            return
+        letras_documentos = sum(d["letras"] for d in self.memoria.documentos_de_la_conversacion())
+        if forzar:
+            cerebro, motivo = forzar, motivo_forzado or "tu_eleccion"
+        else:
+            cerebro, motivo = elegir_cerebro(n.ajustes.get("modo", "auto"), n.estado_local() == "listo", n.hay_clave,
+                                             texto, letras_documentos)
         if cerebro is None:
-            self.mostrar_texto({
-                "falta_local": "Elegiste «Solo mi PC», pero tu PC aún no tiene cerebro. Toca ⚙ para prepararlo.",
-                "falta_clave": "Elegiste «Solo la nube», pero falta tu clave. Toca ⚙ para pegarla.",
-                "falta_todo": "Todavía no tengo cerebro 🙂 Toca ⚙: instala Ollama (gratis, en tu PC) "
-                              "o pega una clave gratis de la nube.",
+            if n.estado_local() == "cerrado" and motivo in ("falta_local", "falta_todo"):
+                n.abrir_ollama()
+                self.mensaje_de_brooh("Ollama estaba cerrado: lo estoy abriendo. Vuelve a enviar tu pregunta en "
+                                      "unos segundos.")
+                if not mostrar:
+                    self.campo.setText(texto)
+                return
+            self.mensaje_de_brooh({
+                "falta_local": "Elegiste «Solo mi PC», pero tu PC aún no tiene cerebro. Toca **Ajustes** y te guío.",
+                "falta_clave": "Elegiste «Solo la nube», pero falta tu clave. Toca **Ajustes**, sección Nube.",
+                "falta_todo": "Todavía no tengo cerebro. Toca **Ajustes**: te guío para que tu PC piense "
+                              "(gratis y privado) o para usar la nube.",
             }[motivo])
-            if not self.panel_ajustes.isVisible():
-                self.alternar_ajustes()
             return
-        self.memoria.agregar("tu", texto)
-        modelo = self.modelo() if cerebro == "local" else self.ajustes.get("modelo_nube")
-        if cerebro == "nube" and not modelo:
-            modelo = self.ajustes["modelo_nube"] = modelo_nube(self.ajustes["clave_nube"])
-            guardar_json(ARCHIVO_AJUSTES, self.ajustes)
+        if cerebro == "nube" and not forzar and (n.ajustes.get("preguntar_nube", True) or motivo == "privado_sin_local"):
+            self.pedir_permiso_nube(texto, mostrar, motivo)
+            return
+        self.responder(texto, mostrar, cerebro, motivo)
+
+    def pedir_permiso_nube(self, texto, mostrar, motivo):
+        self.pendiente = (texto, mostrar, motivo)
+        documentos = self.memoria.documentos_de_la_conversacion()
+        que = "tu pregunta y la conversación reciente" + (" y los documentos adjuntos" if documentos else "")
+        porque = {"dificil": "Parece larga o difícil, así que la respondería mejor Gemini, la IA de Google.",
+                  "sin_local": "Tu PC aún no tiene cerebro, así que respondería Gemini, la IA de Google.",
+                  "privado_sin_local": "Ojo: parece que tu mensaje tiene datos privados (contraseñas, números o "
+                                       "correos) y tu PC aún no tiene cerebro.",
+                  "elegiste solo la nube": "Elegiste «Solo la nube»."}.get(motivo, "")
+        self.texto_nube.setText(f"{porque} Google recibirá {que}.")
+        self.no_preguntar.setChecked(False)
+        self.no_preguntar.setVisible(motivo != "privado_sin_local")
+        self.boton_usar_pc.setVisible(self.nucleo.estado_local() == "listo")
+        self.tarjeta_nube.show()
+        self.ajustar_alto()
+
+    def decidir_nube(self, decision):
+        no_volver = not self.no_preguntar.isHidden() and self.no_preguntar.isChecked()   # (antes de esconder la tarjeta)
+        self.tarjeta_nube.hide()
+        pendiente, self.pendiente = self.pendiente, None
+        if pendiente and decision:
+            if decision == "nube" and no_volver:
+                self.nucleo.ajustes["preguntar_nube"] = False
+                self.nucleo.guardar()
+            texto, mostrar, motivo = pendiente
+            self.responder(texto, mostrar, decision, motivo if decision == "nube" else "tu_eleccion")
+        elif pendiente and not pendiente[1]:
+            self.campo.setText(pendiente[0])           # cancelaste: tu pregunta vuelve al cuadro
+        self.ajustar_alto()
+        self.campo.setFocus()
+
+    def responder(self, texto, mostrar, cerebro, motivo, nota="", repetir=False):
+        n = self.nucleo
+        if not repetir:
+            self.memoria.agregar("tu", texto, mostrar=mostrar)
+            self.agregar_burbuja("tu", mostrar or texto)
+        if cerebro == "local":
+            modelo = n.modelo()
+        else:
+            modelo = n.ajustes.get("modelo_nube")
+            if not modelo:
+                modelo = n.ajustes["modelo_nube"] = modelo_nube(n.clave)
+                n.guardar()
         registro.info("IA: responde %s (%s) porque %s", cerebro, modelo, motivo)
-        self.pregunta_visible = mostrar or texto
+        sistema, recortado = instrucciones(self.memoria, cerebro)
+        if recortado and cerebro == "local":
+            nota = (nota + " " if nota else "") + "El documento es largo: tu PC leyó solo el principio."
+        self.ultima = (texto, mostrar)
+        self.conversacion_pregunta = self.memoria.actual    # si cambias de conversación, la respuesta no se mezcla
+        self.cerebro, self.modelo_actual, self.motivo, self.nota = cerebro, modelo, motivo, nota
         self.respuesta_actual = ""
-        self.quien = ("🖥 Tu PC · " if cerebro == "local" else "☁ Nube · ") + modelo
-        self.hilo = HiloRespuesta(cerebro, modelo, self.ajustes.get("clave_nube", ""), instrucciones(self.memoria),
-                                  self.memoria.mensajes[-MENSAJES_AL_CEREBRO:])
+        self.burbuja_actual = self.agregar_burbuja("brooh", "", cerebro, modelo, nota, motivo)
+        self.hilo = HiloRespuesta(cerebro, modelo, n.clave, sistema, self.memoria.mensajes[-MENSAJES_AL_CEREBRO:])
         self.hilo.trozo.connect(self.al_llegar_trozo)
         self.hilo.terminado.connect(self.al_terminar)
         self.hilo.fallo.connect(self.al_fallar)
         self.hilo.finished.connect(self.al_soltar_hilo)
-        self.estado.setText(self.quien + " · pensando…  (Esc para parar)")
-        self.pintar_respuesta()
+        self.boton_reintentar.hide()
+        self.ojos.pensando = True
+        self.estado.setText(("Tu PC" if cerebro == "local" else "La nube") + " está pensando…  (Esc para parar)")
         self.hilo.start()
         self.update()
 
     def al_llegar_trozo(self, trozo):
         self.respuesta_actual += trozo
-        self.pintar_respuesta()
+        if not self.reloj_pintar.isActive():
+            self.reloj_pintar.start(60)
 
-    def al_terminar(self, texto):
+    def pintar_trozos(self):
+        if self.burbuja_actual is not None:
+            barra = self.area.verticalScrollBar()
+            abajo = barra.value() >= barra.maximum() - 6
+            self.burbuja_actual.poner_texto(self.respuesta_actual)
+            self.ajustar_alto()
+            if abajo:
+                QTimer.singleShot(0, self.bajar_del_todo)
+
+    def al_terminar(self, texto, velocidad):
+        self.reloj_pintar.stop()
+        if self.memoria.actual is not self.conversacion_pregunta:
+            return
+        self.pintar_trozos()
         if texto.strip():
-            self.memoria.agregar("brooh", texto)
-        self.pintar_respuesta()
-        self.estado.setText(self.quien)
+            self.memoria.agregar("brooh", texto, cerebro=self.cerebro, modelo=self.modelo_actual, nota=self.nota)
+        if self.cerebro == "local":
+            self.nucleo.avisar_lentitud(velocidad)
 
-    def al_fallar(self, mensaje):
-        self.respuesta_actual = f"😕 {mensaje}"
-        self.pintar_respuesta()
-        self.estado.setText(self.quien + " · falló")
+    def al_fallar(self, tipo):
+        self.reloj_pintar.stop()
+        if self.memoria.actual is not self.conversacion_pregunta:
+            return
+        n = self.nucleo
+        que, hacer = ERRORES.get(tipo, ERRORES["local_error"])
+        if self.cerebro == "nube" and tipo in ERRORES_CON_RESPALDO and n.estado_local() == "listo":
+            self.quitar_burbuja_actual()                 # la nube falló: responde tu PC, con una nota clara
+            texto, mostrar = self.ultima
+            QTimer.singleShot(0, lambda: self.responder(texto, mostrar, "local", "respaldo",
+                                                        nota=f"{que} Respondí con tu PC.", repetir=True))
+            return
+        if tipo == "ollama_cerrado":
+            n.abrir_ollama()
+        if self.burbuja_actual is not None:
+            self.burbuja_actual.poner_nota(que, "error")
+            self.burbuja_actual.poner_texto(hacer if not self.respuesta_actual else self.respuesta_actual + "\n\n" + hacer)
+        self.boton_reintentar.show()
+
+    def quitar_burbuja_actual(self):
+        if self.burbuja_actual is not None:
+            self.lista.removeWidget(self.burbuja_actual)
+            self.burbuja_actual.deleteLater()
+            self.burbuja_actual = None
 
     def al_soltar_hilo(self):
+        if self.hilo is not None:
+            self.hilo.wait()
         self.hilo = None
+        self.ojos.pensando = False
+        self.actualizar_pie()
         self.update()
 
-    def pintar_respuesta(self):
-        pregunta = getattr(self, "pregunta_visible", "")
-        texto = f"> {pregunta}\n\n{self.respuesta_actual or '…'}" if pregunta else self.respuesta_actual
-        barra = self.respuesta.verticalScrollBar()
-        abajo = barra.value() >= barra.maximum() - 4
-        self.respuesta.setMarkdown(texto)
-        self.respuesta.show()
-        self.ajustar_alto()
-        if abajo:
-            barra.setValue(barra.maximum())
-
-    def mostrar_texto(self, texto):
-        self.pregunta_visible = ""
-        self.respuesta_actual = texto
-        self.pintar_respuesta()
+    def reintentar(self):
+        if self.ultima and self.hilo is None:
+            self.boton_reintentar.hide()
+            texto, mostrar = self.ultima
+            mensajes = self.memoria.mensajes
+            if mensajes and mensajes[-1]["rol"] == "tu":          # la pregunta ya está guardada: no repetirla
+                cerebro, motivo = elegir_cerebro(self.nucleo.ajustes.get("modo", "auto"),
+                                                 self.nucleo.estado_local() == "listo", self.nucleo.hay_clave, texto)
+                if cerebro:
+                    self.quitar_burbuja_actual()
+                    self.responder(texto, mostrar, cerebro, motivo, repetir=True)
+                    return
+            self.preguntar(texto, mostrar)
 
     def nueva_conversacion(self):
         if self.hilo is not None:
             self.hilo.parar = True
         self.memoria.nueva_conversacion()
-        self.pregunta_visible, self.respuesta_actual = "", ""
-        self.respuesta.hide()
-        self.ajustar_alto()
+        self.burbuja_actual = self.conversacion_pregunta = None
+        self.cargar_conversacion()
         self.campo.setFocus()
 
-    def ver_recuerdos(self):
-        if not self.memoria.recuerdos:
-            return
-        lista = "\n".join(f"- {r}" for r in self.memoria.recuerdos)
-        self.mostrar_texto(f"**Lo que me pediste recordar:**\n\n{lista}\n\n"
-                           "Para enseñarme algo nuevo escribe «recuerda que …». "
-                           "Para borrar todo escribe **olvida todo**.")
-
-    def closeEvent(self, evento):
-        evento.ignore()
-        self.hide()
+    def abrir_conversacion(self, identificador):
+        if self.hilo is not None:
+            self.hilo.parar = True
+        self.memoria.abrir_conversacion(identificador)
+        self.burbuja_actual = self.conversacion_pregunta = None
+        self.cargar_conversacion()
 
 
-
-# ------------------------------------------------------------------
-#  6. EL ATAJO GLOBAL (Ctrl + Shift + Espacio, desde cualquier app)
-# ------------------------------------------------------------------
+# ======================================================================
+#  12. EL ATAJO GLOBAL (Ctrl + Shift + Espacio, aunque Brooh no esté adelante)
+#  Windows: RegisterHotKey avisa con el mensaje WM_HOTKEY.
+#  Mac: RegisterEventHotKey (Carbon) llama a nuestra función. No pide permisos de accesibilidad.
+# ======================================================================
 class AtajoGlobal(QAbstractNativeEventFilter):
-    """Windows avisa con un mensaje WM_HOTKEY cuando presionas el atajo, aunque Brooh no esté adelante.
-    En Mac todavía no (se abre desde la barra de Brooh)."""
     WM_HOTKEY = 0x0312
     ID = 0xB100
 
@@ -843,19 +2894,66 @@ class AtajoGlobal(QAbstractNativeEventFilter):
         super().__init__()
         self.al_presionar = al_presionar
         self.activo = False
-        if sys.platform != "win32":
-            return
+        try:
+            if ES_WINDOWS:
+                self._preparar_windows()
+            elif ES_MAC:
+                self._preparar_mac()
+        except Exception:
+            registro.exception("IA: no pude preparar el atajo")
+        registro.info("IA: atajo %s", "listo" if self.activo else "no disponible (otro programa lo usa)")
+
+    def _preparar_windows(self):
         import ctypes
         MOD_CONTROL, MOD_SHIFT, MOD_NOREPEAT, VK_SPACE = 0x2, 0x4, 0x4000, 0x20
-        self.activo = bool(ctypes.windll.user32.RegisterHotKey(None, self.ID, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_SPACE))
+        self.activo = bool(ctypes.windll.user32.RegisterHotKey(None, self.ID, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT,
+                                                               VK_SPACE))
         if self.activo:
             QApplication.instance().installNativeEventFilter(self)
-            registro.info("IA: atajo Ctrl + Shift + Espacio listo")
-        else:
-            registro.info("IA: otro programa ya usa Ctrl + Shift + Espacio")
+
+    def _preparar_mac(self):
+        import ctypes
+        carbon = ctypes.cdll.LoadLibrary("/System/Library/Frameworks/Carbon.framework/Carbon")
+
+        class TipoDeEvento(ctypes.Structure):
+            _fields_ = [("eventClass", ctypes.c_uint32), ("eventKind", ctypes.c_uint32)]
+
+        class IdAtajo(ctypes.Structure):
+            _fields_ = [("signature", ctypes.c_uint32), ("id", ctypes.c_uint32)]
+
+        Manejador = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)
+        carbon.GetApplicationEventTarget.restype = ctypes.c_void_p
+        carbon.InstallEventHandler.argtypes = [ctypes.c_void_p, Manejador, ctypes.c_ulong, ctypes.POINTER(TipoDeEvento),
+                                               ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+        carbon.InstallEventHandler.restype = ctypes.c_int32
+        carbon.RegisterEventHotKey.argtypes = [ctypes.c_uint32, ctypes.c_uint32, IdAtajo, ctypes.c_void_p,
+                                               ctypes.c_uint32, ctypes.POINTER(ctypes.c_void_p)]
+        carbon.RegisterEventHotKey.restype = ctypes.c_int32
+        carbon.UnregisterEventHotKey.argtypes = [ctypes.c_void_p]
+        carbon.RemoveEventHandler.argtypes = [ctypes.c_void_p]
+
+        def cuatro_letras(texto):
+            return int.from_bytes(texto.encode("ascii"), "big")
+
+        def al_evento(_llamada, _evento, _datos):
+            QTimer.singleShot(0, self.al_presionar)
+            return 0
+
+        self._carbon = carbon
+        self._manejador = Manejador(al_evento)            # guardarlo: si Python lo borra, Mac se cierra
+        destino = carbon.GetApplicationEventTarget()
+        tipo = TipoDeEvento(cuatro_letras("keyb"), 5)       # kEventClassKeyboard, kEventHotKeyPressed
+        self._ref_manejador = ctypes.c_void_p()
+        if carbon.InstallEventHandler(destino, self._manejador, 1, ctypes.byref(tipo), None,
+                                      ctypes.byref(self._ref_manejador)) != 0:
+            return
+        self._ref_atajo = ctypes.c_void_p()
+        TECLA_ESPACIO, CONTROL, SHIFT = 49, 0x1000, 0x0200
+        self.activo = carbon.RegisterEventHotKey(TECLA_ESPACIO, CONTROL | SHIFT, IdAtajo(cuatro_letras("BRH1"), 1),
+                                                 destino, 0, ctypes.byref(self._ref_atajo)) == 0
 
     def nativeEventFilter(self, tipo, mensaje):
-        if self.activo and bytes(tipo) in (b"windows_generic_MSG", b"windows_dispatcher_MSG"):
+        if self.activo and ES_WINDOWS and bytes(tipo) in (b"windows_generic_MSG", b"windows_dispatcher_MSG"):
             from ctypes import wintypes
             msg = wintypes.MSG.from_address(int(mensaje))
             if msg.message == self.WM_HOTKEY and msg.wParam == self.ID:
@@ -864,8 +2962,102 @@ class AtajoGlobal(QAbstractNativeEventFilter):
         return False, 0
 
     def quitar(self):
-        if self.activo:
-            import ctypes
-            ctypes.windll.user32.UnregisterHotKey(None, self.ID)
-            QApplication.instance().removeNativeEventFilter(self)
-            self.activo = False
+        if not self.activo:
+            return
+        try:
+            if ES_WINDOWS:
+                import ctypes
+                ctypes.windll.user32.UnregisterHotKey(None, self.ID)
+                QApplication.instance().removeNativeEventFilter(self)
+            elif ES_MAC:
+                self._carbon.UnregisterEventHotKey(self._ref_atajo)
+                self._carbon.RemoveEventHandler(self._ref_manejador)
+        except Exception:
+            registro.exception("IA: no pude quitar el atajo")
+        self.activo = False
+
+
+# ======================================================================
+#  13. BroohIA: la única puerta que usa main.py
+# ======================================================================
+class BroohIA(QObject):
+    """main.py crea una sola: BroohIA(colores, fuente, al_cambiar_atajo, preparar_ventana).
+    abrir() decide qué mostrar: el asistente (si aún no la activaste) o la barra."""
+
+    def __init__(self, colores, fuente, al_cambiar_atajo=None, preparar_ventana=None):
+        super().__init__()
+        calcular_paleta(colores)
+        self.fuente = fuente
+        self.nucleo = NucleoIA()
+        self.barra = BarraIA(self.nucleo, fuente)
+        if preparar_ventana:
+            preparar_ventana(self.barra)               # Mac: que la barra no se esconda al cambiar de app
+        self.barra.pedir_ajustes.connect(self.abrir_ajustes)
+        self.asistente = self.centro = None
+        if al_cambiar_atajo:
+            self.nucleo.activacion.connect(al_cambiar_atajo)
+        self.nucleo.activacion.connect(self.al_cambiar_activacion)
+        QApplication.instance().aboutToQuit.connect(self.cerrar)
+
+    def al_cambiar_activacion(self, activada):
+        if not activada:
+            self.barra.hide()
+
+    def cerrar(self):
+        """Al salir de Brooh: espera a los hilos (o los corta). Un hilo vivo al cerrar hace que el programa
+        se caiga al final (en Mac sale el aviso «Python se cerró inesperadamente»)."""
+        self.nucleo.reloj_ollama.stop()
+        hilos = list(self.nucleo.hilos) + ([self.barra.hilo] if self.barra.hilo is not None else [])
+        for hilo in hilos:
+            if hasattr(hilo, "parar"):
+                hilo.parar = True
+        for hilo in hilos:
+            if hilo.isRunning() and not hilo.wait(1500):
+                hilo.terminate()
+                hilo.wait(500)
+
+    def isVisible(self):
+        return self.barra.isVisible()
+
+    def aplicar_colores(self, colores):
+        calcular_paleta(colores)
+        for ventana in (self.barra, self.asistente, self.centro):
+            if ventana is not None:
+                ventana.refrescar_estilo()
+
+    def abrir(self, texto=None):
+        """El botón IA y el atajo: abre (o cierra) la barra. Si aún no activaste Brooh IA, abre el asistente."""
+        if not self.nucleo.activada:
+            self.abrir_asistente()
+            return
+        if texto is None and self.barra.isVisible() and self.barra.isActiveWindow():
+            self.barra.hide()
+        else:
+            self.barra.mostrar(texto)
+
+    def abrir_asistente(self):
+        if self.asistente is None:
+            self.asistente = Asistente(self.nucleo, self.fuente)
+            self.asistente.terminado.connect(self.al_terminar_asistente)
+        self.asistente.ir_a(0 if not self.nucleo.activada else 1)
+        self.asistente.traer()
+
+    def al_terminar_asistente(self, activada):
+        if activada:
+            self.barra.mostrar()
+
+    def abrir_ajustes(self, seccion=0):
+        if seccion < 0 or not self.nucleo.activada:
+            self.abrir_asistente()
+            return
+        if self.centro is None:
+            self.centro = CentroIA(self.nucleo, self.fuente)
+            self.centro.abrir_conversacion.connect(self.seguir_conversacion)
+        self.centro.ir_a(seccion)
+        self.barra.hide()
+        self.centro.traer()
+
+    def seguir_conversacion(self, identificador):
+        self.barra.abrir_conversacion(identificador)
+        self.centro.hide()
+        self.barra.mostrar()
