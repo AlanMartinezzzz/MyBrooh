@@ -61,7 +61,7 @@ Arrastra **Brooh** a la carpeta **Aplicaciones**.
 | Concentrarme | ⏱ **Modo enfoque**: escribo qué voy a hacer y toco **Empezar** |
 | Convertir o unir PDF | 📄 **Herramientas PDF**: arrastro mis archivos encima de Brooh |
 | Copiar el texto de una imagen o de la pantalla | ✂️ **Captura inteligente** → **Recortar pantalla** (solo Windows por ahora) |
-| Preguntarle algo a la IA | 💬 **Pregúntale a Brooh** (con mi cuenta de Claude, ChatGPT o Gemini) |
+| Preguntarle algo a la IA | 💬 **Brooh IA** o **Ctrl + Shift + Espacio** (la primera vez, ⚙ te ayuda a prepararla) |
 | Que se abra al encender la compu | ⚙ **Opciones** → **Iniciar con Windows** / **Iniciar con tu Mac** |
 | Cerrar Brooh | Lo despierto → ⏻ |
 
@@ -79,8 +79,8 @@ Guía completa: **[Cómo usar Brooh](guia-de-uso.md)**.
     cuando Brooh pida usar esa app.
   - Las imágenes y los PDF no necesitan nada.
 - 🔒 **Tus datos se quedan en tu computadora:** temas, progreso y configuración se guardan en la carpeta
-  `.brooh` de tu usuario y Brooh no los sube a ningún lado. Solo usa internet para el clima (la ciudad) y,
-  si abres **Pregúntale a Brooh**, para entrar a tu IA con tu propia cuenta.
+  `.brooh` de tu usuario y Brooh no los sube a ningún lado. Solo usa internet para el clima (la ciudad) y, si
+  pones una clave en Brooh IA, para la nube. Con Ollama, la IA piensa en tu PC, sin internet.
 
 ## Si algo sale mal al instalar
 - **«Safari no puede reanudar la descarga»** o **la descarga se cortó:** borra el archivo a medias

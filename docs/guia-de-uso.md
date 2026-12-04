@@ -64,8 +64,10 @@ Al despertar, el trapecio crece y se vuelve una pantalla con los ojos de Brooh. 
 | Botón | Qué hace |
 |---|---|
 | 📄 | Herramientas PDF |
-| 🔔 ✓ 💬 | Recordatorios, Tareas del día, Pregúntale a Brooh (próximamente) |
-| ⚙ | Opciones y Vista |
+| ⏱ | Modo enfoque |
+| ✂️ | Captura inteligente |
+| 💬 | Brooh IA |
+| ⚙ | Ajustes |
 | ⏻ (rojo) | Salir de Brooh |
 Al elegir algo, la pantalla lo muestra. La **✕** de la esquina regresa a los ojos.
 
@@ -165,8 +167,7 @@ La isla Hoy marca con un puntito los días con entregas.
 ### Metas, Mi día y botones de cada tarea
 - **Filtro** (la pastilla junto a «Tareas»): cambia entre ☀ Mi día (las 3 más urgentes), Todas y cada meta.
 - Al crear una tarea, toca la pastilla de meta para elegir a cuál pertenece, o **+ Meta** para crear una nueva.
-- Al pasar el mouse por una tarea: **5'** empieza «Solo 5 minutos», ⏱ un Pomodoro con esa tarea,
-  🤖 «Estoy atascado» le pide a tu IA un plan en pasos, 🗑 la borra.
+- Al pasar el mouse por una tarea: **5'** empieza «Solo 5 minutos», ⏱ un Pomodoro con esa tarea y 🗑 la borra.
 
 ### Tablero, racha y nivel
 Al despertar a Brooh (sin música) ves tu racha 🔥 (días seguidos con enfoque), los minutos de hoy, Mi día
@@ -176,17 +177,29 @@ Brooh te habla con burbujas cortas; se calla con No molestar y en pantalla compl
 ## Captura inteligente (✂️)
 Toca ✂️ y luego la tarjeta grande **Recortar pantalla** (Brooh se hace a un lado). Arrastra sobre lo que quieras y escoge:
 **Copiar texto** (Brooh lee el texto de la imagen; pégalo con Ctrl + V), **Copiar imagen**, **Guardar**
-(Imágenes › Brooh), **Llevar a PDF** o **Preguntar a mi IA**. **Esc** cancela.
+(Imágenes › Brooh) o **Llevar a PDF**. **Esc** cancela.
 Si copiaste algo, abajo aparece **🕘 Copiado (n) ›**: ábrelo para ver lo último que copiaste y tocar una
 línea para copiarla otra vez (**‹ Volver** regresa, **Borrar** lo limpia). Solo vive mientras Brooh está abierto.
 
-## Pregúntale a Brooh (💬)
-Abre tu IA favorita —**Claude**, **ChatGPT** o **Gemini**— con tu propia cuenta. La primera vez inicia sesión;
-Brooh la recuerda. Cambia de IA con los botones de arriba; ↗ abre la página en tu navegador y ⟳ la recarga.
-Si una IA no te deja iniciar sesión dentro de Brooh (algunas cuentas de Google lo bloquean), usa ↗.
+## Brooh IA (💬)
+Toca 💬 o presiona **Ctrl + Shift + Espacio** desde cualquier app (el atajo, por ahora, solo en Windows). Aparece
+una barra: escribe tu pregunta y presiona **Enter**. La respuesta se escribe en vivo; **Esc** la detiene y, si
+no está respondiendo, cierra la barra.
 
-Arriba del chat hay botones rápidos que usan el texto que copiaste: **Explícamelo**, **Hazme examen**,
-**Paso a paso**, **Resúmelo** y **Revísalo**. Brooh escribe la pregunta; tú la revisas y presionas Enter.
+**¿Quién piensa?** Toca **⚙** para elegir:
+- **Tu PC** (recomendado): gratis, privado y sin internet. Necesita [Ollama](https://ollama.com/download).
+  Brooh te ayuda: si no lo tienes, abre su página de descarga; si está cerrado, lo abre; y la primera vez
+  descarga su «cerebro» (2–5 GB, una sola vez) con una barra de progreso.
+- **La nube** (opcional): pega una clave gratis de Google AI Studio (**Conseguir clave**). Sirve para textos muy
+  largos o computadoras sencillas. Lo que mandes a la nube lo recibe Google.
+- **Automático:** responde tu PC, y los textos muy largos van a la nube si pusiste clave. Abajo ves quién respondió.
+
+**Botones rápidos:** **Resumir**, **Traducir** y **Redactar** usan lo que escribiste o, si el campo está vacío,
+lo que copiaste (Ctrl + C).
+
+**Memoria:** Brooh recuerda la conversación hasta que tocas **Nueva conversación**. Escribe «recuerda que …»
+para que tenga algo en cuenta siempre (por ejemplo, «recuerda que estudio Ingeniería»); el botón 🧠 los
+muestra y «olvida todo» los borra. Todo se guarda solo en tu computadora.
 
 ## Manual (📖)
 Ajustes → General → **Manual de Brooh** abre un librito con todo explicado en orden: cómo despertar a Brooh, las

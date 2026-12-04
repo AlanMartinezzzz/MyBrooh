@@ -55,6 +55,7 @@ from PySide6.QtCore import Qt, QEvent, QTimer, QRectF, QPointF, QRect, QThread, 
 from PySide6.QtCore import QDate, QTime, QLocale, QTimeZone   # isla Hoy: hora, fecha y zona horaria
 from PySide6.QtCore import QStandardPaths                    # Captura: la carpeta Imágenes
 from PySide6.QtCore import QProcess                          # Ajustes: reiniciar Brooh para cambiar su tamaño
+from PySide6.QtCore import QPoint                            # Mac: recordar dónde debe estar la ventana de Brooh
 from PySide6.QtGui import (
     QPixmap, QPainter, QColor, QFont, QPainterPath, QPen, QCursor,
     QGuiApplication, QDesktopServices, QRegion, QIcon, QRadialGradient, QLinearGradient, QPolygonF, QImage, QBitmap,
@@ -383,8 +384,8 @@ INVENTARIO = [
     "descripcion": "Tus pendientes con fecha de entrega"},
     {"id": "captura", "icono": "tijera", "nombre": "Captura inteligente", "listo": True,
     "descripcion": "Recorta la pantalla y copia su texto"},
-    {"id": "chat", "icono": "chat", "nombre": "Pregúntale a Brooh", "listo": True,
-    "descripcion": "Hazle preguntas con inteligencia artificial"},
+    {"id": "ia", "icono": "chat", "nombre": "Brooh IA", "listo": True,
+    "descripcion": "Pregúntale lo que sea: piensa en tu PC (gratis y privado) o en la nube"},
 ]
 
 
@@ -430,7 +431,7 @@ BARRA = [
     ("pdf", "doc", 81, "Herramientas PDF"),
     ("enfoque", "reloj", 117, "Modo enfoque"),
     ("captura", "tijera", 153, "Captura inteligente"),
-    ("chat", "chat", 189, "Pregúntale a Brooh (tu IA)"),
+    ("ia", "chat", 189, "Brooh IA (Ctrl + Shift + Espacio)"),
     ("opciones", "gear", 243, "Ajustes"),
     ("salir", "power", 279, "Salir"),
 ]
@@ -473,7 +474,6 @@ CONFIG_POR_DEFECTO = {
     "islas_guardadas": False,    # botón rápido: islas guardadas en rayitas (aunque no haya ventanas arriba)
     "no_molestar": False,        # botón rápido 🌙: no despierta al pasar el mouse ni manda avisos
     "aviso_tareas": None,        # el día en que ya avisó las entregas (para avisar solo una vez al día)
-    "ia": "claude",              # Pregúntale a Brooh: "claude", "chatgpt" o "gemini"
     "tablero": False,            # (quitado en 1.0 Beta 2) el tablero de racha/nivel al despertar
     "habla": True,               # Brooh dice cositas con burbujitas (ánimo, recordatorios)
     "sonidos": True,             # sonidito al tocar botones e interruptores
@@ -2027,9 +2027,12 @@ class Brooh(QWidget):
         self.campo_enfoque.cancelar.connect(self.salir_de_enfoque)
         self.campo_enfoque.textChanged.connect(self.al_escribir_enfoque)
         QTimer.singleShot(4000, self.avisar_entregas_del_dia)
-        # --- Captura inteligente y chat ---
+        # --- Captura inteligente ---
         self.recorte = None
-        self.chat = None
+        # --- Brooh IA (vive en brooh_ia.py; se carga la primera vez que la abres) ---
+        self.ia = None
+        self.atajo_ia = None
+        QTimer.singleShot(1500, self.preparar_atajo_ia)
         self.copiados = []                     # portapapeles con memoria (solo mientras Brooh está abierto)
         self.desde_copiado = 0
         self.ms_recopiado, self.recopiado = 0, None
@@ -2161,6 +2164,7 @@ class Brooh(QWidget):
         # los lados transparentes de la ventana pueden salirse de la pantalla (así Brooh llega hasta la orilla)
         x = min(max(x, todo.left() - int(LIENZO_X)), todo.right() - VENTANA_ANCHO + 1 + int(LIENZO_X))
         y = min(max(y, todo.top()), todo.bottom() - VENTANA_ALTO + 1)
+        self.posicion_deseada = QPoint(x, y)          # dónde DEBE estar (Mac a veces la empuja; ver paso_de_animacion)
         self.move(x, y)
 
     def centrar(self):
@@ -2389,6 +2393,14 @@ class Brooh(QWidget):
             self.en_pantalla_completa = completa is not None and completa[1].contains(centro)
         if self.pasos % 40 == 20:                   # (desfasado del de pantalla completa, para repartir el trabajo)
             self.ventana_arriba = ventana_ocupa_zona(self.zona_islas().translated(self.x(), self.y()))
+        # 1c) Mac: la ventana de Brooh mide 1400 de ancho y sus lados se salen de la pantalla. Cuando Brooh se
+        #     activa (por ejemplo, al abrir una ventana suya), macOS la empuja para que "quepa" y las islas saltaban.
+        #     Si se movió sola, vuelve a su lugar.
+        if ES_MAC and self.pasos % 10 == 5 and not self.moviendo_ventana:
+            deseada = getattr(self, "posicion_deseada", None)
+            if deseada is not None and self.pos() != deseada:
+                registro.info("Mac: la ventana se movió sola de %s a %s; la regreso", deseada.toTuple(), self.pos().toTuple())
+                self.mover_dentro_de_pantalla(deseada.x(), deseada.y())
         guardadas = self.islas_guardadas(mouse)
         # Botones rápidos: salen al acercar el mouse al mando (y Brooh dormido y desenrollado)
         punto = QPointF(mouse) - QPointF(self.x(), self.y())
@@ -3481,7 +3493,7 @@ class Brooh(QWidget):
         return ((zona == "pdf" and self.pantalla == "pdf")
                 or (zona in ("tareas", "captura") and self.pantalla == zona)
                 or (zona == "enfoque" and self.pantalla in ("enfoque", "enfoque_fin"))
-                or (zona == "chat" and self.chat is not None and self.chat.isVisible())
+                or (zona == "ia" and self.ia is not None and self.ia.isVisible())
                 or (zona == "opciones" and self.pantalla == "opciones")
                 or (self.pantalla == "pronto" and self.herramienta_pronto is not None
                     and self.herramienta_pronto["id"] == zona))
@@ -3973,8 +3985,8 @@ class Brooh(QWidget):
                     self.pantalla, self.anillo_visto = "enfoque", 0.0
                 else:
                     self.abrir_enfoque()
-            elif herramienta["id"] == "chat":
-                self.abrir_chat()
+            elif herramienta["id"] == "ia":
+                self.abrir_ia()
             elif herramienta.get("listo"):
                 self.pantalla = "inicio" if self.pantalla == herramienta["id"] else herramienta["id"]
             else:                                   # bloqueada: se sacude y la pantalla dice "Próximamente"
@@ -4718,7 +4730,7 @@ class Brooh(QWidget):
         for i, tarea in enumerate(self.tareas_visibles()):
             fila = self.rect_fila_tarea(i)
             zonas[f"tarea_ok_{tarea['id']}"] = QRectF(fila.left(), fila.top(), 24, fila.height())
-            for k, nombre in enumerate(("borrar", "ia", "pomo", "cinco")):          # de derecha a izquierda
+            for k, nombre in enumerate(("borrar", "pomo", "cinco")):          # de derecha a izquierda
                 zonas[f"tarea_{nombre}_{tarea['id']}"] = QRectF(fila.right() - 24 - k * 22, fila.top() + 2, 20, fila.height() - 4)
             zonas[f"tarea_fila_{tarea['id']}"] = fila
         return zonas
@@ -4825,15 +4837,6 @@ class Brooh(QWidget):
                         self.isla.ritmo, self.isla.sesiones = "cinco", 1
                         self.isla.empezar()
                         self.isla.aviso, self.isla.ms_aviso = "Solo 5 min: ¡empezar es lo más difícil!", 3500
-        elif zona.startswith("tarea_ia_"):                    # "Estoy atascado": tu IA te ayuda a empezar
-            tarea = self.tarea_por_id(zona[9:])
-            if tarea is not None:
-                entrega, _ = texto_entrega(tarea)
-                cuando = f" (la entrego: {entrega.lower()})" if entrega else ""
-                self.abrir_chat("Revisa el mensaje y presiona Enter",
-                                mensaje=f"Estoy atascado con esta tarea: «{tarea['texto']}»{cuando}. "
-                                        "Divídela en 3 pasos pequeños y concretos que pueda empezar hoy, en orden, "
-                                        "con cuánto tiempo toma cada uno. Dame el primer paso para hacer en 5 minutos.")
 
     def celebrar_tarea(self, tarea, caja=None):
         """Confeti, una frase y progreso. Si fue la última de su meta (o de hoy), ¡fiesta más grande!"""
@@ -4872,8 +4875,7 @@ class Brooh(QWidget):
         except Exception:
             pass
 
-    AYUDAS_TAREA = {"cinco": "Solo 5 minutos", "pomo": "Pomodoro para esta tarea", "ia": "Estoy atascado: pregúntale a tu IA",
-                    "borrar": "Borrar"}
+    AYUDAS_TAREA = {"cinco": "Solo 5 minutos", "pomo": "Pomodoro para esta tarea", "borrar": "Borrar"}
 
     def pintar_pantalla_tareas(self, pintor):
         claro = self.config["tema"] == "claro"
@@ -5011,7 +5013,7 @@ class Brooh(QWidget):
                 pintor.drawPath(parcial)
             # el texto (tachado al completarla) y los minutos estudiados
             entrega, nivel = texto_entrega(tarea)
-            derecha = fila.right() - (96 if encima_fila else 6)
+            derecha = fila.right() - (74 if encima_fila else 6)
             x = fila.left() + 26
             ancho_fecha = QFontMetricsF(self.fuente_texto).horizontalAdvance(entrega) + 8 if entrega else 0
             texto = tarea["texto"] + (f"  · {tarea['minutos']} min" if tarea.get("minutos") else "")
@@ -5034,7 +5036,7 @@ class Brooh(QWidget):
                 pintor.drawText(pastilla, Qt.AlignCenter, entrega)
             if encima_fila and not tarea.get("hecha"):           # ⏱ estudiar con Pomodoro · 🗑 borrar
                 for zona, dibujo in ((f"tarea_cinco_{ident}", "5"), (f"tarea_pomo_{ident}", "reloj"),
-                                     (f"tarea_ia_{ident}", "chat"), (f"tarea_borrar_{ident}", "basura")):
+                                     (f"tarea_borrar_{ident}", "basura")):
                     caja = zonas[zona]
                     activo = self.zona_bajo_mouse == zona
                     if activo:
@@ -6661,7 +6663,7 @@ class Brooh(QWidget):
         pintor.setFont(QFont(FUENTE_UI, 7))
         pintor.setPen(con_transparencia(COLOR_SOBRE_LUZ, 170))
         pintor.drawText(QRectF(mini.right() + 12, boton.top() + 44, boton.right() - mini.right() - 22, 11),
-                        Qt.AlignLeft | Qt.AlignVCenter, "Texto · Imagen · PDF · Pregúntale a tu IA")
+                        Qt.AlignLeft | Qt.AlignVCenter, "Texto · Imagen · PDF")
         pintor.restore()
         if "c_historial" in zonas:                               # chiquito, abajo a la derecha
             caja = zonas["c_historial"]
@@ -6720,22 +6722,35 @@ class Brooh(QWidget):
                 pintor.setBrush(COLOR_LUZ if k == self.desde_copiado else tenue(45))
                 pintor.drawEllipse(punto_en_pantalla(PANTALLA_ANCHO - MARGEN + 2, 60 + k * 6), 1.6, 1.6)
 
-    # ---------- Pregúntale a Brooh ----------
-    def abrir_chat(self, aviso="", mensaje=None):
-        if self.chat is None:
+    # ---------- Brooh IA (el código está en brooh_ia.py) ----------
+    def colores_ia(self):
+        """Los colores del estilo actual, para que la barra de la IA combine con Brooh."""
+        return {"claro": ventana_clara(), "acento": QColor(COLOR_LUZ), "fondo": fondo_ventanas()}
+
+    def abrir_ia(self, texto=None):
+        """Abre (o cierra) la barra de Brooh IA. La primera vez carga brooh_ia.py."""
+        if self.ia is None:
             try:
-                self.chat = crear_ventana_chat(self)
+                import brooh_ia
+                self.ia = brooh_ia.BarraIA(self.colores_ia(), FUENTE_UI)
+                siempre_visible_en_mac(self.ia)
             except Exception:
-                registro.exception("No pude abrir el chat")
-                self.avisar("Pregúntale a Brooh", "Falta el navegador integrado de PySide6")
+                registro.exception("No pude abrir Brooh IA")
+                self.avisar("Brooh IA", "No pude abrirla (mira brooh.log)")
                 return
-        elif self.chat.isVisible() and not aviso and mensaje is None:
-            self.chat.close()                          # el botón 💬 lo abre y lo cierra
-            return
-        if mensaje:
-            self.chat.escribir(mensaje, aviso)
+        if texto is None and self.ia.isVisible():
+            self.ia.hide()
         else:
-            self.chat.mostrar(aviso)
+            self.ia.aplicar_colores(self.colores_ia())
+            self.ia.mostrar(texto)
+
+    def preparar_atajo_ia(self):
+        """Ctrl + Shift + Espacio abre Brooh IA desde cualquier app (por ahora solo en Windows)."""
+        try:
+            import brooh_ia
+            self.atajo_ia = brooh_ia.AtajoGlobal(self.abrir_ia)
+        except Exception:
+            registro.exception("No pude preparar el atajo de Brooh IA")
 
     # ---------- botones rápidos junto al mando ----------
     RAPIDOS = [("r_enrollar", "Enrollar a Brooh (solo quedan sus ojitos)"),
@@ -9965,7 +9980,7 @@ class LectorTexto(QThread):
 class RecorteDePantalla(QWidget):
     """Captura inteligente: la pantalla se congela, arrastras un rectángulo y eliges qué hacer con él."""
     ACCIONES = [("texto", "Copiar texto"), ("imagen", "Copiar imagen"), ("guardar", "Guardar"),
-                ("pdf", "Llevar a PDF"), ("ia", "Preguntar a mi IA"), ("cerrar", "✕")]
+                ("pdf", "Llevar a PDF"), ("cerrar", "✕")]
 
     def __init__(self, brooh, foto, geometria):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
@@ -10072,11 +10087,6 @@ class RecorteDePantalla(QWidget):
             self.close()
             QTimer.singleShot(150, lambda: self.brooh.agregar_archivos([ruta]))   # la ventanilla la convierte
             return
-        elif clave == "ia":
-            portapapeles.setImage(self.imagen_recortada())
-            self.close()
-            QTimer.singleShot(150, lambda: self.brooh.abrir_chat("Tu captura está copiada: pégala con Ctrl + V"))
-            return
         elif clave == "texto":
             imagen = self.imagen_recortada()
             if imagen.width() < 700:              # textos chiquitos se leen mejor más grandes
@@ -10157,245 +10167,6 @@ class RecorteDePantalla(QWidget):
         pintor.drawRoundedRect(caja, alto / 2, alto / 2)
         pintor.setPen(QColor(235, 238, 245))
         pintor.drawText(caja, Qt.AlignCenter, texto)
-
-
-# ---------- Pregúntale a Brooh: tu IA con tu cuenta ----------
-BOTONES_IA = [("explica", "Explícamelo fácil", "Explícame esto de forma sencilla, con un ejemplo de la vida real:"),
-              ("examen", "Preguntas de examen", "Hazme 5 preguntas tipo examen sobre esto (pon las respuestas al final):"),
-              ("pasos", "Divide en pasos", "Divide esto en pasos pequeños y concretos, en orden, con el tiempo que toma cada uno:"),
-              ("resume", "Resume", "Resume esto en 5 puntos clave:"),
-              ("revisa", "Revisa mi texto", "Revisa mi texto: corrige ortografía y gramática y dime cómo hacerlo más claro, sin cambiar mi estilo:")]
-SERVICIOS_IA = [("claude", "Claude", "https://claude.ai/new"),
-                ("chatgpt", "ChatGPT", "https://chatgpt.com/"),
-                ("gemini", "Gemini", "https://gemini.google.com/app")]
-
-
-class EncabezadoChat(QWidget):
-    """La parte de arriba de la ventana del chat: los ojos de Brooh y para escoger tu IA."""
-    ALTO = 92
-
-    def __init__(self, ventana):
-        super().__init__(ventana)
-        self.ventana = ventana
-        self.setFixedHeight(self.ALTO)
-        self.setMouseTracking(True)
-        self.encima = None
-        self.fuente = QFont(FUENTE_UI, 9, QFont.DemiBold)
-        self.fuente_chica = QFont(FUENTE_UI, 8)
-
-    def zonas(self):
-        metricas = QFontMetricsF(self.fuente)
-        x, zonas = 64.0, {}
-        for clave, nombre, _ in SERVICIOS_IA:
-            ancho = metricas.horizontalAdvance(nombre) + 26
-            zonas[clave] = QRectF(x, 8, ancho, 26)
-            x += ancho + 6
-        zonas["navegador"] = QRectF(self.width() - 40, 8, 28, 26)
-        zonas["recargar"] = QRectF(self.width() - 72, 8, 28, 26)
-        chica = QFontMetricsF(self.fuente_chica)
-        x = 12.0
-        for clave, nombre, _ in BOTONES_IA:                 # botones listos (usan lo que copiaste)
-            ancho = chica.horizontalAdvance(nombre) + 18
-            zonas["listo_" + clave] = QRectF(x, 42, ancho, 22)
-            x += ancho + 5
-        return zonas
-
-    def mouseMoveEvent(self, evento):
-        self.encima = next((z for z, c in self.zonas().items() if c.contains(evento.position())), None)
-        self.setCursor(Qt.PointingHandCursor if self.encima else Qt.ArrowCursor)
-        self.setToolTip({"navegador": "Abrir en tu navegador", "recargar": "Recargar"}.get(self.encima, ""))
-        self.update()
-
-    def leaveEvent(self, evento):
-        self.encima = None
-        self.update()
-
-    def mouseReleaseEvent(self, evento):
-        zona = next((z for z, c in self.zonas().items() if c.contains(evento.position())), None)
-        if zona and zona.startswith("listo_"):
-            clave = zona[6:]
-            pedido = next(p for c, _, p in BOTONES_IA if c == clave)
-            copiado = QGuiApplication.clipboard().text().strip()
-            self.ventana.escribir(pedido + ("\n\n" + copiado if copiado else "\n\n"),
-                                  "Usé lo que copiaste. Revísalo y presiona Enter" if copiado else
-                                  "Pega (Ctrl + V) o escribe lo que quieres y presiona Enter")
-        elif zona == "navegador":
-            QDesktopServices.openUrl(self.ventana.vista_actual().url())
-        elif zona == "recargar":
-            self.ventana.vista_actual().reload()
-        elif zona:
-            self.ventana.usar(zona)
-
-    def paintEvent(self, evento):
-        pintor = QPainter(self)
-        pintor.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
-        fondo = QLinearGradient(0, 0, 0, self.height())
-        fondo.setColorAt(0, QColor(30, 31, 38))
-        fondo.setColorAt(1, QColor(20, 21, 26))
-        pintor.fillRect(self.rect(), fondo)
-        pintar_ojos(pintor, QPointF(30, 21), 7, 10, 1.0, (0, 0),
-                    feliz=self.ventana.ms_feliz > 0)
-        for clave, nombre, _ in SERVICIOS_IA:
-            caja = self.zonas()[clave]
-            elegido = clave == self.ventana.servicio
-            pintor.setPen(Qt.NoPen)
-            pintor.setBrush(COLOR_LUZ if elegido else (QColor(255, 255, 255, 30) if self.encima == clave else QColor(255, 255, 255, 12)))
-            pintor.drawRoundedRect(caja, 13, 13)
-            pintor.setFont(self.fuente)
-            pintor.setPen(QColor(10, 14, 24) if elegido else QColor(225, 230, 240))
-            pintor.drawText(caja, Qt.AlignCenter, nombre)
-        for clave, nombre, _ in BOTONES_IA:
-            caja = self.zonas()["listo_" + clave]
-            pintor.setPen(QPen(QColor(255, 255, 255, 30), 1))
-            pintor.setBrush(QColor(255, 255, 255, 34) if self.encima == "listo_" + clave else QColor(255, 255, 255, 8))
-            pintor.drawRoundedRect(caja, 11, 11)
-            pintor.setFont(self.fuente_chica)
-            pintor.setPen(QColor(225, 230, 240))
-            pintor.drawText(caja, Qt.AlignCenter, nombre)
-        for zona, dibujo in (("recargar", "⟳"), ("navegador", "↗")):
-            caja = self.zonas()[zona]
-            if self.encima == zona:
-                pintor.setPen(Qt.NoPen)
-                pintor.setBrush(QColor(255, 255, 255, 30))
-                pintor.drawEllipse(caja.center(), 12, 12)
-            pintor.setFont(self.fuente)
-            pintor.setPen(QColor(235, 238, 245) if self.encima == zona else QColor(150, 156, 170))
-            pintor.drawText(caja, Qt.AlignCenter, dibujo)
-        if self.ventana.aviso:                       # un mensajito (ej. "pega tu captura con Ctrl + V")
-            pintor.setFont(self.fuente_chica)
-            pintor.setPen(COLOR_LUZ)
-            pintor.drawText(QRectF(14, 70, self.width() - 28, 16), Qt.AlignLeft | Qt.AlignVCenter, self.ventana.aviso)
-        else:
-            pintor.setFont(self.fuente_chica)
-            pintor.setPen(QColor(130, 136, 150))
-            pintor.drawText(QRectF(14, 70, self.width() - 28, 16), Qt.AlignLeft | Qt.AlignVCenter,
-                            "Tu propia cuenta · los botones usan lo que copiaste (Ctrl + C)")
-        pintor.setPen(QPen(QColor(255, 255, 255, 18), 1))
-        pintor.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
-        pintor.end()
-
-
-def crear_ventana_chat(brooh):
-    """Crea la ventana del chat (el navegador integrado se carga solo cuando lo usas: es pesado)."""
-    from PySide6.QtWebEngineWidgets import QWebEngineView
-    from PySide6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage
-    from PySide6.QtWidgets import QStackedWidget
-
-    class PaginaIA(QWebEnginePage):
-        """Si la página quiere abrir otra ventana (por ejemplo, para iniciar sesión con Google), se abre aquí."""
-        def createWindow(self, tipo):
-            emergente = QWebEngineView()
-            emergente.setAttribute(Qt.WA_DeleteOnClose)
-            pagina = PaginaIA(self.profile(), emergente)
-            emergente.setPage(pagina)
-            pagina.windowCloseRequested.connect(emergente.close)
-            emergente.resize(520, 640)
-            emergente.setWindowTitle("Iniciar sesión")
-            emergente.show()
-            return pagina
-
-    class VentanaChat(QWidget):
-        def __init__(self):
-            super().__init__(None, Qt.Window)
-            self.setWindowTitle("Pregúntale a Brooh")
-            self.setWindowIcon(QIcon(str(CARPETA / "frames" / "icono.png")))
-            self.setStyleSheet("background: #141519;")
-            # Un "perfil" propio que se guarda en ~/.brooh/navegador: así tu sesión sigue iniciada
-            self.perfil = QWebEngineProfile("brooh_ia", self)
-            self.perfil.setPersistentStoragePath(str(CARPETA_DATOS / "navegador"))
-            self.perfil.setCachePath(str(CARPETA_DATOS / "navegador" / "cache"))
-            self.perfil.setPersistentCookiesPolicy(QWebEngineProfile.ForcePersistentCookies)
-            import re
-            self.perfil.setHttpUserAgent(re.sub(r"QtWebEngine/[\d.]+ ", "", self.perfil.httpUserAgent()))   # como un Chrome normal
-            self.vistas = {}
-            self.pila = QStackedWidget(self)
-            self.encabezado = EncabezadoChat(self)
-            caja = QVBoxLayout(self)
-            caja.setContentsMargins(0, 0, 0, 0)
-            caja.setSpacing(0)
-            caja.addWidget(self.encabezado)
-            caja.addWidget(self.pila)
-            self.aviso, self.ms_feliz = "", 0
-            self.ajustes = QSettings("Brooh", "Chat")
-            self.servicio = None
-            self.usar(self.ajustes.value("servicio", "claude"))
-            geometria = self.ajustes.value("geometria")
-            if geometria is not None:
-                self.restoreGeometry(geometria)
-            else:
-                pantalla = QGuiApplication.primaryScreen().availableGeometry()
-                self.resize(500, min(760, pantalla.height() - 120))
-                self.move(pantalla.center().x() - 250, pantalla.top() + 90)
-            self.reloj = QTimer(self)
-            self.reloj.timeout.connect(self.paso)
-            self.reloj.start(100)
-
-        def vista_actual(self):
-            return self.vistas[self.servicio]
-
-        def usar(self, clave):
-            if clave not in dict((c, n) for c, n, _ in SERVICIOS_IA):
-                clave = "claude"
-            if clave not in self.vistas:                 # cada IA tiene su pestaña (no pierdes la conversación)
-                vista = QWebEngineView(self.pila)
-                vista.setPage(PaginaIA(self.perfil, vista))
-                vista.cargada = False                     # para saber cuándo ya se puede escribir en la página
-                vista.loadFinished.connect(lambda ok, v=vista: setattr(v, "cargada", True))
-                vista.load(QUrl(dict((c, u) for c, _, u in SERVICIOS_IA)[clave]))
-                self.pila.addWidget(vista)
-                self.vistas[clave] = vista
-            if clave != self.servicio:
-                self.ms_feliz = 700
-            self.servicio = clave
-            self.pila.setCurrentWidget(self.vistas[clave])
-            self.ajustes.setValue("servicio", clave)
-            brooh.config["ia"] = clave
-            self.encabezado.update()
-
-        def escribir(self, texto, aviso=""):
-            """Escribe el mensaje en la caja de tu IA (sin enviarlo). Si no se puede, lo deja copiado."""
-            vista = self.vista_actual()
-            script = ("(function(t){var e=document.querySelector('#prompt-textarea, div.ProseMirror[contenteditable=true],"
-                      " rich-textarea [contenteditable=true], div[contenteditable=true], textarea');"
-                      "if(!e)return false;e.focus();document.execCommand('insertText',false,t);return true;})(%s)" % json.dumps(texto))
-
-            def al_terminar(ok):
-                if not ok:
-                    QGuiApplication.clipboard().setText(texto)
-                    self.mostrar("Lo dejé copiado: pégalo con Ctrl + V")
-
-            def hacerlo():
-                vista.page().runJavaScript(script, 0, al_terminar)
-            if not getattr(vista, "cargada", True):           # la página aún está cargando: espera a que termine
-                vista.loadFinished.connect(lambda _: QTimer.singleShot(1500, hacerlo))
-            else:
-                QTimer.singleShot(300, hacerlo)
-            self.mostrar(aviso)
-
-        def mostrar(self, aviso=""):
-            self.aviso = aviso
-            self.ms_aviso = 6000 if aviso else 0
-            self.show()
-            self.raise_()
-            self.activateWindow()
-            self.encabezado.update()
-
-        def paso(self):
-            if self.ms_feliz > 0:
-                self.ms_feliz -= 100
-                self.encabezado.update()
-            if getattr(self, "ms_aviso", 0) > 0:
-                self.ms_aviso -= 100
-                if self.ms_aviso <= 0:
-                    self.aviso = ""
-                    self.encabezado.update()
-
-        def closeEvent(self, evento):                    # al cerrar solo se esconde: tu chat sigue ahí
-            self.ajustes.setValue("geometria", self.saveGeometry())
-            evento.ignore()
-            self.hide()
-
-    return VentanaChat()
 
 
 def modulos_de_medios():
@@ -13546,17 +13317,22 @@ PAGINAS_MANUAL = [
     ("Captura inteligente ✂️", [
         "Toca ✂️ y la tarjeta Recortar. Me hago a un lado y arrastras sobre lo que quieras.",
         "• Copiar texto: leo las letras de la imagen y las pego donde quieras (Ctrl/⌘ + V).",
-        "• Copiar imagen, guardarla, llevarla a PDF o preguntarle a tu IA.",
+        "• Copiar imagen, guardarla o llevarla a PDF.",
         "• Esc cancela.",
         "» Copiado hace poco",
         "Abajo, «🕘 Copiado» guarda lo último que copiaste. Toca una línea para copiarla otra vez. "
         "Solo vive en la memoria: se borra al cerrarme.",
     ]),
-    ("Pregúntale a Brooh 💬", [
-        "Abre tu IA favorita (Claude, ChatGPT o Gemini) en una ventanita junto a mí.",
-        "• Entras con tu propia cuenta, como en el navegador.",
-        "• Yo no leo tus conversaciones ni guardo tu contraseña: la página es de esa IA.",
-        "» Ajustes ⚙",
+    ("Brooh IA 🧠", [
+        "Toca 💬 o presiona Ctrl + Shift + Espacio (en Windows) y pregúntame lo que sea.",
+        "• Pienso en tu PC con Ollama: gratis, privado y sin internet. La primera vez te ayudo a prepararlo.",
+        "• Si quieres, pega en ⚙ una clave gratis de la nube para textos muy largos o PCs sencillas.",
+        "• Resumir, Traducir y Redactar usan lo que escribiste o lo que copiaste.",
+        "» Memoria",
+        "Escribe «recuerda que …» y lo tendré en cuenta. «olvida todo» lo borra. "
+        "Todo se guarda solo en tu PC.",
+    ]),
+    ("Ajustes ⚙", [
         "Todo está ordenado en una ventana: General, Apariencia (estilo y tamaño), Islas, "
         "Vista de islas, Modo enfoque, PDF, Privacidad y Acerca de. También eliges el tipo de sonido.",
         "• Estilos: Formal (blanco y negro), Estándar y Pastel (con 5 colores). Cambian todo.",
@@ -13573,7 +13349,7 @@ PAGINAS_MANUAL = [
     ]),
     ("Lo que uso de tu compu (2/2)", [
         "• El portapapeles — para «🕘 Copiado». Solo en memoria.",
-        "• Internet — para el clima (Open-Meteo, solo el nombre de tu ciudad) y la IA que tú abras.",
+        "• Internet — para el clima (Open-Meteo, solo el nombre de tu ciudad) y, si pones tu clave, la nube de Brooh IA.",
         "• Iniciar con tu compu — solo si lo activas en Ajustes → General.",
         "• Tus archivos — solo los que tú me das para convertir o editar.",
         "» Permisos en Mac",
@@ -13920,7 +13696,7 @@ class VentanaAjustes(VentanaPintada):
         if self.seccion == "privacidad":
             return [("texto", "", "Tus datos se quedan en tu computadora",
                      "Temas, progreso y ajustes viven en la carpeta .brooh de tu usuario. Brooh no los sube a ningún lado."),
-                    ("texto", "", "Internet", "Solo para el clima (Open-Meteo) y, si abres el chat, para entrar a tu IA."),
+                    ("texto", "", "Internet", "Para el clima (Open-Meteo) y, solo si pones tu clave, la nube de Brooh IA."),
                     ("boton", "carpeta_datos", "Mi carpeta de datos", str(CARPETA_DATOS), "Abrir"),
                     ("boton", "politicas", "Políticas de Brooh", "Privacidad y términos de uso", "Leer")]
         return [("texto", "", f"Brooh {NOMBRE_VERSION}", f"Versión {VERSION} · hecho por Alan Martínez"),
@@ -14070,7 +13846,7 @@ class VentanaPoliticas(VentanaPintada):
     """La primera vez: qué hace Brooh con tus datos y qué permisos pedirá. Hay que aceptarlo una sola vez."""
     ANCHO, ALTO, TITULO = 560, 460, "Antes de empezar 👋"
     PUNTOS = [("🔒", "Tus datos son tuyos", "Temas, progreso y ajustes se guardan solo en tu computadora."),
-              ("🌐", "Internet, solo lo necesario", "Para el clima y, si lo abres, para entrar a tu IA con tu cuenta."),
+              ("🌐", "Internet, solo lo necesario", "Para el clima y, solo si tú pones una clave, la nube de Brooh IA."),
               ("🛡", "El escudo del modo enfoque", "Durante una sesión lee el título de la ventana de adelante y puede "
                                                  "cerrar pestañas o minimizar juegos que distraen (lo puedes apagar)."),
               ("🔑", "Permisos que te pedirá", "Mac: Automatización y Grabación de pantalla. Windows: ninguno especial."),
@@ -14315,7 +14091,6 @@ if __name__ == "__main__":
     config_inicial = cargar_config()
     if config_inicial.get("escala", "estandar") != "estandar":   # tamaño de Brooh: se fija ANTES de crear la app
         os.environ["QT_SCALE_FACTOR"] = str(factor_de_escala(config_inicial["escala"]))
-    QApplication.setAttribute(Qt.AA_ShareOpenGLContexts)   # lo pide el navegador integrado (Pregúntale a Brooh)
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)   # sigue vivo aunque cierres el selector de archivos
     if ES_MAC:                                 # en Mac: sin ícono en el Dock (vive arriba, como en Windows)

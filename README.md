@@ -34,7 +34,8 @@ cómo resolverlo en 10 segundos y cómo dar los primeros pasos.
 - 🎮 **Modo juego**: barra de FPS, CPU, GPU y RAM mientras juegas.
 - ⏱️ **Modo enfoque**: elige el tiempo y listo; Brooh ilumina las orillas de tu pantalla, te cuida con pausas y cierra distracciones.
 - ✂️ **Captura inteligente**: recorta la pantalla y copia su texto (OCR de Windows o de Mac, sin internet).
-- 💬 **Pregúntale a Brooh**: tu IA (Claude, ChatGPT o Gemini) con tu propia cuenta.
+- 💬 **Brooh IA**: pregúntale lo que sea con **Ctrl + Shift + Espacio**. Piensa en tu PC (gratis y privado, con
+  Ollama) o, si quieres, en la nube con tu clave gratis. Resume, traduce, redacta y recuerda lo que le pidas.
 - 🚀 **Inicia con Windows** y se esconde en la bandeja del sistema.
 - ⚙️ **Ajustes en una sola ventana**: estilos (Formal, Estándar, Pastel), tamaño de Brooh para leer mejor y sonidos.
 - 📖 **Manual integrado**: un librito con todo lo que Brooh hace y qué usa de tu computadora (y por qué).

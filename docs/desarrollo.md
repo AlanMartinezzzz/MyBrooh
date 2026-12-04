@@ -7,6 +7,8 @@
   mammoth, openpyxl, python-pptx, certifi; en Mac además pyobjc Cocoa, Vision y Quartz)
 - Internet para el clima (Open-Meteo) y para descargar PresentMon la primera vez que se activa el Modo juego
 - Opcional: LibreOffice o Microsoft Word (la conversión de `.docx`, `.xlsx`, `.pptx` y `.txt` ya viene incluida)
+- Opcional, para Brooh IA: [Ollama](https://ollama.com/download). Brooh descarga el modelo la primera vez; para
+  probar a mano, `ollama run qwen2.5:7b`. La IA no necesita paquetes de Python nuevos: usa `urllib`.
 
 ## Scripts
 | Script | Uso | Tiempo |

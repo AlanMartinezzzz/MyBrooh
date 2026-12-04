@@ -18,7 +18,8 @@ aceptarlas; se piden de nuevo solo si cambian.
 | Para qué | A dónde | Qué se envía |
 |---|---|---|
 | Clima de la isla Hoy | Open-Meteo (open-meteo.com) | El nombre de tu ciudad o sus coordenadas |
-| Pregúntale a Brooh (💬) | La IA que elijas (ChatGPT, Claude, Gemini…) | Lo que tú escribas en su página, con tu propia cuenta |
+| Brooh IA con la nube (solo si pones tu clave) | Google (Gemini API) | Tu pregunta, la conversación reciente y tus recuerdos |
+| Brooh IA: descargar su cerebro (una vez) | Ollama (ollama.com) | Nada personal: solo la descarga del modelo |
 | Modo juego (Windows) | GitHub (PresentMon de Intel) | Nada personal: solo la descarga del programa |
 
 ## 3. El escudo del modo enfoque

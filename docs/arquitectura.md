@@ -1,8 +1,9 @@
 # Arquitectura
 
 ## Resumen
-Brooh es una aplicación de escritorio en **Python** con **PySide6** (Qt 6). Todo vive en `Brooh/main.py`,
-ordenado en 8 secciones (hay un índice al inicio del archivo):
+Brooh es una aplicación de escritorio en **Python** con **PySide6** (Qt 6). Casi todo vive en `Brooh/main.py`;
+la IA vive aparte, en `Brooh/brooh_ia.py` (ver «Brooh IA»). `main.py` está ordenado en 8 secciones (hay un
+índice al inicio del archivo):
 
 | # | Sección | Contenido |
 |---|---|---|
@@ -224,13 +225,23 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 - Conexiones: expresión `preocupado` y `ms_feliz`; `pintar_aviso_entregas()` (dormido); puntitos en la isla Hoy;
   `IslaPomodoro.tarea_id` → `sumar_minutos_tarea()` al terminar un enfoque; `avisar_entregas_del_dia()` (config `aviso_tareas`).
 
-## Captura inteligente y chat (secciones 7 y 9)
+## Captura inteligente (secciones 7 y 9)
 - `iniciar_recorte()` esconde a Brooh y `tomar_foto()` (`screen.grabWindow(0)`) abre `RecorteDePantalla(QWidget)`:
   selección, barra de acciones y mensajes. `LectorTexto(QThread)` usa `Windows.Media.Ocr` (`modulos_ocr()`, winrt) sobre
   un PNG (se agranda ×2 si es chico). Portapapeles con memoria: `QClipboard.dataChanged` → `al_copiar()` → `self.copiados`.
-- `crear_ventana_chat()` (carga Qt WebEngine solo al usarlo): `VentanaChat` con `EncabezadoChat`, un `QWebEngineProfile`
-  persistente en `~/.brooh/navegador` (cookies guardadas, user agent sin "QtWebEngine"), una `QWebEngineView` por IA
-  (`SERVICIOS_IA`) y `PaginaIA.createWindow` para ventanas de inicio de sesión. `QApplication` se crea con `AA_ShareOpenGLContexts`.
+
+## Brooh IA (`brooh_ia.py`)
+`main.py` la carga solo al usarla: `Brooh.abrir_ia()` crea `BarraIA` con los colores del estilo (`colores_ia()`), y
+`preparar_atajo_ia()` crea `AtajoGlobal`. El archivo tiene 6 partes:
+
+| Parte | Qué hay |
+|---|---|
+| 1. Ajustes y memoria | `cargar_ajustes()` (`~/.brooh/ia/ajustes.json`: `modo`, `modelo_local`, `clave_nube`, `modelo_nube`); `Memoria` (`conversacion.json`, hasta 30 mensajes; `recuerdos.json`); `instrucciones()` arma el mensaje de sistema con la fecha y los recuerdos |
+| 2. Cerebros | Ollama en `127.0.0.1:11434` (`/api/tags`, `/api/chat`, `/api/pull`); `modelo_recomendado()` elige `qwen2.5:7b` (12 GB de RAM o más) o `qwen2.5:3b`; nube Gemini (`generativelanguage.googleapis.com/v1beta`, `streamGenerateContent?alt=sse`, cabecera `x-goog-api-key`); `modelo_nube()` busca el `gemini-X-flash` más nuevo |
+| 3. Enrutador | `elegir_cerebro(ajustes, local_listo, texto)` → `("local" \| "nube", motivo)` o `(None, qué falta)`. En `auto`, más de `LETRAS_PARA_NUBE` letras va a la nube si hay clave |
+| 4. Hilos | `HiloEstado` (modelos instalados), `HiloPrecarga` (`/api/generate` sin texto: sube el modelo a la tarjeta, `keep_alive` de 15 min), `HiloRespuesta` (va mandando la respuesta en trozos con `trozo`, y termina con `terminado` o `fallo`; sin `num_ctx`, Ollama elige el contexto que cabe en la tarjeta), `HiloDescarga` (progreso de `/api/pull`: emite bytes descargados y bytes totales de cada pedazo; `revisar_descarga` avisa cuando pasan 15 s sin avanzar) |
+| 5. Barra | `BarraIA(QWidget)` sin bordes: campo, acciones rápidas (`ACCIONES_RAPIDAS`), `QTextBrowser` con Markdown, panel ⚙ y pie con el cerebro y los recuerdos. A cada pregunta se le mandan los últimos 12 mensajes |
+| 6. Atajo | `AtajoGlobal(QAbstractNativeEventFilter)`: `RegisterHotKey` (Ctrl + Shift + Espacio) y `WM_HOTKEY` en `nativeEventFilter`. Solo en Windows |
 
 ## Metas, progreso y Brooh vivo (secciones 7 y 9)
 - `~/.brooh/metas.json`: lista de metas (`id`, `nombre`, `color`). Cada tarea guarda `meta` (id o `None`).
@@ -243,8 +254,6 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 - Tablero: `zonas_tablero` / `pintar_tablero` en la pantalla de inicio cuando no hay música.
 - Pantalla `respirar`: `CICLO_RESPIRAR` (4/2/6 s, 5 ciclos) y `fase_respirar`.
 - Ritmo `"cinco"` (5 min, 1 sesión) en `RITMOS` para «Solo 5 minutos»; no se guarda en la configuración.
-- Chat: `BOTONES_IA` con plantillas; `VentanaChat.escribir` inyecta el texto cuando la página terminó de cargar.
-
 ## Modo enfoque (secciones 7 y 9)
 - `~/.brooh/enfoque.json`: `temas` {clave: nombre, minutos, plan, ultima, ultimos_min, quedaste} y `sesiones`
   [{clave, fecha, min}] (últimas 500). `clave_tema` quita tildes y símbolos; `entender_enfoque` saca la duración
@@ -344,6 +353,7 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 |---|---|
 | `~/.brooh/config.json` | Configuración (`CONFIG_BASE` define los valores por defecto) |
 | `~/.brooh/brooh.log` | Registro: acciones, conversiones y errores |
+| `~/.brooh/ia/` | Brooh IA: `ajustes.json` (incluye la clave de la nube, en texto plano), `conversacion.json` y `recuerdos.json` |
 | Registro `HKCU\...\Run\Brooh` | Inicio automático con Windows |
 
 ## Dependencias
@@ -358,9 +368,9 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 | psutil | CPU, RAM, disco y red (isla Rendimiento) |
 | pywin32 | Contadores de GPU (`win32pdh`) |
 | winrt-Windows.Media.Ocr (+ Graphics.Imaging, Storage) | Leer texto de capturas (OCR de Windows) |
-| PySide6 (Qt WebEngine) | Navegador integrado de Pregúntale a Brooh |
 | PresentMon (programa externo) | FPS en Modo juego (se descarga al activarlo) |
 | mammoth, openpyxl, python-pptx | Convertidor incluido: Word, Excel y PowerPoint a PDF sin programas externos |
 | certifi | Certificados HTTPS (clima) en la app empaquetada de Mac |
 | pyobjc (Cocoa, Vision, Quartz) | Mac: ventanas en todos los escritorios, OCR y permiso de grabación de pantalla |
 | LibreOffice, Microsoft Office, Pages/Keynote/Numbers | Convertir documentos (opcionales; se usan si están) |
+| Ollama (programa externo, opcional) | Cerebro local de Brooh IA; el modelo se descarga desde Brooh |

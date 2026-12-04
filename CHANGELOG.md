@@ -7,6 +7,31 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Agregado
+- **Brooh IA (💬), primera fase.** Una barra flotante para preguntarle lo que sea. Se abre con 💬 o con
+  **Ctrl + Shift + Espacio** desde cualquier app (el atajo, por ahora, solo en Windows).
+  - **Piensa en tu PC** con [Ollama](https://ollama.com): gratis, privado y sin internet. Brooh detecta si está
+    instalado, lo abre si está cerrado y descarga su cerebro (Qwen 2.5, según la memoria de tu PC) con una barra de
+    progreso que muestra los GB descargados y la velocidad. Si la descarga se detiene, avisa que va lenta pero
+    sigue. Al abrir la barra, el modelo se precarga para que la primera respuesta llegue rápido.
+  - **Nube opcional:** puedes pegar una clave gratis de Google AI Studio (Gemini). Brooh usa sola el modelo
+    «flash» más nuevo.
+  - **Enrutador:** en modo automático responde tu PC, y los textos muy largos van a la nube si hay clave. También
+    puedes elegir «Solo mi PC» o «Solo la nube». Abajo se ve quién respondió.
+  - Las respuestas se escriben en vivo, y **Esc** las detiene.
+  - **Resumir**, **Traducir** y **Redactar** usan lo que escribiste o lo que copiaste.
+  - **Memoria:** la conversación sigue donde la dejaste. Con «recuerda que …» guarda datos que tiene en cuenta
+    después, y «olvida todo» los borra. Todo se guarda en `~/.brooh/ia/`.
+  - Capítulo nuevo en el Manual.
+
+### Quitado
+- El antiguo **Pregúntale a Brooh**, que abría Claude, ChatGPT o Gemini en un navegador. Lo reemplaza Brooh IA.
+  También se quitaron «Preguntar a mi IA» en Captura inteligente y «Estoy atascado» en las tareas.
+
+### Corregido
+- **Mac:** las islas ya no saltan de lugar cuando se abre una ventana de Brooh. Si macOS mueve la ventana de
+  Brooh por su cuenta, Brooh vuelve a su posición.
+
 ## [1.0.0-beta.2] - 2026-12-02
 
 Segunda beta: lo que salió al probar la primera en Windows y Mac.
