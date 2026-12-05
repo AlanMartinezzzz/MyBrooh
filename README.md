@@ -16,7 +16,7 @@ Una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramien
 
 ## 📥 Instalar Brooh 1.0 Beta
 Solo tres pasos, sin instalar nada más:
-1. **Descarga** desde **[Brooh 1.0 Beta](https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.1)**
+1. **Descarga** desde **[Brooh 1.0 Beta 3](https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.3)**
    → **Assets**: `Brooh-Windows.zip` (Windows 10/11) o `Brooh-Mac.zip` (Mac con chip de Apple).
 2. **Descomprime** el archivo. En Mac, arrastra Brooh a **Aplicaciones**.
 3. **Libera a Brooh:** abre `Brooh.exe` (Windows) o **Brooh** (Mac).

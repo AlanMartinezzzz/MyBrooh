@@ -5,7 +5,7 @@ Solo son tres pasos: **descargar, descomprimir y liberar a Brooh.** No hay que i
 ---
 
 ## 1. Descarga
-Entra a **[Brooh 1.0 Beta](https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.1)**, baja hasta
+Entra a **[Brooh 1.0 Beta 3](https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.3)**, baja hasta
 **Assets** y toca el archivo de tu computadora:
 
 | Tu computadora | Descarga |

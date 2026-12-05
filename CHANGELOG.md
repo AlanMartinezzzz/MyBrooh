@@ -7,6 +7,11 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.0.0-beta.3] - 2026-12-05
+
+Tercera beta: **Brooh IA**, un asistente con chat, voz y acciones en tu computadora, 4 estilos nuevos y el
+código dividido en módulos.
+
 ### Agregado
 - **Requisitos del sistema** (`docs/requisitos.md`): versiones de Windows y Mac, cómo revisar tu equipo, tabla de
   mínimo a máximo para cada cerebro de Brooh IA (RAM, tarjeta gráfica y espacio), nube, voz y preguntas frecuentes.
@@ -602,6 +607,8 @@ Primera versión (con el nombre Broo).
   ocultar, centrar y salir.
 - Ícono en la bandeja del sistema.
 
-[Sin publicar]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v1.0.0-beta.1...HEAD
+[Sin publicar]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v1.0.0-beta.3...HEAD
+[1.0.0-beta.3]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v1.0.0-beta.2...v1.0.0-beta.3
+[1.0.0-beta.2]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v1.0.0-beta.1...v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/AlanMartinezzzz/MyBrooh/compare/605378c...v1.0.0-beta.1
 [0.1.0]: https://github.com/AlanMartinezzzz/MyBrooh/commit/605378c

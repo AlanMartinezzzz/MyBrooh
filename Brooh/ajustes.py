@@ -19,8 +19,8 @@ try:                                            # certificados de internet: sin 
     os.environ.setdefault("SSL_CERT_FILE", certifi.where())
 except Exception:
     pass
-VERSION = "1.0.0-beta.2"                        # la versión publicada (igual que en CHANGELOG.md)
-NOMBRE_VERSION = "1.0 Beta 2"
+VERSION = "1.0.0-beta.3"                        # la versión publicada (igual que en CHANGELOG.md)
+NOMBRE_VERSION = "1.0 Beta 3"
 FUENTE_UI = "Helvetica Neue" if ES_MAC else "Segoe UI"   # la letra del sistema en cada uno
 TRAPECIO_ARRIBA, TRAPECIO_ABAJO, TRAPECIO_ALTO = 100, 76, 38   # forma de Brooh dormido (ancho arriba, ancho abajo, alto)
 # (Si cambias estos tamaños, cambia también los scripts de la carpeta diseño/ y vuelve a ejecutarlos)
