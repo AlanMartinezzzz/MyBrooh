@@ -80,6 +80,21 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - **Código en módulos:** `main.py` (más de 14 000 líneas) se dividió en 16 módulos por tema (`temas.py`,
   `islas.py`, `ventana_brooh.py`...). `main.py` ahora solo arranca Brooh. Brooh funciona igual que antes.
   Ver `docs/arquitectura.md`.
+- **Brooh IA responde mejor:** contesta directo preguntas, cuentas, explicaciones y código, y solo propone una
+  acción cuando le pides hacer algo en tu PC (antes proponía acciones hasta para «hola» y no explicaba). En una
+  prueba de 20 preguntas pasó de 9 a 20 bien. Ya no inventa datos de fechas futuras ni repite lo que sabe de ti sin
+  venir al caso.
+- **Memoria de trabajo fija y bien usada:** el cerebro de tu PC usa siempre 4096 tokens, respuestas de hasta
+  ~700 palabras y temperatura 0.5. En conversaciones largas manda lo más reciente que cabe y un resumen de lo
+  anterior, en vez de que Ollama borre lo más viejo sin avisar.
+- **Tiempos límite claros:** si tu PC tarda demasiado en despertar el cerebro, en empezar a responder, o la
+  respuesta se detiene a la mitad, Brooh lo dice y ofrece Reintentar (antes podía esperar hasta 5 minutos).
+  Nuevos avisos para «sin memoria libre» y «la nube tardó demasiado».
+- **«Despertando mi cerebro…»** aparece justo cuando el cerebro se está cargando; si ya estaba cargado y tarda,
+  dice «Pensando…».
+- **Parar es instantáneo** (botón o Esc), también mientras el cerebro despierta, y lo que ya escribió se guarda.
+  Si una respuesta es muy larga, Brooh avisa que la cortó: escribe «sigue».
+- **Sin congelarse:** leer un PDF grande y buscar el modelo más nuevo de la nube ya no congelan la ventana.
 - **Sin emojis:** se quitaron de burbujas, avisos, títulos y del Manual. Los íconos de las secciones de Ajustes
   y de la isla Hoy son ahora símbolos sencillos.
 - **Políticas (versión 2026-12-04):** nueva sección «Brooh IA (opcional)». Explica qué se procesa en tu PC, qué
@@ -91,6 +106,10 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   También se quitaron «Preguntar a mi IA» en Captura inteligente y «Estoy atascado» en las tareas.
 
 ### Corregido
+- **Se veía «\n» en las respuestas** de Brooh IA al proponer una acción (los ejemplos de sus instrucciones tenían
+  la barra escrita como texto).
+- **«Subir el volumen» no hacía nada** cuando la IA proponía la orden en infinitivo («subir», «bajar»): ahora
+  también se entiende, y la IA conoce la lista exacta de órdenes que Brooh sabe hacer.
 - **Brooh IA se cerraba sola** al responder con la voz natural si llegaba otra frase mientras Piper preparaba
   la anterior (el hilo de la voz se borraba mientras seguía trabajando). Tampoco se cae ya al salir.
 - Brooh IA ya no dice que hizo algo («te metí en un video») cuando solo lo está proponiendo: responde en

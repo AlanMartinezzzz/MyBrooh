@@ -17,6 +17,9 @@ La IA de Brooh vive en este archivo (main.py solo la abre con BroohIA). Partes:
 Aparte: brooh_acciones.py (lo que Brooh hace en tu PC y la limpieza) y brooh_voz.py (hablar y escuchar).
 """
 import base64
+import contextlib
+import http.client
+import io
 import json
 import logging
 import math
@@ -24,10 +27,12 @@ import os
 import platform
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 import zipfile
@@ -195,7 +200,8 @@ def borrar_clave_segura():
 # ======================================================================
 LIMITE_CONVERSACIONES = 100
 MENSAJES_POR_CONVERSACION = 300
-MENSAJES_AL_CEREBRO = 12           # lo más reciente que se manda en cada pregunta
+MENSAJES_AL_CEREBRO = 12           # lo más reciente que se manda en cada pregunta (tu PC)
+MENSAJES_A_LA_NUBE = 30            # la nube tiene mucha más memoria de trabajo
 LETRAS_DOCS_LOCAL = 6_000          # tu PC tiene poca memoria de trabajo: solo el principio de los documentos
 LETRAS_DOCS_NUBE = 300_000
 LETRAS_DOCUMENTO_MAX = 2_000_000
@@ -232,6 +238,11 @@ def leer_documento(ruta):
     if not texto:
         raise ValueError("vacío")
     return texto[:LETRAS_DOCUMENTO_MAX]
+
+
+def leer_documento_con_ruta(ruta):
+    """(ruta, texto): así, al leerlo en un hilo, se sabe de qué archivo era el texto."""
+    return ruta, leer_documento(ruta)
 
 
 class Memoria:
@@ -331,7 +342,10 @@ class Memoria:
 
     # ---------- documentos ----------
     def agregar_documento(self, ruta):
-        texto = leer_documento(ruta)
+        return self.guardar_documento(ruta, leer_documento(ruta))
+
+    def guardar_documento(self, ruta, texto):
+        """Guarda el texto ya leído (leer un PDF grande tarda: se lee en un hilo con leer_documento)."""
         documento = {"id": uuid.uuid4().hex[:12], "nombre": Path(ruta).name, "agregado": ahora_texto(),
                      "letras": len(texto)}
         CARPETA_DOCUMENTOS.mkdir(parents=True, exist_ok=True)
@@ -396,15 +410,23 @@ def instrucciones(memoria, cerebro):
               "Si no sabes algo, dilo; no inventes. " + ESTILOS.get(perfil.get("estilo"), ESTILOS["normal"])[1],
               {"es": "Responde siempre en español.", "en": "Always answer in English."}.get(
                   perfil.get("idioma"), "Responde en el idioma en que te escriben (si dudas, en español)."),
-              f"Hoy es {time.strftime('%Y-%m-%d')}.",
-              "Puedes PROPONER cosas en la computadora de la persona: abrir páginas y apps, buscar en internet o en "
-              "YouTube, abrir carpetas, cambiar el volumen, controlar la música, tomar una captura, empezar el modo "
-              "enfoque y revisar la memoria. Tú no puedes hacerlas ni ver la pantalla: Brooh muestra un botón y solo "
-              "pasa si la persona lo toca. Por eso responde con UNA frase corta en futuro y en la última línea escribe "
-              "la orden exacta. Ejemplos:\n"
-              "- «ponme un video de peleas» → «Te busco videos de peleas en YouTube.\\n[[HACER: pon peleas en youtube]]»\n"
-              "- «abre spotify» → «Te abro Spotify.\\n[[HACER: abre spotify]]»\n"
-              "- «busca recetas de pasta» → «Te busco recetas de pasta.\\n[[HACER: busca recetas de pasta]]»\n"
+              f"Hoy es {time.strftime('%Y-%m-%d')} (año-mes-día). Lo que aprendiste llega hasta hace un par de años: "
+              "de lo que pasó después no sabes nada, y lo que es posterior a hoy todavía no ha pasado. Si te preguntan "
+              "por algo así, dilo con honestidad; nunca inventes resultados, fechas ni datos.",
+              "Lo que sabes de la persona (abajo) úsalo solo cuando venga al caso; no lo repitas en cada respuesta.",
+              "Casi siempre solo respondes: saludos, preguntas, cuentas, explicaciones, consejos, traducciones, "
+              "resúmenes, código y dudas sobre documentos se contestan directo, completos y SIN ninguna orden.",
+              "Solo cuando la persona te pide HACER algo en su computadora propones una orden: tú no puedes hacerla ni "
+              "ver la pantalla; Brooh muestra un botón y solo pasa si la persona lo toca. Entonces NO hagas tú la tarea "
+              "(no escribas la receta, la lista ni el resultado): responde con UNA frase corta en futuro y, en una "
+              "línea aparte al final, la orden con este formato: [[HACER: orden]]. Brooh solo entiende estas órdenes:",
+              "abre <página, app o carpeta> · busca <algo> · pon <algo> en youtube · sube el volumen · baja el volumen · "
+              "silencio · pausa · siguiente canción · canción anterior · toma una captura · empieza el modo enfoque · "
+              "libera memoria. Ejemplos:",
+              "- «ponme un video de peleas» → Te busco videos de peleas en YouTube.\n  [[HACER: pon peleas en youtube]]",
+              "- «busca recetas de pasta» → Te busco recetas de pasta.\n  [[HACER: busca recetas de pasta]]",
+              "- «explícame qué es una lista» → (la explicación completa, sin [[HACER]])",
+              "- «¿cuánto es 7 por 8?» → 7 × 8 = 56. (sin [[HACER]])",
               "Nunca digas «ya lo abrí», «te metí», «lo estoy reproduciendo» ni «aquí está»: todavía no pasó nada."]
     if perfil.get("nombre"):
         partes.append(f"La persona se llama {perfil['nombre']}.")
@@ -427,6 +449,45 @@ def instrucciones(memoria, cerebro):
     return "\n".join(partes), recortado
 
 
+def tokens_aprox(texto):
+    """Cuántos tokens (pedacitos de palabra) ocupa un texto, más o menos. Contar exacto necesitaría el modelo."""
+    return int(len(texto) / LETRAS_POR_TOKEN) + 4
+
+
+def mensajes_para_cerebro(sistema, mensajes, cerebro):
+    """Elige qué parte de la conversación se manda para que quepa en la memoria de trabajo del cerebro.
+    Si no cabe, Ollama borraría lo más viejo sin avisar; así Brooh decide qué se queda:
+    - tu último mensaje siempre va (si es enorme, solo su principio);
+    - luego los mensajes de antes, del más nuevo al más viejo, mientras quepan;
+    - de lo que no cupo, se agrega a las instrucciones un resumen corto (las preguntas de antes).
+    Devuelve (sistema, mensajes, recortado): recortado = tu mensaje no cupo entero."""
+    if not mensajes:
+        return sistema, mensajes, False
+    if cerebro != "local":                               # la nube tiene memoria de sobra
+        return sistema, mensajes[-MENSAJES_A_LA_NUBE:], False
+    cupo = MEMORIA_DE_TRABAJO - RESERVA_RESPUESTA - tokens_aprox(sistema)
+    ultimo = dict(mensajes[-1])
+    recortado = tokens_aprox(ultimo["texto"]) > cupo
+    if recortado:                                        # pegaste un texto enorme: cabe solo el principio
+        ultimo["texto"] = ultimo["texto"][:max(300, int((cupo - 10) * LETRAS_POR_TOKEN))]
+    elegidos = [ultimo]
+    cupo -= tokens_aprox(ultimo["texto"])
+    anteriores = mensajes[:-1]
+    while anteriores and len(elegidos) < MENSAJES_AL_CEREBRO:
+        tokens = tokens_aprox(anteriores[-1]["texto"])
+        if tokens > cupo:
+            break
+        elegidos.insert(0, anteriores.pop())
+        cupo -= tokens
+    preguntas = [" ".join(m["texto"].split())[:120] for m in anteriores if m["rol"] == "tu"][-6:]
+    if preguntas:
+        resumen = ("Antes, en esta misma conversación, la persona te preguntó (resumen): "
+                   + "; ".join(f"«{p}»" for p in preguntas))
+        if tokens_aprox(resumen) <= cupo:
+            sistema += "\n" + resumen
+    return sistema, elegidos, recortado
+
+
 # ======================================================================
 #  4. TU PC Y LOS CEREBROS
 # ======================================================================
@@ -435,6 +496,22 @@ NUBE = "https://generativelanguage.googleapis.com/v1beta"
 MODELO_NUBE_RESPALDO = "gemini-2.5-flash"
 MANTENER_CARGADO = "2m"            # Ollama suelta el cerebro de la memoria 2 min después de la última respuesta
 LIBERAR_AL_OCULTAR_MS = 30_000      # y Brooh lo suelta antes: 30 s después de cerrar el chat
+
+# Cómo piensa el cerebro de tu PC. Se mandan siempre: así responde igual en cualquier versión de Ollama.
+MEMORIA_DE_TRABAJO = 4096           # num_ctx: lo que el cerebro «ve» a la vez (instrucciones + charla + respuesta).
+                                    # Más ocupa más memoria de la tarjeta gráfica y lo hace más lento.
+LARGO_MAXIMO = 1024                 # num_predict: palabras-pieza (tokens) como máximo por respuesta (~700 palabras)
+RESERVA_RESPUESTA = 800             # tokens que se dejan libres para que el cerebro escriba su respuesta
+LETRAS_POR_TOKEN = 3.0              # en español, un token son ~3-4 letras (se cuenta de menos para no pasarse)
+OPCIONES_LOCAL = {"num_ctx": MEMORIA_DE_TRABAJO, "num_predict": LARGO_MAXIMO,
+                  "temperature": 0.5}   # 0 = siempre igual y seco; 1 = creativo pero inventa más. 0.5: claro y natural
+OPCIONES_NUBE = {"temperature": 0.5}
+
+# Tiempos límite (segundos). Si se pasan, Brooh avisa qué pasó en vez de quedarse esperando para siempre.
+ESPERA_DESPERTAR = 180              # subir el cerebro a la memoria (en PCs lentas o con disco duro tarda)
+ESPERA_PRIMERA_PALABRA = 120        # desde que pregunta hasta la 1.ª palabra (con documentos largos tarda más)
+ESPERA_ENTRE_TROZOS = 30            # si a mitad de la respuesta pasa esto sin nada nuevo, se trabó
+ESPERA_NUBE = 45                    # la nube: hasta la 1.ª palabra y entre trozos
 
 # Requisitos de cada cerebro (todos con licencia que permite usarlos gratis, también en trabajo).
 # ram_min: con menos, no cabe. ram_ideal / vram_ideal: con eso va fluido (vram = memoria de la tarjeta gráfica).
@@ -682,7 +759,9 @@ def mantener_modelo(modelo, tiempo):
     try:
         if tiempo == 0 and not modelo_cargado(modelo):
             return True                    # no está en la memoria: pedir que lo suelte lo cargaría un momento
-        with pedir(OLLAMA + "/api/generate", {"model": modelo, "keep_alive": tiempo}, tiempo=180) as respuesta:
+        # con la misma memoria de trabajo que usa al responder (si fuera otra, Ollama lo cargaría dos veces)
+        datos = {"model": modelo, "keep_alive": tiempo, "options": {"num_ctx": MEMORIA_DE_TRABAJO}}
+        with pedir(OLLAMA + "/api/generate", datos, tiempo=ESPERA_DESPERTAR) as respuesta:
             respuesta.read()
         return True
     except Exception as error:
@@ -821,8 +900,36 @@ ERRORES = {   # (qué pasó, qué hacer) — en palabras simples
     "nube_error": ("La nube no pudo responder esta pregunta.", "Prueba a escribirla de otra forma, o usa tu PC."),
     "bloqueada": ("La nube no quiso responder esto (por sus reglas de seguridad).",
                   "Prueba a escribirlo de otra forma, o usa tu PC."),
+    "tardo_despertar": ("Tu PC tardó demasiado en despertar el cerebro.",
+                        "Cierra programas pesados y toca «Reintentar». Si pasa seguido, elige un cerebro más pequeño "
+                        "en Ajustes → Cerebro."),
+    "tardo_respuesta": ("Tu PC tardó demasiado en empezar a responder.",
+                        "Toca «Reintentar». Con documentos largos tarda más; si pasa seguido, elige un cerebro más "
+                        "pequeño en Ajustes → Cerebro."),
+    "se_trabo": ("La respuesta se detuvo a la mitad.",
+                 "Toca «Reintentar». Si se repite, cierra Ollama y vuelve a abrirlo."),
+    "sin_memoria": ("Tu PC no tiene memoria libre suficiente para este cerebro.",
+                    "Cierra programas pesados (juegos, muchas pestañas) o elige un cerebro más pequeño en Ajustes → Cerebro."),
+    "nube_lenta": ("La nube tardó demasiado en responder.", "Toca «Reintentar». Mientras, tu PC puede responder."),
 }
-ERRORES_CON_RESPALDO = ("cuota", "sin_internet", "nube_caida")   # si pasan, responde tu PC (si tiene cerebro)
+ERRORES_CON_RESPALDO = ("cuota", "sin_internet", "nube_caida", "nube_lenta")   # si pasan, responde tu PC (si puede)
+
+
+def se_acabo_el_tiempo(error):
+    """¿El error es un tiempo límite que se pasó? (urllib a veces lo envuelve en un URLError)."""
+    return isinstance(error, TimeoutError) or isinstance(getattr(error, "reason", None), TimeoutError)
+
+
+def cortar_enchufe(enchufe):
+    """Cierra una conexión aunque otro hilo esté esperando datos en ella, para que ese hilo termine YA.
+    shutdown() lo despierta en Mac; en Windows no, ahí hace falta cerrar el socket de verdad (detach + close)."""
+    if enchufe is None:
+        return
+    for paso in (lambda: enchufe.shutdown(socket.SHUT_RDWR), lambda: socket.close(enchufe.detach())):
+        try:
+            paso()
+        except OSError:
+            pass
 
 
 class HiloRespuesta(QThread):
@@ -830,6 +937,7 @@ class HiloRespuesta(QThread):
     trozo = Signal(str)
     terminado = Signal(str, float)     # (texto completo, palabras por segundo; 0 = no se sabe)
     fallo = Signal(str)                # el tipo de error (ver ERRORES)
+    despertando = Signal()             # el cerebro no estaba en la memoria: se está cargando (tarda unos segundos)
 
     def __init__(self, cerebro, modelo, clave, sistema, mensajes):
         super().__init__()
@@ -838,6 +946,48 @@ class HiloRespuesta(QThread):
         self.parar = False
         self.velocidad = 0.0
         self.bloqueada = False
+        self.cortada = False           # la respuesta llegó a LARGO_MAXIMO y el cerebro paró a la mitad
+        self.fase = "esperando"        # "despertando" → "esperando" (la 1.ª palabra) → "escribiendo"
+        self.enchufe = None            # la conexión abierta ahora (para poder cortarla con detener())
+
+    def detener(self):
+        """Para ya, en cualquier momento (también mientras el cerebro despierta): corta la conexión y la lectura
+        que estaba esperando termina al instante. Así, al cerrar Brooh, el hilo acaba solo y sin caídas."""
+        self.parar = True
+        cortar_enchufe(self.enchufe)
+
+    @contextlib.contextmanager
+    def conectar(self, url, datos=None, tiempo=10, cabeceras=None):
+        """Como pedir(), pero guarda el enchufe (socket) desde que se conecta, para que detener() pueda cortarlo
+        aunque el cerebro aún no conteste. (urllib solo lo da cuando ya llegó la respuesta.)"""
+        partes = urllib.parse.urlsplit(url)
+        ruta = partes.path + ("?" + partes.query if partes.query else "")
+        proxy = urllib.request.getproxies().get(partes.scheme) if partes.hostname not in ("127.0.0.1", "localhost") else None
+        if partes.scheme == "https":
+            if proxy:                                  # la red de tu trabajo o escuela usa un proxy: pasar por él
+                p = urllib.parse.urlsplit(proxy if "://" in proxy else "http://" + proxy)
+                conexion = http.client.HTTPSConnection(p.hostname, p.port or 80, timeout=tiempo)
+                conexion.set_tunnel(partes.hostname, partes.port or 443)
+            else:
+                conexion = http.client.HTTPSConnection(partes.hostname, partes.port or 443, timeout=tiempo)
+        else:
+            conexion = http.client.HTTPConnection(partes.hostname, partes.port or 80, timeout=tiempo)
+        try:
+            conexion.connect()
+            self.enchufe = conexion.sock
+            if self.parar:
+                raise ConnectionAbortedError("detenido")
+            cuerpo = json.dumps(datos).encode("utf-8") if datos is not None else None
+            conexion.request("POST" if cuerpo is not None else "GET", ruta, body=cuerpo, headers={
+                "Content-Type": "application/json", "User-Agent": "Brooh", **(cabeceras or {})})
+            respuesta = conexion.getresponse()
+            if respuesta.status >= 400:                # se lee ya: al salir se cierra la conexión y se perdería
+                detalle = io.BytesIO(respuesta.read())
+                raise urllib.error.HTTPError(url, respuesta.status, respuesta.reason, respuesta.headers, detalle)
+            yield respuesta
+        finally:
+            self.enchufe = None
+            conexion.close()
 
     def run(self):
         texto = ""
@@ -856,7 +1006,8 @@ class HiloRespuesta(QThread):
             detalle = error.read().decode("utf-8", "replace")[:300]
             registro.warning("IA: la %s respondió %s: %s", self.cerebro, error.code, detalle)
             if self.cerebro == "local":
-                self.fallo.emit("sin_modelo" if error.code == 404 else "local_error")
+                self.fallo.emit("sin_modelo" if error.code == 404 else
+                                "sin_memoria" if "memory" in detalle.lower() else "local_error")
             elif error.code in (400, 401, 403) and ("key" in detalle.lower() or error.code != 400):
                 self.fallo.emit("clave")
             elif error.code == 429:
@@ -866,20 +1017,54 @@ class HiloRespuesta(QThread):
             else:
                 self.fallo.emit("nube_error")
         except Exception as error:
-            registro.warning("IA: falló la %s (%s)", self.cerebro, error)
-            if self.cerebro == "local":
-                self.fallo.emit("ollama_cerrado" if isinstance(error, (urllib.error.URLError, ConnectionError))
-                                else "local_error")
-            else:
-                self.fallo.emit("sin_internet" if isinstance(error, (urllib.error.URLError, ConnectionError, TimeoutError))
-                                else "nube_error")
+            if self.parar:                 # lo cortaste tú (o se cerró Brooh): no es un error; queda lo que escribió
+                self.terminado.emit(texto, self.velocidad)
+                return
+            registro.warning("IA: falló la %s en la fase «%s» (%s: %s)", self.cerebro, self.fase,
+                             type(error).__name__, error)
+            self.fallo.emit(self.tipo_de_error(error))
+
+    def tipo_de_error(self, error):
+        """Traduce lo que falló a uno de ERRORES, según en qué parte iba (así el mensaje dice qué hacer)."""
+        if self.cerebro != "local":
+            if se_acabo_el_tiempo(error):
+                return "nube_lenta"
+            return "sin_internet" if isinstance(error, OSError) else "nube_error"   # (sin red, sin conexión...)
+        if se_acabo_el_tiempo(error):
+            return {"despertando": "tardo_despertar", "esperando": "tardo_respuesta"}.get(self.fase, "se_trabo")
+        if "memory" in str(error).lower():
+            return "sin_memoria"
+        if isinstance(error, (OSError, http.client.HTTPException)):
+            return "se_trabo" if self.fase == "escribiendo" else "ollama_cerrado"
+        return "local_error"
+
+    def cargado(self):
+        """¿Ollama tiene el cerebro en la memoria? (como modelo_cargado(), pero se puede cortar con detener())."""
+        try:
+            with self.conectar(OLLAMA + "/api/ps", tiempo=3) as respuesta:
+                cargados = json.loads(respuesta.read()).get("models", [])
+            base = self.modelo.replace(":latest", "")
+            return any(m.get("name", "").replace(":latest", "") == base for m in cargados)
+        except Exception:
+            return True               # no se pudo saber: se pregunta directo (y si falla, ahí se ve por qué)
 
     def desde_ollama(self):
+        opciones_carga = {"num_ctx": MEMORIA_DE_TRABAJO}     # (si cambiara, Ollama volvería a cargarlo)
+        if not self.cargado():
+            # despertarlo aparte: así la ventana sabe que está cargando y cada paso tiene su propio tiempo límite
+            self.fase = "despertando"
+            self.despertando.emit()
+            with self.conectar(OLLAMA + "/api/generate", {"model": self.modelo, "keep_alive": MANTENER_CARGADO,
+                                                          "options": opciones_carga}, ESPERA_DESPERTAR) as respuesta:
+                respuesta.read()
+        if self.parar:
+            return
+        self.fase = "esperando"
         conversacion = [{"role": "system", "content": self.sistema}] + [
             {"role": "user" if m["rol"] == "tu" else "assistant", "content": m["texto"]} for m in self.mensajes]
-        # (sin "num_ctx": Ollama elige el tamaño de memoria que cabe en tu tarjeta; pedir más lo hace lento)
-        datos = {"model": self.modelo, "messages": conversacion, "stream": True, "keep_alive": MANTENER_CARGADO}
-        with pedir(OLLAMA + "/api/chat", datos, tiempo=300) as respuesta:
+        datos = {"model": self.modelo, "messages": conversacion, "stream": True, "keep_alive": MANTENER_CARGADO,
+                 "options": OPCIONES_LOCAL}
+        with self.conectar(OLLAMA + "/api/chat", datos, ESPERA_PRIMERA_PALABRA) as respuesta:
             for linea in respuesta:
                 if self.parar:
                     return
@@ -887,18 +1072,27 @@ class HiloRespuesta(QThread):
                     parte = json.loads(linea)
                     if parte.get("error"):
                         raise RuntimeError(parte["error"])
-                    yield parte.get("message", {}).get("content", "")
+                    contenido = parte.get("message", {}).get("content", "")
+                    if contenido and self.fase != "escribiendo":
+                        # ya empezó a escribir: desde aquí, si pasa ESPERA_ENTRE_TROZOS sin nada nuevo, se trabó
+                        self.fase = "escribiendo"
+                        if self.enchufe is not None:
+                            self.enchufe.settimeout(ESPERA_ENTRE_TROZOS)
+                    yield contenido
                     if parte.get("done"):
                         if parte.get("eval_duration"):
                             self.velocidad = parte.get("eval_count", 0) / (parte["eval_duration"] / 1e9)
+                        self.cortada = parte.get("done_reason") == "length"
                         return
 
     def desde_nube(self):
         contenidos = [{"role": "user" if m["rol"] == "tu" else "model", "parts": [{"text": m["texto"]}]}
                       for m in self.mensajes]
-        datos = {"contents": contenidos, "systemInstruction": {"parts": [{"text": self.sistema}]}}
+        datos = {"contents": contenidos, "systemInstruction": {"parts": [{"text": self.sistema}]},
+                 "generationConfig": OPCIONES_NUBE}
         url = f"{NUBE}/models/{self.modelo}:streamGenerateContent?alt=sse"
-        with pedir(url, datos, cabeceras={"x-goog-api-key": self.clave}, tiempo=180) as respuesta:
+        with self.conectar(url, datos, ESPERA_NUBE, cabeceras={"x-goog-api-key": self.clave}) as respuesta:
+            self.fase = "escribiendo"
             for linea in respuesta:
                 if self.parar:
                     return
@@ -973,7 +1167,7 @@ class NucleoIA(QObject):
         self.pc = None                 # lo que se sabe de tu PC (revisar_pc)
         self.clave = ""
         self.hilos = set()
-        self.revisando_ollama = self.revisando_pc = False
+        self.revisando_ollama = self.revisando_pc = self.buscando_modelo_nube = False
         self.hilo_descarga = None
         self.descarga = {}
         self.texto_descarga = ""
@@ -1224,6 +1418,18 @@ class NucleoIA(QObject):
         self.revisar_ollama()
 
     # ---------- la nube ----------
+    def buscar_modelo_nube(self):
+        """Busca en un hilo el modelo «flash» más nuevo que acepte tu clave (se usa desde la siguiente pregunta)."""
+        if self.clave and not self.buscando_modelo_nube:
+            self.buscando_modelo_nube = True
+            self.tarea(modelo_nube, self.clave, al_terminar=self._al_saber_modelo_nube)
+
+    def _al_saber_modelo_nube(self, modelo):
+        self.buscando_modelo_nube = False
+        if isinstance(modelo, str) and modelo:
+            self.ajustes["modelo_nube"] = modelo
+            self.guardar()
+
     def cambiar_clave(self, clave):
         """Guarda (o quita, si viene vacía) tu clave con candado. Devuelve (bien, mensaje)."""
         clave = clave.strip()
@@ -2699,14 +2905,21 @@ class PanelSobreTi(QWidget):
 
     def agregar_documento(self):
         ruta, _ = QFileDialog.getOpenFileName(self, "Agregar documento", str(Path.home()), TIPOS_DOCUMENTO)
-        if ruta:
+        if ruta:                                   # se lee en un hilo: un PDF grande ya no congela la ventana
+            self.nucleo.tarea(leer_documento_con_ruta, ruta, al_terminar=self._al_leer_documento)
+
+    def _al_leer_documento(self, leido):
+        guardado = False
+        if isinstance(leido, tuple):
             try:
-                self.memoria.agregar_documento(ruta)
+                self.memoria.guardar_documento(*leido)
+                guardado = True
             except Exception:
-                registro.exception("IA: no pude leer el documento")
-                QMessageBox.information(self, "Agregar documento", "No pude leer el texto de ese archivo. Si es un PDF "
-                                        "escaneado (una foto), no tiene texto que leer.")
-            self.pintar_documentos()
+                registro.exception("IA: no pude guardar el documento")
+        if not guardado:
+            QMessageBox.information(self, "Agregar documento", "No pude leer el texto de ese archivo. Si es un PDF "
+                                    "escaneado (una foto), no tiene texto que leer.")
+        self.pintar_documentos()
 
     def borrar_documento(self):
         item = self.lista_documentos.currentItem()
@@ -4079,7 +4292,7 @@ class ChatIA(QWidget):
             if oido is not None and oido.oyendo:
                 oido.cancelar()
             elif self.hilo is not None:
-                self.hilo.parar = True                 # Esc corta una respuesta larga
+                self.hilo.detener()                    # Esc corta una respuesta larga (al instante)
             elif voz is not None and voz.hablando:
                 voz.callar()
             elif self.tarjeta_nube.isVisible():
@@ -4290,10 +4503,20 @@ class ChatIA(QWidget):
         self.mostrar()
         if not ruta:
             return
-        try:
-            documento = self.memoria.agregar_documento(ruta)
-        except Exception:
-            registro.exception("IA: no pude leer %s", ruta)
+        # leer un PDF de cientos de páginas tarda: se lee en un hilo para que la ventana no se congele
+        self.estado.setText(f"Leyendo {Path(ruta).name}…")
+        # (al_terminar es un método, no una lambda: así Qt lo corre en el hilo de la ventana)
+        self.nucleo.tarea(leer_documento_con_ruta, ruta, al_terminar=self._al_leer_documento)
+
+    def _al_leer_documento(self, leido):
+        self.actualizar_estado()
+        documento = None
+        if isinstance(leido, tuple):
+            try:
+                documento = self.memoria.guardar_documento(*leido)
+            except Exception:
+                registro.exception("IA: no pude guardar %s", ruta)
+        if documento is None:
             self.mensaje_de_brooh("No pude leer el texto de ese archivo. Si es un PDF escaneado (una foto), no tiene "
                                   "texto que leer. Prueba con otro o copia el texto y pégalo aquí.", error=True)
             return
@@ -4337,7 +4560,7 @@ class ChatIA(QWidget):
 
     def enviar_o_parar(self):
         if self.hilo is not None:
-            self.hilo.parar = True
+            self.hilo.detener()
         else:
             self.enviar()
 
@@ -4610,32 +4833,49 @@ class ChatIA(QWidget):
         else:
             modelo = n.ajustes.get("modelo_nube")
             if not modelo:
-                modelo = n.ajustes["modelo_nube"] = modelo_nube(n.clave)
-                n.guardar()
+                # buscar el modelo más nuevo tarda (internet): se busca en un hilo para la próxima vez y ahora se
+                # usa el de respaldo, así la ventana no se congela
+                modelo = MODELO_NUBE_RESPALDO
+                n.buscar_modelo_nube()
         registro.info("IA: responde %s (%s) porque %s", cerebro, modelo, motivo)
         sistema, recortado = instrucciones(self.memoria, cerebro)
         if recortado and cerebro == "local":
             nota = (nota + " " if nota else "") + "El documento es largo: tu PC leyó solo el principio."
+        limite = MENSAJES_AL_CEREBRO if cerebro == "local" else MENSAJES_A_LA_NUBE
+        sistema, mensajes, mensaje_recortado = mensajes_para_cerebro(sistema, self.memoria.mensajes[-limite * 3:],
+                                                                     cerebro)
+        if mensaje_recortado:
+            nota = (nota + " " if nota else "") + "Tu mensaje es muy largo: tu PC leyó solo el principio."
         self.ultima = (texto, mostrar)
         self.conversacion_pregunta = self.memoria.actual    # si cambias de conversación, la respuesta no se mezcla
         self.cerebro, self.modelo_actual, self.motivo, self.nota = cerebro, modelo, motivo, nota
         self.respuesta_actual = ""
         self.mensaje_actual = self.agregar_brooh("", cerebro, modelo, nota, motivo)
-        self.hilo = HiloRespuesta(cerebro, modelo, n.clave, sistema, self.memoria.mensajes[-MENSAJES_AL_CEREBRO:])
+        self.hilo = HiloRespuesta(cerebro, modelo, n.clave, sistema, mensajes)
         self.hilo.trozo.connect(self.al_llegar_trozo)
         self.hilo.terminado.connect(self.al_terminar)
         self.hilo.fallo.connect(self.al_fallar)
+        self.hilo.despertando.connect(self.al_despertar)
         self.hilo.finished.connect(self.al_soltar_hilo)
         self.boton_reintentar.hide()
         self.hilo.start()
         self.actualizar_estado()
-        # si tarda en empezar (el cerebro se está cargando en la memoria), se dice qué pasa: así no parece trabado
+        # si tarda en empezar, se dice qué pasa: así no parece trabado
         QTimer.singleShot(2500, lambda h=self.hilo, m=self.mensaje_actual: self.avisar_espera(h, m))
+
+    def al_despertar(self):
+        """El cerebro no estaba en la memoria: se avisa al instante (cargarlo tarda unos segundos)."""
+        if self.mensaje_actual is not None and not self.respuesta_actual:
+            self.mensaje_actual.poner_espera("Despertando mi cerebro… la primera respuesta tarda unos segundos.")
 
     def avisar_espera(self, hilo, mensaje):
         if self.hilo is hilo and mensaje is self.mensaje_actual and mensaje is not None and not self.respuesta_actual:
-            mensaje.poner_espera("Despertando mi cerebro… la primera respuesta tarda unos segundos."
-                                 if self.cerebro == "local" else "Esperando a la nube…")
+            if self.cerebro != "local":
+                mensaje.poner_espera("Esperando a la nube…")
+            elif hilo.fase == "despertando":
+                mensaje.poner_espera("Despertando mi cerebro… la primera respuesta tarda unos segundos.")
+            else:
+                mensaje.poner_espera("Pensando… con documentos o charlas largas tardo un poco más.")
 
     def al_llegar_trozo(self, trozo):
         primero = not self.respuesta_actual
@@ -4661,6 +4901,10 @@ class ChatIA(QWidget):
             return
         self.pintar_trozos()
         limpio = PATRON_HACER.sub("", texto).strip()
+        if self.hilo is not None and self.hilo.cortada and self.mensaje_actual is not None:
+            antes = self.mensaje_actual.nota.text()
+            self.mensaje_actual.poner_nota((antes + " " if antes else "") +
+                                           "La respuesta era muy larga y la corté aquí. Escribe «sigue» y continúo.")
         if limpio:
             self.memoria.agregar("brooh", limpio, cerebro=self.cerebro, modelo=self.modelo_actual, nota=self.nota)
             self.hablar_si_toca(limpio)
@@ -4718,7 +4962,7 @@ class ChatIA(QWidget):
     # ---------- conversaciones ----------
     def _cortar(self):
         if self.hilo is not None:
-            self.hilo.parar = True
+            self.hilo.detener()
         if self.nucleo._voz is not None:
             self.nucleo._voz.callar()
         self.mensaje_actual = self.conversacion_pregunta = None
@@ -4946,7 +5190,9 @@ class BroohIA(QObject):
         if self.nucleo._voz is not None:
             self.nucleo._voz.callar()
         for hilo in hilos:
-            if hasattr(hilo, "parar"):
+            if hasattr(hilo, "detener"):
+                hilo.detener()                  # corta su conexión: no espera al siguiente trozo
+            elif hasattr(hilo, "parar"):
                 hilo.parar = True
         for hilo in hilos:
             # los que saben parar (parar = True) terminan rápido; Whisper no se puede cortar a la mitad: se le espera

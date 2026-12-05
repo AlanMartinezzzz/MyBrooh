@@ -168,9 +168,9 @@ def entender(texto):
         if nivel is not None and re.search(r"\b(al|a|en|pon)\b", t):
             nivel = max(0, min(100, nivel))
             return Accion("volumen", f"Volumen al {nivel} %", f"Listo, volumen al {nivel} %.", {"nivel": nivel})
-        if re.search(r"\b(sube|subele|mas|aumenta|alto|fuerte)\b", t):
+        if re.search(r"\b(sube|subele|subir|mas|aumenta|aumentar|alto|fuerte)\b", t):
             return Accion("volumen", "Subir el volumen", "Listo, más fuerte.", {"cambio": "mas"})
-        if re.search(r"\b(baja|bajale|menos|disminuye|bajito|bajo)\b", t):
+        if re.search(r"\b(baja|bajale|bajar|menos|disminuye|disminuir|bajito|bajo)\b", t):
             return Accion("volumen", "Bajar el volumen", "Listo, más bajito.", {"cambio": "menos"})
 
     # --- herramientas de Brooh ---

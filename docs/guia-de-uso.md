@@ -232,7 +232,14 @@ alfiler queda encima de todo. Recuerda dónde la dejaste (doble clic en la cabec
 - El menú **⋯** tiene: **Nueva conversación** (Ctrl + N), conversaciones recientes, **Terminar conversación**
   (la guarda y libera la memoria), **Borrar conversación** (pregunta antes), cuándo habla Brooh, memoria y
   limpieza, «Lo que sé de ti» y Ajustes.
-- Si algo falla, el mensaje dice qué pasó y qué hacer, con un botón **Reintentar**.
+- Si algo falla, el mensaje dice qué pasó y qué hacer, con un botón **Reintentar**. Brooh nunca se queda
+  esperando para siempre: avisa si tu PC tarda demasiado en despertar el cerebro, en empezar a responder, si la
+  respuesta se detiene a la mitad o si falta memoria libre.
+- El botón de enviar se vuelve **parar** mientras Brooh escribe (también **Esc**): para al instante y lo que ya
+  escribió se queda. Si una respuesta es muy larga, Brooh la corta y te avisa: escribe **«sigue»** para continuar.
+- En conversaciones muy largas, tu PC recuerda los mensajes más recientes y un resumen de lo que preguntaste antes.
+- Brooh IA responde directo a preguntas, cuentas, explicaciones y código. Solo cuando le pides **hacer** algo en
+  tu PC (abrir, buscar, poner música, volumen…) propone la acción con un botón.
 
 **Hablar con Brooh.** Toca el micrófono (o **Ctrl + M**), o presiona **Ctrl + Alt + Espacio** desde cualquier app
 (en Mac, **Option + Shift + Espacio**). Habla y, cuando te callas, Brooh entiende y responde. La primera vez
