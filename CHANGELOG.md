@@ -83,6 +83,8 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - **Ícono por estilo:** la bandeja del sistema, las ventanas y, en Windows, los accesos directos del Escritorio y
   de Inicio usan el ícono del estilo. El ícono del programa (`Brooh.exe`) no cambia.
 - **Brooh se reinicia solo al cambiar de estilo** (en un par de segundos) y vuelve a abrir Ajustes → Apariencia.
+  Si estás en una sesión de enfoque o convirtiendo PDF, el estilo queda guardado y el reinicio espera a que
+  termines, para no perder lo que estabas haciendo.
 
 ### Cambiado
 - **Código en módulos:** `main.py` (más de 14 000 líneas) se dividió en 16 módulos por tema (`temas.py`,

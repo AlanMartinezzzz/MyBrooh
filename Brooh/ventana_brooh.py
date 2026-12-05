@@ -4012,10 +4012,41 @@ class Brooh(QWidget):
         self.ventana_ajustes.cambio_seccion = 0.0
         self.ventana_ajustes.update()
 
-    def cambiar_estilo_reiniciando(self):
+    def ocupado_para_reiniciar(self):
+        """Lo que un reinicio perdería (no se guarda hasta terminar): tu sesión de enfoque o PDF a medio hacer.
+        Devuelve qué es ("" si nada)."""
+        if self.sesion is not None or self.pantalla in ("enfoque_fin", "respirar"):
+            return "tu sesión de enfoque"
+        if self.ventanilla is not None and self.ventanilla.trabajando():
+            return "tus PDF"
+        return ""
+
+    def cambiar_estilo_reiniciando(self, desde_reloj=False):
         """Un estilo cambia TODO (imágenes, ícono, colores de cada ventana), así que Brooh se reinicia solo: es
-        más seguro que repintar cada ventana abierta. El nuevo Brooh abre Ajustes → Apariencia para seguir probando."""
+        más seguro que repintar cada ventana abierta. El nuevo Brooh abre Ajustes → Apariencia para seguir probando.
+        Si estás a media sesión de enfoque o con PDF, el estilo ya quedó guardado y espera a que termines."""
         nombre = dict(ESTILOS).get(estilo_valido(self.config.get("estilo")), "")
+        reloj = getattr(self, "reloj_estilo_pendiente", None)
+        if variante_de(self.config.get("estilo"), self.config.get("tono")) == VARIANTE_ACTUAL:
+            if reloj is not None:                              # regresaste al estilo que ya traigo: nada que hacer
+                reloj.stop()
+                self.reloj_estilo_pendiente = None
+                registro.info("Estilo pendiente cancelado: volviste a %s", nombre)
+            return
+        ocupado = self.ocupado_para_reiniciar()
+        if ocupado:
+            if not desde_reloj:
+                registro.info("Estilo nuevo: %s; espero a que termine %s para reiniciar", nombre, ocupado)
+                self.decir(f"Estilo {nombre}: me lo pongo al terminar {ocupado}", segundos=5, importante=True)
+                # (burbuja y no avisar(): avisar cambia la pantalla y te sacaría del enfoque)
+            if reloj is None:                                  # revisa cada 2 s si ya terminaste
+                self.reloj_estilo_pendiente = QTimer(self)
+                self.reloj_estilo_pendiente.timeout.connect(lambda: self.cambiar_estilo_reiniciando(desde_reloj=True))
+                self.reloj_estilo_pendiente.start(2000)
+            return
+        if reloj is not None:
+            reloj.stop()
+            self.reloj_estilo_pendiente = None
         registro.info("Estilo nuevo: %s (tono %s); reinicio Brooh", nombre, self.config.get("tono"))
         if getattr(self, "ventana_ajustes", None) is not None:
             self.ventana_ajustes.setEnabled(False)               # que no se toque nada mientras se cierra

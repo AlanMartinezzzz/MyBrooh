@@ -336,6 +336,10 @@ segundos, ya con el estilo nuevo y en Ajustes → Apariencia. En Windows, los ac
 Escritorio y de Inicio también toman el ícono del estilo (el ícono de `Brooh.exe` no cambia). El botón rápido
 **Estilo** de la pantalla de Brooh abre esta sección.
 
+Si cambias de estilo **durante una sesión de enfoque** o mientras Brooh **convierte PDF**, no se reinicia: te dice
+«me lo pongo al terminar…» con una burbuja y se reinicia solo cuando acabas. Si mientras tanto vuelves a elegir el
+estilo que ya tenía, no se reinicia.
+
 **Tamaño de Brooh:** al cambiarlo aparece **Reiniciar Brooh**; Brooh se cierra y vuelve a abrir con el
 tamaño nuevo (útil si la letra se ve chica).
 

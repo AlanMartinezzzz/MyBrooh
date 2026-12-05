@@ -217,6 +217,9 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
   - cada partícula sale de `_azar_fijo(i)` y del tiempo, sin guardar listas.
 - **Cambiar de estilo reinicia Brooh.** `aplicar_ajuste("estilo" | "tono")` guarda y llama a
   `cambiar_estilo_reiniciando()`:
+  0. si `ocupado_para_reiniciar()` devuelve algo (sesión de enfoque viva, pantalla `enfoque_fin` o `respirar`, o
+     `Ventanilla.trabajando()`), solo avisa con `decir()` y crea `reloj_estilo_pendiente` (QTimer de 2 s) que vuelve a
+     llamar a la función hasta que esté libre; si el estilo guardado ya es `VARIANTE_ACTUAL`, cancela la espera;
   1. avisa al usuario;
   2. llama a `actualizar_iconos_de_accesos()`;
   3. a los 900 ms, `reiniciar_brooh([ARGUMENTO_APARIENCIA])`.
