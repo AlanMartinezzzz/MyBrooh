@@ -11,6 +11,7 @@ from dibujos import *
 from sonidos import *
 from captura import *
 from enfoque import *
+from materiales import *          # cómo se pinta cada pieza en cada estilo
 from herramientas_pdf import _HILOS_VIVOS
 registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
 
@@ -799,7 +800,7 @@ class BarraJuego(QWidget):
         self.visible = 0.0
         self.fuente_chica = QFont(FUENTE_UI, 7)
         self.fuente_valor = QFont(FUENTE_UI, 10, QFont.DemiBold)
-        self.fuente_fps = QFont(FUENTE_UI, 15, QFont.Bold)
+        self.fuente_fps = fuente("numero", 15, QFont.Bold)
         pantalla = QGuiApplication.primaryScreen().geometry()
         self.move(pantalla.left() + 8, pantalla.top() + 8)
         self.reloj = QTimer(self)
@@ -1237,9 +1238,9 @@ class IslaPomodoro(QWidget):
         self.fuente_chica = QFont(FUENTE_UI, 8)
         self.fuente_negrita = QFont(FUENTE_UI, 9, QFont.DemiBold)
         self.fuente_etiqueta = QFont(FUENTE_UI, 7, QFont.Bold)
-        self.fuente_reloj = QFont(FUENTE_UI, 15, QFont.Bold)
-        self.fuente_reloj_chica = QFont(FUENTE_UI, 11, QFont.Bold)
-        self.fuente_titulo = QFont(FUENTE_UI, 11, QFont.Bold)
+        self.fuente_reloj = fuente("numero", 15, QFont.Bold)
+        self.fuente_reloj_chica = fuente("numero", 11, QFont.Bold)
+        self.fuente_titulo = fuente("titulo", 11, QFont.Bold)
 
         ancho = max(ISLA_ANCHO.values()) + 2 * MARGEN_ISLA
         alto = max(ISLA_ALTO, ISLA_ELEGIR[1], int(desde.height())) + MARGEN_ISLA
@@ -1707,7 +1708,8 @@ class IslaPomodoro(QWidget):
         pintor.setBrush(degradado)
         pintor.drawPath(camino)
         _, _, ojos = self.tarjetas()
-        pintar_vidrio(pintor, camino, r, self.tiempo, ojos if not self.enrollada else None)
+        if not pintar_capa_pantalla(pintor, camino, r, self.tiempo, ojos if not self.enrollada else None):
+            pintar_vidrio(pintor, camino, r, self.tiempo, ojos if not self.enrollada else None)
         pintor.setBrush(Qt.NoBrush)
         pintor.setPen(QPen(QColor(255, 255, 255, 20), 1.2))
         pintor.drawPath(camino.translated(0, 1))

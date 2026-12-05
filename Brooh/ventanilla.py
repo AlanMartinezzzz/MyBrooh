@@ -211,8 +211,8 @@ class Ventanilla(QWidget):
         self.fuente = QFont(FUENTE_UI, 9)
         self.fuente_chica = QFont(FUENTE_UI, 8)
         self.fuente_negrita = QFont(FUENTE_UI, 9, QFont.DemiBold)
-        self.fuente_etiqueta = QFont(FUENTE_UI, 7, QFont.Bold)
-        self.fuente_titulo = QFont(FUENTE_UI, 12, QFont.Bold)
+        self.fuente_etiqueta = fuente("etiqueta", 7, QFont.Bold)
+        self.fuente_titulo = fuente("titulo", 12, QFont.Bold)
         self.fuente_grande = QFont(FUENTE_UI, 11)
 
         self.agregar(archivos)
@@ -1910,7 +1910,8 @@ class Ventanilla(QWidget):
         pintor.drawPath(forma)
         ojos_chicos = self.posicion_ojos()
         centro_ojos = QPointF(mezclar(rect.center().x(), ojos_chicos.x(), k), mezclar(rect.top() + 64, ojos_chicos.y(), k))
-        pintar_vidrio(pintor, forma, rect, self.tiempo, centro_ojos)
+        if not pintar_capa_pantalla(pintor, forma, rect, self.tiempo, centro_ojos):
+            pintar_vidrio(pintor, forma, rect, self.tiempo, centro_ojos)
         pintor.setBrush(Qt.NoBrush)
         pintor.setPen(QPen(QColor(255, 255, 255, 20), 1.2))
         pintor.drawPath(forma.translated(0, 1))

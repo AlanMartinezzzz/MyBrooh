@@ -73,6 +73,7 @@ if __name__ == "__main__":
         os.environ["QT_SCALE_FACTOR"] = str(factor_de_escala(config_inicial["escala"]))
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)   # sigue vivo aunque cierres el selector de archivos
+    cargar_fuentes()                           # las letras de los estilos (fuentes/)
     aplicar_tema(estilo=config_inicial.get("estilo"), tono=config_inicial.get("tono"))   # el estilo desde la intro
     app.setWindowIcon(icono_del_estilo())      # el ícono del estilo en todas las ventanas (también en Mac)
     actualizar_iconos_de_accesos(config_inicial)   # Windows: los accesos directos con el ícono del estilo

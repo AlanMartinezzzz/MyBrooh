@@ -192,15 +192,24 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 ## Temas y estilos (`temas.py`)
 - `TEMAS` tiene dos paletas base, `claro` y `oscuro`, con los mismos nombres (`luz`, `texto`, `boton`...).
 - **Estilos** (`ESTILOS`): `estandar`, `relieve`, `analogico`, `abismo`, `ruinas`. `config["estilo"]` guarda el
-  estilo y `config["tono"]` el tono de Relieve (`claro` / `oscuro`). `config["tema"]` se deduce del estilo.
-- **Variantes** (`VARIANTES`): un tema completo por cada combinación (`estandar`, `relieve_claro`,
-  `relieve_oscuro`, `analogico`, `abismo`, `ruinas`). Cada una guarda:
+  estilo y `config["tema"]` se deduce de él (todos los estilos son oscuros). Desde Beta v3 Relieve es solo negro:
+  `config["tono"]` se sigue guardando por compatibilidad, pero ya no cambia nada.
+- **Variantes** (`VARIANTES`): un tema completo por estilo (`estandar`, `relieve`, `analogico`, `abismo`,
+  `ruinas`). Cada una guarda:
   - `colores`: los que cambian sobre `TEMAS[claro|oscuro]`;
   - `ventanas` y `texto`: el fondo y el texto de Ajustes, el Manual y la bienvenida;
   - `papel`: las hojas del Manual;
   - `cuerpo`: el cuerpo de Brooh en Brooh IA;
   - `ambiente`: `None`, `"motas"` o `"luciernagas"`;
-  - `sufijo`: el de sus imágenes y su ícono.
+  - `sufijo`: el de sus imágenes y su ícono;
+  - `material`: `vidrio` (Estándar), `relieve`, `camara`, `abismo` o `piedra` (ver `materiales.py`);
+  - `letras`: la familia de cada papel (`texto`, `titulo`, `numero`, `etiqueta`, `frase`) y `mayusculas`,
+    `espacio`, `escala`, `escala_titulo` y `cursiva`.
+- **Letras:** `cargar_fuentes()` (la llama `main.py` después de crear la `QApplication`) carga los `.ttf` de
+  `fuentes/` con `QFontDatabase.addApplicationFont`. `fuente(papel, puntos, peso)` da la `QFont` del estilo
+  (mayúsculas y espaciado en títulos y etiquetas, números del mismo alto con `lnum`/`tnum`). Si una familia no
+  cargó, usa la del sistema. `aplicar_tema` publica `MATERIAL_ACTUAL`, `LETRAS`, `FUENTE_UI` (la de texto),
+  `FUENTE_TITULO`, `FUENTE_NUMERO`, `FUENTE_ETIQUETA` y `FUENTE_FRASE`.
 - Funciones:
   - `estilo_valido()` pasa los estilos viejos a los nuevos (`ESTILOS_VIEJOS`: Formal → Relieve, Pastel → Estándar);
   - `tema_de()` y `variante_de()` deciden el tema y la variante;
@@ -234,8 +243,23 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 
     Usa PowerShell en segundo plano y pasa las rutas en variables de entorno. Corre al arrancar, porque
     `actualizarBrooh.bat` recrea los accesos con el ícono del `.exe`, y al elegir el estilo.
-- `config.py` (versión 5) migra `estilo: formal` → `relieve` (con `formal_tono: negro` → `tono: oscuro`) y
-  `pastel` → `estandar`.
+- `config.py` (versión 5) migra `estilo: formal` → `relieve` y `pastel` → `estandar`.
+
+## Materiales (`materiales.py`)
+Pinta las piezas con el material del estilo. Cada función devuelve `None` o `False` en Estándar (`vidrio`), y
+quien la llama dibuja lo de siempre; así Estándar no cambia.
+- `pintar_superficie(pintor, rect, radio, tipo, arriba_recto)`: el cuerpo de una ventana, isla, tarjeta o barra
+  (relieve con sombras, cámara con tornillos y filete de latón, abismo con filo de plata y adornos en las esquinas,
+  piedra con grano, remaches, filo de oro y musgo). Devuelve la forma.
+- `pintar_capa_pantalla(...)`: el acabado de la pantalla de Brooh, la ventanilla y la isla de enfoque (en lugar de
+  `pintar_vidrio`).
+- `pintar_boton_material(...)`: botones normales, principales y redondos (en Abismo, rombos); devuelve el color
+  del texto.
+- `pintar_interruptor_material`, `pintar_pozo` + `pintar_opcion_elegida` (selector de segmentos),
+  `pintar_eleccion_menu`, `pintar_fila_material` y `pintar_separador_material`.
+- Tablas: `RADIO_VENTANA`, `RADIO_ISLA` y `RADIO_BOTON_MATERIAL` (qué tan redondas son las esquinas).
+- Brooh IA: `colores_ia()` le pasa `material` y `letras`; `_hoja_del_material()` (`brooh_ia.py`) ajusta las
+  esquinas, el botón principal (latón, oro, plata o blanco) y las letras de títulos y números.
 
 ## Depuración
 - `probar.bat` define `BROOH_DEPURAR=1` → `MODO_DEPURACION = True`.

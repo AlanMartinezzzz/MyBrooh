@@ -27,7 +27,7 @@ if not defined OIDO echo Aviso: faster-whisper no se pudo instalar; Brooh IA no 
 
 echo Construyendo la nueva version...
 rem "python -m PyInstaller" funciona aunque "pyinstaller" no este en el PATH
-python -m PyInstaller --noconfirm --clean --windowed --workpath "%OBRA%\build" --distpath "%OBRA%\dist" --specpath "%OBRA%" --name Brooh --collect-submodules winrt --collect-submodules comtypes --hidden-import win32pdh --hidden-import psutil %OIDO% --icon "%~dp0brooh.ico" --add-data "%~dp0Frames;frames" main.py
+python -m PyInstaller --noconfirm --clean --windowed --workpath "%OBRA%\build" --distpath "%OBRA%\dist" --specpath "%OBRA%" --name Brooh --collect-submodules winrt --collect-submodules comtypes --hidden-import win32pdh --hidden-import psutil %OIDO% --icon "%~dp0brooh.ico" --add-data "%~dp0Frames;frames" --add-data "%~dp0fuentes;fuentes" main.py
 if errorlevel 1 (
     echo.
     echo ERROR: no se pudo construir. Revisa el mensaje de arriba.

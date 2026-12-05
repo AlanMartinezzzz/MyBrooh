@@ -1479,11 +1479,48 @@ def calcular_paleta(colores):
     PALETA.update({"color_arriba": QColor(*arriba), "color_abajo": QColor(*abajo),   # (QColor no entiende "rgb(…)")
                    "ojo": QColor(ojo), "brillo_ojos": QColor(brillo) if brillo is not None else None,
                    "cuerpo_arriba": QColor(*cuerpo[0]), "cuerpo_abajo": QColor(*cuerpo[1])})
+    # El material del estilo (Beta v3): esquinas, botón principal y letras de títulos y números
+    material = colores.get("material", "vidrio")
+    letras = colores.get("letras") or {}
+    principal = {
+        "camara": ("qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #e6c27a, stop:1 #9c7a3c)", "#1b1508", "1px solid #6b5326"),
+        "piedra": ("qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #e3bd68, stop:1 #8f6a24)", "#20180a", "1px solid #5a4214"),
+        "abismo": ("rgba(191,227,255,0.10)", "#e4eefc", "1px solid #c4d2eb"),
+        "relieve": ("qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f4f4f5, stop:1 #cfd0d3)", "#141416", "none"),
+    }.get(material)
+    PALETA.update({"material": material,
+                   "radio": {"vidrio": 1.0, "relieve": 1.1, "camara": 0.45, "abismo": 0.25, "piedra": 0.45}.get(material, 1.0),
+                   "principal": principal, "fuente_titulo": letras.get("titulo"), "fuente_numero": letras.get("numero")})
     _CARAS.clear()
     return PALETA
 
 
+def _hoja_del_material(hoja):
+    """Ajusta la hoja de estilo al material: esquinas más rectas (cámara, abismo, piedra), el botón principal
+    de latón, oro o plata, y las letras de títulos y números del estilo."""
+    p = PALETA
+    escala = p.get("radio", 1.0)
+    if escala != 1.0:
+        hoja = re.sub(r"radius: (\d+)px", lambda m: f"radius: {max(2, round(int(m.group(1)) * escala))}px", hoja)
+    extra = []
+    if p.get("principal"):
+        fondo, letra, borde = p["principal"]
+        extra.append(f"QPushButton#principal {{ background: {fondo}; color: {letra}; border: {borde}; }}")
+        extra.append(f"QPushButton#principal:hover {{ background: {fondo}; color: {letra}; border: 1px solid {p['texto']}; }}")
+        extra.append(f"QFrame#mensajeTu {{ background: {fondo}; border: {borde}; }}")
+        extra.append(f"QFrame#mensajeTu QLabel {{ color: {letra}; }}")
+    if p.get("fuente_titulo"):
+        extra.append(f"QLabel#titulo, QLabel#subtitulo, QLabel#saludo, QLabel#nombreBrooh {{ font-family: '{p['fuente_titulo']}'; }}")
+    if p.get("fuente_numero"):
+        extra.append(f"QLabel#medidaGrande, QLabel#numero {{ font-family: '{p['fuente_numero']}'; }}")
+    return hoja + "\n".join(extra)
+
+
 def hoja_de_estilo(fuente):
+    return _hoja_del_material(_hoja_base(fuente))
+
+
+def _hoja_base(fuente):
     p = PALETA
     return f"""
         QWidget {{ color: {p['texto']}; font-family: '{fuente}'; font-size: 10pt; }}

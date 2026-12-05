@@ -7,7 +7,7 @@ echo.
 python -m pip install --upgrade pyinstaller PySide6
 if errorlevel 1 goto :error
 
-python -m PyInstaller --noconfirm --clean --windowed --name Brooh --icon brooh.ico --add-data "frames;frames" main.py
+python -m PyInstaller --noconfirm --clean --windowed --name Brooh --icon brooh.ico --add-data "frames;frames" --add-data "fuentes;fuentes" main.py
 if errorlevel 1 goto :error
 
 echo.

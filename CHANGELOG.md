@@ -86,7 +86,21 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   Si estás en una sesión de enfoque o convirtiendo PDF, el estilo queda guardado y el reinicio espera a que
   termines, para no perder lo que estabas haciendo.
 
+- **Letras incluidas** en `Brooh/fuentes/` (todas con licencia libre SIL OFL 1.1, en `fuentes/licencias/`):
+  Bebas Neue, Poppins, Oswald, IBM Plex Mono, Libre Baskerville, Cinzel, Alegreya, Alegreya Sans, Alegreya SC y
+  Uncial Antiqua. Brooh las carga al arrancar; no hace falta instalarlas.
+
 ### Cambiado
+- **Estilos rediseñados:** cada estilo tiene ahora su propio material, sus letras y sus botones en Brooh, las
+  islas, Ajustes, el Manual, la bienvenida y Brooh IA. Brooh sigue siendo el mismo mando con dos ojos.
+  - **Relieve:** negro mate en relieve, sobrio y formal, con títulos en Bebas Neue y texto en Poppins.
+  - **Analógico:** carbón y latón, como una cámara de rollo: tornillos, perillas de latón y letras Oswald,
+    IBM Plex Mono (números) y Libre Baskerville.
+  - **Abismo:** azul noche con filo de plata, adornos en las esquinas y botones en rombo; títulos en Cinzel.
+  - **Ruinas:** piedra con grano, filo de oro viejo, remaches y musgo; títulos en Uncial Antiqua y texto en
+    Alegreya.
+  - **Estándar** no cambia.
+- **Relieve es solo negro:** ya no hay tono Claro u Oscuro. Si usabas Relieve Claro, pasas a Relieve (negro).
 - **Código en módulos:** `main.py` (más de 14 000 líneas) se dividió en 16 módulos por tema (`temas.py`,
   `islas.py`, `ventana_brooh.py`...). `main.py` ahora solo arranca Brooh. Brooh funciona igual que antes.
   Ver `docs/arquitectura.md`.
@@ -115,8 +129,9 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ### Quitado
 - El antiguo **Pregúntale a Brooh**, que abría Claude, ChatGPT o Gemini en un navegador. Lo reemplaza Brooh IA.
   También se quitaron «Preguntar a mi IA» en Captura inteligente y «Estoy atascado» en las tareas.
-- Los estilos **Formal** y **Pastel**. Si usabas Formal, Brooh pasa a **Relieve** (Formal Negro → Relieve Oscuro);
-  si usabas Pastel, pasa a **Estándar**.
+- Los estilos **Formal** y **Pastel**. Si usabas Formal, Brooh pasa a **Relieve**; si usabas Pastel, pasa a
+  **Estándar**.
+- La opción **Tono** (Claro u Oscuro) de Relieve, en Ajustes → Apariencia y en la bienvenida.
 
 ### Corregido
 - **Se veía «\n» en las respuestas** de Brooh IA al proponer una acción (los ejemplos de sus instrucciones tenían

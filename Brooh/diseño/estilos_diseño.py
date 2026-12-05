@@ -4,11 +4,10 @@ Los colores y detalles de cada estilo para los scripts de diseño (dormido, desp
 Brooh es SIEMPRE el mismo mando con dos ojos (la silueta sale de Frames/mando_01.png). Cada estilo solo cambia
 su material, su luz y algún detalle:
     estandar        → el original: oscuro con ojos azules
-    relieve_claro   → gris claro en relieve (neumórfico)
-    relieve_oscuro  → gris grafito en relieve
-    analogico       → crema con un filete de latón, como una cámara de rollo
-    abismo          → azul noche, ojos pálidos y motas de luz
-    ruinas          → piedra con musgo, ojos ámbar y un brote de hojas (no lleva sombrero)
+    relieve         → negro mate en relieve (desde Beta v3 ya no hay versión clara)
+    analogico       → carbón con un filete de latón, como una cámara de rollo
+    abismo          → azul noche, filo de plata, ojos pálidos y motas de luz
+    ruinas          → piedra con musgo y filo de oro viejo, ojos ámbar y un brote de hojas (no lleva sombrero)
 
 El "sufijo" va en el nombre de los archivos: dormido_base_abismo.png, iconos/icono_abismo.png...
 Debe ser igual al de VARIANTES en temas.py.
@@ -31,38 +30,30 @@ VARIANTES = {
         icono=dict(FONDO_ARRIBA=(40, 42, 50), FONDO_ABAJO=(18, 19, 23), CUERPO=(44, 46, 54), CUERPO_CHICO=(78, 82, 94),
                    SOMBRA=(8, 8, 11), LUZ=(96, 100, 114), OJO=(225, 238, 255), BRILLO=(110, 170, 255)),
         detalle=None),
-    "relieve_claro": dict(
-        sufijo="_relieve_claro",
-        dormido=dict(CUERPO=(226, 229, 235), SOMBRA=(163, 170, 184), LUZ=(255, 255, 255), OJO=(46, 52, 66),
-                     BRILLO=None, SOMBRA_PISO=0.22),
-        despierto=dict(FONDO=(230, 233, 238), SOMBRA=0.22, BORDE=0.9, REFLEJO=0.3, HUNDIDO=0.10),
-        icono=dict(FONDO_ARRIBA=(242, 244, 248), FONDO_ABAJO=(214, 219, 228), CUERPO=(230, 233, 239),
-                   CUERPO_CHICO=(232, 235, 241), SOMBRA=(140, 148, 166), LUZ=(255, 255, 255), OJO=(46, 52, 66),
-                   BRILLO=None),
-        detalle=None),
-    "relieve_oscuro": dict(
-        sufijo="_relieve_oscuro",
-        dormido=dict(CUERPO=(46, 49, 55), SOMBRA=(22, 24, 28), LUZ=(78, 83, 93), OJO=(222, 230, 244),
-                     BRILLO=(120, 150, 210), SOMBRA_PISO=0.5),
-        despierto=dict(FONDO=(40, 43, 49), SOMBRA=0.5, BORDE=0.12, REFLEJO=0.04, HUNDIDO=0.22),
-        icono=dict(FONDO_ARRIBA=(60, 64, 72), FONDO_ABAJO=(36, 39, 45), CUERPO=(50, 53, 60), CUERPO_CHICO=(86, 91, 102),
-                   SOMBRA=(14, 15, 18), LUZ=(100, 106, 118), OJO=(222, 230, 244), BRILLO=(120, 150, 210)),
+    "relieve": dict(
+        sufijo="_relieve",
+        dormido=dict(CUERPO=(36, 37, 41), SOMBRA=(6, 6, 8), LUZ=(74, 75, 82), OJO=(240, 240, 244),
+                     BRILLO=(190, 190, 202), SOMBRA_PISO=0.55),
+        despierto=dict(FONDO=(22, 23, 26), FONDO_ARRIBA=(32, 33, 37), SOMBRA=0.55, BORDE=0.10, REFLEJO=0.03,
+                       HUNDIDO=0.32),
+        icono=dict(FONDO_ARRIBA=(48, 49, 54), FONDO_ABAJO=(18, 19, 21), CUERPO=(40, 41, 46), CUERPO_CHICO=(76, 77, 84),
+                   SOMBRA=(4, 4, 6), LUZ=(98, 99, 108), OJO=(242, 242, 246), BRILLO=(190, 190, 202)),
         detalle=None),
     "analogico": dict(
         sufijo="_analogico",
-        dormido=dict(CUERPO=(234, 224, 204), SOMBRA=(166, 148, 118), LUZ=(252, 248, 238), OJO=(42, 38, 34),
-                     BRILLO=None, SOMBRA_PISO=0.25),
-        despierto=dict(FONDO=(240, 232, 216), SOMBRA=0.25, BORDE=0.9, REFLEJO=0.3),
-        icono=dict(FONDO_ARRIBA=(244, 236, 220), FONDO_ABAJO=(220, 207, 182), CUERPO=(58, 54, 50),
-                   CUERPO_CHICO=(70, 65, 60), SOMBRA=(30, 24, 18), LUZ=(120, 112, 100), OJO=(252, 242, 218),
-                   BRILLO=(214, 168, 88)),
+        dormido=dict(CUERPO=(40, 40, 42), SOMBRA=(8, 8, 9), LUZ=(84, 84, 88), OJO=(255, 223, 160),
+                     BRILLO=(255, 186, 96), SOMBRA_PISO=0.55),
+        despierto=dict(FONDO=(20, 20, 21), FONDO_ARRIBA=(34, 34, 36), SOMBRA=0.55, BORDE=0.10, REFLEJO=0.03),
+        icono=dict(FONDO_ARRIBA=(46, 46, 48), FONDO_ABAJO=(18, 18, 19), CUERPO=(44, 44, 46),
+                   CUERPO_CHICO=(80, 80, 84), SOMBRA=(6, 6, 7), LUZ=(106, 104, 100), OJO=(255, 228, 170),
+                   BRILLO=(226, 167, 64)),
         detalle="laton"),
     "abismo": dict(
         sufijo="_abismo",
         dormido=dict(CUERPO=(24, 30, 48), SOMBRA=(2, 4, 10), LUZ=(60, 72, 106), OJO=(240, 244, 255),
                      BRILLO=(130, 178, 240), SOMBRA_PISO=0.6),
-        despierto=dict(FONDO=(10, 13, 24), FONDO_ARRIBA=(18, 24, 44), SOMBRA=0.6, BORDE=0.16, REFLEJO=0.04,
-                       COLOR_BORDE=(170, 205, 255)),
+        despierto=dict(FONDO=(10, 13, 24), FONDO_ARRIBA=(18, 24, 44), SOMBRA=0.6, BORDE=0.30, REFLEJO=0.04,
+                       COLOR_BORDE=(196, 210, 235)),
         icono=dict(FONDO_ARRIBA=(28, 38, 66), FONDO_ABAJO=(6, 8, 18), CUERPO=(28, 36, 58), CUERPO_CHICO=(58, 72, 108),
                    SOMBRA=(0, 0, 4), LUZ=(78, 94, 136), OJO=(240, 244, 255), BRILLO=(130, 178, 240)),
         detalle="motas"),
@@ -70,8 +61,8 @@ VARIANTES = {
         sufijo="_ruinas",
         dormido=dict(CUERPO=(58, 61, 53), SOMBRA=(14, 15, 12), LUZ=(100, 104, 90), OJO=(255, 228, 160),
                      BRILLO=(236, 172, 72), SOMBRA_PISO=0.55),
-        despierto=dict(FONDO=(24, 26, 22), FONDO_ARRIBA=(34, 37, 31), SOMBRA=0.55, BORDE=0.12, REFLEJO=0.03,
-                       COLOR_BORDE=(220, 230, 190)),
+        despierto=dict(FONDO=(24, 26, 22), FONDO_ARRIBA=(34, 37, 31), SOMBRA=0.55, BORDE=0.45, REFLEJO=0.03,
+                       COLOR_BORDE=(217, 173, 79)),
         icono=dict(FONDO_ARRIBA=(54, 60, 48), FONDO_ABAJO=(22, 25, 20), CUERPO=(66, 70, 60), CUERPO_CHICO=(98, 104, 88),
                    SOMBRA=(8, 9, 7), LUZ=(116, 122, 104), OJO=(255, 228, 160), BRILLO=(236, 172, 72)),
         detalle="musgo"),

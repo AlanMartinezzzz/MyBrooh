@@ -60,7 +60,7 @@ class VentanaPoliticas(VentanaPintada):
         self.direccion = 1
         self.t = 0.0
         self.mirada = QPointF(0, 0)
-        self.fuente_grande = QFont(FUENTE_UI, 21, QFont.Bold)
+        self.fuente_grande = fuente("titulo", 21, QFont.Bold)
         self.fuente_media = QFont(FUENTE_UI, 11)
 
     # ---------- pasos ----------
@@ -110,9 +110,6 @@ class VentanaPoliticas(VentanaPintada):
         if paso == "aspecto":
             for i, (estilo, _) in enumerate(ESTILOS):
                 z[f"estilo={estilo}"] = self.rect_estilo(i)
-            if self.config().get("estilo") == "relieve":
-                for i, (tono, _) in enumerate(TONOS_RELIEVE):
-                    z[f"tono={tono}"] = QRectF(t.center().x() - 110 + i * 112, t.top() + 330, 108, 32)
         elif paso == "ia":
             z["ia=si"] = QRectF(t.left() + 60, t.top() + 316, (t.width() - 136) / 2, 56)
             z["ia=no"] = QRectF(t.center().x() + 8, t.top() + 316, (t.width() - 136) / 2, 56)
@@ -243,6 +240,13 @@ class VentanaPoliticas(VentanaPintada):
                         apertura=apertura, mirar=(self.mirada.x() * escala, self.mirada.y() * escala), feliz=feliz)
 
     def tarjetita(self, pintor, rect, encima=False, elegida=False):
+        if pintar_superficie(pintor, rect, RADIO_VENTANA.get(MATERIAL_ACTUAL, 16) * 0.7, "tarjeta") is not None:
+            if elegida or encima:                              # el borde de luz encima del material
+                pintor.setPen(QPen(con_transparencia(COLOR_LUZ, 255 if elegida else 90), 1.6))
+                pintor.setBrush(Qt.NoBrush)
+                radio = RADIO_VENTANA.get(MATERIAL_ACTUAL, 16) * 0.7
+                pintor.drawRoundedRect(rect.adjusted(1, 1, -1, -1), radio, radio)
+            return
         pintor.setPen(QPen(COLOR_LUZ, 1.6) if elegida else Qt.NoPen)
         pintor.setBrush(color_ventana("vidrio", 22 if encima or elegida else 10))
         pintor.drawRoundedRect(rect, 16, 16)
@@ -334,9 +338,9 @@ class VentanaPoliticas(VentanaPintada):
         pintor.setPen(color_ventana("suave"))
         pintor.drawText(QRectF(t.left(), t.top() + 88, t.width(), 20), Qt.AlignCenter, "Lo cambias cuando quieras en Ajustes → Apariencia")
         config = self.config()
-        descripciones = {"estandar": "El original, oscuro con azul", "relieve": "Gris suave en relieve",
-                         "analogico": "Crema y latón, como una cámara", "abismo": "Azul noche con motas de luz",
-                         "ruinas": "Piedra, musgo y luciérnagas"}
+        descripciones = {"estandar": "El original, oscuro con azul", "relieve": "Negro mate en relieve, sobrio",
+                         "analogico": "Carbón y latón, como una cámara", "abismo": "Azul noche, plata y motas de luz",
+                         "ruinas": "Piedra, oro viejo y luciérnagas"}
         elegido_ahora = estilo_valido(config.get("estilo", "estandar"))
         for i, (estilo, nombre) in enumerate(ESTILOS):
             caja = self.rect_estilo(i)
@@ -353,11 +357,6 @@ class VentanaPoliticas(VentanaPintada):
             pintor.setPen(color_ventana("suave"))
             pintor.drawText(QRectF(caja.left() + 6, caja.top() + 128, caja.width() - 12, 60), Qt.AlignHCenter | Qt.TextWordWrap,
                             descripciones[estilo])
-        zonas = self.zonas()
-        if elegido_ahora == "relieve":                          # Relieve: claro u oscuro
-            for tono, nombre in TONOS_RELIEVE:
-                elegido = config.get("tono", "claro") == tono
-                self.boton(pintor, zonas[f"tono={tono}"], nombre, f"tono={tono}", principal=elegido)
 
     def pintar_privacidad(self, pintor, t):
         self.titulo(pintor, t, t.top() + 50, "Tu privacidad, primero", "Lo importante, en corto:")

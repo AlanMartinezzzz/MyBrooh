@@ -12,6 +12,7 @@ from sonidos import *
 from captura import *
 from enfoque import *
 from islas import *
+from materiales import *
 registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
 
 
@@ -59,10 +60,10 @@ class VentanaPintada(QWidget):
         self.arrastre = None
         self.rebote = {}
         self.k = 0.0                                   # animación de entrada
-        self.fuente = QFont(FUENTE_UI, 10)
-        self.fuente_chica = QFont(FUENTE_UI, 9)
-        self.fuente_negrita = QFont(FUENTE_UI, 10, QFont.DemiBold)
-        self.fuente_titulo = QFont(FUENTE_UI, 14, QFont.Bold)
+        self.fuente = fuente("texto", 10)                 # las letras del estilo (temas.py → fuente())
+        self.fuente_chica = fuente("texto", 9)
+        self.fuente_negrita = fuente("texto", 10, QFont.DemiBold)
+        self.fuente_titulo = fuente("titulo", 14, QFont.Bold)
         self.reloj = QTimer(self)
         self.reloj.timeout.connect(self.paso)
         self.reloj.start(MS_POR_PASO)
@@ -143,32 +144,37 @@ class VentanaPintada(QWidget):
         pintor.scale(0.96 + 0.04 * k, 0.96 + 0.04 * k)
         pintor.translate(-c)
         pintor.setPen(Qt.NoPen)
-        for i in range(12, 0, -1):                       # sombra suave (ventana que flota)
-            pintor.setBrush(QColor(0, 0, 0, 7))
-            pintor.drawRoundedRect(t.adjusted(-i, -i + 6, i, i + 8), 22 + i, 22 + i)
-        arriba, abajo = fondo_ventanas()
-        cuerpo = QLinearGradient(t.topLeft(), t.bottomLeft())
-        cuerpo.setColorAt(0, QColor(*arriba))
-        cuerpo.setColorAt(1, QColor(*abajo))
-        pintor.setBrush(cuerpo)
-        pintor.setPen(QPen(color_ventana("vidrio", 22), 1))
-        pintor.drawRoundedRect(t, 22, 22)
-        pintor.setPen(QPen(color_ventana("vidrio", 34), 1))
-        pintor.drawLine(QPointF(t.left() + 28, t.top() + 1), QPointF(t.right() - 28, t.top() + 1))
+        radio = RADIO_VENTANA.get(MATERIAL_ACTUAL, 22)
+        if pintar_superficie(pintor, t, radio, "ventana") is None:   # Estándar: el vidrio de siempre
+            for i in range(12, 0, -1):                       # sombra suave (ventana que flota)
+                pintor.setBrush(QColor(0, 0, 0, 7))
+                pintor.drawRoundedRect(t.adjusted(-i, -i + 6, i, i + 8), 22 + i, 22 + i)
+            arriba, abajo = fondo_ventanas()
+            cuerpo = QLinearGradient(t.topLeft(), t.bottomLeft())
+            cuerpo.setColorAt(0, QColor(*arriba))
+            cuerpo.setColorAt(1, QColor(*abajo))
+            pintor.setBrush(cuerpo)
+            pintor.setPen(QPen(color_ventana("vidrio", 22), 1))
+            pintor.drawRoundedRect(t, 22, 22)
+            pintor.setPen(QPen(color_ventana("vidrio", 34), 1))
+            pintor.drawLine(QPointF(t.left() + 28, t.top() + 1), QPointF(t.right() - 28, t.top() + 1))
         pintor.setFont(self.fuente_titulo)
         pintor.setPen(color_ventana("texto"))
         pintor.drawText(QRectF(t.left() + 24, t.top() + 12, 400, 30), Qt.AlignLeft | Qt.AlignVCenter, self.TITULO)
         cerrar = self.zonas()["cerrar"]
         pintor.setPen(Qt.NoPen)
-        pintor.setBrush(color_ventana("vidrio", 30 if self.encima == "cerrar" else 12))
-        pintor.drawEllipse(cerrar.center(), 13, 13)
-        lapiz = QPen(color_ventana("texto"), 1.6)
+        color_x = pintar_boton_material(pintor, QRectF(cerrar.center().x() - 13, cerrar.center().y() - 13, 26, 26),
+                                        encima=self.encima == "cerrar", redondo=True)
+        if color_x is None:
+            pintor.setBrush(color_ventana("vidrio", 30 if self.encima == "cerrar" else 12))
+            pintor.drawEllipse(cerrar.center(), 13, 13)
+        lapiz = QPen(color_x or color_ventana("texto"), 1.6)
         lapiz.setCapStyle(Qt.RoundCap)
         pintor.setPen(lapiz)
         for dx, dy in ((-4, -4), (-4, 4)):
             pintor.drawLine(cerrar.center() + QPointF(dx, dy), cerrar.center() - QPointF(dx, dy))
         forma = QPainterPath()                              # Abismo y Ruinas: motas o luciérnagas en el fondo
-        forma.addRoundedRect(t, 22, 22)
+        forma.addRoundedRect(t, radio, radio)
         pintar_ambiente(pintor, t, time.monotonic(), forma)
         self.pintar_contenido(pintor)
 
@@ -187,6 +193,14 @@ class VentanaPintada(QWidget):
         pintor.scale(escala, escala)
         pintor.translate(-c.x(), -c.y())
         pintor.setPen(Qt.NoPen)
+        color_texto = None if color else pintar_boton_material(pintor, rect, RADIO_BOTON_MATERIAL.get(MATERIAL_ACTUAL),
+                                                               encima, presionado, principal=principal)
+        if color_texto is not None:                      # un estilo con su propio material (Relieve, Analógico...)
+            pintor.setFont(self.fuente_negrita if principal else self.fuente)
+            pintor.setPen(color_texto)
+            pintor.drawText(rect, Qt.AlignCenter, texto)
+            pintor.restore()
+            return
         if not presionado:
             pintor.setBrush(QColor(0, 0, 0, 70))
             pintor.drawRoundedRect(rect.translated(0, 1.4), rect.height() / 2, rect.height() / 2)
@@ -219,13 +233,18 @@ class VentanaPintada(QWidget):
     def segmentos(self, pintor, rect, opciones, elegida, prefijo):
         """Un control con canal hundido; la opción elegida "sale" con luz."""
         pintor.setPen(Qt.NoPen)
-        pintor.setBrush(color_ventana("canal"))
-        pintor.drawRoundedRect(rect, rect.height() / 2, rect.height() / 2)
+        radio = RADIO_BOTON_MATERIAL.get(MATERIAL_ACTUAL, rect.height() / 2) or rect.height() / 2
+        if not pintar_pozo(pintor, rect, min(radio, rect.height() / 2)):
+            pintor.setBrush(color_ventana("canal"))
+            pintor.drawRoundedRect(rect, rect.height() / 2, rect.height() / 2)
         ancho = rect.width() / len(opciones)
         for i, (valor, texto) in enumerate(opciones):
             celda = QRectF(rect.left() + i * ancho + 2, rect.top() + 2, ancho - 4, rect.height() - 4)
             zona = f"{prefijo}={valor}"
-            if valor == elegida:
+            color_elegida = pintar_opcion_elegida(pintor, celda) if valor == elegida else None
+            if color_elegida is not None:
+                pass
+            elif valor == elegida:
                 pintor.setBrush(QColor(0, 0, 0, 60))
                 pintor.drawRoundedRect(celda.translated(0, 1), celda.height() / 2, celda.height() / 2)
                 relieve = QLinearGradient(celda.topLeft(), celda.bottomLeft())
@@ -241,7 +260,7 @@ class VentanaPintada(QWidget):
                 chica = QFont(self.fuente_chica)
                 chica.setBold(valor == elegida)
                 pintor.setFont(chica)
-            pintor.setPen(COLOR_SOBRE_LUZ if valor == elegida else color_ventana("suave"))
+            pintor.setPen(color_elegida or (COLOR_SOBRE_LUZ if valor == elegida else color_ventana("suave")))
             pintor.drawText(celda, Qt.AlignCenter, texto)
             pintor.setPen(Qt.NoPen)
 
@@ -617,9 +636,6 @@ class VentanaAjustes(VentanaPintada):
         if self.seccion == "apariencia":
             filas = [("segmentos", "estilo", "Estilo", "Cambia todo (se reinicia)",
                       estilo_valido(c.get("estilo", "estandar")), ESTILOS)]
-            if estilo_valido(c.get("estilo")) == "relieve":
-                filas.append(("segmentos", "tono", "Tono", "Relieve en gris claro o en grafito",
-                              c.get("tono", "claro"), TONOS_RELIEVE))
             filas += [
 
                      ("segmentos", "escala", "Tamaño de Brooh", "Para leer mejor (al reiniciar)",
@@ -735,13 +751,17 @@ class VentanaAjustes(VentanaPintada):
 
     def pintar_contenido(self, pintor):
         t = self.tarjeta()
-        pintor.setPen(QPen(color_ventana("vidrio", 16), 1))            # separador
-        pintor.drawLine(QPointF(t.left() + 200, t.top() + 56), QPointF(t.left() + 200, t.bottom() - 18))
+        if not pintar_separador_material(pintor, QPointF(t.left() + 200, t.top() + 60), QPointF(t.left() + 200, t.bottom() - 22)):
+            pintor.setPen(QPen(color_ventana("vidrio", 16), 1))            # separador
+            pintor.drawLine(QPointF(t.left() + 200, t.top() + 56), QPointF(t.left() + 200, t.bottom() - 18))
         for i, (clave, icono, nombre) in enumerate(self.SECCIONES):
             caja = self.rect_seccion(i)
             elegida = clave == self.seccion
             pintor.setPen(Qt.NoPen)
-            if elegida:
+            color_menu = pintar_eleccion_menu(pintor, caja) if elegida else None
+            if color_menu is not None:
+                pass
+            elif elegida:
                 pintor.setBrush(QColor(0, 0, 0, 60))
                 pintor.drawRoundedRect(caja.translated(0, 1.2), 12, 12)
                 relieve = QLinearGradient(caja.topLeft(), caja.bottomLeft())
@@ -755,7 +775,7 @@ class VentanaAjustes(VentanaPintada):
                 pintor.setBrush(color_ventana("vidrio", 14))
                 pintor.drawRoundedRect(caja, 12, 12)
             pintor.setFont(self.fuente)
-            pintor.setPen(color_ventana("texto") if elegida else color_ventana("suave"))
+            pintor.setPen(color_menu or (color_ventana("texto") if elegida else color_ventana("suave")))
             pintor.drawText(QRectF(caja.left() + 16, caja.top(), 24, caja.height()), Qt.AlignCenter, icono)
             pintor.setFont(self.fuente_negrita if elegida else self.fuente)
             pintor.drawText(QRectF(caja.left() + 44, caja.top(), caja.width() - 48, caja.height()), Qt.AlignLeft | Qt.AlignVCenter, nombre)
@@ -772,8 +792,9 @@ class VentanaAjustes(VentanaPintada):
             control = self.control(fila, i)
             ancho_texto = (control.left() - caja.left() - 14) if control else caja.width()
             pintor.setPen(Qt.NoPen)
-            pintor.setBrush(color_ventana("vidrio", 7))
-            pintor.drawRoundedRect(caja, 14, 14)
+            if not pintar_fila_material(pintor, caja):
+                pintor.setBrush(color_ventana("vidrio", 7))
+                pintor.drawRoundedRect(caja, 14, 14)
             pintor.setFont(self.fuente_negrita)
             pintor.setPen(color_ventana("texto"))
             pintor.drawText(QRectF(caja.left() + 14, caja.top() + 4, ancho_texto, 18), Qt.AlignLeft | Qt.AlignVCenter,

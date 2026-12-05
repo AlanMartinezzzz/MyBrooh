@@ -63,6 +63,12 @@ Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de
 
 > Esta versión todavía no se ha probado en un Mac real: anota en Obsidian lo que falle.
 
+## Letras (`Brooh/fuentes/`)
+- Los `.ttf` de los estilos viven en `Brooh/fuentes/` y sus licencias (SIL OFL 1.1) en `fuentes/licencias/`.
+  Para agregar una, copia el `.ttf` ahí y pon su familia en `letras` de la variante (`temas.py`).
+- `actualizarBrooh.bat`, `construir.bat` y `Brooh.spec` empaquetan la carpeta con `--add-data "fuentes;fuentes"`.
+  Si construyes a mano, no la olvides: sin ella Brooh usa la letra del sistema.
+
 ## Cambiar colores
 - Los colores base están en `TEMAS` (`temas.py`). Si cambias uno, cambia el mismo nombre en `"oscuro"` y en
   `"claro"`.
@@ -73,8 +79,7 @@ Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de
 ## Imágenes generadas
 Algunas imágenes de `Brooh/Frames/` se generan con scripts de `Brooh/diseño/` (requieren `pip install pillow numpy`).
 Los colores y detalles de cada estilo (musgo, latón, motas) están en `diseño/estilos_diseño.py`. Cada script crea
-las imágenes de todos los estilos; el sufijo es `""`, `_relieve_claro`, `_relieve_oscuro`, `_analogico`, `_abismo`
-o `_ruinas`.
+las imágenes de todos los estilos; el sufijo es `""`, `_relieve`, `_analogico`, `_abismo` o `_ruinas`.
 
 | Script | Genera |
 |---|---|

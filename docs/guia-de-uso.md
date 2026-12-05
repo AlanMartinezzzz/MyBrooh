@@ -4,8 +4,7 @@
 La primera vez aparece la **bienvenida**: 6 pasos cortos que avanzas con **Siguiente** (o Enter) y puedes
 revisar con **Atrás**:
 1. **Hola, soy Brooh:** qué hace Brooh.
-2. **¿Cómo quieres verme?** Elige uno de los 5 estilos: Estándar, Relieve (Claro u Oscuro), Analógico, Abismo o
-   Ruinas. Se aplica al instante para que veas cómo queda; lo cambias cuando quieras en Ajustes → Apariencia.
+2. **¿Cómo quieres verme?** Elige uno de los 5 estilos: Estándar, Relieve, Analógico, Abismo o Ruinas. Se aplica al instante para que veas cómo queda; lo cambias cuando quieras en Ajustes → Apariencia.
 3. **Tu privacidad:** lo importante en 3 tarjetas.
 4. **Lo que te pedirá:** los permisos (en Mac: Automatización, Grabación de pantalla y Micrófono; en Windows,
    ninguno especial) y el escudo del modo enfoque.
@@ -312,7 +311,7 @@ El botón ⚙ abre la ventana de **Ajustes**. A la izquierda eliges la sección;
 | Sección | Qué hay |
 |---|---|
 | General | Iniciar con Windows/Mac, despertar al pasar el mouse, mover libremente, No molestar, Brooh habla, sonidos (tipo y volumen), pantalla de inicio y **📖 Manual** |
-| Apariencia | **Estilo** (Estándar, Relieve —Claro u Oscuro—, Analógico, Abismo, Ruinas), **Tamaño de Brooh** (Pequeño, Estándar, Grande, Ultra) y luz cálida de noche |
+| Apariencia | **Estilo** (Estándar, Relieve, Analógico, Abismo, Ruinas), **Tamaño de Brooh** (Pequeño, Estándar, Grande, Ultra) y luz cálida de noche |
 | Islas | Estilo de música (al ritmo o clásica), encender Música, Hoy y Rendimiento, qué pasa con ventanas arriba, ciudad del clima y Modo juego (Windows) |
 | Vista de islas | Poco / Normal / Mucho para Música, Hoy, Rendimiento y Enfoque |
 | Modo enfoque | Luz de la pantalla, intensidad, bordes de luz, cerrar distracciones y lado de la isla |
@@ -320,16 +319,16 @@ El botón ⚙ abre la ventana de **Ajustes**. A la izquierda eliges la sección;
 | Privacidad | Qué datos guarda Brooh, tu carpeta de datos y las políticas |
 | Acerca de Brooh | Versión y cómo reportar un problema |
 
-**Estilos:** cada uno cambia todo (Brooh, islas, ventanas, Brooh IA, el Manual y el ícono), pero Brooh siempre es
-el mismo mando con dos ojos.
+**Estilos:** cada uno cambia todo (Brooh, islas, ventanas, botones, letras, Brooh IA, el Manual y el ícono), pero
+Brooh siempre es el mismo mando con dos ojos.
 
 | Estilo | Cómo se ve |
 |---|---|
 | Estándar | El original: oscuro con ojos azules |
-| Relieve | Gris suave en relieve. **Tono:** Claro u Oscuro |
-| Analógico | Crema, grafito y latón, como una cámara de rollo |
-| Abismo | Azul noche con motas de luz que suben despacio |
-| Ruinas | Piedra con musgo, ojos ámbar y luciérnagas |
+| Relieve | Negro mate en relieve, sobrio y formal; títulos altos en mayúsculas |
+| Analógico | Carbón y latón, como una cámara de rollo: tornillos, perillas y ojos ámbar |
+| Abismo | Azul noche con filo de plata, botones en rombo y motas de luz que suben despacio |
+| Ruinas | Piedra con filo de oro viejo, musgo, ojos ámbar y luciérnagas |
 
 Al elegir otro estilo, Brooh avisa «Me reinicio para ponérmelo…», se cierra y vuelve a abrir en un par de
 segundos, ya con el estilo nuevo y en Ajustes → Apariencia. En Windows, los accesos directos de Brooh del

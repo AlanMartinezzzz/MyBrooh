@@ -15,6 +15,7 @@ from islas import *
 from ventanas import *
 from bienvenida import *
 from ventanilla import *
+from materiales import *
 from herramientas_pdf import _HILOS_VIVOS
 from islas import _FOCOS
 from temas import _mezcla
@@ -51,9 +52,9 @@ class Brooh(QWidget):
         self.inicio_con_windows = inicio_automatico_activo()
 
         # Fuentes (se crean una sola vez para no gastar tiempo al dibujar)
-        self.fuente_texto = QFont(FUENTE_UI, 8)
-        self.fuente_negrita = QFont(FUENTE_UI, 8, QFont.DemiBold)
-        self.fuente_titulo = QFont(FUENTE_UI, 9, QFont.Bold)
+        self.fuente_texto = fuente("texto", 8)            # las letras del estilo (temas.py → fuente())
+        self.fuente_negrita = fuente("texto", 8, QFont.DemiBold)
+        self.fuente_titulo = fuente("titulo", 9, QFont.Bold)
         self.fuente_simbolo = QFont("Segoe UI Symbol", 9)
         self.fuente_z = [QFont(FUENTE_UI, 9, QFont.Bold), QFont(FUENTE_UI, 12, QFont.Bold)]
 
@@ -188,7 +189,7 @@ class Brooh(QWidget):
         self.extension = 0.0                   # animación de compacta (0) a extendida (1)
         self.ms_cerrar_isla = 0                # se cierra sola si quitas el mouse un ratito
         self.color_portada = None              # el color principal de la portada (para pintar la isla)
-        self.fuente_isla = QFont(FUENTE_UI, 11, QFont.DemiBold)
+        self.fuente_isla = fuente("texto", 11, QFont.DemiBold)
         # --- Isla Hoy (hora, fecha y clima) ---
         self.vis_hoy = 0.0                     # 0 = escondida, 1 = afuera
         self.hoy_abierta = False
@@ -196,8 +197,8 @@ class Brooh(QWidget):
         self.ms_cerrar_hoy = 0
         self.clima = {}
         self.lector_clima = None
-        self.fuente_hoy = QFont(FUENTE_UI, 9, QFont.DemiBold)
-        self.fuente_reloj = QFont(FUENTE_UI, 20, QFont.DemiBold)
+        self.fuente_hoy = fuente("texto", 9, QFont.DemiBold)
+        self.fuente_reloj = fuente("numero", 20, QFont.DemiBold)
         formato = QLocale.system().timeFormat(QLocale.ShortFormat)
         self.doce_horas = "a" in formato.lower()                     # tu Windows usa AM/PM
         QTimer.singleShot(1800, lambda: self.encender_hoy(self.config["hoy"]))
@@ -211,7 +212,7 @@ class Brooh(QWidget):
         self.lector_fps = None
         self.barra_juego = None
         self.descarga_pm = None
-        self.fuente_rend = QFont(FUENTE_UI, 10, QFont.DemiBold)
+        self.fuente_rend = fuente("numero", 10, QFont.DemiBold)
         QTimer.singleShot(2100, lambda: self.encender_rendimiento(self.config["rendimiento"] or self.config["modo_juego"]))
         QTimer.singleShot(2400, lambda: self.encender_juego(self.config["modo_juego"], preguntar=False))
         self.ms_volumen_abierto = 0            # "Al ritmo": el volumen se abre al pasar por la bocina
@@ -794,7 +795,8 @@ class Brooh(QWidget):
             forma = QPainterPath()
             forma.addRoundedRect(QRectF(PANTALLA_X, -30, PANTALLA_ANCHO, PANTALLA_ALTO + 30), 30, 30)   # arriba recto
             luz = self.centro_ojos_inicio() if self.pantalla == "inicio" else None
-            pintar_vidrio(pintor, forma, QRectF(PANTALLA_X, 0, PANTALLA_ANCHO, PANTALLA_ALTO), self.tiempo, luz)
+            if not pintar_capa_pantalla(pintor, forma, QRectF(PANTALLA_X, 0, PANTALLA_ANCHO, PANTALLA_ALTO), self.tiempo, luz):
+                pintar_vidrio(pintor, forma, QRectF(PANTALLA_X, 0, PANTALLA_ANCHO, PANTALLA_ALTO), self.tiempo, luz)
             detalles = limitar((self.apertura - 0.55) / 0.35)   # los detalles aparecen al final
             if detalles > 0.01:
                 pintor.setOpacity(detalles)
@@ -902,14 +904,16 @@ class Brooh(QWidget):
         for ala, lado in ((izquierda, -1), (derecha, 1)):
             ancho = ala.width() * cuanto
             visible = QRectF(ala.right() - ancho if lado < 0 else ala.left(), ala.top(), ancho, ala.height())
-            forma = QPainterPath()
-            forma.addRoundedRect(visible.adjusted(0, -14, 0, 0), 13, 13)          # arriba recto (pegado al borde)
-            pintor.setPen(Qt.NoPen)
-            pintor.setBrush(QColor(0, 0, 0, 40))
-            pintor.drawPath(forma.translated(0, 2))
-            pintor.setBrush(fondo)
-            pintor.setPen(QPen(QColor(255, 255, 255, 18) if oscuro else QColor(0, 0, 0, 20), 1))
-            pintor.drawPath(forma)
+            forma = pintar_superficie(pintor, visible, 13, "isla", arriba_recto=True)
+            if forma is None:
+                forma = QPainterPath()
+                forma.addRoundedRect(visible.adjusted(0, -14, 0, 0), 13, 13)          # arriba recto (pegado al borde)
+                pintor.setPen(Qt.NoPen)
+                pintor.setBrush(QColor(0, 0, 0, 40))
+                pintor.drawPath(forma.translated(0, 2))
+                pintor.setBrush(fondo)
+                pintor.setPen(QPen(QColor(255, 255, 255, 18) if oscuro else QColor(0, 0, 0, 20), 1))
+                pintor.drawPath(forma)
             pintor.save()
             pintor.setClipPath(forma)
             pintor.setOpacity(limitar((cuanto - 0.4) / 0.6))
@@ -980,16 +984,20 @@ class Brooh(QWidget):
         tenue = lambda a: QColor(0, 0, 0, a) if claro else QColor(255, 255, 255, a)
         acento = self.color_portada or COLOR_LUZ
         # sombra suave en capas (se ve "flotando" sin manchas)
-        pintor.setPen(Qt.NoPen)
-        for capa in range(3):
-            pintor.setBrush(QColor(0, 0, 0, (16 if not claro else 9) - capa * 4))
-            pintor.drawPath(forma.translated(0, 1.5 + capa * 1.5))
-        fondo = QLinearGradient(visible.topLeft(), visible.bottomLeft())    # el mismo material del mando
-        fondo.setColorAt(0, COLOR_ISLA_ARRIBA)
-        fondo.setColorAt(1, COLOR_ISLA_ABAJO)
-        pintor.setBrush(fondo)
-        pintor.setPen(QPen(tenue(14), 1))
-        pintor.drawPath(forma)
+        material_propio = pintar_superficie(pintor, visible, RADIO_ISLA.get(MATERIAL_ACTUAL, 21), "isla", arriba_recto=True)
+        if material_propio is not None:
+            forma = material_propio
+        else:
+            pintor.setPen(Qt.NoPen)
+            for capa in range(3):
+                pintor.setBrush(QColor(0, 0, 0, (16 if not claro else 9) - capa * 4))
+                pintor.drawPath(forma.translated(0, 1.5 + capa * 1.5))
+            fondo = QLinearGradient(visible.topLeft(), visible.bottomLeft())    # el mismo material del mando
+            fondo.setColorAt(0, COLOR_ISLA_ARRIBA)
+            fondo.setColorAt(1, COLOR_ISLA_ABAJO)
+            pintor.setBrush(fondo)
+            pintor.setPen(QPen(tenue(14), 1))
+            pintor.drawPath(forma)
         self.pintar_latido_isla(pintor, visible)
         if k < 0.35:
             return
@@ -1130,6 +1138,10 @@ class Brooh(QWidget):
 
     def pintar_fondo_isla(self, pintor, visible):
         """El 'cuerpo' de una isla: mismo material que el mando, arriba recto, sombra suave. Devuelve su forma."""
+        forma = pintar_superficie(pintor, visible, RADIO_ISLA.get(MATERIAL_ACTUAL, 21), "isla", arriba_recto=True)
+        if forma is not None:                          # un estilo con su propio material
+            self.pintar_latido_isla(pintor, visible)
+            return forma
         forma = QPainterPath()
         forma.addRoundedRect(visible.adjusted(0, -22, 0, 0), 21, 21)
         claro = self.config["tema"] == "claro"
@@ -1578,6 +1590,11 @@ class Brooh(QWidget):
         # Fondo de la barra: una cápsula un poco más clara
         fondo = rect_en_pantalla(BARRA_FONDO[0], BARRA_Y - 17, BARRA_FONDO[1], BARRA_Y + 17)
         claro = self.config["tema"] == "claro"
+        if pintar_superficie(pintor, fondo, 17, "barra") is not None:   # un estilo con su propio material
+            for zona, icono, x, _ in BARRA:
+                self.pintar_boton_barra(pintor, zona, icono, x, opacidad)
+            self.pintar_nombres_barra(pintor, opacidad)
+            return
         pintor.setPen(Qt.NoPen)                          # cápsula de vidrio: sombra, cuerpo y filo de luz arriba
         pintor.setBrush(QColor(0, 0, 0, 30 if not claro else 14))
         pintor.drawRoundedRect(fondo.translated(0, 1.6), 17, 17)
@@ -1598,6 +1615,9 @@ class Brooh(QWidget):
 
         for zona, icono, x, _ in BARRA:
             self.pintar_boton_barra(pintor, zona, icono, x, opacidad)
+        self.pintar_nombres_barra(pintor, opacidad)
+
+    def pintar_nombres_barra(self, pintor, opacidad):
         # El nombre del botón aparece arriba al pasar el mouse (solo si no tapa el contenido)
         if self.pantalla not in ("inicio", "aviso"):
             return
@@ -1635,6 +1655,15 @@ class Brooh(QWidget):
 
         pintor.setOpacity(opacidad)
         pintor.setPen(Qt.NoPen)
+        caja = QRectF(centro.x() - radio, centro.y() - radio, radio * 2, radio * 2)
+        color_material = pintar_boton_material(pintor, caja, encima=brillo > 0.5, presionado=presionado, activo=activo,
+                                               redondo=True)
+        if color_material is not None:                       # un estilo con su propio material
+            color = COLOR_ROJO if zona == "salir" and not activo else color_material
+            pintor.setOpacity(opacidad * (1.0 if disponible else 0.4))
+            self.dibujar_icono(pintor, icono, centro, 0.9, color)
+            pintor.setOpacity(opacidad)
+            return
         if activo:                                           # presionado: aro de luz azul
             luz = QRadialGradient(centro, radio * 1.7)
             luz.setColorAt(0.5, con_transparencia(COLOR_LUZ, 90))
@@ -1906,6 +1935,8 @@ class Brooh(QWidget):
         k = self.perillas.get(zona, 1.0 if activo else 0.0)
         k += ((1.0 if activo else 0.0) - k) * 0.3                   # se desliza (no salta)
         self.perillas[zona] = k
+        if pintar_interruptor_material(pintor, pista, k > 0.5):    # un estilo con su propio material
+            return
         pintor.save()
         pintor.setPen(Qt.NoPen)
         canal = QLinearGradient(pista.topLeft(), pista.bottomLeft())
@@ -3836,16 +3867,27 @@ class Brooh(QWidget):
         if encima and self.mouse_presionado:
             rect = rect.translated(0, 1)
         pintor.setPen(Qt.NoPen)
-        pintor.setBrush(COLOR_LUZ if elegido else (tenue(30) if encima else tenue(14)))
-        pintor.drawRoundedRect(rect, 8, 8)
+        color = pintar_boton_material(pintor, rect, RADIO_BOTON_MATERIAL.get(MATERIAL_ACTUAL) or 8, encima,
+                                      principal=elegido)
+        if color is None:
+            pintor.setBrush(COLOR_LUZ if elegido else (tenue(30) if encima else tenue(14)))
+            pintor.drawRoundedRect(rect, 8, 8)
         pintor.setFont(self.fuente_texto)
-        pintor.setPen(COLOR_SOBRE_LUZ if elegido else COLOR_TEXTO)
+        pintor.setPen(color or (COLOR_SOBRE_LUZ if elegido else COLOR_TEXTO))
         pintor.drawText(rect, Qt.AlignCenter, pintor.fontMetrics().elidedText(texto, Qt.ElideRight, int(rect.width() - 8)))
 
     def pintar_boton_luz(self, pintor, rect, texto, zona):
         """Botón principal de vidrio de color: sombra, brillo arriba; se hunde al presionarlo."""
         presionado = self.mouse_presionado and self.zona_presionada == zona and self.zona_bajo_mouse == zona
         pintor.setPen(Qt.NoPen)
+        color = pintar_boton_material(pintor, rect.translated(0, 1.2) if presionado else rect,
+                                      RADIO_BOTON_MATERIAL.get(MATERIAL_ACTUAL) or 9, self.zona_bajo_mouse == zona,
+                                      presionado, principal=True)
+        if color is not None:                                # un estilo con su propio material
+            pintor.setFont(self.fuente_negrita)
+            pintor.setPen(color)
+            pintor.drawText(rect.translated(0, 1.2) if presionado else rect, Qt.AlignCenter, texto)
+            return
         if presionado:
             rect = rect.translated(0, 1.2)
         else:
@@ -3928,6 +3970,18 @@ class Brooh(QWidget):
         pop = self.rebote.get(zona, 0.0)
         radio = min(rect.width(), rect.height()) / 2 * (1 + 0.1 * math.sin(pop * math.pi) * pop - (0.05 if presionado else 0))
         centro = rect.center() + QPointF(0, 1.2 if presionado else 0)
+        color_material = pintar_boton_material(pintor, QRectF(centro.x() - radio, centro.y() - radio, radio * 2, radio * 2),
+                                               encima=encima, presionado=presionado, principal=principal, redondo=True)
+        if color_material is not None:                       # un estilo con su propio material
+            if texto in ("prev", "next", "play", "pause", "stop", "menos", "mas"):
+                dibujar_simbolo(pintor, texto, centro, radio, color_material)
+            else:
+                pintor.save()
+                pintor.setFont(fuente("texto", max(7, int(radio * 0.62)), QFont.Bold))
+                pintor.setPen(color_material)
+                pintor.drawText(QRectF(centro.x() - radio, centro.y() - radio, radio * 2, radio * 2), Qt.AlignCenter, texto)
+                pintor.restore()
+            return
         pintor.save()
         pintor.setPen(Qt.NoPen)
         if encima:
@@ -4901,7 +4955,8 @@ class Brooh(QWidget):
         cuerpo = datos_variante()["cuerpo"]                     # el cuerpo de Brooh: igual que en su estilo
         return {"claro": ventana_clara(), "acento": QColor(COLOR_LUZ), "fondo": fondo_ventanas(),
                 "ojo": QColor(COLOR_OJO), "brillo_ojos": QColor(COLOR_BRILLO_OJOS) if COLOR_BRILLO_OJOS else None,
-                "cuerpo": cuerpo}
+                "cuerpo": cuerpo, "material": MATERIAL_ACTUAL,
+                "letras": {"titulo": FUENTE_TITULO, "numero": FUENTE_NUMERO} if MATERIAL_ACTUAL != "vidrio" else {}}
 
     def abrir_ia(self, texto=None, escuchar=False):
         """Abre (o cierra) Brooh IA. La primera vez carga brooh_ia.py; si aún no la activaste, sale el asistente.
