@@ -1,0 +1,96 @@
+"""Sección 3: cargar y guardar la configuración (~/.brooh/config.json).
+(Parte de Brooh: antes vivía en main.py; ver docs/arquitectura.md.)"""
+from comun import *
+from ajustes import *
+from utilidades import *
+from temas import *
+from sistema import *
+registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
+
+
+# ------------------------------------------------------------------
+#  3. CONFIGURACIÓN (se guarda en C:\Users\<tú>\.brooh\config.json)
+# ------------------------------------------------------------------
+CONFIG_POR_DEFECTO = {
+    "abrir_al_pasar": True,      # despertar al pasar el mouse (si no, con clic)
+    "mover_libre": False,        # se puede arrastrar a cualquier lugar
+    "posicion": None,            # dónde lo dejaste (si se mueve libre)
+    "carpeta_pdf": None,         # dónde guardar los PDF (None = junto al original)
+    "unir_pdf": False,           # unir varios archivos en un solo PDF
+    "tema": "oscuro",            # "oscuro" o "claro"
+    "musica": True,              # mostrar tu música (Spotify...) en Brooh dormido y despierto
+    "estilo_musica": "ritmo",    # "ritmo" (islas: Brooh se mueve con la música) o "clasica" (alitas y panel)
+    "hoy": True,                 # la isla Hoy (hora, fecha y clima) junto a Brooh dormido
+    "ciudad_clima": None,        # None = la de tu zona horaria de Windows
+    "rendimiento": True,         # la isla Rendimiento (CPU, GPU, RAM, red, disco)
+    "modo_juego": False,         # barra de FPS al jugar (usa PresentMon; pide un permiso una vez)
+    "islas_arriba": "siempre",   # si una ventana usa la parte de arriba (Chrome, Word...): "siempre", "discretas" o "escondidas"
+    "enrollado": False,          # botón rápido ▴: Brooh enrollado, solo se asoman sus ojitos
+    "islas_guardadas": False,    # botón rápido: islas guardadas en rayitas (aunque no haya ventanas arriba)
+    "no_molestar": False,        # botón rápido 🌙: no despierta al pasar el mouse ni manda avisos
+    "aviso_tareas": None,        # el día en que ya avisó las entregas (para avisar solo una vez al día)
+    "tablero": False,            # (quitado en 1.0 Beta 2) el tablero de racha/nivel al despertar
+    "habla": True,               # Brooh dice cositas con burbujitas (ánimo, recordatorios)
+    "sonidos": True,             # sonidito al tocar botones e interruptores
+    "estilo": "estandar",        # formal (blanco y negro) / estandar / pastel
+    "color_pastel": "rosa",      # el color del estilo Pastel
+    "formal_tono": "blanco",     # el estilo Formal: blanco o negro
+    "sonido_estilo": "suave",    # el paquete de sonidos (ver PAQUETES_SONIDO)
+    "volumen_sonidos": "medio",  # bajo / medio / alto
+    "vista_islas": {},           # cuánto muestra cada isla: "poco", "normal" o "mucho"
+    "ultima_app_musica": None,   # tu app de música (para la isla "Abrir Spotify" cuando la cierras)
+    "luz_enfoque": "auto",       # luz del modo enfoque: "auto" (según la hora) o una franja fija
+    "intensidad_enfoque": "media",   # "suave", "media" o "fuerte"
+    "pantalla_foco": True,       # bordes de luz en la pantalla durante el enfoque
+    "cerrar_distracciones": True,    # el escudo cierra TikTok, Shorts... (si no, solo avisa)
+    "lado_enfoque": "izquierda", # la isla de enfoque: junto a la música o junto a Hoy
+    "brooh_calido": True,        # de noche los ojos de Brooh se vuelven cálidos
+    "intro": True,               # la pantalla de inicio al abrir Brooh
+    "escala": "estandar",        # tamaño de Brooh: "pequeno", "estandar", "grande" o "ultra"
+    "politicas": None,           # la versión de las políticas que aceptaste (se pregunta una sola vez)
+    "version_config": 4,         # sube cuando un cambio necesita arreglar configuraciones viejas (ver cargar_config)
+}
+NOMBRES_VIEJOS_CONFIG = {"libre": "mover_libre", "pos": "posicion"}   # versiones anteriores de Brooh
+
+
+def cargar_config():
+    config = dict(CONFIG_POR_DEFECTO)
+    try:
+        # Si aún no existe la config nueva, usamos la de cuando se llamaba Broo
+        ruta = ARCHIVO_CONFIG if ARCHIVO_CONFIG.exists() else ARCHIVO_CONFIG_VIEJO
+        guardada = json.loads(ruta.read_text(encoding="utf-8"))
+        for viejo, nuevo in NOMBRES_VIEJOS_CONFIG.items():
+            if viejo in guardada and nuevo not in guardada:
+                guardada[nuevo] = guardada.pop(viejo)
+        config.update({k: v for k, v in guardada.items() if k in CONFIG_POR_DEFECTO})
+        if guardada.get("version_config", 1) < 2:
+            # v2 (2026-12-01): llegan las islas. Las configuraciones viejas guardaron "clasica" sin que nadie
+            # la escogiera (se guarda todo junto), así que una sola vez pasamos a "ritmo".
+            config["estilo_musica"] = "ritmo"
+            config["version_config"] = 2
+        if guardada.get("version_config", 1) < 3:
+            # v3 (2026-12-01): las islas siempre se ven; guardarlas con ventanas arriba es una opción que tú eliges
+            config["islas_arriba"] = "siempre"
+            config["version_config"] = 3
+        if guardada.get("version_config", 1) < 4:
+            # v4 (1.0 Beta 2): el tablero se quitó (se veía confuso al despertar)
+            config["tablero"] = False
+            config["version_config"] = 4
+    except FileNotFoundError:
+        pass                                     # primera vez: usamos los valores por defecto
+    except Exception:
+        registro.exception("No pude leer la configuración; uso la de por defecto")
+    return config
+
+
+def guardar_config(config):
+    try:
+        CARPETA_DATOS.mkdir(exist_ok=True)
+        datos = {k: v for k, v in config.items() if k in CONFIG_POR_DEFECTO}
+        ARCHIVO_CONFIG.write_text(json.dumps(datos, indent=2, ensure_ascii=False), encoding="utf-8")
+        registro.debug("Configuración guardada: %s", datos)
+    except Exception:
+        registro.exception("No pude guardar la configuración")
+
+
+# ------------------------------------------------------------------

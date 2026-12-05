@@ -1,22 +1,42 @@
 # Arquitectura
 
 ## Resumen
-Brooh es una aplicación de escritorio en **Python** con **PySide6** (Qt 6). Casi todo vive en `Brooh/main.py`;
-la IA vive aparte, en `Brooh/brooh_ia.py`, con dos ayudantes: `brooh_acciones.py` (acciones en tu PC) y
-`brooh_voz.py` (voz y oído) (ver «Brooh IA»). `main.py` está ordenado en 8 secciones (hay un
-índice al inicio del archivo):
+Brooh es una aplicación de escritorio en **Python** con **PySide6** (Qt 6). El código está en `Brooh/`,
+repartido en módulos por tema. `main.py` solo arranca Brooh (bienvenida, presentación y ventana). La IA vive
+aparte, en `brooh_ia.py`, con dos ayudantes: `brooh_acciones.py` (acciones en tu PC) y `brooh_voz.py`
+(voz y oído) (ver «Brooh IA»).
 
-| # | Sección | Contenido |
-|---|---|---|
-| 1 | AJUSTES | Tamaños, tiempos, colores, archivos, `FORMATOS`, `INVENTARIO` |
-| 2 | UTILIDADES | `mezclar`, `limitar`, `suave`, posiciones de la pantalla (`rect_en_pantalla`, `BARRA`...) |
-| 3 | CONFIGURACIÓN | `cargar_config`, `guardar_config` (migra nombres viejos) |
-| 4 | INICIAR CON WINDOWS | Registro de Windows (`winreg`) |
-| 5 | REGISTRO Y DEPURACIÓN | `preparar_registro`, `MODO_DEPURACION` |
-| 6 | HERRAMIENTAS PDF | `convertir_varios`, `dividir_pdf`, `rotar_pdf`, `pdf_a_imagenes`, `cambiar_contrasena`, `HiloTrabajo` |
-| 6b | DIBUJOS COMPARTIDOS | `pintar_icono`, `pintar_ojos` (los usan Brooh y la ventanilla) |
-| 7 | LA VENTANA DE BROOH | Clase `Brooh`, en sub-secciones 7.1 a 7.14 |
-| 8 | LA VENTANILLA | Clase `Ventanilla`: el 3er modo de Brooh (opciones + vista previa) |
+### Módulos
+Están en **capas**: cada módulo importa a los de arriba con `from <módulo> import *` y nunca a uno de abajo,
+así que no hay importaciones circulares.
+
+| Módulo | Contenido |
+|---|---|
+| `comun.py` | Librerías de Python y Qt, `CARPETA` (imágenes) y `ARCHIVO_PRINCIPAL` (ruta de `main.py`) |
+| `ajustes.py` | Sección 1: tamaños, tiempos, `VERSION`, archivos de datos, `FORMATOS`, `INVENTARIO` |
+| `utilidades.py` | Secciones 2 y 5: `mezclar`, `limitar`, `suave`, posiciones (`rect_en_pantalla`, `BARRA`), `preparar_registro` |
+| `temas.py` | `TEMAS`, estilos, `aplicar_tema`, `color_ventana`, `aplicar_calidez`, `registrar_tema`, `publicar_tema` |
+| `sistema.py` | Ventanas en Mac y sección 4: iniciar con Windows (`winreg`) o Mac (LaunchAgent) |
+| `config.py` | Sección 3: `cargar_config`, `guardar_config` (migra nombres viejos) |
+| `herramientas_pdf.py` | Sección 6: `convertir_varios`, `dividir_pdf`, `rotar_pdf`, `pdf_a_imagenes`, `HiloTrabajo`... |
+| `dibujos.py` | Sección 6b: `pintar_icono`, `pintar_ojos` (los usan Brooh y la ventanilla) |
+| `sonidos.py` | `Sonidos`: los clics, hechos con matemáticas |
+| `captura.py` | Captura inteligente: recorte de pantalla y OCR |
+| `enfoque.py` | Modo enfoque, distracciones, tareas y metas |
+| `islas.py` | Sección 9: islas (música, clima, rendimiento, modo juego) e isla de estudio (Pomodoro) |
+| `ventanas.py` | `VentanaPintada` (base de vidrio), `VentanaManual`, `VentanaAjustes`, `reiniciar_brooh` |
+| `bienvenida.py` | `VentanaPoliticas` (bienvenida por pasos) e `IntroBrooh` (presentación) |
+| `ventanilla.py` | Sección 8: clase `Ventanilla`, el 3er modo de Brooh (opciones + vista previa) |
+| `ventana_brooh.py` | Sección 7: clase `Brooh`, en sub-secciones 7.1 a 7.14 |
+| `main.py` | Índice, lista de módulos y arranque (`if __name__ == "__main__"`) |
+
+**Colores del tema entre módulos.** Cada módulo tiene sus propias variables globales, y `from temas import *`
+copia los colores una sola vez. Por eso cada módulo llama a `registrar_tema(globals())`, y `aplicar_tema` /
+`aplicar_calidez` escriben los colores nuevos (`COLOR_*`, `ESTILO_ACTUAL`, `TEMA_ACTUAL`...) con
+`publicar_tema(nombre, valor)` en todos los módulos registrados.
+
+**Nombres con `_`.** `import *` no copia los nombres que empiezan con `_` (por ejemplo `_HILOS_VIVOS`); los
+módulos que los usan los importan por nombre: `from herramientas_pdf import _HILOS_VIVOS`.
 
 ```
 QApplication
@@ -232,7 +252,7 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
   un PNG (se agranda ×2 si es chico). Portapapeles con memoria: `QClipboard.dataChanged` → `al_copiar()` → `self.copiados`.
 
 ## Brooh IA (`brooh_ia.py`)
-`main.py` solo usa una clase: `BroohIA(colores, fuente, al_cambiar_atajo, preparar_ventana, herramientas)`.
+`ventana_brooh.py` solo usa una clase: `BroohIA(colores, fuente, al_cambiar_atajo, preparar_ventana, herramientas)`.
 - `Brooh.abrir_ia(texto=None, escuchar=False)` la crea la primera vez y llama a `abrir()`. Si la IA no está
   activada, abre el asistente; si lo está, muestra u oculta el chat (con `escuchar=True` empieza a escuchar).
 - `preparar_atajo_ia(encender)` registra los dos atajos (escribir y hablar) solo si `ia_activada()` es
@@ -260,7 +280,7 @@ El archivo tiene 13 partes:
 | 10. Asistente y Centro | `Asistente`: 3 pasos; «No, gracias» llama a `activar(False)` y no hace nada más. `CentroIA`: los ajustes, con un menú a la izquierda; `ir_a(seccion)` acepta la clave (`cerebro`, `nube`, `voz`, `pc`, `privacidad`, `sobre_ti`). |
 | 11. Chat | `ChatIA`: ventana propia sin bordes (se arrastra por la `Cabecera`, `QSizeGrip` para el tamaño, alfiler para fijarla encima). Arriba: `AvatarBrooh`, nombre, estado, `PildoraCerebro` y el menú ⋯. En medio, una pila: la pantalla de inicio (saludo y `SUGERENCIAS`) o la conversación (`MensajeBrooh`, `MensajeTu`, `TarjetaAccion`, `TarjetaMemoria`, `TarjetaDescargaVoz`). Abajo: avisos, acciones rápidas y `CampoChat` (crece hasta 5 líneas) con adjuntar, micrófono y enviar. `enviar_texto()` prueba primero `brooh_acciones.entender()`: si es una acción la hace al instante (o pide permiso), si no, pregunta al cerebro. Si la nube falla con `cuota`, `sin_internet` o `nube_caida`, repite la pregunta con tu PC. `reloj_liberar` suelta el modelo 30 s después de ocultarse. Si la respuesta tarda más de 2.5 s en empezar, `avisar_espera()` muestra «Despertando mi cerebro…». `Voz` y `Oido` guardan sus hilos en `hilos` hasta que terminan (un `QThread` borrado mientras corre tumba el programa); `HiloPiper` se puede parar con `parar`. |
 | 12. Atajos | `AtajoGlobal(al_presionar, al_hablar)`: escribir (Ctrl + Shift + Espacio) y hablar (Ctrl + Alt + Espacio; en Mac, Option + Shift + Espacio). En Windows: `RegisterHotKey` y `WM_HOTKEY` en `nativeEventFilter`. En Mac: Carbon `RegisterEventHotKey` + `InstallEventHandler` y el id de cada atajo con `GetEventParameter` (con `ctypes`; sin permisos de accesibilidad). |
-| 13. BroohIA | La puerta para `main.py`: `abrir(texto, escuchar)`, `hablar`, `abrir_asistente`, `abrir_ajustes(seccion)`, `aplicar_colores`, `usar_herramienta` y `cerrar`. |
+| 13. BroohIA | La puerta para `ventana_brooh.py`: `abrir(texto, escuchar)`, `hablar`, `abrir_asistente`, `abrir_ajustes(seccion)`, `aplicar_colores`, `usar_herramienta` y `cerrar`. |
 
 ### Acciones en tu PC (`brooh_acciones.py`)
 - `entender(texto)` → `Accion(tipo, titulo, hecho, datos, permiso)` o `None`. Normaliza el texto (`normalizar`:

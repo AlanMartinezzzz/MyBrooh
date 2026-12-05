@@ -64,7 +64,7 @@ Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de
 > Esta versión todavía no se ha probado en un Mac real: anota en Obsidian lo que falle.
 
 ## Cambiar colores
-Los colores están en `TEMAS` (sección 1 de `main.py`). Cambia el mismo nombre en `"oscuro"` y `"claro"`.
+Los colores están en `TEMAS` (`temas.py`). Cambia el mismo nombre en `"oscuro"` y `"claro"`.
 Si cambias el fondo de la pantalla o del trapecio, cámbialo también en los scripts de `diseño/`.
 
 ## Imágenes generadas
@@ -92,7 +92,8 @@ Si cambias colores o medidas del diseño, edita el script y vuelve a ejecutarlo.
 5. Subir: `git push` (todo se trabaja en `main`).
 
 ## Agregar una herramienta
-1. En `INVENTARIO`, poner `"listo": True` a la herramienta; su botón ya está en `BARRA` (zona = su `id`).
+1. En `INVENTARIO` (`ajustes.py`), poner `"listo": True` a la herramienta; su botón ya está en `BARRA`
+   (`utilidades.py`, zona = su `id`).
 2. Crear su pantalla: `pintar_pantalla_<id>(pintor)` y llamarla en `pintar_pantalla()`.
 3. Agregar sus zonas clicables en `zonas()` y sus acciones en `accion()`.
 
@@ -109,7 +110,7 @@ y crear una sección **[Sin publicar]** vacía arriba.
 ## Publicar una versión (Windows y Mac)
 GitHub construye Brooh en sus propias computadoras (Windows y Mac) con `.github/workflows/construir.yml`
 (copia en `docs/construir-brooh.yml`). Así no hace falta tener un Mac para crear la versión de Mac.
-1. Actualiza `CHANGELOG.md` (ver «Versiones») y `VERSION` en `main.py`.
+1. Actualiza `CHANGELOG.md` (ver «Versiones») y `VERSION` en `ajustes.py`.
 2. Doble clic en **`Brooh/publicarVersion.bat`**: copia la receta a `.github/workflows/`, sube todo y abre
    GitHub con la versión ya escrita (para otra versión, cambia `v1.0.0-beta.1` dentro del `.bat`).
    A mano sería: **Releases → Draft a new release → Choose a tag** (`v1.0.0-beta.1`) → título.

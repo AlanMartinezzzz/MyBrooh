@@ -77,6 +77,9 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   en 2 pasos.
 
 ### Cambiado
+- **Código en módulos:** `main.py` (más de 14 000 líneas) se dividió en 16 módulos por tema (`temas.py`,
+  `islas.py`, `ventana_brooh.py`...). `main.py` ahora solo arranca Brooh. Brooh funciona igual que antes.
+  Ver `docs/arquitectura.md`.
 - **Sin emojis:** se quitaron de burbujas, avisos, títulos y del Manual. Los íconos de las secciones de Ajustes
   y de la isla Hoy son ahora símbolos sencillos.
 - **Políticas (versión 2026-12-04):** nueva sección «Brooh IA (opcional)». Explica qué se procesa en tu PC, qué

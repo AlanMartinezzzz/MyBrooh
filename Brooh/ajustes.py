@@ -1,0 +1,73 @@
+"""Sección 1: tamaños, tiempos, versión, archivos de datos, formatos y el inventario de herramientas.
+(Parte de Brooh: antes vivía en main.py; ver docs/arquitectura.md.)"""
+from comun import *
+
+
+# ------------------------------------------------------------------
+#  1. AJUSTES (Cambiar si queremos )
+# ------------------------------------------------------------------
+# --- Tamaños (en píxeles) ---
+VENTANA_ANCHO, VENTANA_ALTO = 1400, 180          # la ventana real; NO cambia de tamaño, solo se anima lo de adentro
+LIENZO_ANCHO = 400                              # Brooh mide 400 de ancho; los lados (transparentes) son para las islas
+LIENZO_X = (VENTANA_ANCHO - LIENZO_ANCHO) / 2   # dónde empieza Brooh dentro de la ventana
+TAMANO_DORMIDO = (100, 46)                      # zona de Brooh dormido (ancho, alto), incluye la sombra
+TAMANO_DESPIERTO = (360, 156)                   # la pantalla cuando Brooh despierta (ancho, alto)
+MARGEN_SUPERIOR = 0                             # separación con el borde de arriba (modo fijo)
+ES_MAC = sys.platform == "darwin"               # Brooh también corre en Mac (ver docs/desarrollo.md)
+try:                                            # certificados de internet: sin esto, en la app de Mac el clima
+    import certifi                              # (y la portada de Spotify) fallaban con "CERTIFICATE_VERIFY_FAILED"
+    os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+except Exception:
+    pass
+VERSION = "1.0.0-beta.2"                        # la versión publicada (igual que en CHANGELOG.md)
+NOMBRE_VERSION = "1.0 Beta 2"
+FUENTE_UI = "Helvetica Neue" if ES_MAC else "Segoe UI"   # la letra del sistema en cada uno
+TRAPECIO_ARRIBA, TRAPECIO_ABAJO, TRAPECIO_ALTO = 100, 76, 38   # forma de Brooh dormido (ancho arriba, ancho abajo, alto)
+# (Si cambias estos tamaños, cambia también los scripts de la carpeta diseño/ y vuelve a ejecutarlos)
+
+# --- Tiempos ---
+MS_POR_PASO = 12                                # cada cuántos milisegundos se mueve la animación (~80 veces por segundo)
+MS_ANTES_DE_DORMIR = 300                        # cuánto espera Brooh antes de dormirse al quitar el mouse
+MS_ENTRE_PARPADEOS = (3000, 6000)               # parpadea cada 3 a 6 segundos (al azar)
+MS_POR_CUADRO_PARPADEO = 70
+APERTURA_OJOS_AL_PARPADEAR = [1.0, 0.55, 0.12, 0.55]   # abierto -> medio -> cerrado -> medio
+MS_AVISO = 1600                                 # cuánto se ve un aviso corto en la pantalla
+
+
+# --- Archivos de Brooh ---
+CARPETA_DATOS = Path.home() / ".brooh"
+ARCHIVO_CONFIG = CARPETA_DATOS / "config.json"
+ARCHIVO_CONFIG_VIEJO = Path.home() / ".broo" / "config.json"   # de cuando se llamaba Broo
+ARCHIVO_REGISTRO = CARPETA_DATOS / "brooh.log"
+
+# --- Formatos que Brooh puede convertir a PDF ---
+FORMATOS = {
+    "word":       {".doc", ".docx", ".odt", ".rtf", ".txt"},
+    "powerpoint": {".ppt", ".pptx", ".odp"},
+    "excel":      {".xls", ".xlsx", ".ods", ".csv"},
+    "imagen":     {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp"},
+    "pdf":        {".pdf"},                     # solo sirve para UNIR varios PDF en uno
+}
+FORMATOS_ACEPTADOS = set().union(*FORMATOS.values())
+SEGUNDOS_MAXIMOS = 120                          # por documento, antes de rendirse
+
+
+# ------------------------------------------------------------------
+#  INVENTARIO nuevas herrmamientas a implementar
+#  "listo": True  -> se puede usar
+#  sin "listo"    -> aparece bloqueado como "Próximamente"
+# ------------------------------------------------------------------
+INVENTARIO = [
+    {"id": "pdf", "icono": "doc", "nombre": "Herramientas PDF", "listo": True,
+    "descripcion": "Convierte, une, divide, rota y protege PDF"},
+    {"id": "enfoque", "icono": "reloj", "nombre": "Modo enfoque", "listo": True,
+    "descripcion": "Dile qué vas a hacer: te cuida, te recuerda y pinta tu pantalla de azul"},
+    {"id": "recordatorios", "icono": "bell", "nombre": "Recordatorios",
+    "descripcion": "Brooh te avisará a la hora que le digas"},
+    {"id": "tareas", "icono": "check", "nombre": "Tareas y entregas", "listo": True,
+    "descripcion": "Tus pendientes con fecha de entrega"},
+    {"id": "captura", "icono": "tijera", "nombre": "Captura inteligente", "listo": True,
+    "descripcion": "Recorta la pantalla y copia su texto"},
+    {"id": "ia", "icono": "chat", "nombre": "Brooh IA", "listo": True,
+    "descripcion": "Pregúntale lo que sea: piensa en tu PC (gratis y privado) o en la nube"},
+]
