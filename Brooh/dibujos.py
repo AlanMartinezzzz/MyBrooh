@@ -14,7 +14,7 @@ registrar_tema(globals())          # recibe los colores nuevos cuando cambias de
 #  6b. DIBUJOS COMPARTIDOS (los usan Brooh y la ventanilla)
 # ------------------------------------------------------------------
 def acento_de_luz(luz):
-    """El color del modo enfoque: en Estándar cambia con la hora; en Formal y Pastel es el color del estilo."""
+    """El color del modo enfoque: en Estándar cambia con la hora; en los demás estilos es el color del estilo."""
     return QColor(luz[8]) if ESTILO_ACTUAL == "estandar" else QColor(COLOR_LUZ)
 
 
@@ -307,4 +307,52 @@ def pintar_vidrio(pintor, forma, rect, tiempo, centro_luz=None):
         luz.setColorAt(1, con_transparencia(COLOR_BRILLO_OJOS, 0))
         pintor.setBrush(luz)
         pintor.drawRect(rect)
+    pintar_ambiente(pintor, rect, tiempo)
+    pintor.restore()
+
+
+def _azar_fijo(i, sal):
+    """Un número entre 0 y 1 que siempre es el mismo para la misma mota (i): así cada una tiene su lugar y su
+    ritmo, sin guardar listas. (Es el truco de 'seno grande': sin(x) * 43758 tiene decimales que parecen al azar.)"""
+    x = math.sin(i * 12.9898 + sal * 78.233) * 43758.5453
+    return x - math.floor(x)
+
+
+def pintar_ambiente(pintor, rect, tiempo, forma=None):
+    """Lo que se mueve en las pantallas de algunos estilos (Brooh despierto, la ventanilla, Ajustes, el Manual...):
+       Abismo → motas de luz pálida que suben despacio y se apagan
+       Ruinas → luciérnagas que flotan y se encienden y apagan
+    Todo se calcula con el tiempo, así que no guarda nada y cuesta muy poco."""
+    tipo = datos_variante()["ambiente"]
+    if tipo is None or rect.width() < 20 or rect.height() < 20:
+        return
+    pintor.save()
+    if forma is not None:
+        pintor.setClipPath(forma, Qt.IntersectClip)
+    pintor.setPen(Qt.NoPen)
+    cuantas = int(min(28, max(7, rect.width() * rect.height() / 5200)))
+    for i in range(cuantas):
+        a, b, c = _azar_fijo(i, 1), _azar_fijo(i, 2), _azar_fijo(i, 3)
+        if tipo == "motas":
+            vuelta = (tiempo / (14 + 10 * c) + b) % 1.0          # 0 = abajo, 1 = arriba
+            x = rect.left() + rect.width() * a + 7 * math.sin(tiempo * 0.35 + i * 1.9)
+            y = rect.bottom() + 6 - vuelta * (rect.height() + 12)
+            alfa = math.sin(math.pi * vuelta) * (0.45 + 0.55 * c)
+            radio = 0.7 + 1.2 * c
+            color_halo, color_centro = QColor(150, 190, 255), QColor(226, 238, 255)
+        else:
+            x = rect.left() + rect.width() * (0.04 + 0.92 * a) + 10 * math.sin(tiempo * 0.45 + i * 2.1)
+            y = rect.top() + rect.height() * (0.12 + 0.8 * b) + 7 * math.sin(tiempo * 0.37 + i * 1.3)
+            alfa = max(0.0, math.sin(tiempo * (0.9 + 0.5 * c) + i * 2.4)) ** 2
+            radio = 1.0 + 0.9 * c
+            color_halo, color_centro = QColor(190, 226, 96), QColor(244, 252, 190)
+        if alfa < 0.03:
+            continue
+        halo = QRadialGradient(QPointF(x, y), radio * 5)
+        halo.setColorAt(0, con_transparencia(color_halo, int(90 * alfa)))
+        halo.setColorAt(1, con_transparencia(color_halo, 0))
+        pintor.setBrush(halo)
+        pintor.drawEllipse(QPointF(x, y), radio * 5, radio * 5)
+        pintor.setBrush(con_transparencia(color_centro, int(235 * alfa)))
+        pintor.drawEllipse(QPointF(x, y), radio, radio)
     pintor.restore()

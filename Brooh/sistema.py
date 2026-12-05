@@ -107,6 +107,37 @@ def esperar_escritorio(segundos_maximos=90):
     registro.info("Escritorio listo después de %.0f s", time.time() - inicio)
 
 
+def actualizar_iconos_de_accesos(config):
+    """Windows (solo el .exe instalado): los accesos directos Brooh.lnk del Escritorio y de Inicio toman el ícono
+    del estilo. El ícono se copia a ~/.brooh/iconos (una carpeta que no cambia al actualizar Brooh). Solo toca los
+    accesos que abren ESTE Brooh.exe; nunca crea ni borra ninguno. Lo hace PowerShell en segundo plano (no traba).
+    actualizarBrooh.bat los deja con el ícono del .exe, por eso Brooh también lo revisa al arrancar."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return
+    try:
+        variante = variante_de(estilo_valido(config.get("estilo")), config.get("tono", "claro"))
+        icono = f"{sys.executable},0"                       # Estándar: el mismo del .exe
+        if VARIANTES[variante]["sufijo"]:
+            origen = ruta_icono("ico", variante)
+            destino = CARPETA_DATOS / "iconos" / origen.name
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(origen, destino)
+            icono = f"{destino},0"
+        # Las rutas van en variables de entorno (no dentro del comando): así un apóstrofo en tu nombre de usuario
+        # no rompe nada
+        comando = ("$w = New-Object -ComObject WScript.Shell; "
+                   "foreach ($d in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {"
+                   " $r = Join-Path $d 'Brooh.lnk'; if (Test-Path -LiteralPath $r) { $l = $w.CreateShortcut($r);"
+                   " if ($l.TargetPath -eq $env:BROOH_EXE -and $l.IconLocation -ne $env:BROOH_ICONO) {"
+                   " $l.IconLocation = $env:BROOH_ICONO; $l.Save() } } }")
+        entorno = dict(os.environ, BROOH_EXE=sys.executable, BROOH_ICONO=icono)
+        subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", comando], env=entorno,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        registro.exception("No pude cambiar el ícono de los accesos directos")
+
+
 AGENTE_MAC = Path.home() / "Library" / "LaunchAgents" / "com.brooh.app.plist"   # "Iniciar con tu Mac"
 
 

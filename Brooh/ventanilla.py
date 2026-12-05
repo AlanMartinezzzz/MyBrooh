@@ -94,7 +94,7 @@ class Ventanilla(QWidget):
         self.setMouseTracking(True)
         self.setAcceptDrops(True)
         self.setWindowTitle("Brooh")
-        self.setWindowIcon(QIcon(str(CARPETA / "frames" / "icono.png")))
+        self.setWindowIcon(icono_del_estilo())
         self.setMinimumSize(VENTANILLA_MINIMO[0] + 2 * VENTANILLA_SOMBRA, VENTANILLA_MINIMO[1] + 2 * VENTANILLA_SOMBRA)
 
         self.brooh = brooh

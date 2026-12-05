@@ -10,13 +10,14 @@ Uso (solo cuando cambies el diseño):
     pip install pillow numpy
     python diseño/generar_dormido.py
 
-Crea en la carpeta Frames/ (para el tema oscuro, y con _claro para el tema claro):
-    dormido_base.png  -> el trapecio + su sombra + Brooh en relieve (sin ojos)
-    dormido_ojos.png  -> los ojos cerrados con su brillo (Brooh los hace "respirar")
+Crea en la carpeta Frames/, para cada estilo (sufijo: "", "_abismo", "_ruinas"... ver estilos_diseño.py):
+    dormido_base{sufijo}.png  -> el trapecio + su sombra + Brooh en relieve (sin ojos)
+    dormido_ojos{sufijo}.png  -> los ojos cerrados con su brillo (Brooh los hace "respirar")
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
 import numpy as np
+from estilos_diseño import VARIANTES, LATON, pintar_musgo, pintar_brote, contorno, borde_superior
 
 AQUI = Path(__file__).resolve().parent.parent          # carpeta Broo/
 FRAMES = AQUI / "Frames"
@@ -37,13 +38,7 @@ LUZ = (74, 77, 88)
 OJO = (220, 235, 255)
 BRILLO = (110, 170, 255)
 
-# Los dos temas. "sufijo" se agrega al nombre del archivo (tema claro -> dormido_base_claro.png)
-TEMAS = {
-    "oscuro": dict(sufijo="", CUERPO=(33, 34, 40), SOMBRA=(6, 6, 9), LUZ=(74, 77, 88),
-                OJO=(220, 235, 255), BRILLO=(110, 170, 255), SOMBRA_PISO=0.55),
-    "claro":  dict(sufijo="_claro", CUERPO=(234, 235, 239), SOMBRA=(150, 155, 170), LUZ=(255, 255, 255),
-                OJO=(32, 35, 44), BRILLO=None, SOMBRA_PISO=0.25),
-}
+# Los colores de cada estilo están en estilos_diseño.py (VARIANTES[...]["dormido"])
 
 
 def px(v):
@@ -99,9 +94,10 @@ def trapecio_redondeado(W, H, cx):
     return m
 
 
-def generar(tema="oscuro"):
+def generar(tema="estandar"):
     global CUERPO, SOMBRA, LUZ, OJO, BRILLO
-    t = TEMAS[tema]
+    t = dict(VARIANTES[tema]["dormido"], sufijo=VARIANTES[tema]["sufijo"])
+    detalle = VARIANTES[tema]["detalle"]
     CUERPO, SOMBRA, LUZ, OJO, BRILLO = t["CUERPO"], t["SOMBRA"], t["LUZ"], t["OJO"], t["BRILLO"]
     W, H = px(ANCHO), px(ALTO)
     cx = W / 2
@@ -125,6 +121,15 @@ def generar(tema="oscuro"):
     pintar(base, b, CUERPO)
     pintar(base, ImageChops.multiply(ImageChops.subtract(b, borrosa(mover(b, 1, 1), 0.7)), b), LUZ, 0.55)  # luz arriba-izquierda
 
+    # 2b) El detalle del estilo (Brooh sigue siendo el mismo; solo cambia lo de alrededor)
+    if detalle == "laton":                               # Analógico: un filete de latón en el borde del trapecio
+        pintar(base, contorno(trap, px(0.6)), LATON, 0.85)
+    elif detalle == "musgo":                             # Ruinas: musgo en las esquinas y un brote en Brooh
+        pintar_musgo(base, [(cx - px(47), px(1), 1.0), (cx - px(38), px(0), 0.5), (cx + px(47), px(1), 0.8),
+                            (cx - px(30), px(36), 0.5)], px(4.5), trap)
+        hombro = bx + bw * 0.88                          # en la esquina del hombro, donde hay espacio arriba
+        pintar_brote(base, hombro, borde_superior(b, hombro) + px(1.2), px(6.5))
+
     # 3) Ojos cerrados con brillo
     esc = bw / sil.width
     ojos = Image.new("L", (W, H), 0)
@@ -144,5 +149,5 @@ def generar(tema="oscuro"):
 
 
 if __name__ == "__main__":
-    for nombre in TEMAS:
+    for nombre in VARIANTES:
         generar(nombre)

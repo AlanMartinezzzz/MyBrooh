@@ -42,7 +42,9 @@ cómo resolverlo en 10 segundos y cómo dar los primeros pasos.
   ves y borras todo.
 - 👋 **Bienvenida en pasos cortos**: eliges cómo se ve Brooh, ves qué hace con tus datos y qué permisos pedirá.
 - 🚀 **Inicia con Windows** y se esconde en la bandeja del sistema.
-- ⚙️ **Ajustes en una sola ventana**: estilos (Formal, Estándar, Pastel), tamaño de Brooh para leer mejor y sonidos.
+- 🎨 **5 estilos que cambian todo** (Brooh, islas, ventanas e ícono): Estándar, Relieve (claro u oscuro),
+  Analógico, Abismo y Ruinas.
+- ⚙️ **Ajustes en una sola ventana**: estilo, tamaño de Brooh para leer mejor y sonidos.
 - 📖 **Manual integrado**: un librito con todo lo que Brooh hace y qué usa de tu computadora (y por qué).
 
 ## 🔜 Próximamente

@@ -189,12 +189,50 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 - `pintar_ojos(..., expresion=)`: `EXPRESIONES` cambia el alto de cada ojo, la apertura y la mirada.
 - `pintar_vidrio()`: grano (`textura_grano()`, se hace una vez), viñeta, reflejo y luz que respira; lo usan Brooh y la ventanilla.
 
-## Temas (claro / oscuro)
-- `TEMAS` (sección 1) tiene dos paletas con los mismos nombres (`luz`, `texto`, `boton`...).
-- `aplicar_tema(nombre)` llena las variables `COLOR_LUZ`, `COLOR_TEXTO`... que usa todo el dibujo.
-- `Brooh.usar_tema()` cambia colores e imágenes (`self.imagenes[tema]`); `alternar_tema()` lo pide y el cambio
-  ocurre en `paso_de_animacion()` justo cuando los ojos están cerrados en el parpadeo.
-- El tema elegido se guarda en `config["tema"]`.
+## Temas y estilos (`temas.py`)
+- `TEMAS` tiene dos paletas base, `claro` y `oscuro`, con los mismos nombres (`luz`, `texto`, `boton`...).
+- **Estilos** (`ESTILOS`): `estandar`, `relieve`, `analogico`, `abismo`, `ruinas`. `config["estilo"]` guarda el
+  estilo y `config["tono"]` el tono de Relieve (`claro` / `oscuro`). `config["tema"]` se deduce del estilo.
+- **Variantes** (`VARIANTES`): un tema completo por cada combinación (`estandar`, `relieve_claro`,
+  `relieve_oscuro`, `analogico`, `abismo`, `ruinas`). Cada una guarda:
+  - `colores`: los que cambian sobre `TEMAS[claro|oscuro]`;
+  - `ventanas` y `texto`: el fondo y el texto de Ajustes, el Manual y la bienvenida;
+  - `papel`: las hojas del Manual;
+  - `cuerpo`: el cuerpo de Brooh en Brooh IA;
+  - `ambiente`: `None`, `"motas"` o `"luciernagas"`;
+  - `sufijo`: el de sus imágenes y su ícono.
+- Funciones:
+  - `estilo_valido()` pasa los estilos viejos a los nuevos (`ESTILOS_VIEJOS`: Formal → Relieve, Pastel → Estándar);
+  - `tema_de()` y `variante_de()` deciden el tema y la variante;
+  - `aplicar_tema(estilo=..., tono=...)` llena `COLOR_LUZ`, `COLOR_TEXTO`... y publica `ESTILO_ACTUAL`,
+    `TONO_ACTUAL`, `TEMA_ACTUAL` y `VARIANTE_ACTUAL` en todos los módulos registrados;
+  - `datos_variante()` devuelve los datos de la variante actual;
+  - `color_ventana()` y `fondo_ventanas()` colorean las ventanas;
+  - `ruta_icono("png"|"ico")` e `icono_del_estilo()` dan el ícono del estilo.
+- `Brooh.usar_tema()` aplica el estilo de la config. `imagenes_del_estilo()` carga (una vez) las imágenes de
+  la variante: `frames/dormido_base{sufijo}.png`, `dormido_ojos{sufijo}.png` y `despierto_base{sufijo}.png`.
+  Si falta alguna, usa la de Estándar.
+- `pintar_ambiente()` (`dibujos.py`) dibuja las motas de Abismo o las luciérnagas de Ruinas:
+  - lo llaman `pintar_vidrio()` (Brooh despierto, ventanilla, isla de enfoque) y `VentanaPintada.paintEvent()`;
+  - cada partícula sale de `_azar_fijo(i)` y del tiempo, sin guardar listas.
+- **Cambiar de estilo reinicia Brooh.** `aplicar_ajuste("estilo" | "tono")` guarda y llama a
+  `cambiar_estilo_reiniciando()`:
+  1. avisa al usuario;
+  2. llama a `actualizar_iconos_de_accesos()`;
+  3. a los 900 ms, `reiniciar_brooh([ARGUMENTO_APARIENCIA])`.
+
+  Con `--abrir-apariencia`, `main.py` no muestra la intro y abre `abrir_apariencia()`. `reiniciar_brooh()` no
+  pasa al proceso nuevo `--abrir-apariencia` ni `--al-iniciar-windows`.
+- **Íconos:**
+  - `main.py` llama a `QApplication.setWindowIcon(icono_del_estilo())`; la bandeja y la ventanilla lo usan también.
+  - En Windows, con el `.exe`, `actualizar_iconos_de_accesos()` (`sistema.py`):
+    1. copia `frames/iconos/brooh{sufijo}.ico` a `~/.brooh/iconos/`;
+    2. cambia `IconLocation` de los `Brooh.lnk` del Escritorio y de Inicio que apuntan a este `Brooh.exe`.
+
+    Usa PowerShell en segundo plano y pasa las rutas en variables de entorno. Corre al arrancar, porque
+    `actualizarBrooh.bat` recrea los accesos con el ícono del `.exe`, y al elegir el estilo.
+- `config.py` (versión 5) migra `estilo: formal` → `relieve` (con `formal_tono: negro` → `tono: oscuro`) y
+  `pastel` → `estandar`.
 
 ## Depuración
 - `probar.bat` define `BROOH_DEPURAR=1` → `MODO_DEPURACION = True`.
@@ -417,12 +455,8 @@ El archivo tiene 13 partes:
 - `PAGINAS_MANUAL`: lista de páginas `(título, [párrafos])` («• » viñeta, «» » subtítulo). `VentanaManual`
   (hereda de `VentanaPintada`) muestra dos hojas por pliego; `giro` anima la hoja que se dobla y `abre` la
   apertura del libro.
-- Estilos: `TEMA_DE_ESTILO` decide claro u oscuro (formal → claro, o oscuro con `formal_tono = "negro"`;
-  estandar → oscuro; pastel → claro). `acento_de_luz()` da el color del enfoque según el estilo.
-  `dibujar_simbolo()` dibuja ⏮ ⏯ ⏭ ■ − + con formas (no depende de la fuente).
-  `CAMBIOS_DE_ESTILO["formal"]` y `cambios_pastel(color)` sobrescriben colores de `TEMAS` (incluye
-  `isla_arriba` / `isla_abajo`). `aplicar_tema(tema, estilo, color_pastel)` los combina. En Pastel,
-  `preparar_imagenes()` tiñe el cuerpo de Brooh. `color_ventana()` y `fondo_ventanas()` colorean las ventanas.
+- Estilos: ver «Temas y estilos». `acento_de_luz()` da el color del enfoque según el estilo (en Estándar,
+  el de la hora). `dibujar_simbolo()` dibuja ⏮ ⏯ ⏭ ■ − + con formas (no depende de la fuente).
 - Islas siempre visibles: `empuje_islas()` las corre a los lados cuando Brooh despierta, `pintar_islas()` las
   dibuja sin depender de `sueño`, y `piezas_islas()` las suma a la máscara despierto/animando. `ALTOS_ISLA`
   da el alto por vista; `pintar_mucho_*()` dibuja la vista Mucho de cada isla.

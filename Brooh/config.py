@@ -32,9 +32,8 @@ CONFIG_POR_DEFECTO = {
     "tablero": False,            # (quitado en 1.0 Beta 2) el tablero de racha/nivel al despertar
     "habla": True,               # Brooh dice cositas con burbujitas (ánimo, recordatorios)
     "sonidos": True,             # sonidito al tocar botones e interruptores
-    "estilo": "estandar",        # formal (blanco y negro) / estandar / pastel
-    "color_pastel": "rosa",      # el color del estilo Pastel
-    "formal_tono": "blanco",     # el estilo Formal: blanco o negro
+    "estilo": "estandar",        # estandar / relieve / analogico / abismo / ruinas (ver ESTILOS en temas.py)
+    "tono": "claro",             # el estilo Relieve: claro u oscuro
     "sonido_estilo": "suave",    # el paquete de sonidos (ver PAQUETES_SONIDO)
     "volumen_sonidos": "medio",  # bajo / medio / alto
     "vista_islas": {},           # cuánto muestra cada isla: "poco", "normal" o "mucho"
@@ -48,7 +47,7 @@ CONFIG_POR_DEFECTO = {
     "intro": True,               # la pantalla de inicio al abrir Brooh
     "escala": "estandar",        # tamaño de Brooh: "pequeno", "estandar", "grande" o "ultra"
     "politicas": None,           # la versión de las políticas que aceptaste (se pregunta una sola vez)
-    "version_config": 4,         # sube cuando un cambio necesita arreglar configuraciones viejas (ver cargar_config)
+    "version_config": 5,         # sube cuando un cambio necesita arreglar configuraciones viejas (ver cargar_config)
 }
 NOMBRES_VIEJOS_CONFIG = {"libre": "mover_libre", "pos": "posicion"}   # versiones anteriores de Brooh
 
@@ -76,6 +75,14 @@ def cargar_config():
             # v4 (1.0 Beta 2): el tablero se quitó (se veía confuso al despertar)
             config["tablero"] = False
             config["version_config"] = 4
+        if guardada.get("version_config", 1) < 5:
+            # v5 (Beta v3): se quitaron Formal y Pastel. Formal pasa a Relieve (Negro → Relieve oscuro) y Pastel a Estándar
+            if guardada.get("estilo") == "formal":
+                config["estilo"] = "relieve"
+                config["tono"] = "oscuro" if guardada.get("formal_tono") == "negro" else "claro"
+            elif guardada.get("estilo") == "pastel":
+                config["estilo"] = "estandar"
+            config["version_config"] = 5
     except FileNotFoundError:
         pass                                     # primera vez: usamos los valores por defecto
     except Exception:

@@ -71,10 +71,18 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   la papelera, borrar los archivos de Brooh y los cerebros que no usas. Pregúntale «¿cómo va mi PC?» en el chat.
 - **Ajustes de Brooh IA → Voz:** cuándo habla Brooh, velocidad, voz del sistema con «Probar», y descarga o borrado de la voz
   natural y del oído.
-- **Bienvenida nueva.** Pasos cortos, animados y con poco texto: conocer a Brooh, elegir cómo se ve (Formal blanco
-  o negro, Estándar o Pastel en 5 colores, con vista previa al instante), tu privacidad en 3 tarjetas, los permisos
-  que pedirá, si quieres probar Brooh IA y aceptar las políticas. Si solo cambiaron las políticas, muestra lo nuevo
-  en 2 pasos.
+- **Bienvenida nueva.** Pasos cortos, animados y con poco texto: conocer a Brooh, elegir cómo se ve (los 5 estilos,
+  con vista previa al instante), tu privacidad en 3 tarjetas, los permisos que pedirá, si quieres probar Brooh IA y
+  aceptar las políticas. Si solo cambiaron las políticas, muestra lo nuevo en 2 pasos.
+- **4 estilos nuevos** (Ajustes → Apariencia). Brooh sigue siendo el mismo mando con dos ojos; cada estilo cambia
+  su material, las islas, las ventanas, Brooh IA, el Manual y el ícono:
+  - **Relieve**: gris suave en relieve, en **Claro** u **Oscuro**.
+  - **Analógico**: crema, grafito y un filete de latón, como una cámara de rollo.
+  - **Abismo**: azul noche con ojos pálidos y motas de luz que suben despacio.
+  - **Ruinas**: piedra con musgo, ojos ámbar, un brote de hojas y luciérnagas.
+- **Ícono por estilo:** la bandeja del sistema, las ventanas y, en Windows, los accesos directos del Escritorio y
+  de Inicio usan el ícono del estilo. El ícono del programa (`Brooh.exe`) no cambia.
+- **Brooh se reinicia solo al cambiar de estilo** (en un par de segundos) y vuelve a abrir Ajustes → Apariencia.
 
 ### Cambiado
 - **Código en módulos:** `main.py` (más de 14 000 líneas) se dividió en 16 módulos por tema (`temas.py`,
@@ -101,9 +109,12 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   recibe Google si usas la nube, cómo se guarda tu clave y cómo ver o borrar tus datos. Brooh vuelve a pedir que las
   aceptes una vez.
 - La pausa del modo enfoque se marca con «‖». Las estadísticas dicen «Racha: N días» y «Hoy: N min».
+- El botón rápido **Tema** de la pantalla de Brooh ahora dice el estilo y abre Ajustes → Apariencia.
 ### Quitado
 - El antiguo **Pregúntale a Brooh**, que abría Claude, ChatGPT o Gemini en un navegador. Lo reemplaza Brooh IA.
   También se quitaron «Preguntar a mi IA» en Captura inteligente y «Estoy atascado» en las tareas.
+- Los estilos **Formal** y **Pastel**. Si usabas Formal, Brooh pasa a **Relieve** (Formal Negro → Relieve Oscuro);
+  si usabas Pastel, pasa a **Estándar**.
 
 ### Corregido
 - **Se veía «\n» en las respuestas** de Brooh IA al proponer una acción (los ejemplos de sus instrucciones tenían

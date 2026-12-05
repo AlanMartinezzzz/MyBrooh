@@ -73,6 +73,10 @@ if __name__ == "__main__":
         os.environ["QT_SCALE_FACTOR"] = str(factor_de_escala(config_inicial["escala"]))
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)   # sigue vivo aunque cierres el selector de archivos
+    aplicar_tema(estilo=config_inicial.get("estilo"), tono=config_inicial.get("tono"))   # el estilo desde la intro
+    app.setWindowIcon(icono_del_estilo())      # el ícono del estilo en todas las ventanas (también en Mac)
+    actualizar_iconos_de_accesos(config_inicial)   # Windows: los accesos directos con el ícono del estilo
+    reinicio_de_estilo = ARGUMENTO_APARIENCIA in sys.argv   # se reinició por un estilo nuevo (sin intro, a Ajustes)
     if ES_MAC:                                 # en Mac: sin ícono en el Dock (vive arriba, como en Windows)
         try:
             from AppKit import NSApp, NSApplicationActivationPolicyAccessory
@@ -87,9 +91,11 @@ if __name__ == "__main__":
     def ofrecer_ia():
         if getattr(vivo.get("politicas"), "quiere_ia", False):   # en la bienvenida dijo «Sí» a Brooh IA
             QTimer.singleShot(2200, vivo["brooh"].abrir_ia)
+        if reinicio_de_estilo:
+            QTimer.singleShot(500, vivo["brooh"].abrir_apariencia)
 
     def arrancar():
-        if config_inicial.get("intro", True) and ventana_en_pantalla_completa() is None:
+        if config_inicial.get("intro", True) and not reinicio_de_estilo and ventana_en_pantalla_completa() is None:
             # arranque rápido (como Discord): la intro aparece al instante y Brooh carga detrás
             vivo["intro"] = IntroBrooh(lambda: (vivo["brooh"].show(), QTimer.singleShot(700, vivo["brooh"].saludar),
                                                 ofrecer_ia()),

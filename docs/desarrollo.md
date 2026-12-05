@@ -64,16 +64,31 @@ Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de
 > Esta versión todavía no se ha probado en un Mac real: anota en Obsidian lo que falle.
 
 ## Cambiar colores
-Los colores están en `TEMAS` (`temas.py`). Cambia el mismo nombre en `"oscuro"` y `"claro"`.
-Si cambias el fondo de la pantalla o del trapecio, cámbialo también en los scripts de `diseño/`.
+- Los colores base están en `TEMAS` (`temas.py`). Si cambias uno, cambia el mismo nombre en `"oscuro"` y en
+  `"claro"`.
+- Lo propio de cada estilo está en `VARIANTES` (`temas.py`).
+- Si cambias el cuerpo, la pantalla o el ícono de un estilo, cámbialo también en `diseño/estilos_diseño.py` y
+  vuelve a generar las imágenes.
 
 ## Imágenes generadas
-Algunas imágenes de `Brooh/Frames/` se generan con scripts de `Brooh/diseño/` (requieren `pip install pillow numpy`):
+Algunas imágenes de `Brooh/Frames/` se generan con scripts de `Brooh/diseño/` (requieren `pip install pillow numpy`).
+Los colores y detalles de cada estilo (musgo, latón, motas) están en `diseño/estilos_diseño.py`. Cada script crea
+las imágenes de todos los estilos; el sufijo es `""`, `_relieve_claro`, `_relieve_oscuro`, `_analogico`, `_abismo`
+o `_ruinas`.
+
 | Script | Genera |
 |---|---|
-| `diseño/generar_dormido.py` | `dormido_base.png`, `dormido_ojos.png` (+ `_claro`) |
-| `diseño/generar_despierto.py` | `despierto_base.png` (+ `_claro`), `despierto_silueta.png` |
-| `diseño/generar_icono.py` | `brooh.ico` (programa y accesos directos), `Frames/icono.png` (bandeja), `diseño/logo_512.png` |
+| `diseño/generar_dormido.py` | `dormido_base{sufijo}.png`, `dormido_ojos{sufijo}.png` |
+| `diseño/generar_despierto.py` | `despierto_base{sufijo}.png`, `despierto_silueta.png` |
+| `diseño/generar_icono.py` | `Frames/iconos/icono{sufijo}.png` (bandeja y ventanas), `Frames/iconos/brooh{sufijo}.ico` (accesos directos de Windows); con Estándar también `brooh.ico` (el `.exe`) y `diseño/logo_512.png` (Mac) |
+
+Ejecútalos desde la carpeta `diseño/`:
+
+```
+cd diseño
+python generar_dormido.py
+```
+
 Si cambias colores o medidas del diseño, edita el script y vuelve a ejecutarlo.
 
 ## Depurar

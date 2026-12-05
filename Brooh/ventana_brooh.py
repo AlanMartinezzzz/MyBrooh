@@ -57,18 +57,9 @@ class Brooh(QWidget):
         self.fuente_simbolo = QFont("Segoe UI Symbol", 9)
         self.fuente_z = [QFont(FUENTE_UI, 9, QFont.Bold), QFont(FUENTE_UI, 12, QFont.Bold)]
 
-        # Imágenes de cada tema (las sombras ya vienen dibujadas: se generan con los scripts de diseño/)
+        # Las imágenes de Brooh de cada estilo se cargan la primera vez que se usan (ver imagenes_del_estilo)
         carpeta_img = CARPETA / "frames"
         self.imagenes = {}
-        for tema, sufijo in (("oscuro", ""), ("claro", "_claro")):
-            self.imagenes[tema] = {
-                "dormido": QPixmap(str(carpeta_img / f"dormido_base{sufijo}.png")),
-                "dormido_ojos": QPixmap(str(carpeta_img / f"dormido_ojos{sufijo}.png")),
-                "despierto": QPixmap(str(carpeta_img / f"despierto_base{sufijo}.png")),
-            }
-            for nombre, img in self.imagenes[tema].items():
-                if img.isNull():
-                    registro.warning("No encontré la imagen '%s' del tema %s en %s", nombre, tema, carpeta_img)
         if self.config["tema"] not in TEMAS:
             self.config["tema"] = "oscuro"
         self.cambiar_tema_pendiente = False    # el tema cambia justo cuando Brooh cierra los ojos
@@ -250,7 +241,7 @@ class Brooh(QWidget):
         self.bandeja = None
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
-        icono = QIcon(str(CARPETA / "frames" / "icono.png"))   # logo nuevo (diseño/generar_icono.py)
+        icono = icono_del_estilo()          # el logo del estilo elegido (diseño/generar_icono.py)
         self.bandeja = QSystemTrayIcon(icono, self)
         self.bandeja.setToolTip(f"Brooh {NOMBRE_VERSION}")
         self.menu_bandeja = QMenu()
@@ -316,14 +307,13 @@ class Brooh(QWidget):
     # ======================================================
     #  7.3b Tema claro / oscuro
     # ======================================================
-    def usar_tema(self, nombre):
-        """Cambia colores e imágenes al tema elegido (con su estilo y la calidez de la hora)."""
-        estilo = self.config.get("estilo", "estandar")
-        nombre = TEMA_DE_ESTILO.get(estilo, "oscuro")                          # el estilo decide claro u oscuro
-        if estilo == "formal" and self.config.get("formal_tono") == "negro":
-            nombre = "oscuro"
-        self.config["tema"] = nombre
-        aplicar_tema(nombre, estilo, self.config.get("color_pastel", "rosa"))
+    def usar_tema(self, nombre=None):
+        """Cambia colores e imágenes al estilo elegido (con la calidez de la hora). El estilo decide si es claro u
+        oscuro, así que 'nombre' ya no importa (se deja para no romper a quien lo llame)."""
+        estilo = estilo_valido(self.config.get("estilo", "estandar"))
+        self.config["estilo"] = estilo
+        aplicar_tema(estilo=estilo, tono=self.config.get("tono", "claro"))
+        nombre = self.config["tema"] = TEMA_ACTUAL
         self.luz_brooh = self.luz_actual()
         if self.config.get("brooh_calido", True):
             aplicar_calidez(nombre, self.luz_brooh[9])
@@ -357,42 +347,35 @@ class Brooh(QWidget):
                 pintor.end()
             nueva.setDevicePixelRatio(dpr)
             return nueva
-        tinte_cuerpo = None
-        if ESTILO_ACTUAL == "pastel":                 # Pastel: el cuerpo de Brooh toma un toque de su color
-            tinte_cuerpo = QColor(*COLORES_PASTEL_DICT[COLOR_PASTEL_ACTUAL])
-            tinte_cuerpo.setAlpha(46)
-        elif ESTILO_ACTUAL == "formal" and tema == "claro":   # Formal blanco: un gris grafito elegante
-            tinte_cuerpo = QColor(70, 72, 78, 40)
-        if tinte_cuerpo is not None:
-            color = tinte_cuerpo
-            original = ajustar
+        imagenes = self.imagenes_del_estilo()
+        self.img_dormido = ajustar(imagenes["dormido"], 120, 54)
+        self.img_dormido_ojos = ajustar(imagenes["dormido_ojos"], 120, 54, calidez)
+        self.img_despierto = ajustar(imagenes["despierto"], LIENZO_ANCHO, VENTANA_ALTO)
 
-            def ajustar(imagen, ancho, alto, tinte=0.0):
-                nueva = original(imagen, ancho, alto, tinte)
-                if not nueva.isNull():
-                    pintor = QPainter(nueva)
-                    pintor.setCompositionMode(QPainter.CompositionMode_SourceAtop)
-                    pintor.fillRect(nueva.rect(), color)
-                    pintor.end()
-                return nueva
-        self.img_dormido = ajustar(self.imagenes[tema]["dormido"], 120, 54)
-        self.img_dormido_ojos = ajustar(self.imagenes[tema]["dormido_ojos"], 120, 54, calidez)
-        self.img_despierto = ajustar(self.imagenes[tema]["despierto"], LIENZO_ANCHO, VENTANA_ALTO)
+    def imagenes_del_estilo(self):
+        """Las 3 imágenes de Brooh del estilo actual (cada estilo tiene las suyas, hechas con los scripts de
+        diseño/). Si falta alguna, usa la de Estándar para que Brooh nunca se quede sin cuerpo."""
+        if VARIANTE_ACTUAL not in self.imagenes:
+            carpeta_img = CARPETA / "frames"
+            sufijo = datos_variante()["sufijo"]
+            imagenes = {}
+            for nombre, archivo in (("dormido", "dormido_base"), ("dormido_ojos", "dormido_ojos"),
+                                    ("despierto", "despierto_base")):
+                img = QPixmap(str(carpeta_img / f"{archivo}{sufijo}.png"))
+                if img.isNull() and sufijo:
+                    registro.warning("No encontré %s%s.png; uso la de Estándar", archivo, sufijo)
+                    img = QPixmap(str(carpeta_img / f"{archivo}.png"))
+                if img.isNull():
+                    registro.warning("No encontré la imagen '%s' en %s", nombre, carpeta_img)
+                imagenes[nombre] = img
+            self.imagenes[VARIANTE_ACTUAL] = imagenes
+        return self.imagenes[VARIANTE_ACTUAL]
 
     def revisar_luz(self):
         """Cada minuto: si cambió la franja (y no hay sesión a medias), Brooh cambia su calidez."""
         nueva = self.luz_actual()
         if nueva[0] != self.luz_brooh[0] and self.apertura < 0.05:
             self.usar_tema(self.config["tema"])
-
-    def alternar_tema(self):
-        """Brooh parpadea y, con los ojos cerrados, cambia de tema (ver paso_de_animacion)."""
-        self.config["tema"] = "claro" if self.config["tema"] == "oscuro" else "oscuro"
-        guardar_config(self.config)
-        registro.info("Tema: %s", self.config["tema"])
-        self.cambiar_tema_pendiente = True
-        self.cuadro_parpadeo, self.ms_en_cuadro = 0, 0
-        self.avisar("Tema " + self.config["tema"], "Así me veo ahora")
 
     # ======================================================
     #  7.4 Tamaño visible y máscara
@@ -1894,7 +1877,7 @@ class Brooh(QWidget):
             pintor.setPen(COLOR_TEXTO)
             pintor.drawText(QRectF(caja.x() + 5, caja.y(), 14, caja.height()), Qt.AlignCenter, simbolo)
             if zona == "tema":
-                texto = "Tema: " + ("Oscuro" if self.config["tema"] == "oscuro" else "Claro")
+                texto = "Estilo: " + dict(ESTILOS).get(ESTILO_ACTUAL, "Estándar")     # lo cambia en Ajustes
             elif zona == "estilo_musica":
                 texto = "Música: " + ("Al ritmo" if self.config["estilo_musica"] == "ritmo" else "Clásica")
             pintor.setFont(self.fuente_texto)
@@ -2278,8 +2261,8 @@ class Brooh(QWidget):
         elif zona == "t_iniciar_windows":
             if poner_inicio_automatico(not self.inicio_con_windows):
                 self.inicio_con_windows = not self.inicio_con_windows
-        elif zona == "tema":
-            self.alternar_tema()
+        elif zona == "tema":                               # el estilo se elige en Ajustes → Apariencia
+            self.abrir_apariencia()
         elif zona == "estilo_musica":
             self.config["estilo_musica"] = "clasica" if self.config["estilo_musica"] == "ritmo" else "ritmo"
             guardar_config(self.config)
@@ -4021,6 +4004,25 @@ class Brooh(QWidget):
             self.ventana_ajustes = VentanaAjustes(self)
         self.ventana_ajustes.mostrar()
 
+    def abrir_apariencia(self):
+        """Abre Ajustes directo en Apariencia (donde se elige el estilo)."""
+        registro.info("Abro Ajustes → Apariencia (estilo %s)", ESTILO_ACTUAL)
+        self.abrir_ajustes()
+        self.ventana_ajustes.seccion = "apariencia"
+        self.ventana_ajustes.cambio_seccion = 0.0
+        self.ventana_ajustes.update()
+
+    def cambiar_estilo_reiniciando(self):
+        """Un estilo cambia TODO (imágenes, ícono, colores de cada ventana), así que Brooh se reinicia solo: es
+        más seguro que repintar cada ventana abierta. El nuevo Brooh abre Ajustes → Apariencia para seguir probando."""
+        nombre = dict(ESTILOS).get(estilo_valido(self.config.get("estilo")), "")
+        registro.info("Estilo nuevo: %s (tono %s); reinicio Brooh", nombre, self.config.get("tono"))
+        if getattr(self, "ventana_ajustes", None) is not None:
+            self.ventana_ajustes.setEnabled(False)               # que no se toque nada mientras se cierra
+        self.avisar(f"Estilo {nombre}", "Me reinicio para ponérmelo…")
+        actualizar_iconos_de_accesos(self.config)
+        QTimer.singleShot(900, lambda: reiniciar_brooh([ARGUMENTO_APARIENCIA]))
+
     def aplicar_ajuste(self, clave, valor):
         """Cambia un ajuste desde la ventana de Ajustes y hace lo que ese ajuste necesita."""
         c = self.config
@@ -4028,20 +4030,20 @@ class Brooh(QWidget):
             if poner_inicio_automatico(bool(valor)):
                 self.inicio_con_windows = bool(valor)
             return
-        if clave == "tema":
-            if valor != c["tema"]:
-                self.alternar_tema()
+        if clave == "tema":                                   # (ya no hay botón de tema: lo decide el estilo)
+            self.abrir_apariencia()
             return
         if clave in ("sonido_estilo", "volumen_sonidos"):
             c[clave] = valor
             guardar_config(c)
             self.sonar("encender")                            # así lo escuchas al elegirlo
             return
-        if clave in ("estilo", "color_pastel", "formal_tono"):
+        if clave in ("estilo", "tono"):
+            if c.get(clave) == valor:
+                return
             c[clave] = valor
             guardar_config(c)
-            self.usar_tema(c["tema"])
-            self.update_islas_y_ventanas()
+            self.cambiar_estilo_reiniciando()
             return
         if clave == "manual":
             self.abrir_manual()
@@ -4865,15 +4867,7 @@ class Brooh(QWidget):
     # ---------- Brooh IA (el código está en brooh_ia.py) ----------
     def colores_ia(self):
         """Los colores del estilo actual, para que la ventana de la IA (y la cara de Brooh en ella) combine con Brooh."""
-        if ESTILO_ACTUAL == "pastel" and ventana_clara():      # el cuerpo de Brooh: igual que su pantalla
-            color = COLORES_PASTEL_DICT[COLOR_PASTEL_ACTUAL]
-            cuerpo = (_mezcla((255, 255, 255), color, 0.04), _mezcla((255, 255, 255), color, 0.16))
-        elif ventana_clara():
-            cuerpo = ((252, 252, 253), (226, 227, 232))
-        elif ESTILO_ACTUAL == "formal":
-            cuerpo = ((26, 26, 28), (4, 4, 5))
-        else:
-            cuerpo = ((36, 38, 47), (12, 13, 17))
+        cuerpo = datos_variante()["cuerpo"]                     # el cuerpo de Brooh: igual que en su estilo
         return {"claro": ventana_clara(), "acento": QColor(COLOR_LUZ), "fondo": fondo_ventanas(),
                 "ojo": QColor(COLOR_OJO), "brillo_ojos": QColor(COLOR_BRILLO_OJOS) if COLOR_BRILLO_OJOS else None,
                 "cuerpo": cuerpo}

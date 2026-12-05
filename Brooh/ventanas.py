@@ -28,12 +28,18 @@ def factor_de_escala(clave):
     return next((f for c, _, f in ESCALAS if c == clave), 1.0)
 
 
-def reiniciar_brooh():
-    """Cierra Brooh y lo vuelve a abrir (para aplicar el tamaño nuevo)."""
+ARGUMENTO_APARIENCIA = "--abrir-apariencia"   # al reiniciar por un estilo nuevo: abre Ajustes → Apariencia
+
+
+def reiniciar_brooh(extra=()):
+    """Cierra Brooh y lo vuelve a abrir (para aplicar el tamaño o el estilo nuevo).
+    extra: argumentos para el Brooh nuevo (por ejemplo ARGUMENTO_APARIENCIA)."""
+    # Los de un solo uso no se heredan: el Brooh nuevo no debe esperar al escritorio ni reabrir Ajustes otra vez
+    argumentos = [a for a in sys.argv[1:] if a not in (ARGUMENTO_INICIO_WINDOWS, ARGUMENTO_APARIENCIA)] + list(extra)
     if getattr(sys, "frozen", False):
-        QProcess.startDetached(sys.executable, sys.argv[1:])
+        QProcess.startDetached(sys.executable, argumentos)
     else:
-        QProcess.startDetached(sys.executable, [str(ARCHIVO_PRINCIPAL)] + sys.argv[1:])
+        QProcess.startDetached(sys.executable, [str(ARCHIVO_PRINCIPAL)] + argumentos)
     QApplication.quit()
 
 
@@ -161,24 +167,10 @@ class VentanaPintada(QWidget):
         pintor.setPen(lapiz)
         for dx, dy in ((-4, -4), (-4, 4)):
             pintor.drawLine(cerrar.center() + QPointF(dx, dy), cerrar.center() - QPointF(dx, dy))
-        if ESTILO_ACTUAL == "pastel":                       # Pastel: unas estrellitas que titilan en la esquina
-            for i, (dx, dy, r) in enumerate(((-70, 22, 3.2), (-96, 34, 2.2), (-120, 18, 1.6))):
-                brillo = 0.5 + 0.5 * math.sin(time.monotonic() * 2 + i * 1.7)
-                self.estrellita(pintor, QPointF(t.right() + dx, t.top() + dy), r, int(90 + 140 * brillo))
+        forma = QPainterPath()                              # Abismo y Ruinas: motas o luciérnagas en el fondo
+        forma.addRoundedRect(t, 22, 22)
+        pintar_ambiente(pintor, t, time.monotonic(), forma)
         self.pintar_contenido(pintor)
-
-    @staticmethod
-    def estrellita(pintor, centro, radio, alfa):
-        pintor.save()
-        pintor.setPen(Qt.NoPen)
-        pintor.setBrush(con_transparencia(COLOR_LUZ.lighter(115), alfa))
-        puntas = []
-        for k in range(8):
-            r = radio * (2.2 if k % 2 == 0 else 0.6)
-            a = math.pi / 4 * k
-            puntas.append(centro + QPointF(math.cos(a) * r, math.sin(a) * r))
-        pintor.drawPolygon(QPolygonF(puntas))
-        pintor.restore()
 
     def pintar_contenido(self, pintor):
         pass
@@ -245,6 +237,10 @@ class VentanaPintada(QWidget):
                 pintor.setBrush(color_ventana("vidrio", 22))
                 pintor.drawRoundedRect(celda, celda.height() / 2, celda.height() / 2)
             pintor.setFont(self.fuente_negrita if valor == elegida else self.fuente_chica)
+            if pintor.fontMetrics().horizontalAdvance(texto) > celda.width() - 6:   # no cabe (p. ej. «Analógico»)
+                chica = QFont(self.fuente_chica)
+                chica.setBold(valor == elegida)
+                pintor.setFont(chica)
             pintor.setPen(COLOR_SOBRE_LUZ if valor == elegida else color_ventana("suave"))
             pintor.drawText(celda, Qt.AlignCenter, texto)
             pintor.setPen(Qt.NoPen)
@@ -438,11 +434,7 @@ class VentanaManual(VentanaPintada):
         pintor.save()
         pintor.setPen(Qt.NoPen)
         papel = QLinearGradient(caja.topLeft(), caja.topRight())
-        crema, sombra = QColor(250, 247, 240), QColor(226, 220, 208)
-        if ESTILO_ACTUAL == "pastel":
-            crema, sombra = QColor(255, 246, 250), QColor(238, 218, 230)
-        elif ESTILO_ACTUAL == "formal":
-            crema, sombra = QColor(252, 252, 252), QColor(222, 222, 222)
+        crema, sombra = (QColor(*color) for color in datos_variante()["papel"])     # el papel de cada estilo
         papel.setColorAt(0, sombra if not izquierda else crema)
         papel.setColorAt(0.08 if not izquierda else 0.92, crema)
         papel.setColorAt(1, crema if not izquierda else sombra)
@@ -457,8 +449,8 @@ class VentanaManual(VentanaPintada):
         titulo, parrafos = self.paginas[numero]
         texto = caja.adjusted(28 if izquierda else 34, 22, -(34 if izquierda else 28), -34)
         tinta, suave = QColor(38, 36, 44), QColor(104, 100, 112)
-        acento = COLOR_LUZ if ESTILO_ACTUAL != "formal" else QColor(20, 20, 20)
-        if self.brooh.config["tema"] != "claro" and ESTILO_ACTUAL != "formal":
+        acento = QColor(COLOR_LUZ)
+        if self.brooh.config["tema"] != "claro":            # en papel claro, el acento de un estilo oscuro se oscurece
             acento = acento.darker(135)
         pintor.setFont(QFont(FUENTE_UI, 14, QFont.Bold))
         pintor.setPen(tinta)
@@ -623,14 +615,11 @@ class VentanaAjustes(VentanaPintada):
                     ("interruptor", "intro", "Pantalla de inicio", "La presentación al abrir Brooh", c.get("intro", True)),
                     ("boton", "manual", "Manual de Brooh", "Todo lo que puede hacer y qué usa de tu compu", "Abrir")]
         if self.seccion == "apariencia":
-            filas = [("segmentos", "estilo", "Estilo", "Cambia todo: Brooh, islas y ventanas",
-                      c.get("estilo", "estandar"), ESTILOS)]
-            if c.get("estilo") == "formal":
-                filas.append(("segmentos", "formal_tono", "Tono", "Blanco (papel y grafito) o Negro (ébano y plata)",
-                              c.get("formal_tono", "blanco"), TONOS_FORMAL))
-            if c.get("estilo") == "pastel":
-                filas.append(("colores", "color_pastel", "Tu color", "El color de tu Brooh Pastel",
-                              c.get("color_pastel", "rosa"), [(cl, n) for cl, n, _ in COLORES_PASTEL]))
+            filas = [("segmentos", "estilo", "Estilo", "Cambia todo (se reinicia)",
+                      estilo_valido(c.get("estilo", "estandar")), ESTILOS)]
+            if estilo_valido(c.get("estilo")) == "relieve":
+                filas.append(("segmentos", "tono", "Tono", "Relieve en gris claro o en grafito",
+                              c.get("tono", "claro"), TONOS_RELIEVE))
             filas += [
 
                      ("segmentos", "escala", "Tamaño de Brooh", "Para leer mejor (al reiniciar)",
@@ -698,12 +687,10 @@ class VentanaAjustes(VentanaPintada):
         if tipo == "interruptor":
             return QRectF(caja.right() - 44, caja.center().y() - 11, 40, 22)
         if tipo == "segmentos":
-            ancho = min(300.0, 74.0 * len(fila[5]))
+            ancho = min(340.0, 74.0 * len(fila[5]))           # 5 estilos: 68 cada uno
             return QRectF(caja.right() - ancho, caja.center().y() - 15, ancho, 30)
         if tipo == "boton":
             return QRectF(caja.right() - 124, caja.center().y() - 15, 124, 30)
-        if tipo == "colores":
-            return QRectF(caja.right() - 36 * len(fila[5]), caja.center().y() - 15, 36 * len(fila[5]), 30)
         return None
 
     def zonas(self):
@@ -801,23 +788,4 @@ class VentanaAjustes(VentanaPintada):
                 self.segmentos(pintor, control, fila[5], fila[4], fila[1])
             elif fila[0] == "boton":
                 self.boton(pintor, control, fila[4], fila[1], principal=fila[1] == "reiniciar")
-            elif fila[0] == "colores":                               # bolitas de color (la elegida con aro)
-                ancho = control.width() / len(fila[5])
-                for j, (valor, _) in enumerate(fila[5]):
-                    centro = QPointF(control.left() + ancho * (j + 0.5), control.center().y())
-                    color = QColor(*COLORES_PASTEL_DICT[valor])
-                    elegido = valor == fila[4]
-                    r = 11 if elegido or self.encima == f"{fila[1]}={valor}" else 9.5
-                    pintor.setPen(Qt.NoPen)
-                    pintor.setBrush(QColor(0, 0, 0, 40))
-                    pintor.drawEllipse(centro + QPointF(0, 1.4), r, r)
-                    esfera = QRadialGradient(centro + QPointF(-3, -4), r * 1.6)
-                    esfera.setColorAt(0, color.lighter(140))
-                    esfera.setColorAt(1, color.darker(110))
-                    pintor.setBrush(esfera)
-                    pintor.drawEllipse(centro, r, r)
-                    if elegido:
-                        pintor.setPen(QPen(color, 2))
-                        pintor.setBrush(Qt.NoBrush)
-                        pintor.drawEllipse(centro, r + 4, r + 4)
         pintor.restore()

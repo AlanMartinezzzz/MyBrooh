@@ -29,17 +29,15 @@ def pintar_ojos_con(pintor, centro, ancho, alto, ojo, brillo, **opciones):
         dibujos.COLOR_OJO, dibujos.COLOR_BRILLO_OJOS = antes
 
 
-def colores_de_estilo(estilo, tono="blanco", color_pastel="rosa"):
-    """(cuerpo arriba, cuerpo abajo, ojo, brillo) de Brooh en un estilo, para las vistas previas."""
-    if estilo == "pastel":                       # los mismos colores que usa cambios_pastel() para las islas
-        c = COLORES_PASTEL_DICT.get(color_pastel, (226, 96, 156))
-        return (_mezcla((255, 255, 255), c, 0.07), _mezcla((255, 255, 255), c, 0.16),
-                QColor(*_mezcla(c, (30, 20, 40), 0.55)), None)
-    if estilo == "formal" and tono == "blanco":
-        return (246, 246, 247), (228, 228, 231), QColor(24, 24, 26), None
-    if estilo == "formal":
-        return (22, 22, 24), (8, 8, 9), QColor(244, 244, 246), QColor(170, 170, 176)
-    return (30, 31, 38), (19, 20, 25), QColor(220, 235, 255), QColor(110, 170, 255)
+def colores_de_estilo(estilo, tono="claro"):
+    """(cuerpo arriba, cuerpo abajo, ojo, brillo) de Brooh en un estilo, para las vistas previas.
+    Salen de VARIANTES (temas.py): los mismos colores que usa el estilo de verdad."""
+    datos = VARIANTES[variante_de(estilo, tono)]
+    colores = dict(TEMAS[tema_de(estilo, tono)])
+    colores.update(datos["colores"])
+    arriba, abajo = datos["cuerpo"]
+    brillo = QColor(*colores["brillo_ojos"]) if colores["brillo_ojos"] else None
+    return arriba, abajo, QColor(*colores["ojo"]), brillo
 
 
 class VentanaPoliticas(VentanaPintada):
@@ -88,21 +86,17 @@ class VentanaPoliticas(VentanaPintada):
     def config(self):
         return self.brooh.config
 
-    def cambiar_estilo(self, estilo=None, tono=None, color=None):
-        """Brooh (y esta ventana) cambia de estilo al instante: lo ves antes de decidir."""
+    def cambiar_estilo(self, estilo=None, tono=None):
+        """Esta ventana cambia de estilo al instante: lo ves antes de decidir. (Brooh aún no está abierto,
+        así que aquí no hace falta reiniciar: Brooh nace ya con el estilo elegido.)"""
         config = self.config()
         if estilo:
             config["estilo"] = estilo
         if tono:
-            config["formal_tono"] = tono
-        if color:
-            config["color_pastel"] = color
-        estilo = config.get("estilo", "estandar")
-        tema = TEMA_DE_ESTILO.get(estilo, "oscuro")
-        if estilo == "formal" and config.get("formal_tono") == "negro":
-            tema = "oscuro"
-        config["tema"] = tema
-        aplicar_tema(tema, estilo, config.get("color_pastel", "rosa"))
+            config["tono"] = tono
+        aplicar_tema(estilo=config.get("estilo", "estandar"), tono=config.get("tono", "claro"))
+        config["tema"] = TEMA_ACTUAL
+        QApplication.setWindowIcon(icono_del_estilo())
 
     # ---------- zonas (dónde se puede tocar) ----------
     def zonas(self):
@@ -116,13 +110,9 @@ class VentanaPoliticas(VentanaPintada):
         if paso == "aspecto":
             for i, (estilo, _) in enumerate(ESTILOS):
                 z[f"estilo={estilo}"] = self.rect_estilo(i)
-            config = self.config()
-            if config.get("estilo") == "formal":
-                for i, (tono, _) in enumerate(TONOS_FORMAL):
-                    z[f"tono={tono}"] = QRectF(t.center().x() - 110 + i * 112, t.top() + 318, 108, 32)
-            elif config.get("estilo") == "pastel":
-                for i, (color, _, _) in enumerate(COLORES_PASTEL):
-                    z[f"color={color}"] = QRectF(t.center().x() - 110 + i * 46 - 14, t.top() + 320, 28, 28)
+            if self.config().get("estilo") == "relieve":
+                for i, (tono, _) in enumerate(TONOS_RELIEVE):
+                    z[f"tono={tono}"] = QRectF(t.center().x() - 110 + i * 112, t.top() + 330, 108, 32)
         elif paso == "ia":
             z["ia=si"] = QRectF(t.left() + 60, t.top() + 316, (t.width() - 136) / 2, 56)
             z["ia=no"] = QRectF(t.center().x() + 8, t.top() + 316, (t.width() - 136) / 2, 56)
@@ -133,8 +123,9 @@ class VentanaPoliticas(VentanaPintada):
 
     def rect_estilo(self, i):
         t = self.tarjeta()
-        ancho = (t.width() - 48 - 2 * 14) / 3
-        return QRectF(t.left() + 24 + i * (ancho + 14), t.top() + 120, ancho, 180)
+        n = len(ESTILOS)
+        ancho = (t.width() - 48 - (n - 1) * 10) / n
+        return QRectF(t.left() + 24 + i * (ancho + 10), t.top() + 120, ancho, 196)
 
     def al_tocar(self, zona, punto):
         if zona == "cerrar":
@@ -151,8 +142,6 @@ class VentanaPoliticas(VentanaPintada):
             self.cambiar_estilo(estilo=zona.split("=")[1])
         elif zona.startswith("tono="):
             self.cambiar_estilo(tono=zona.split("=")[1])
-        elif zona.startswith("color="):
-            self.cambiar_estilo(color=zona.split("=")[1])
         elif zona.startswith("ia="):
             self.quiere_ia = zona == "ia=si"
             QTimer.singleShot(260, lambda: self.ir(1))
@@ -173,6 +162,7 @@ class VentanaPoliticas(VentanaPintada):
         config = self.config()
         config["politicas"] = POLITICAS_VERSION
         guardar_config(config)
+        actualizar_iconos_de_accesos(config)                   # Windows: los accesos directos con su ícono
         registro.info("Bienvenida: estilo %s, Brooh IA %s", config.get("estilo"), self.quiere_ia)
         self.close()
         self.al_aceptar()
@@ -226,9 +216,8 @@ class VentanaPoliticas(VentanaPintada):
 
     def brooh_mini(self, pintor, centro, ancho, alto, colores=None, apertura=None, feliz=False):
         """Brooh dibujado: su pantalla de vidrio y sus ojos (que te siguen con la mirada)."""
-        arriba, abajo, ojo, brillo = colores or colores_de_estilo(self.config().get("estilo", "estandar"),
-                                                                  self.config().get("formal_tono", "blanco"),
-                                                                  self.config().get("color_pastel", "rosa"))
+        arriba, abajo, ojo, brillo = colores or colores_de_estilo(estilo_valido(self.config().get("estilo")),
+                                                                  self.config().get("tono", "claro"))
         caja = QRectF(centro.x() - ancho / 2, centro.y() - alto / 2, ancho, alto)
         pintor.setPen(Qt.NoPen)
         for i in range(6, 0, -1):
@@ -345,45 +334,30 @@ class VentanaPoliticas(VentanaPintada):
         pintor.setPen(color_ventana("suave"))
         pintor.drawText(QRectF(t.left(), t.top() + 88, t.width(), 20), Qt.AlignCenter, "Lo cambias cuando quieras en Ajustes → Apariencia")
         config = self.config()
-        descripciones = {"formal": "Sobrio, para la oficina", "estandar": "El original, oscuro con azul",
-                         "pastel": "Claro y en tu color"}
+        descripciones = {"estandar": "El original, oscuro con azul", "relieve": "Gris suave en relieve",
+                         "analogico": "Crema y latón, como una cámara", "abismo": "Azul noche con motas de luz",
+                         "ruinas": "Piedra, musgo y luciérnagas"}
+        elegido_ahora = estilo_valido(config.get("estilo", "estandar"))
         for i, (estilo, nombre) in enumerate(ESTILOS):
             caja = self.rect_estilo(i)
-            elegido = config.get("estilo", "estandar") == estilo
+            elegido = elegido_ahora == estilo
             self.tarjetita(pintor, caja, self.encima == f"estilo={estilo}", elegido)
-            colores = colores_de_estilo(estilo, config.get("formal_tono", "blanco") if estilo == "formal" else "blanco",
-                                        config.get("color_pastel", "rosa"))
+            colores = colores_de_estilo(estilo, config.get("tono", "claro"))
             alza = -4 if elegido else 0
-            self.brooh_mini(pintor, QPointF(caja.center().x(), caja.top() + 64 + alza), 118, 64, colores,
+            self.brooh_mini(pintor, QPointF(caja.center().x(), caja.top() + 60 + alza), 88, 48, colores,
                             feliz=elegido and (self.t % 5) < 0.8)
             pintor.setFont(self.fuente_negrita)
             pintor.setPen(color_ventana("texto"))
-            pintor.drawText(QRectF(caja.left(), caja.top() + 112, caja.width(), 22), Qt.AlignCenter, nombre)
+            pintor.drawText(QRectF(caja.left(), caja.top() + 104, caja.width(), 22), Qt.AlignCenter, nombre)
             pintor.setFont(self.fuente_chica)
             pintor.setPen(color_ventana("suave"))
-            pintor.drawText(QRectF(caja.left() + 8, caja.top() + 134, caja.width() - 16, 36), Qt.AlignHCenter | Qt.TextWordWrap,
+            pintor.drawText(QRectF(caja.left() + 6, caja.top() + 128, caja.width() - 12, 60), Qt.AlignHCenter | Qt.TextWordWrap,
                             descripciones[estilo])
         zonas = self.zonas()
-        if config.get("estilo") == "formal":
-            for tono, nombre in TONOS_FORMAL:
-                rect = zonas[f"tono={tono}"]
-                elegido = config.get("formal_tono", "blanco") == tono
-                self.boton(pintor, rect, nombre, f"tono={tono}", principal=elegido)
-        elif config.get("estilo") == "pastel":
-            for color, nombre, rgb in COLORES_PASTEL:
-                rect = zonas[f"color={color}"]
-                elegido = config.get("color_pastel", "rosa") == color
-                r = 12 if elegido or self.encima == f"color={color}" else 10
-                pintor.setPen(Qt.NoPen)
-                esfera = QRadialGradient(rect.center() + QPointF(-3, -4), r * 1.6)
-                esfera.setColorAt(0, QColor(*rgb).lighter(140))
-                esfera.setColorAt(1, QColor(*rgb).darker(110))
-                pintor.setBrush(esfera)
-                pintor.drawEllipse(rect.center(), r, r)
-                if elegido:
-                    pintor.setPen(QPen(QColor(*rgb), 2))
-                    pintor.setBrush(Qt.NoBrush)
-                    pintor.drawEllipse(rect.center(), r + 4, r + 4)
+        if elegido_ahora == "relieve":                          # Relieve: claro u oscuro
+            for tono, nombre in TONOS_RELIEVE:
+                elegido = config.get("tono", "claro") == tono
+                self.boton(pintor, zonas[f"tono={tono}"], nombre, f"tono={tono}", principal=elegido)
 
     def pintar_privacidad(self, pintor, t):
         self.titulo(pintor, t, t.top() + 50, "Tu privacidad, primero", "Lo importante, en corto:")
