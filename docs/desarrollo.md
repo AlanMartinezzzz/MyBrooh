@@ -12,7 +12,8 @@
 - Para que Brooh IA escuche: `faster-whisper` (trae `ctranslate2`). Es el único paquete nuevo de la IA. En Python
   3.15 su dependencia `onnxruntime` aún no existe (solo sirve para un filtro que Brooh no usa); en ese caso:
   `pip install --only-binary=:all: av ctranslate2 tokenizers huggingface_hub tqdm numpy` y luego
-  `pip install --no-deps faster-whisper` (los scripts de construcción lo hacen solos). Sin la librería, Brooh
+  `pip install --no-deps faster-whisper` (los scripts de construcción lo hacen solos, siempre con `--only-binary=:all:` para no compilar `av`, que en
+  Python 3.15 falla). Sin la librería, Brooh
   funciona igual pero sin oído. El modelo (~145 MB) y la voz
   natural Piper (~85 MB, solo Windows) no van en el programa: se descargan desde Ajustes de Brooh IA → Voz a
   `~/.brooh/voz/`.

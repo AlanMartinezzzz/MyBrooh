@@ -8,6 +8,8 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Agregado
+- **Requisitos del sistema** (`docs/requisitos.md`): versiones de Windows y Mac, cómo revisar tu equipo, tabla de
+  mínimo a máximo para cada cerebro de Brooh IA (RAM, tarjeta gráfica y espacio), nube, voz y preguntas frecuentes.
 - **Brooh IA.** Un asistente que se abre con el botón de chat de la barra o con **Ctrl + Shift + Espacio** desde
   cualquier app (Windows y Mac).
   - **Opcional:** la primera vez Brooh pregunta si la quieres. Si eliges «No, gracias», no descarga nada, no
@@ -134,6 +136,10 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - La opción **Tono** (Claro u Oscuro) de Relieve, en Ajustes → Apariencia y en la bienvenida.
 
 ### Corregido
+- **La nube de Brooh IA aceptaba solo claves que empiezan con «AIza».** Google AI Studio ahora entrega claves que
+  empiezan con «AQ.» y Brooh las rechazaba. Ahora acepta los dos formatos.
+- `actualizarBrooh.bat` ya no muestra un error largo de `av` al instalar el oído de Brooh IA en Python 3.15:
+  ahora solo usa paquetes ya hechos y, si no existen para tu Python, avisa en una línea y construye sin micrófono.
 - **Se veía «\n» en las respuestas** de Brooh IA al proponer una acción (los ejemplos de sus instrucciones tenían
   la barra escrita como texto).
 - **«Subir el volumen» no hacía nada** cuando la IA proponía la orden en infinitivo («subir», «bajar»): ahora

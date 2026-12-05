@@ -799,8 +799,9 @@ def probar_clave(clave):
     clave = clave.strip()
     if not clave:
         return False, "Pega tu clave en el cuadro primero."
-    if not re.fullmatch(r"[A-Za-z0-9_\-]{30,60}", clave):
-        return False, "Eso no parece una clave de Google AI Studio. Debe empezar con «AIza» y no tener espacios."
+    # Google cambió el formato: las claves viejas empiezan con «AIza» y las nuevas con «AQ.» (traen un punto)
+    if not re.fullmatch(r"[A-Za-z0-9_.\-]{30,120}", clave):
+        return False, "Eso no parece una clave de Google AI Studio. Debe ser una sola línea, sin espacios (empieza con «AQ.» o «AIza»)."
     try:
         with pedir(NUBE + "/models?pageSize=1", cabeceras={"x-goog-api-key": clave}, tiempo=10) as respuesta:
             respuesta.read()
@@ -892,7 +893,7 @@ ERRORES = {   # (qué pasó, qué hacer) — en palabras simples
     "local_error": ("Tu PC tuvo un problema al responder.",
                     "Toca «Reintentar». Si se repite, cierra Ollama y vuelve a abrirlo."),
     "clave": ("La nube no aceptó tu clave.",
-              "Abre Ajustes, sección Nube, y pega otra vez tu clave (empieza con «AIza»)."),
+              "Abre Ajustes, sección Nube, y pega otra vez tu clave (empieza con «AQ.» o «AIza»)."),
     "cuota": ("Se acabó por ahora el límite gratis de la nube.",
               "Se renueva solo (normalmente al día siguiente). Mientras, tu PC puede responder."),
     "sin_internet": ("No hay conexión con la nube.", "Revisa tu internet. Mientras, tu PC puede responder."),
@@ -2567,7 +2568,7 @@ class PanelNube(QWidget):
             "Entra con tu cuenta de Google (la de Gmail sirve). Si es la primera vez, acepta los términos.",
             "Toca <b>Create API key</b> (Crear clave de API). Si te pregunta por un proyecto, elige el que "
             "aparece o toca <b>Create project</b>.",
-            "Junto a la clave toca el botón de <b>copiar</b>. La clave empieza con <b>AIza</b>.",
+            "Junto a la clave toca el botón de <b>copiar</b>. La clave empieza con <b>AQ.</b> (o <b>AIza</b> en las más antiguas).",
             "Vuelve aquí, toca <b>Pegar</b> y luego <b>Probar y guardar</b>.",
         ]
         for i, texto in enumerate(pasos, 1):
@@ -2581,7 +2582,7 @@ class PanelNube(QWidget):
         interior.addWidget(self.estado_clave)
         self.campo = QLineEdit()
         self.campo.setEchoMode(QLineEdit.Password)
-        self.campo.setPlaceholderText("Pega aquí tu clave (AIza…)")
+        self.campo.setPlaceholderText("Pega aquí tu clave (AQ.… o AIza…)")
         self.campo.returnPressed.connect(self.probar)
         self.boton_ver = boton("Ver", self.alternar_ver, "", "Mostrar u ocultar lo que pegaste")
         interior.addLayout(fila(self.campo, boton("Pegar", self.pegar), self.boton_ver, estirar_en=0))

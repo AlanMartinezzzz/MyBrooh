@@ -15,15 +15,16 @@ python -m pip install --quiet pyinstaller PySide6 pypdf cryptography pillow
 python -m pip install --quiet winrt-runtime winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation pycaw comtypes psutil pywin32 winrt-Windows.Media.Ocr winrt-Windows.Graphics.Imaging winrt-Windows.Storage winrt-Windows.Foundation.Collections
 
 rem El oido de Brooh IA (Whisper). Va aparte: si tu Python es muy nuevo y aun no existe para el, Brooh se construye igual (sin oido)
-python -m pip install --quiet faster-whisper
+rem --only-binary: usa solo paquetes ya hechos; asi nunca intenta compilar "av" (fallaba con un error largo en Python 3.15)
+python -m pip install --quiet --only-binary=:all: faster-whisper >nul 2>&1
 rem Si falla (Python muy nuevo): se instala sin onnxruntime, que solo sirve para un filtro que Brooh no usa
 python -c "import faster_whisper" >nul 2>&1 || (
-    python -m pip install --quiet --only-binary=:all: av ctranslate2 tokenizers huggingface_hub tqdm numpy
-    python -m pip install --quiet --no-deps faster-whisper
+    python -m pip install --quiet --only-binary=:all: av ctranslate2 tokenizers huggingface_hub tqdm numpy >nul 2>&1
+    python -m pip install --quiet --no-deps faster-whisper >nul 2>&1
 )
 set OIDO=
 python -c "import faster_whisper" >nul 2>&1 && set OIDO=--collect-all faster_whisper --collect-all ctranslate2
-if not defined OIDO echo Aviso: faster-whisper no se pudo instalar; Brooh IA no podra escuchar en esta copia.
+if not defined OIDO echo Aviso: el oido de Brooh IA (faster-whisper) aun no existe para tu version de Python. Brooh se construye igual, sin microfono.
 
 echo Construyendo la nueva version...
 rem "python -m PyInstaller" funciona aunque "pyinstaller" no este en el PATH

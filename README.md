@@ -52,6 +52,7 @@ cómo resolverlo en 10 segundos y cómo dar los primeros pasos.
 
 ## 💻 Requisitos
 - Windows 10 u 11, **o** una Mac con chip de Apple ([cómo instalar](docs/instalacion.md))
+- Más detalle (memoria, espacio, cerebros de la IA): [Requisitos del sistema](docs/requisitos.md)
 - Nada más: Brooh ya trae su convertidor de Word, Excel y PowerPoint (si tienes Office o LibreOffice, los usa para formatos viejos como `.doc`)
 
 ## 📚 Documentación
