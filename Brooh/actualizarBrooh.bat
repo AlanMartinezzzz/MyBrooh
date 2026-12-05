@@ -14,9 +14,20 @@ echo Revisando que PyInstaller este instalado...
 python -m pip install --quiet pyinstaller PySide6 pypdf cryptography pillow
 python -m pip install --quiet winrt-runtime winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation pycaw comtypes psutil pywin32 winrt-Windows.Media.Ocr winrt-Windows.Graphics.Imaging winrt-Windows.Storage winrt-Windows.Foundation.Collections
 
+rem El oido de Brooh IA (Whisper). Va aparte: si tu Python es muy nuevo y aun no existe para el, Brooh se construye igual (sin oido)
+python -m pip install --quiet faster-whisper
+rem Si falla (Python muy nuevo): se instala sin onnxruntime, que solo sirve para un filtro que Brooh no usa
+python -c "import faster_whisper" >nul 2>&1 || (
+    python -m pip install --quiet --only-binary=:all: av ctranslate2 tokenizers huggingface_hub tqdm numpy
+    python -m pip install --quiet --no-deps faster-whisper
+)
+set OIDO=
+python -c "import faster_whisper" >nul 2>&1 && set OIDO=--collect-all faster_whisper --collect-all ctranslate2
+if not defined OIDO echo Aviso: faster-whisper no se pudo instalar; Brooh IA no podra escuchar en esta copia.
+
 echo Construyendo la nueva version...
 rem "python -m PyInstaller" funciona aunque "pyinstaller" no este en el PATH
-python -m PyInstaller --noconfirm --clean --windowed --workpath "%OBRA%\build" --distpath "%OBRA%\dist" --specpath "%OBRA%" --name Brooh --collect-submodules winrt --collect-submodules comtypes --hidden-import win32pdh --hidden-import psutil --icon "%~dp0brooh.ico" --add-data "%~dp0Frames;frames" main.py
+python -m PyInstaller --noconfirm --clean --windowed --workpath "%OBRA%\build" --distpath "%OBRA%\dist" --specpath "%OBRA%" --name Brooh --collect-submodules winrt --collect-submodules comtypes --hidden-import win32pdh --hidden-import psutil %OIDO% --icon "%~dp0brooh.ico" --add-data "%~dp0Frames;frames" main.py
 if errorlevel 1 (
     echo.
     echo ERROR: no se pudo construir. Revisa el mensaje de arriba.

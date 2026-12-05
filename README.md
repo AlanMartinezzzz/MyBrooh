@@ -34,10 +34,13 @@ cómo resolverlo en 10 segundos y cómo dar los primeros pasos.
 - 🎮 **Modo juego**: barra de FPS, CPU, GPU y RAM mientras juegas.
 - ⏱️ **Modo enfoque**: elige el tiempo y listo; Brooh ilumina las orillas de tu pantalla, te cuida con pausas y cierra distracciones.
 - ✂️ **Captura inteligente**: recorta la pantalla y copia su texto (OCR de Windows o de Mac, sin internet).
-- 💬 **Brooh IA** (opcional): pregúntale lo que sea con **Ctrl + Shift + Espacio**. Revisa tu PC y elige el
-  cerebro que le va bien; piensa en tu PC (gratis y privado, con Ollama) o, si quieres, en la nube con tu clave
-  gratis, siempre avisándote antes. Resume, traduce, redacta, lee tus documentos y recuerda lo que le pidas;
-  en «Lo que sé de ti» ves y borras todo.
+- 💬 **Brooh IA** (opcional): escríbele con **Ctrl + Shift + Espacio** o háblale con **Ctrl + Alt + Espacio**, y
+  te contesta con voz. Pídele «ábreme YouTube», «sube el volumen» o «modo enfoque de 25 minutos» y lo hace al
+  instante (lo que borra o cierra algo te pregunta antes). Te muestra cómo va tu memoria y te ayuda a liberarla.
+  Piensa en tu PC (gratis y privado, con Ollama) o, si quieres, en la nube con tu clave gratis, siempre
+  avisándote antes. Resume, traduce, redacta, lee tus documentos y recuerda lo que le pidas; en «Lo que sé de ti»
+  ves y borras todo.
+- 👋 **Bienvenida en pasos cortos**: eliges cómo se ve Brooh, ves qué hace con tus datos y qué permisos pedirá.
 - 🚀 **Inicia con Windows** y se esconde en la bandeja del sistema.
 - ⚙️ **Ajustes en una sola ventana**: estilos (Formal, Estándar, Pastel), tamaño de Brooh para leer mejor y sonidos.
 - 📖 **Manual integrado**: un librito con todo lo que Brooh hace y qué usa de tu computadora (y por qué).

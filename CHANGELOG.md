@@ -40,10 +40,41 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
     un archivo JSON y borrar todo.
   - **Adjuntar archivo:** lee PDF, Word (.docx) y texto. Tu PC usa el principio de los documentos largos, y la
     nube puede leerlos completos.
-  - **Rendimiento:** el cerebro se carga al abrir la barra y se libera de la memoria 3 minutos después de
-    cerrarla. Si tu PC tiene poca memoria libre o responde lento, Brooh lo avisa.
+  - **Rendimiento:** el cerebro solo ocupa memoria mientras lo usas: se carga con la primera pregunta (no al
+    abrir el chat; «ábreme YouTube» no lo necesita) y se libera 2 minutos después de la última respuesta, o
+    30 segundos después de cerrar el chat. Mientras se carga, Brooh avisa «Despertando mi cerebro…». Si tu PC
+    tiene poca memoria libre o responde lento, Brooh lo avisa.
   - Resumir, Traducir y Redactar usan lo que escribiste o lo que copiaste. **Esc** detiene una respuesta.
   - Capítulo nuevo en el Manual.
+- **Chat nuevo de Brooh IA.** Una ventana propia que se puede mover (arrastrando la cabecera), cambiar de tamaño,
+  fijar encima de todo y que recuerda dónde la dejaste.
+  - **Brooh animado:** parpadea, sigue el cursor con la mirada y cambia de cara según lo que hace (escuchando,
+    pensando, hablando, feliz, error). Su ícono y sus colores cambian con el estilo elegido.
+  - **Pantalla de inicio** con saludo por la hora y tu nombre y 4 sugerencias. La barra para escribir está abajo.
+  - **Píldora del cerebro** en la cabecera: muestra el modelo en uso y permite cambiarlo.
+  - **Menú de opciones:** nueva conversación (Ctrl + N), conversaciones recientes, terminar la conversación,
+    borrarla (con confirmación), cuándo habla Brooh, memoria y limpieza, «Lo que sé de ti» y Ajustes.
+  - Cada respuesta tiene «Escuchar» y «Copiar».
+- **Voz.** Brooh puede responder en voz alta: con la voz del sistema o con una **voz natural** opcional (Piper,
+  ~85 MB, solo Windows) que funciona sin internet. Se elige cuándo habla: siempre, solo cuando le hablas o nunca.
+- **Te escucha.** Botón de micrófono (Ctrl + M) y atajo global **Ctrl + Alt + Espacio** (Mac: **Option + Shift +
+  Espacio**) para hablarle desde cualquier app. Entiende lo que dices en tu PC con Whisper (descarga opcional de
+  ~145 MB); tu voz no sale de tu computadora. Deja de escuchar sola cuando te callas.
+- **Acciones en tu PC, al instante.** «Ábreme YouTube», «abre Spotify», «busca recetas de pasta», «pon lofi en
+  YouTube», «sube el volumen», «siguiente canción», «qué hora es», «modo enfoque de 45 minutos», «haz una captura»
+  o «bloquea la PC» se hacen sin esperar a la IA.
+  - Abrir y buscar se hace al momento. Lo que cierra o borra algo **siempre pregunta** con un botón.
+  - La IA puede proponer una acción, pero solo se hace si tocas «Hacerlo».
+  - Se puede apagar en Ajustes de Brooh IA → Privacidad → «Acciones en tu PC».
+- **Memoria y limpieza (Ajustes de Brooh IA → Tu PC).** Muestra la RAM y el disco, los programas que más memoria usan (con
+  «Cerrar», previa confirmación) y deja liberar el cerebro de la memoria, borrar archivos temporales viejos, vaciar
+  la papelera, borrar los archivos de Brooh y los cerebros que no usas. Pregúntale «¿cómo va mi PC?» en el chat.
+- **Ajustes de Brooh IA → Voz:** cuándo habla Brooh, velocidad, voz del sistema con «Probar», y descarga o borrado de la voz
+  natural y del oído.
+- **Bienvenida nueva.** Pasos cortos, animados y con poco texto: conocer a Brooh, elegir cómo se ve (Formal blanco
+  o negro, Estándar o Pastel en 5 colores, con vista previa al instante), tu privacidad en 3 tarjetas, los permisos
+  que pedirá, si quieres probar Brooh IA y aceptar las políticas. Si solo cambiaron las políticas, muestra lo nuevo
+  en 2 pasos.
 
 ### Cambiado
 - **Sin emojis:** se quitaron de burbujas, avisos, títulos y del Manual. Los íconos de las secciones de Ajustes
@@ -57,6 +88,11 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   También se quitaron «Preguntar a mi IA» en Captura inteligente y «Estoy atascado» en las tareas.
 
 ### Corregido
+- **Brooh IA se cerraba sola** al responder con la voz natural si llegaba otra frase mientras Piper preparaba
+  la anterior (el hilo de la voz se borraba mientras seguía trabajando). Tampoco se cae ya al salir.
+- Brooh IA ya no dice que hizo algo («te metí en un video») cuando solo lo está proponiendo: responde en
+  futuro y muestra el botón para hacerlo.
+- Al hablarle, «Bro, ábreme YouTube» (así escribe Whisper «Brooh») ya se entiende como una orden.
 - **Seguridad:** la clave de la nube ya no se guarda en texto plano. En Windows se cifra con DPAPI (solo tu usuario
   puede leerla) y en Mac se guarda en el Llavero. Si tenías una clave de antes, se cifra sola al abrir Brooh.
 - Brooh IA espera a que terminen sus tareas en segundo plano antes de cerrarse, para que el programa no se caiga

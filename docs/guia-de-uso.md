@@ -1,9 +1,19 @@
 # Guía de uso
 
 ## Al abrir Brooh
-La primera vez aparece **Antes de empezar**: un resumen de qué hace Brooh con tus datos y qué permisos pedirá.
-Marca «Leí y acepto» y toca **Aceptar y empezar** (solo se pide una vez; las políticas completas están en
-[politicas.md](politicas.md)).
+La primera vez aparece la **bienvenida**: 6 pasos cortos que avanzas con **Siguiente** (o Enter) y puedes
+revisar con **Atrás**:
+1. **Hola, soy Brooh:** qué hace Brooh.
+2. **¿Cómo quieres verme?** Elige Formal (blanco o negro), Estándar o Pastel (5 colores). Se aplica al instante
+   para que veas cómo queda; lo cambias cuando quieras en Ajustes → Apariencia.
+3. **Tu privacidad:** lo importante en 3 tarjetas.
+4. **Lo que te pedirá:** los permisos (en Mac: Automatización, Grabación de pantalla y Micrófono; en Windows,
+   ninguno especial) y el escudo del modo enfoque.
+5. **Brooh IA (opcional):** elige **Sí, quiero probarla** (se abre su asistente al terminar) o **Ahora no**.
+6. **Último paso:** marca «Leí y acepto» y toca **Aceptar y empezar**. Las políticas completas están en
+   [politicas.md](politicas.md).
+
+Solo se pide una vez. Si las políticas cambian, Brooh muestra únicamente lo nuevo y te pide aceptarlas de nuevo.
 
 Después aparece una presentación corta con los ojos de Brooh, su nombre y tu saludo; luego Brooh vuela a su
 lugar. Brooh carga mientras se ve, así que aparece rápido aunque la computadora sea lenta. Haz clic para
@@ -208,15 +218,54 @@ Sistema: Windows 10/11 de 64 bits, o macOS 14 (Sonoma) o más nuevo. Sin tarjeta
 más lento. En los Mac con chip M, la gráfica usa la misma memoria y va muy bien. Necesitas el espacio de la
 descarga más 2 GB libres. Si tu PC va justa, Brooh lo avisa y sugiere un cerebro más pequeño.
 
-**La barra.** Escribe y presiona **Enter**. La respuesta se escribe en vivo; **Esc** la detiene y, si no está
-respondiendo, cierra la barra.
+**El chat.** Una ventana propia con Brooh animado arriba: parpadea, te sigue con la mirada y cambia de cara
+cuando escucha, piensa o habla. Arrástrala por la cabecera para moverla, estírala desde la esquina, y con el
+alfiler queda encima de todo. Recuerda dónde la dejaste (doble clic en la cabecera la centra).
+- Escribe abajo y presiona **Enter** (**Shift + Enter** hace un salto de línea). La respuesta se escribe en vivo.
+- **Esc**, en este orden: deja de escuchar, detiene la respuesta, calla la voz y, si no pasa nada, cierra el chat.
 - Cada respuesta dice **LOCAL** (respondió tu PC; no salió de aquí) o **NUBE** (respondió Gemini; Google recibió la
-  pregunta). **Copiar** copia la respuesta.
+  pregunta), y tiene **Escuchar** y **Copiar**.
+- La **píldora** de la cabecera muestra el cerebro en uso; tócala para cambiarlo.
 - **Resumir**, **Traducir** y **Redactar** usan lo que escribiste o, si el campo está vacío, lo que copiaste.
 - **Adjuntar archivo** lee un PDF, un Word (.docx) o un texto para preguntarle sobre él. Si es largo, tu PC lee
   el principio y la nube puede leerlo completo.
-- **Nueva conversación** empieza de cero; las anteriores se guardan.
+- El menú **⋯** tiene: **Nueva conversación** (Ctrl + N), conversaciones recientes, **Terminar conversación**
+  (la guarda y libera la memoria), **Borrar conversación** (pregunta antes), cuándo habla Brooh, memoria y
+  limpieza, «Lo que sé de ti» y Ajustes.
 - Si algo falla, el mensaje dice qué pasó y qué hacer, con un botón **Reintentar**.
+
+**Hablar con Brooh.** Toca el micrófono (o **Ctrl + M**), o presiona **Ctrl + Alt + Espacio** desde cualquier app
+(en Mac, **Option + Shift + Espacio**). Habla y, cuando te callas, Brooh entiende y responde. La primera vez
+ofrece descargar su **oído** (Whisper, ~145 MB): entiende tu voz en tu PC, sin internet. En Mac, macOS pide permiso
+para el micrófono.
+
+**La voz de Brooh.** Por defecto responde en voz alta **cuando le hablas**; puedes elegir **Siempre** o **Nunca**.
+Usa la voz de tu sistema o, en Windows, una **voz natural** opcional (Piper, ~85 MB) que suena más humana. Todo
+está en **Ajustes de Brooh IA → Voz**, con la velocidad y un botón **Probar**.
+
+**Que haga cosas en tu PC.** Pídelo escrito o con la voz y se hace al instante, sin esperar al cerebro:
+
+| Dile | Qué hace |
+|---|---|
+| «Ábreme YouTube», «abre Gmail» | Abre la página |
+| «Abre Spotify», «abre la calculadora» | Abre la app (busca también en el menú Inicio) |
+| «Abre descargas» | Abre la carpeta |
+| «Busca recetas de pasta», «pon lofi en YouTube» | Busca en Google o en YouTube |
+| «Sube el volumen», «volumen al 30», «silencio» | Cambia el volumen |
+| «Pausa la música», «siguiente canción» | Controla la música |
+| «Modo enfoque de 45 minutos», «haz una captura», «abre las herramientas PDF» | Usa las herramientas de Brooh |
+| «Qué hora es», «qué día es hoy» | Te lo dice |
+| «Bloquea la PC» | Bloquea la sesión |
+| «¿Cómo va mi PC?», «limpia la memoria» | Muestra la memoria y qué se puede liberar |
+
+Abrir y buscar se hace al momento. Lo que **cierra o borra** algo siempre pregunta con un botón. Si el cerebro
+propone una acción, aparece una tarjeta y solo se hace si tocas **Hacerlo**. Para apagarlo: **Ajustes de Brooh IA →
+Privacidad → Acciones en tu PC**.
+
+**Memoria y limpieza** (**Ajustes de Brooh IA → Tu PC**): la RAM y el disco que usas, los programas que más
+memoria ocupan (con **Cerrar**), y botones para liberar el cerebro de la memoria, borrar archivos temporales de
+más de un día, vaciar la papelera, borrar los archivos de Brooh (registros y audios) y los cerebros que no usas.
+Todo pregunta antes de borrar.
 
 **¿Quién responde?** En **Ajustes → Privacidad**:
 - **Automático** (recomendado): tu PC responde lo simple y lo privado (contraseñas, números de tarjeta, correos…).
@@ -239,8 +288,11 @@ hay internet, responde tu PC y te lo dice.
 **Tu clave** se guarda con candado: cifrada por Windows para tu usuario, o en el Llavero en Mac. Nunca queda en
 texto plano.
 
-**Memoria del equipo:** el cerebro se carga al abrir la barra y se libera 3 minutos después de cerrarla. Para
-apagar la IA: **Ajustes → Privacidad → Desactivar Brooh IA**.
+**Memoria del equipo:** el cerebro solo ocupa memoria mientras lo usas. Se carga con la primera pregunta (las
+órdenes como «ábreme YouTube» no lo necesitan) y se libera 2 minutos después de la última respuesta, o 30
+segundos después de cerrar el chat. Por eso la primera respuesta puede tardar unos segundos («Despertando mi
+cerebro…»). Para
+apagar la IA: **Ajustes de Brooh IA → Privacidad → Desactivar Brooh IA**.
 ## Manual (📖)
 Ajustes → General → **Manual de Brooh** abre un librito con todo explicado en orden: cómo despertar a Brooh, las
 islas, cada herramienta, **qué usa Brooh de tu computadora y por qué**, y lo que nunca hace. Pasa las hojas con

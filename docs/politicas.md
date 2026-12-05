@@ -20,6 +20,8 @@ aceptarlas; se piden de nuevo solo si cambian.
 | Clima de la isla Hoy | Open-Meteo (open-meteo.com) | El nombre de tu ciudad o sus coordenadas |
 | Brooh IA con la nube (solo si pones tu clave y lo permites) | Google (Gemini API) | Tu pregunta, la conversación reciente, tu perfil, tus recuerdos y los documentos adjuntos de esa conversación |
 | Brooh IA: descargar su cerebro (una vez) | Ollama (ollama.com) | Nada personal: solo la descarga del modelo |
+| Brooh IA: descargar la voz natural (opcional, una vez) | GitHub y Hugging Face (Piper) | Nada personal: solo la descarga |
+| Brooh IA: descargar el oído (opcional, una vez) | Hugging Face (Whisper) | Nada personal: solo la descarga |
 | Modo juego (Windows) | GitHub (PresentMon de Intel) | Nada personal: solo la descarga del programa |
 
 ## 3. Brooh IA (opcional)
@@ -34,6 +36,14 @@ aceptarlas; se piden de nuevo solo si cambian.
 - Tu clave se guarda **cifrada**: con DPAPI de Windows (solo tu usuario puede leerla) o en el Llavero de macOS.
   Nunca en texto plano.
 - En «Lo que sé de ti» puedes ver, editar, exportar y borrar todo lo que Brooh IA guarda.
+- **Tu voz:** si le hablas, Brooh graba solo mientras escucha (lo indica en pantalla) y la convierte en texto
+  **en tu computadora** con Whisper. El audio no se guarda ni se envía. Lo que Brooh dice en voz alta se genera
+  también en tu computadora.
+- **Acciones en tu PC:** Brooh puede abrir páginas, apps y carpetas, buscar, cambiar el volumen o la música
+  cuando se lo pides. Lo que cierra programas o borra archivos (temporales, papelera) **siempre pregunta antes**,
+  y lo que propone el cerebro solo se hace si tocas «Hacerlo». Para ver la memoria, Brooh lee la lista de
+  programas abiertos y cuánta memoria usan; no la guarda ni la envía. Puedes apagar las acciones en los ajustes
+  de Brooh IA → Privacidad.
 
 ## 4. El escudo del modo enfoque
 Mientras hay una sesión de enfoque, Brooh lee el **título de la ventana de adelante** (por ejemplo, el nombre
@@ -43,8 +53,9 @@ minimiza el juego. No guarda ni envía esos títulos. Puedes apagarlo en Ajustes
 
 ## 5. Permisos que te puede pedir
 - **Mac:** *Automatización* (para controlar la música y cerrar pestañas que distraen) y *Grabación de pantalla*
-  (solo para la Captura inteligente). Puedes quitarlos en Ajustes del Sistema → Privacidad y seguridad.
-- **Windows:** ninguno especial. Iniciar con Windows se puede apagar en Ajustes → General.
+  (solo para la Captura inteligente). *Micrófono* solo si le hablas a Brooh IA. Puedes quitarlos en Ajustes del
+  Sistema → Privacidad y seguridad.
+- **Windows:** ninguno especial (Windows puede mostrar que Brooh usa el micrófono mientras le hablas). Iniciar con Windows se puede apagar en Ajustes → General.
 
 ## 6. Archivos que conviertes o editas
 Las herramientas PDF trabajan con copias en tu computadora y guardan el resultado donde tú elijas. Brooh no

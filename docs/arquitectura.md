@@ -2,7 +2,8 @@
 
 ## Resumen
 Brooh es una aplicación de escritorio en **Python** con **PySide6** (Qt 6). Casi todo vive en `Brooh/main.py`;
-la IA vive aparte, en `Brooh/brooh_ia.py` (ver «Brooh IA»). `main.py` está ordenado en 8 secciones (hay un
+la IA vive aparte, en `Brooh/brooh_ia.py`, con dos ayudantes: `brooh_acciones.py` (acciones en tu PC) y
+`brooh_voz.py` (voz y oído) (ver «Brooh IA»). `main.py` está ordenado en 8 secciones (hay un
 índice al inicio del archivo):
 
 | # | Sección | Contenido |
@@ -231,30 +232,58 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
   un PNG (se agranda ×2 si es chico). Portapapeles con memoria: `QClipboard.dataChanged` → `al_copiar()` → `self.copiados`.
 
 ## Brooh IA (`brooh_ia.py`)
-`main.py` solo usa una clase: `BroohIA(colores, fuente, al_cambiar_atajo, preparar_ventana)`.
-- `Brooh.abrir_ia()` la crea la primera vez y llama a `abrir()`. Si la IA no está activada, abre el asistente;
-  si lo está, muestra u oculta la barra.
-- `preparar_atajo_ia(encender)` registra el atajo solo si `ia_activada()` es verdadero, y `BroohIA` la vuelve a
-  llamar cuando activas o desactivas la IA.
+`main.py` solo usa una clase: `BroohIA(colores, fuente, al_cambiar_atajo, preparar_ventana, herramientas)`.
+- `Brooh.abrir_ia(texto=None, escuchar=False)` la crea la primera vez y llama a `abrir()`. Si la IA no está
+  activada, abre el asistente; si lo está, muestra u oculta el chat (con `escuchar=True` empieza a escuchar).
+- `preparar_atajo_ia(encender)` registra los dos atajos (escribir y hablar) solo si `ia_activada()` es
+  verdadero, y `BroohIA` la vuelve a llamar cuando activas o desactivas la IA. Al desactivarla, el chat se
+  esconde y deja de escuchar o hablar.
+- `Brooh.herramienta_desde_ia(datos)` recibe las acciones que usan herramientas de Brooh (`enfoque`,
+  `captura`, `pdf`).
+- `colores_ia()` le pasa los colores del estilo actual, incluidos `ojo`, `brillo_ojos` y `cuerpo` para dibujar
+  a Brooh.
 - Al salir (`aboutToQuit`), `BroohIA.cerrar()` espera a los hilos o los detiene.
 
 El archivo tiene 13 partes:
 
 | Parte | Qué hay |
 |---|---|
-| 1. Datos y ajustes | `~/.brooh/ia/ajustes.json`: `activada` (`None` = aún no se preguntó), `modo` (`auto`/`local`/`nube`), `modelo_local`, `modelo_nube`, `clave_guardada` y `preguntar_nube`. `guardar_json()` escribe a un `.tmp` y lo reemplaza (en Mac/Linux con permisos `600`). `cargar_ajustes()` detecta la clave en texto plano de la versión anterior para cifrarla. |
+| 1. Datos y ajustes | `~/.brooh/ia/ajustes.json`: `activada` (`None` = aún no se preguntó), `modo` (`auto`/`local`/`nube`), `modelo_local`, `modelo_nube`, `clave_guardada`, `preguntar_nube`, `acciones`, `voz_habla` (`siempre`/`cuando_hablo`/`nunca`), `voz_tipo`, `voz_sistema`, `voz_velocidad`, `ventana_chat` (posición y tamaño) y `fijar_encima`. `guardar_json()` escribe a un `.tmp` y lo reemplaza (en Mac/Linux con permisos `600`). `cargar_ajustes()` detecta la clave en texto plano de la versión anterior para cifrarla. |
 | 2. Clave con candado | `guardar_clave_segura()` / `leer_clave_segura()`. En Windows usa DPAPI (`CryptProtectData` con `ctypes`; se guarda `"dpapi:" + base64`). En Mac usa el Llavero (`security add/find/delete-generic-password`, servicio «Brooh IA»; se guarda `"llavero"`). Si no hay dónde cifrarla, la clave solo vive en memoria. |
-| 3. Memoria | `Memoria`: `conversaciones.json` (hasta 100, de 300 mensajes cada una; cada mensaje guarda `rol`, `texto`, `cerebro`, `modelo`, `hora`, `mostrar` y `nota`), `perfil.json` (`nombre`, `estilo`, `idioma`, `sobre_mi`), `recuerdos.json` y `documentos/` (el texto de cada archivo + `lista.json`). `leer_documento()` lee PDF (pypdf), `.docx` (el XML del zip) y texto. `exportar()` y `borrar_todo()`. `instrucciones(memoria, cerebro)` arma el mensaje de sistema con el perfil, los recuerdos y los documentos (6.000 letras para la PC, 300.000 para la nube). |
+| 3. Memoria | `Memoria`: `conversaciones.json` (hasta 100, de 300 mensajes cada una; cada mensaje guarda `rol`, `texto`, `cerebro`, `modelo`, `hora`, `mostrar` y `nota`), `perfil.json` (`nombre`, `estilo`, `idioma`, `sobre_mi`), `recuerdos.json` y `documentos/` (el texto de cada archivo + `lista.json`). `leer_documento()` lee PDF (pypdf), `.docx` (el XML del zip) y texto. `exportar()` y `borrar_todo()`. `instrucciones(memoria, cerebro)` arma el mensaje de sistema con el perfil, los recuerdos y los documentos (6.000 letras para la PC, 300.000 para la nube), y le explica que puede proponer una acción con `[[HACER: orden]]` (el chat la muestra como botón; nunca se hace sola). |
 | 4. Tu PC y cerebros | `revisar_pc()`: RAM, RAM libre, disco libre (carpeta de `OLLAMA_MODELS` o el usuario) y tarjeta gráfica (Windows: registro `{4d36e968…}` → `DriverDesc` y `HardwareInformation.qwMemorySize`; Mac: `sysctl`, chip M = memoria compartida). `CEREBROS` lista cada modelo con su descarga, `ram_min`, `ram_ideal` y `vram_ideal`. `que_tal_va()` devuelve `bien`/`justa`/`no`; `recomendar()` y `mas_pequeno_que()` eligen el modelo. También hay funciones para Ollama (`modelos_ollama`, `abrir_ollama`, `mantener_modelo`, `borrar_modelo`) y para Gemini (`modelo_nube`, que busca el `gemini-X-flash` más nuevo, y `probar_clave`). |
 | 5. Enrutador | `elegir_cerebro(modo, local_listo, hay_clave, texto, letras_documentos)`. Lo privado (`es_privado`: palabras como contraseña o tarjeta, correos, números largos) va a tu PC. Lo difícil (`es_dificil`: más de 1.500 letras, documentos largos o palabras como «analiza» o «programa») va a la nube si hay clave. Si no, responde tu PC. |
 | 6. Hilos | `Tarea` (corre una función y emite `listo`), `HiloRespuesta` (streaming de Ollama o Gemini; `fallo` emite un tipo de `ERRORES` y `terminado` incluye las palabras por segundo), `HiloDescarga` (`/api/pull`). |
-| 7. Núcleo | `NucleoIA(QObject)`: estado compartido y señales `cambio`, `avance` y `activacion`. Guarda los hilos vivos (`lanzar` / `_soltar_hilo`), vigila a Ollama cada 3 s mientras lo instalas, precarga el modelo (`keep_alive` 10 min), lo libera (`keep_alive` 0) y avisa si la memoria libre o la velocidad no alcanzan. |
-| 8. Estilo y piezas | `calcular_paleta()` (a partir de los colores de Brooh) y `hoja_de_estilo()`, sin emojis. Piezas: `boton`, `etiqueta`, `insignia` (LOCAL/NUBE), `tarjeta` y `Ojos`, que dibuja los ojitos y los anima mientras piensa. |
-| 9. Paneles | `PanelCerebro` (tu PC, tabla de requisitos, pasos de Ollama y descarga), `PanelNube` (guía para la clave), `PanelPrivacidad` (modo, preguntar antes de la nube, desactivar) y `PanelSobreTi` («Lo que sé de ti», con pestañas). |
-| 10. Asistente y Centro | `Asistente`: 3 pasos; «No, gracias» llama a `activar(False)` y no hace nada más. `CentroIA`: los ajustes, con un menú a la izquierda. |
-| 11. Barra | `BarraIA`: campo, acciones rápidas, documentos adjuntos, conversación con `Burbuja` (insignia, modelo, nota y «Copiar»), tarjeta de permiso para la nube y pie. Si la nube falla con `cuota`, `sin_internet` o `nube_caida`, repite la pregunta con tu PC. `reloj_liberar` suelta el modelo 3 min después de ocultarse. |
-| 12. Atajo | `AtajoGlobal`. En Windows: `RegisterHotKey` y `WM_HOTKEY` en `nativeEventFilter`. En Mac: Carbon `RegisterEventHotKey` + `InstallEventHandler` (con `ctypes`; sin permisos de accesibilidad). |
-| 13. BroohIA | La puerta para `main.py`: `abrir`, `abrir_asistente`, `abrir_ajustes`, `aplicar_colores` y `cerrar`. |
+| 7. Núcleo | `NucleoIA(QObject)`: estado compartido y señales `cambio`, `avance`, `avance_voz` y `activacion`. Crea la `Voz` y el `Oido` solo cuando se usan (`voz`, `oido`) y descarga la voz natural o el oído (`descargar_voz`). Guarda los hilos vivos (`lanzar` / `_soltar_hilo`), vigila a Ollama cada 3 s mientras lo instalas, carga el modelo con la primera pregunta (`keep_alive` 2 min, `MANTENER_CARGADO`), lo libera (`keep_alive` 0, solo si `modelo_cargado()` lo ve en `/api/ps`; si no, pedirlo lo cargaría) y avisa si la memoria libre o la velocidad no alcanzan. |
+| 8. Estilo y piezas | `calcular_paleta()` (a partir de los colores de Brooh) y `hoja_de_estilo()`, sin emojis. `pintar_brooh(pintor, rect, estado, t, mirar, apertura, nivel)` dibuja a Brooh en 8 estados (`normal`, `escuchando`, `pensando`, `hablando`, `feliz`, `error`, `curioso`, `dormido`); `cara_brooh()` e `icono_brooh()` lo guardan como imagen. `AvatarBrooh` lo anima (parpadeo, mirada que sigue al cursor; su reloj solo corre mientras se ve). `pintar_icono` dibuja los íconos de línea de los botones (`IconoBoton`). También: `Puntos` (pensando), `OndaVoz` (nivel del micrófono), `aparecer()` y `menu_bonito()`. |
+| 9. Paneles | `PanelCerebro` (tu PC, tabla de requisitos, pasos de Ollama y descarga), `PanelNube` (guía para la clave), `PanelVoz` (cuándo habla, velocidad, voz del sistema y descargas de voz y oído con `FilaDescargaVoz`), `PanelTuPC` (RAM, disco, programas y limpieza; todo lo que borra o cierra pregunta), `PanelPrivacidad` (modo, preguntar antes de la nube, acciones en tu PC, desactivar) y `PanelSobreTi` («Lo que sé de ti», con pestañas). |
+| 10. Asistente y Centro | `Asistente`: 3 pasos; «No, gracias» llama a `activar(False)` y no hace nada más. `CentroIA`: los ajustes, con un menú a la izquierda; `ir_a(seccion)` acepta la clave (`cerebro`, `nube`, `voz`, `pc`, `privacidad`, `sobre_ti`). |
+| 11. Chat | `ChatIA`: ventana propia sin bordes (se arrastra por la `Cabecera`, `QSizeGrip` para el tamaño, alfiler para fijarla encima). Arriba: `AvatarBrooh`, nombre, estado, `PildoraCerebro` y el menú ⋯. En medio, una pila: la pantalla de inicio (saludo y `SUGERENCIAS`) o la conversación (`MensajeBrooh`, `MensajeTu`, `TarjetaAccion`, `TarjetaMemoria`, `TarjetaDescargaVoz`). Abajo: avisos, acciones rápidas y `CampoChat` (crece hasta 5 líneas) con adjuntar, micrófono y enviar. `enviar_texto()` prueba primero `brooh_acciones.entender()`: si es una acción la hace al instante (o pide permiso), si no, pregunta al cerebro. Si la nube falla con `cuota`, `sin_internet` o `nube_caida`, repite la pregunta con tu PC. `reloj_liberar` suelta el modelo 30 s después de ocultarse. Si la respuesta tarda más de 2.5 s en empezar, `avisar_espera()` muestra «Despertando mi cerebro…». `Voz` y `Oido` guardan sus hilos en `hilos` hasta que terminan (un `QThread` borrado mientras corre tumba el programa); `HiloPiper` se puede parar con `parar`. |
+| 12. Atajos | `AtajoGlobal(al_presionar, al_hablar)`: escribir (Ctrl + Shift + Espacio) y hablar (Ctrl + Alt + Espacio; en Mac, Option + Shift + Espacio). En Windows: `RegisterHotKey` y `WM_HOTKEY` en `nativeEventFilter`. En Mac: Carbon `RegisterEventHotKey` + `InstallEventHandler` y el id de cada atajo con `GetEventParameter` (con `ctypes`; sin permisos de accesibilidad). |
+| 13. BroohIA | La puerta para `main.py`: `abrir(texto, escuchar)`, `hablar`, `abrir_asistente`, `abrir_ajustes(seccion)`, `aplicar_colores`, `usar_herramienta` y `cerrar`. |
+
+### Acciones en tu PC (`brooh_acciones.py`)
+- `entender(texto)` → `Accion(tipo, titulo, hecho, datos, permiso)` o `None`. Normaliza el texto (`normalizar`:
+  sin acentos ni palabras de cortesía) y reconoce hora y fecha, música, volumen, herramientas de Brooh
+  (`enfoque`, `captura`, `pdf`), memoria y limpieza, bloquear, buscar en YouTube o Google y abrir (`SITIOS`,
+  `APPS`, `CARPETAS`).
+- `hacer(accion)` → `(ok, mensaje)`. `abrir_app` busca en Windows el comando conocido, luego los accesos del menú
+  Inicio y del Escritorio (`.lnk`) y las apps de la Tienda (`Get-StartApps`); en Mac usa `open -a`.
+  `cambiar_volumen` y `tecla_musica` usan las teclas multimedia (Mac: AppleScript).
+- `estado_pc()` agrupa los procesos por programa (`psutil`); `cerrar_programa` pide cerrar sin forzar.
+  `medir_limpieza()`, `borrar_temporales()` (más de 24 h), `vaciar_papelera()` y `borrar_archivos_de_brooh()`.
+- Regla: abrir y buscar se hace al instante; cerrar o borrar lleva `permiso=True` y el chat pregunta antes.
+
+### Voz y oído (`brooh_voz.py`)
+- `Voz(QObject)`: `decir`, `callar`, `nivel()`. Con la voz natural corre Piper (`HiloPiper`: `piper.exe` con el
+  texto por stdin y un `.wav` que suena con `QMediaPlayer`; `envolvente()` da el nivel para animar la boca). Si
+  no, usa `QTextToSpeech` (winrt / darwin, voz en español). `limpiar_para_voz()` quita Markdown y código.
+- `Oido(QObject)`: graba con `QAudioSource` (16 kHz, mono) y detecta el silencio (mide el ruido en los primeros
+  0.4 s; termina tras 1.3 s callado, 7 s sin hablar o 25 s en total). `HiloWhisper` transcribe con
+  `faster-whisper` (modelo `base`, CPU, int8), cargado una sola vez.
+- `HiloDescargaVoz(que)`: descarga la voz (`voz`: Piper + `es_MX-claude-high`, ~85 MB, solo Windows) o el oído
+  (`oido`: `Systran/faster-whisper-base`, ~145 MB) a `~/.brooh/voz/`, escribe a `.parcial`, renombra al
+  terminar y revisa que el zip no escriba fuera de su carpeta.
 ## Metas, progreso y Brooh vivo (secciones 7 y 9)
 - `~/.brooh/metas.json`: lista de metas (`id`, `nombre`, `color`). Cada tarea guarda `meta` (id o `None`).
 - `~/.brooh/progreso.json`: `enfoque` {día: minutos}, `hechas` {día: n}, `xp`. `calcular_racha` cuenta días
@@ -328,7 +357,12 @@ El archivo tiene 13 partes:
 - `VentanaAjustes`: secciones (`SECCIONES`) y filas por sección (`filas()`): `interruptor`, `segmentos`,
   `boton` o `texto`. Cada cambio llama a `Brooh.aplicar_ajuste(clave, valor)`, que guarda la configuración y
   enciende/apaga lo que haga falta.
-- `VentanaPoliticas`: se muestra antes de arrancar si `config["politicas"] != POLITICAS_VERSION`.
+- `VentanaPoliticas`: la bienvenida. Se muestra antes de arrancar si `config["politicas"] != POLITICAS_VERSION`.
+  Es una lista de pasos (`PASOS_PRIMERA_VEZ`: hola, aspecto, privacidad, permisos, ia, politicas; o
+  `PASOS_ACTUALIZACION`: novedades, politicas si ya había aceptado una versión anterior). `ir()` cambia de paso
+  con `k_paso` (entra deslizándose) y `pintar_<paso>()` dibuja cada uno. En «aspecto», `cambiar_estilo()`
+  aplica el tema al instante; `colores_de_estilo()` y `pintar_ojos_con()` dibujan la vista previa de cada estilo.
+  `quiere_ia` se lee en `__main__` (`ofrecer_ia`) para abrir Brooh IA después de la intro.
 - **Escala:** `config["escala"]` → `QT_SCALE_FACTOR` (0.85 / 1.0 / 1.25 / 1.5), fijado en `__main__` antes de
   crear `QApplication`; `reiniciar_brooh()` relanza el programa.
 - **Arranque:** `IntroBrooh(al_terminar, preparar)` se muestra primero y construye `Brooh()` 80 ms después; el
@@ -366,6 +400,7 @@ El archivo tiene 13 partes:
 | `~/.brooh/config.json` | Configuración (`CONFIG_BASE` define los valores por defecto) |
 | `~/.brooh/brooh.log` | Registro: acciones, conversiones y errores |
 | `~/.brooh/ia/` | Brooh IA: `ajustes.json` (la clave va cifrada o en el Llavero), `conversaciones.json`, `perfil.json`, `recuerdos.json` y `documentos/` |
+| `~/.brooh/voz/` | Descargas opcionales de voz: `piper/` (programa y voz natural), `whisper-base/` (el oído) y `audios/` (los `.wav` que se generan al hablar) |
 | Registro `HKCU\...\Run\Brooh` | Inicio automático con Windows |
 
 ## Dependencias
@@ -385,4 +420,7 @@ El archivo tiene 13 partes:
 | certifi | Certificados HTTPS (clima) en la app empaquetada de Mac |
 | pyobjc (Cocoa, Vision, Quartz) | Mac: ventanas en todos los escritorios, OCR y permiso de grabación de pantalla |
 | LibreOffice, Microsoft Office, Pages/Keynote/Numbers | Convertir documentos (opcionales; se usan si están) |
+| faster-whisper (+ ctranslate2) | El oído de Brooh IA: voz a texto en tu PC (modelo `base`, MIT) |
+| PySide6 QtMultimedia / QtTextToSpeech | Micrófono, reproducir la voz natural y voz del sistema |
+| Piper (programa externo, opcional, Windows) | Voz natural de Brooh IA; se descarga desde Brooh. Voz `es_MX-claude-high` |
 | Ollama (programa externo, opcional) | Cerebro local de Brooh IA; el modelo se descarga desde Brooh. Modelos: `qwen2.5` 1.5b/7b/14b (Apache 2.0) y `llama3.2:3b` (Llama 3.2 Community License) |

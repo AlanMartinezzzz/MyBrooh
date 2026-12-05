@@ -7,13 +7,14 @@ La IA de Brooh vive en este archivo (main.py solo la abre con BroohIA). Partes:
    4. Tu PC y los cerebros       requisitos, Ollama (local) y Gemini (nube)
    5. El enrutador               ¿responde tu PC o la nube?
    6. Hilos                      hablar con los cerebros sin congelar a Brooh
-   7. El núcleo                  el estado que comparten la barra y las ventanas
-   8. Estilo y piezas            colores de Brooh, sin emojis
-   9. Paneles                    Cerebro, Nube, Privacidad y «Lo que sé de ti»
+   7. El núcleo                  el estado que comparten la ventana del chat y los ajustes
+   8. Estilo y piezas            colores de Brooh, su cara animada e íconos dibujados (sin emojis)
+   9. Paneles                    Cerebro, Nube, Voz, Tu PC, Privacidad y «Lo que sé de ti»
   10. Asistente y Centro         la primera vez (3 pasos) y los ajustes
-  11. La barra                   donde escribes y lees las respuestas
-  12. El atajo global            Ctrl + Shift + Espacio (Windows y Mac)
+  11. El chat                    la ventana donde hablas con Brooh (se mueve, escucha y habla)
+  12. Los atajos globales        Ctrl + Shift + Espacio (escribir) y Ctrl + Alt + Espacio (hablar)
   13. BroohIA                    la única puerta que usa main.py
+Aparte: brooh_acciones.py (lo que Brooh hace en tu PC y la limpieza) y brooh_voz.py (hablar y escuchar).
 """
 import base64
 import json
@@ -33,12 +34,17 @@ import zipfile
 from pathlib import Path
 
 from PySide6.QtCore import (Qt, QObject, QThread, Signal, QTimer, QRectF, QAbstractNativeEventFilter, QProcess,
-                            QUrl)
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QGuiApplication, QDesktopServices, QLinearGradient, QCursor
+                            QUrl, QPointF, QPoint, QSize, QPropertyAnimation, QEasingCurve, QParallelAnimationGroup)
+from PySide6.QtGui import (QColor, QPainter, QPainterPath, QGuiApplication, QDesktopServices, QLinearGradient, QCursor,
+                           QPen, QRadialGradient, QPixmap, QIcon, QKeySequence, QShortcut, QTextOption)
 from PySide6.QtWidgets import (QApplication, QWidget, QLineEdit, QPushButton, QLabel, QVBoxLayout, QHBoxLayout,
                                QComboBox, QProgressBar, QCheckBox, QRadioButton, QButtonGroup, QStackedWidget,
                                QTabWidget, QListWidget, QListWidgetItem, QPlainTextEdit, QTextBrowser, QScrollArea,
-                               QFrame, QGridLayout, QMessageBox, QFileDialog, QSizePolicy)
+                               QFrame, QGridLayout, QMessageBox, QFileDialog, QSizePolicy, QMenu, QSizeGrip,
+                               QGraphicsOpacityEffect)
+
+import brooh_acciones
+import brooh_voz
 
 registro = logging.getLogger("brooh")
 ES_WINDOWS, ES_MAC = sys.platform == "win32", sys.platform == "darwin"
@@ -64,6 +70,13 @@ AJUSTES_POR_DEFECTO = {
     "modelo_nube": None,       # None = el «flash» más nuevo que acepte tu clave
     "clave_guardada": "",      # la clave CIFRADA ("dpapi:…") o "llavero" (Mac). Nunca la clave tal cual.
     "preguntar_nube": True,    # avisar antes de mandar algo a Google
+    "acciones": True,          # «ábreme YouTube»: Brooh lo hace al instante (lo que borra algo siempre pregunta)
+    "voz_habla": "cuando_hablo",   # cuándo responde en voz alta: "siempre", "cuando_hablo" o "nunca"
+    "voz_tipo": "natural",     # "natural" (Piper, si la descargaste) o "sistema"
+    "voz_sistema": "",         # el nombre de la voz del sistema que elegiste ("" = la primera en español)
+    "voz_velocidad": 1.0,
+    "ventana_chat": None,      # dónde dejaste la ventana: [x, y, ancho, alto]
+    "fijar_encima": False,     # la ventana se queda encima de las demás
 }
 
 
@@ -269,13 +282,15 @@ class Memoria:
             self.conversaciones.append(self.actual)
         return self.actual
 
-    def agregar(self, rol, texto, cerebro=None, modelo="", mostrar=None, nota=""):
+    def agregar(self, rol, texto, cerebro=None, modelo="", mostrar=None, nota="", **extra):
+        """extra: datos que solo ve la ventana (voz=True si lo dijiste hablando, tipo= de una acción)."""
         conversacion = self.asegurar_conversacion()
         mensaje = {"rol": rol, "texto": texto, "cerebro": cerebro, "modelo": modelo, "hora": ahora_texto()}
         if mostrar:
             mensaje["mostrar"] = mostrar
         if nota:
             mensaje["nota"] = nota
+        mensaje.update({k: v for k, v in extra.items() if v})
         conversacion["mensajes"] = (conversacion["mensajes"] + [mensaje])[-MENSAJES_POR_CONVERSACION:]
         if conversacion["titulo"] == "Conversación nueva":
             conversacion["titulo"] = self._titulo(conversacion)
@@ -381,7 +396,16 @@ def instrucciones(memoria, cerebro):
               "Si no sabes algo, dilo; no inventes. " + ESTILOS.get(perfil.get("estilo"), ESTILOS["normal"])[1],
               {"es": "Responde siempre en español.", "en": "Always answer in English."}.get(
                   perfil.get("idioma"), "Responde en el idioma en que te escriben (si dudas, en español)."),
-              f"Hoy es {time.strftime('%Y-%m-%d')}."]
+              f"Hoy es {time.strftime('%Y-%m-%d')}.",
+              "Puedes PROPONER cosas en la computadora de la persona: abrir páginas y apps, buscar en internet o en "
+              "YouTube, abrir carpetas, cambiar el volumen, controlar la música, tomar una captura, empezar el modo "
+              "enfoque y revisar la memoria. Tú no puedes hacerlas ni ver la pantalla: Brooh muestra un botón y solo "
+              "pasa si la persona lo toca. Por eso responde con UNA frase corta en futuro y en la última línea escribe "
+              "la orden exacta. Ejemplos:\n"
+              "- «ponme un video de peleas» → «Te busco videos de peleas en YouTube.\\n[[HACER: pon peleas en youtube]]»\n"
+              "- «abre spotify» → «Te abro Spotify.\\n[[HACER: abre spotify]]»\n"
+              "- «busca recetas de pasta» → «Te busco recetas de pasta.\\n[[HACER: busca recetas de pasta]]»\n"
+              "Nunca digas «ya lo abrí», «te metí», «lo estoy reproduciendo» ni «aquí está»: todavía no pasó nada."]
     if perfil.get("nombre"):
         partes.append(f"La persona se llama {perfil['nombre']}.")
     if perfil.get("sobre_mi"):
@@ -409,8 +433,8 @@ def instrucciones(memoria, cerebro):
 OLLAMA = "http://127.0.0.1:11434"
 NUBE = "https://generativelanguage.googleapis.com/v1beta"
 MODELO_NUBE_RESPALDO = "gemini-2.5-flash"
-MANTENER_CARGADO = "10m"           # Ollama suelta el cerebro de la memoria tras 10 min sin usarse
-LIBERAR_AL_OCULTAR_MS = 3 * 60_000  # y Brooh lo suelta antes: 3 min después de cerrar la barra
+MANTENER_CARGADO = "2m"            # Ollama suelta el cerebro de la memoria 2 min después de la última respuesta
+LIBERAR_AL_OCULTAR_MS = 30_000      # y Brooh lo suelta antes: 30 s después de cerrar el chat
 
 # Requisitos de cada cerebro (todos con licencia que permite usarlos gratis, también en trabajo).
 # ram_min: con menos, no cabe. ram_ideal / vram_ideal: con eso va fluido (vram = memoria de la tarjeta gráfica).
@@ -429,6 +453,12 @@ SISTEMA_MINIMO = "Windows 10/11 de 64 bits, o macOS 14 (Sonoma) o más nuevo"
 
 def cerebro_por_id(identificador):
     return next((c for c in CEREBROS if c["id"] == identificador), None)
+
+
+def nombre_corto(identificador):
+    """«Estándar» (sin el código del modelo): para la píldora de arriba del chat."""
+    cerebro = cerebro_por_id((identificador or "").replace(":latest", ""))
+    return cerebro["nombre"] if cerebro else (identificador or "").split(":")[0].title()
 
 
 def nombre_cerebro(identificador):
@@ -636,9 +666,22 @@ def abrir_ollama():
         return False
 
 
-def mantener_modelo(modelo, tiempo):
-    """Carga el modelo en memoria (tiempo = "10m") o lo suelta ya (tiempo = 0)."""
+def modelo_cargado(modelo):
+    """¿Ollama tiene este modelo en la memoria ahora? (/api/ps). Si no se puede saber, se responde que sí."""
     try:
+        with urllib.request.urlopen(OLLAMA + "/api/ps", timeout=3) as respuesta:
+            cargados = json.loads(respuesta.read()).get("models", [])
+        base = modelo.replace(":latest", "")
+        return any(m.get("name", "").replace(":latest", "") == base for m in cargados)
+    except Exception:
+        return True
+
+
+def mantener_modelo(modelo, tiempo):
+    """Carga el modelo en memoria (tiempo = "2m") o lo suelta ya (tiempo = 0)."""
+    try:
+        if tiempo == 0 and not modelo_cargado(modelo):
+            return True                    # no está en la memoria: pedir que lo suelte lo cargaría un momento
         with pedir(OLLAMA + "/api/generate", {"model": modelo, "keep_alive": tiempo}, tiempo=180) as respuesta:
             respuesta.read()
         return True
@@ -918,10 +961,13 @@ class NucleoIA(QObject):
     cambio = Signal()                  # algo cambió: vuelvan a dibujarse
     avance = Signal(str, float)        # descarga: (texto, fracción 0..1; -1 = sin porcentaje)
     activacion = Signal(bool)          # activaste o desactivaste Brooh IA
+    avance_voz = Signal(str, str, float)   # descarga de la voz: (qué, texto, fracción; -1 sin %, -3 falló)
 
     def __init__(self):
         super().__init__()
         self.ajustes = cargar_ajustes()
+        self._voz = self._oido = None
+        self.descargas_voz = {}
         self.memoria = Memoria()
         self.instalados = None         # None = Ollama cerrado · [] = abierto sin modelos
         self.pc = None                 # lo que se sabe de tu PC (revisar_pc)
@@ -1056,10 +1102,11 @@ class NucleoIA(QObject):
         self.revisar_memoria_libre(modelo)
         self.tarea(mantener_modelo, modelo, MANTENER_CARGADO)
 
-    def liberar(self):
-        """Saca el modelo de la memoria (lo pide la barra cuando dejas de usarla)."""
+    def liberar(self, forzar=False):
+        """Saca el modelo de la memoria (lo pide la ventana cuando dejas de usarla).
+        forzar=True: aunque Brooh no lo haya cargado (lo pides tú en «Memoria y limpieza»)."""
         modelo = self.modelo()
-        if modelo and self.precargado.pop(modelo, None) is not None:
+        if modelo and (self.precargado.pop(modelo, None) is not None or forzar):
             registro.info("IA: suelto %s de la memoria", modelo)
             self.tarea(mantener_modelo, modelo, 0)
 
@@ -1138,6 +1185,38 @@ class NucleoIA(QObject):
         self.revisar_ollama()
         self.cambio.emit()
 
+    # ---------- la voz (se crea la primera vez que hace falta) ----------
+    @property
+    def voz(self):
+        if self._voz is None:
+            self._voz = brooh_voz.Voz(self.ajustes)
+        return self._voz
+
+    @property
+    def oido(self):
+        if self._oido is None:
+            self._oido = brooh_voz.Oido()
+        return self._oido
+
+    def descargar_voz(self, que):
+        """que: "voz" (voz natural) u "oido" (Whisper). El avance llega por avance_voz."""
+        if que in self.descargas_voz:
+            return
+        hilo = brooh_voz.HiloDescargaVoz(que)
+        hilo.avance.connect(lambda texto, fraccion, q=que: self.avance_voz.emit(q, texto, fraccion))
+        hilo.terminado.connect(self._al_terminar_descarga_voz)
+        self.descargas_voz[que] = hilo
+        self.lanzar(hilo)
+        self.avance_voz.emit(que, "Conectando…", -1)
+
+    def _al_terminar_descarga_voz(self, bien, mensaje):
+        hilo = self.sender()
+        que = next((q for q, h in self.descargas_voz.items() if h is hilo), None)
+        self.descargas_voz.pop(que, None)
+        if que:
+            self.avance_voz.emit(que, "" if bien else mensaje, 1.0 if bien else -3)
+        self.cambio.emit()
+
     def borrar_cerebro(self, modelo):
         self.tarea(borrar_modelo, modelo, al_terminar=self._al_borrar_cerebro)
 
@@ -1187,6 +1266,14 @@ def calcular_paleta(colores):
         "peligro": "#c84a4a" if claro else "#ef7b7b", "aviso": "#a8741a" if claro else "#e8b45a",
         "texto_boton": "#ffffff" if claro or acento.lightness() < 150 else "#101014",
     })
+    # La cara de Brooh: los mismos colores que en su pantalla (main.py los manda según tu estilo)
+    ojo = colores.get("ojo") or (QColor(32, 35, 44) if claro else QColor(220, 235, 255))
+    brillo = colores.get("brillo_ojos", None if claro else QColor(110, 170, 255))
+    cuerpo = colores.get("cuerpo") or (((252, 252, 253), (226, 227, 232)) if claro else ((36, 38, 47), (12, 13, 17)))
+    PALETA.update({"color_arriba": QColor(*arriba), "color_abajo": QColor(*abajo),   # (QColor no entiende "rgb(…)")
+                   "ojo": QColor(ojo), "brillo_ojos": QColor(brillo) if brillo is not None else None,
+                   "cuerpo_arriba": QColor(*cuerpo[0]), "cuerpo_abajo": QColor(*cuerpo[1])})
+    _CARAS.clear()
     return PALETA
 
 
@@ -1251,6 +1338,29 @@ def hoja_de_estilo(fuente):
         QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
         QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
         QToolTip {{ background: {p['abajo']}; color: {p['texto']}; border: 1px solid {p['linea']}; padding: 4px 8px; }}
+        QMenu {{ background: {p['abajo']}; border: 1px solid {p['vidrio_encima']}; border-radius: 12px; padding: 6px; }}
+        QMenu::item {{ padding: 8px 26px 8px 14px; border-radius: 8px; color: {p['texto']}; }}
+        QMenu::item:selected {{ background: {p['acento_suave']}; }}
+        QMenu::item:disabled {{ color: {p['tenue']}; }}
+        QMenu::separator {{ height: 1px; background: {p['linea']}; margin: 5px 8px; }}
+        QMenu::indicator {{ width: 0px; }}
+        QLabel#seccionMenu {{ color: {p['tenue']}; font-size: 8pt; font-weight: 600; padding: 6px 14px 2px 14px; }}
+        QFrame#mensajeBrooh {{ background: {p['vidrio']}; border: 1px solid {p['linea']}; border-radius: 16px;
+                         border-top-left-radius: 6px; }}
+        QFrame#mensajeTu {{ background: {p['acento']}; border-radius: 16px; border-top-right-radius: 6px; }}
+        QFrame#mensajeTu QLabel {{ color: {p['texto_boton']}; }}
+        QFrame#entrada {{ background: {p['vidrio']}; border: 1px solid {p['vidrio_encima']}; border-radius: 20px; }}
+        QFrame#entrada[activa="true"] {{ border: 1px solid {p['acento']}; }}
+        QPlainTextEdit#campoChat {{ background: transparent; border: none; padding: 6px 2px; font-size: 10.5pt; }}
+        QPushButton#sugerencia {{ background: {p['vidrio']}; border: 1px solid {p['linea']}; border-radius: 14px;
+                         padding: 12px 14px; text-align: left; }}
+        QPushButton#sugerencia:hover {{ background: {p['acento_suave']}; border: 1px solid {p['acento']}; }}
+        QPushButton#pildora {{ background: {p['vidrio']}; border: 1px solid {p['linea']}; border-radius: 13px;
+                         padding: 4px 12px 4px 10px; font-size: 9pt; }}
+        QPushButton#pildora:hover {{ background: {p['vidrio_encima']}; }}
+        QLabel#nombreBrooh {{ font-size: 12.5pt; font-weight: 700; }}
+        QLabel#saludo {{ font-size: 19pt; font-weight: 700; }}
+        QLabel#medidaGrande {{ font-size: 15pt; font-weight: 700; }}
     """
 
 
@@ -1333,44 +1443,532 @@ def paso_numerado(numero, texto):
     return caja, t
 
 
-class Ojos(QWidget):
-    """Los ojitos de Brooh (dibujados, no emojis): parpadean y miran a los lados mientras piensa."""
+def color_entre(a, b, t):
+    """Un color entre a y b (t = 0 -> a, t = 1 -> b)."""
+    t = max(0.0, min(1.0, t))
+    return QColor(int(a.red() + (b.red() - a.red()) * t), int(a.green() + (b.green() - a.green()) * t),
+                  int(a.blue() + (b.blue() - a.blue()) * t), int(a.alpha() + (b.alpha() - a.alpha()) * t))
 
-    def __init__(self, tamano=26):
+
+def color_de(clave, por_defecto="#808080"):
+    """Un color de la PALETA como QColor. Ojo: QColor no entiende "rgba(…)" (lo de las hojas de estilo), así que
+    se traduce a mano."""
+    valor = PALETA.get(clave, por_defecto)
+    if isinstance(valor, QColor):
+        return QColor(valor)
+    numeros = re.findall(r"[\d.]+", valor) if str(valor).startswith("rgb") else None
+    if numeros:
+        r, g, b = (int(float(x)) for x in numeros[:3])
+        alfa = float(numeros[3]) if len(numeros) > 3 else 1.0
+        return QColor(r, g, b, int(alfa * 255))
+    return QColor(valor)
+
+
+def con_alfa(color, alfa):
+    nuevo = QColor(color)
+    nuevo.setAlpha(max(0, min(255, int(alfa))))
+    return nuevo
+
+
+# Cómo se ven los ojos en cada estado: (alto izquierdo, alto derecho, mirada extra x, y)  — como EXPRESIONES en main.py
+GESTOS = {"normal": (1.0, 1.0, 0, 0), "escuchando": (1.12, 1.12, 0, -1), "pensando": (0.62, 0.62, 0, -2),
+          "hablando": (1.0, 1.0, 0, 0), "feliz": (1.0, 1.0, 0, 0), "error": (1.2, 1.2, 0, 0),
+          "curioso": (1.12, 0.88, 2, -1), "dormido": (0.14, 0.14, 0, 2)}
+
+
+def pintar_ojo(pintor, x, y, ancho, alto, mirar, brillo_activo=True):
+    """Un ojo de Brooh: una píldora de vidrio con aura, volumen, sombra abajo y un brillo que se mueve
+    un poquito al revés de la mirada (como el reflejo en un vidrio de verdad)."""
+    ojo_color, aura = PALETA["ojo"], PALETA.get("brillo_ojos")
+    rect = QRectF(x - ancho / 2, y - alto / 2, ancho, alto)
+    radio = min(ancho, alto) / 2
+    pintor.setPen(Qt.NoPen)
+    if aura is not None and brillo_activo:
+        for crece, alfa in ((ancho * 0.42, 9), (ancho * 0.28, 14), (ancho * 0.16, 26), (ancho * 0.07, 48)):
+            r = rect.adjusted(-crece, -crece, crece, crece)
+            pintor.setBrush(con_alfa(aura, alfa))
+            pintor.drawRoundedRect(r, min(r.width(), r.height()) / 2, min(r.width(), r.height()) / 2)
+    profundo = color_entre(ojo_color, QColor(60, 100, 220), 0.35)
+    degradado = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+    degradado.setColorAt(0, color_entre(ojo_color, QColor(255, 255, 255), 0.45))
+    degradado.setColorAt(0.55, ojo_color)
+    degradado.setColorAt(1, color_entre(ojo_color, profundo, 0.6))
+    pintor.setBrush(degradado)
+    pintor.drawRoundedRect(rect, radio, radio)
+    if ancho < 5 or alto < ancho * 0.6:
+        return
+    pintor.setBrush(con_alfa(profundo, 45))
+    pintor.drawRoundedRect(QRectF(rect.left() + ancho * 0.14, rect.bottom() - alto * 0.22, ancho * 0.72, alto * 0.15),
+                           ancho * 0.3, alto * 0.07)
+    pintor.setBrush(QColor(255, 255, 255, 225))
+    pintor.drawEllipse(QPointF(rect.left() + ancho * 0.33 - mirar[0] * 0.25, rect.top() + alto * 0.25 - mirar[1] * 0.25),
+                       ancho * 0.13, alto * 0.085)
+    pintor.setBrush(QColor(255, 255, 255, 110))
+    pintor.drawEllipse(QPointF(rect.left() + ancho * 0.64, rect.top() + alto * 0.37), ancho * 0.06, alto * 0.04)
+
+
+def pintar_brooh(pintor, rect, estado="normal", t=0.0, mirar=(0.0, 0.0), apertura=1.0, nivel=0.0, sombra=True):
+    """Dibuja a Brooh entero dentro de 'rect': su pantalla de vidrio (con los colores de tu estilo) y sus ojos.
+    estado: normal, escuchando, pensando, hablando, feliz, error, curioso o dormido.
+    t = tiempo en segundos (para respirar) · mirar = hacia dónde ve · apertura = parpadeo (0 cerrado, 1 abierto)
+    nivel = qué tan fuerte suena (al escuchar o al hablar), de 0 a 1."""
+    lado = min(rect.width(), rect.height())
+    respira = math.sin(t * 2.0) * lado * 0.012 if estado != "dormido" else 0.0
+    if estado == "hablando":
+        respira -= nivel * lado * 0.025                                  # da un saltito con cada sílaba
+    cuerpo = QRectF(rect.center().x() - lado * 0.47, rect.center().y() - lado * 0.40 + respira, lado * 0.94, lado * 0.80)
+    radio = lado * 0.25
+    claro = PALETA.get("claro", False)
+    pintor.save()
+    pintor.setRenderHint(QPainter.Antialiasing)
+    pintor.setPen(Qt.NoPen)
+    acento = QColor(PALETA.get("acento", "#4fb3e6"))
+    if estado == "escuchando":                                           # ondas que crecen con tu voz
+        for i in range(3):
+            fase = (t * 0.9 + i / 3) % 1.0
+            crece = lado * (0.02 + 0.10 * fase + 0.05 * nivel)
+            pintor.setPen(QPen(con_alfa(acento, 120 * (1 - fase) * (0.5 + nivel)), max(1.0, lado * 0.018)))
+            pintor.setBrush(Qt.NoBrush)
+            r = cuerpo.adjusted(-crece, -crece, crece, crece)
+            pintor.drawRoundedRect(r, radio + crece, radio + crece)
+        pintor.setPen(Qt.NoPen)
+    if sombra:
+        for i in range(6, 0, -1):
+            pintor.setBrush(QColor(0, 0, 0, 7 if claro else 12))
+            d = lado * 0.012 * i
+            pintor.drawRoundedRect(cuerpo.adjusted(-d * 0.4, d * 0.2, d * 0.4, d * 1.1), radio + d, radio + d)
+    # La pantalla: degradado de tu estilo, borde fino y vidrio
+    forma = QPainterPath()
+    forma.addRoundedRect(cuerpo, radio, radio)
+    degradado = QLinearGradient(cuerpo.topLeft(), cuerpo.bottomLeft())
+    degradado.setColorAt(0, PALETA["cuerpo_arriba"])
+    degradado.setColorAt(1, PALETA["cuerpo_abajo"])
+    pintor.fillPath(forma, degradado)
+    pintor.save()
+    pintor.setClipPath(forma)
+    reflejo = QPainterPath()
+    reflejo.moveTo(cuerpo.left() + cuerpo.width() * 0.08, cuerpo.top())
+    reflejo.lineTo(cuerpo.left() + cuerpo.width() * 0.34, cuerpo.top())
+    reflejo.lineTo(cuerpo.left() + cuerpo.width() * 0.14, cuerpo.bottom())
+    reflejo.lineTo(cuerpo.left() - cuerpo.width() * 0.12, cuerpo.bottom())
+    reflejo.closeSubpath()
+    brillo = QLinearGradient(cuerpo.topLeft(), cuerpo.bottomLeft())
+    brillo.setColorAt(0, QColor(255, 255, 255, 34 if not claro else 120))
+    brillo.setColorAt(1, QColor(255, 255, 255, 0))
+    pintor.fillPath(reflejo, brillo)
+    centro_ojos = QPointF(cuerpo.center().x() + mirar[0], cuerpo.center().y() - lado * 0.02 + mirar[1])
+    aura = PALETA.get("brillo_ojos")
+    if aura is not None:                                                  # luz que respira detrás de los ojos
+        fuerza = 0.75 + 0.25 * math.sin(t * 1.6) + (0.6 * nivel if estado in ("escuchando", "hablando") else 0)
+        luz = QRadialGradient(centro_ojos, lado * 0.55)
+        luz.setColorAt(0, con_alfa(aura, 42 * fuerza))
+        luz.setColorAt(1, con_alfa(aura, 0))
+        pintor.fillRect(cuerpo, luz)
+    pintor.restore()
+    pintor.setBrush(Qt.NoBrush)
+    pintor.setPen(QPen(QColor(255, 255, 255, 30) if not claro else QColor(0, 0, 0, 26), max(1.0, lado * 0.012)))
+    pintor.drawRoundedRect(cuerpo.adjusted(0.5, 0.5, -0.5, -0.5), radio, radio)
+
+    # Los ojos
+    ancho, alto = lado * 0.135, lado * 0.27
+    separacion = ancho * 1.35
+    izquierdo, derecho, extra_x, extra_y = GESTOS.get(estado, GESTOS["normal"])
+    if estado == "pensando":                                              # mira a los lados, como buscando la idea
+        mirar = (math.sin(t * 2.4) * lado * 0.06, -lado * 0.03)
+    escala = lado / 100
+    for lado_ojo in (-1, 1):
+        x = centro_ojos.x() + lado_ojo * (separacion / 2 + ancho / 2) + extra_x * escala
+        y = centro_ojos.y() + extra_y * escala
+        if estado == "pensando":
+            x += mirar[0] - (centro_ojos.x() - cuerpo.center().x())
+        if estado == "feliz":                                             # ojos ^ ^ y cachetes
+            lapiz = QPen(PALETA["ojo"], ancho * 0.42)
+            lapiz.setCapStyle(Qt.RoundCap)
+            pintor.setPen(lapiz)
+            pintor.setBrush(Qt.NoBrush)
+            arco = QPainterPath(QPointF(x - ancho * 0.62, y + alto * 0.12))
+            arco.quadTo(QPointF(x, y - alto * 0.5), QPointF(x + ancho * 0.62, y + alto * 0.12))
+            pintor.drawPath(arco)
+            pintor.setPen(Qt.NoPen)
+            pintor.setBrush(QColor(255, 120, 150, 70))
+            pintor.drawEllipse(QPointF(x + lado_ojo * ancho * 0.2, y + alto * 0.55), ancho * 0.55, ancho * 0.28)
+            continue
+        factor = izquierdo if lado_ojo < 0 else derecho
+        if estado == "hablando":
+            factor *= 0.72 + 0.42 * nivel                                 # los ojos «hablan» con la voz
+        alto_ahora = max(lado * 0.025, alto * factor * apertura)
+        pintar_ojo(pintor, x, y, ancho, alto_ahora, mirar)
+    if estado == "pensando":                                              # tres puntitos que saltan
+        for i in range(3):
+            salto = max(0.0, math.sin(t * 6 - i * 0.9)) * lado * 0.035
+            pintor.setBrush(con_alfa(PALETA["ojo"], 200))
+            pintor.drawEllipse(QPointF(cuerpo.center().x() + (i - 1) * lado * 0.075, cuerpo.bottom() - lado * 0.13 - salto),
+                               lado * 0.022, lado * 0.022)
+    if estado == "error":
+        pintor.setBrush(con_alfa(PALETA["ojo"], 210))
+        pintor.drawEllipse(QPointF(cuerpo.center().x(), cuerpo.bottom() - lado * 0.14), lado * 0.035, lado * 0.045)
+    pintor.restore()
+
+
+_CARAS = {}
+
+
+def cara_brooh(tamano, estado="normal"):
+    """Brooh quieto, en una imagen (para el ícono de la ventana y junto a cada mensaje). Se dibuja una vez."""
+    clave = (tamano, estado)
+    if clave not in _CARAS:
+        escala = 2
+        imagen = QPixmap(tamano * escala, tamano * escala)
+        imagen.fill(Qt.transparent)
+        pintor = QPainter(imagen)
+        pintar_brooh(pintor, QRectF(0, 0, tamano * escala, tamano * escala), estado, t=0.8, sombra=tamano >= 40)
+        pintor.end()
+        imagen.setDevicePixelRatio(escala)
+        _CARAS[clave] = imagen
+    return _CARAS[clave]
+
+
+def icono_brooh():
+    icono = QIcon()
+    for tamano in (16, 24, 32, 48, 64, 128):
+        icono.addPixmap(cara_brooh(tamano))
+    return icono
+
+
+class AvatarBrooh(QWidget):
+    """Brooh vivo: respira, parpadea, sigue tu mouse con la mirada y cambia de cara según lo que pasa.
+    estado_de: una función que devuelve (estado, nivel); la llama en cada cuadro. Si no hay, se queda en «normal».
+    Solo se anima mientras se ve (así no gasta nada escondido)."""
+    tocado = Signal()
+
+    def __init__(self, tamano=44, estado_de=None, seguir_mouse=True):
         super().__init__()
-        self.setFixedSize(tamano + 12, tamano)
-        self.pensando = False
-        self.fase = 0.0
-        self.cuenta = 0
-        self.parpadeo = 0
+        self.setFixedSize(tamano, tamano)
+        self.estado_de = estado_de
+        self.seguir_mouse = seguir_mouse
+        self.t = 0.0
+        self.mirar = [0.0, 0.0]
+        self.apertura = 1.0
+        self.proximo_parpadeo = time.monotonic() + 2.5
+        self.parpadeando = 0.0
+        self.estado_fijo = "normal"
         self.reloj = QTimer(self)
         self.reloj.timeout.connect(self.paso)
-        self.reloj.start(60)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def poner_estado(self, estado):
+        self.estado_fijo = estado
+        self.update()
+
+    def showEvent(self, evento):
+        super().showEvent(evento)
+        self.reloj.start(33)                       # ~30 cuadros por segundo
+
+    def hideEvent(self, evento):
+        super().hideEvent(evento)
+        self.reloj.stop()
+
+    def actual(self):
+        if self.estado_de is not None:
+            try:
+                return self.estado_de()
+            except Exception:
+                return "normal", 0.0
+        return self.estado_fijo, 0.0
 
     def paso(self):
-        if not self.isVisible():
-            return
-        self.fase += 0.18
-        self.cuenta += 1
-        if self.parpadeo > 0:
-            self.parpadeo -= 1
-        elif self.cuenta % 70 == 0:                  # parpadea cada ~4 segundos
-            self.parpadeo = 3
+        self.t += 0.033
+        ahora = time.monotonic()
+        if ahora >= self.proximo_parpadeo:                      # parpadea cada 2.5–6 s (no como reloj)
+            self.parpadeando = 0.16
+            self.proximo_parpadeo = ahora + 2.5 + (hash(round(ahora, 1)) % 35) / 10
+        if self.parpadeando > 0:
+            self.parpadeando -= 0.033
+            self.apertura = 0.12
+        else:
+            self.apertura = 1.0
+        meta = (0.0, 0.0)
+        if self.seguir_mouse:                                   # mira hacia tu mouse (un poquito)
+            centro = self.mapToGlobal(QPoint(self.width() // 2, self.height() // 2))
+            cursor = QCursor.pos()
+            dx, dy = cursor.x() - centro.x(), cursor.y() - centro.y()
+            distancia = max(1.0, math.hypot(dx, dy))
+            alcance = self.width() * 0.07 * min(1.0, distancia / 300)
+            meta = (dx / distancia * alcance, dy / distancia * alcance * 0.6)
+        self.mirar[0] += (meta[0] - self.mirar[0]) * 0.18
+        self.mirar[1] += (meta[1] - self.mirar[1]) * 0.18
+        self.update()
+
+    def paintEvent(self, evento):
+        pintor = QPainter(self)
+        estado, nivel = self.actual()
+        pintar_brooh(pintor, QRectF(self.rect()), estado, self.t, tuple(self.mirar), self.apertura, nivel,
+                     sombra=self.width() >= 60)
+        pintor.end()
+
+    def mouseReleaseEvent(self, evento):
+        self.tocado.emit()
+        super().mouseReleaseEvent(evento)
+
+
+class Ojos(AvatarBrooh):
+    """(Nombre viejo, lo usan el asistente y los ajustes.) Ahora es Brooh completo."""
+
+    def __init__(self, tamano=26):
+        super().__init__(int(tamano * 1.5), seguir_mouse=True)
+        self.pensando = False
+
+
+def pintar_icono(pintor, nombre, rect, color):
+    """Íconos dibujados con líneas (sin emojis): se ven iguales en Windows y en Mac."""
+    c = rect.center()
+    s = min(rect.width(), rect.height())
+    lapiz = QPen(color, max(1.4, s * 0.085))
+    lapiz.setCapStyle(Qt.RoundCap)
+    lapiz.setJoinStyle(Qt.RoundJoin)
+    pintor.setPen(lapiz)
+    pintor.setBrush(Qt.NoBrush)
+
+    def P(x, y):
+        return QPointF(c.x() + x * s, c.y() + y * s)
+    if nombre == "mas":
+        pintor.drawLine(P(-0.24, 0), P(0.24, 0))
+        pintor.drawLine(P(0, -0.24), P(0, 0.24))
+    elif nombre == "micro":
+        pintor.drawRoundedRect(QRectF(P(-0.11, -0.32), P(0.11, 0.06)), s * 0.11, s * 0.11)
+        arco = QPainterPath(P(-0.22, -0.05))
+        arco.cubicTo(P(-0.22, 0.24), P(0.22, 0.24), P(0.22, -0.05))
+        pintor.drawPath(arco)
+        pintor.drawLine(P(0, 0.17), P(0, 0.31))
+    elif nombre == "enviar":
+        pintor.drawLine(P(0, 0.26), P(0, -0.24))
+        pintor.drawLine(P(-0.19, -0.06), P(0, -0.25))
+        pintor.drawLine(P(0.19, -0.06), P(0, -0.25))
+    elif nombre == "parar":
+        pintor.setBrush(color)
+        pintor.setPen(Qt.NoPen)
+        pintor.drawRoundedRect(QRectF(P(-0.15, -0.15), P(0.15, 0.15)), s * 0.05, s * 0.05)
+    elif nombre == "menu":
+        pintor.setBrush(color)
+        pintor.setPen(Qt.NoPen)
+        for x in (-0.2, 0, 0.2):
+            pintor.drawEllipse(P(x, 0), s * 0.055, s * 0.055)
+    elif nombre == "cerrar":
+        pintor.drawLine(P(-0.17, -0.17), P(0.17, 0.17))
+        pintor.drawLine(P(-0.17, 0.17), P(0.17, -0.17))
+    elif nombre == "minimizar":
+        pintor.drawLine(P(-0.18, 0.02), P(0.18, 0.02))
+    elif nombre == "fijar":
+        pintor.drawLine(P(0, 0.06), P(0, 0.32))
+        pintor.drawLine(P(-0.2, 0.06), P(0.2, 0.06))
+        pintor.drawRoundedRect(QRectF(P(-0.11, -0.3), P(0.11, 0.06)), s * 0.04, s * 0.04)
+    elif nombre == "altavoz":
+        forma = QPainterPath(P(-0.3, -0.09))
+        for x, y in ((-0.16, -0.09), (0.0, -0.24), (0.0, 0.24), (-0.16, 0.09), (-0.3, 0.09)):
+            forma.lineTo(P(x, y))
+        forma.closeSubpath()
+        pintor.drawPath(forma)
+        for r in (0.13, 0.25):
+            pintor.drawArc(QRectF(P(0.02 - r, -r), P(0.02 + r, r)), -45 * 16, 90 * 16)
+    elif nombre == "flecha":
+        pintor.drawLine(P(-0.12, -0.05), P(0, 0.07))
+        pintor.drawLine(P(0.12, -0.05), P(0, 0.07))
+    elif nombre == "bien":
+        pintor.drawLine(P(-0.2, 0.0), P(-0.05, 0.15))
+        pintor.drawLine(P(-0.05, 0.15), P(0.22, -0.14))
+    elif nombre in ("web", "buscar"):
+        pintor.drawEllipse(P(-0.04, -0.04), s * 0.18, s * 0.18)
+        pintor.drawLine(P(0.09, 0.09), P(0.25, 0.25))
+    elif nombre in ("app", "herramienta"):
+        for x, y in ((-0.13, -0.13), (0.13, -0.13), (-0.13, 0.13), (0.13, 0.13)):
+            pintor.drawRoundedRect(QRectF(P(x - 0.085, y - 0.085), P(x + 0.085, y + 0.085)), s * 0.03, s * 0.03)
+    elif nombre == "carpeta":
+        forma = QPainterPath(P(-0.27, 0.2))
+        for x, y in ((-0.27, -0.18), (-0.06, -0.18), (0.0, -0.1), (0.27, -0.1), (0.27, 0.2)):
+            forma.lineTo(P(x, y))
+        forma.closeSubpath()
+        pintor.drawPath(forma)
+    elif nombre == "volumen":
+        pintar_icono(pintor, "altavoz", rect, color)
+    elif nombre == "musica":
+        pintor.drawLine(P(0.12, -0.26), P(0.12, 0.14))
+        pintor.drawLine(P(0.12, -0.26), P(0.26, -0.18))
+        pintor.setBrush(color)
+        pintor.drawEllipse(P(0.02, 0.17), s * 0.1, s * 0.08)
+    elif nombre in ("limpieza", "memoria"):
+        pintor.drawRoundedRect(QRectF(P(-0.24, -0.16), P(0.24, 0.16)), s * 0.04, s * 0.04)
+        for x in (-0.12, 0.0, 0.12):
+            pintor.drawLine(P(x, -0.16), P(x, -0.26))
+            pintor.drawLine(P(x, 0.16), P(x, 0.26))
+    elif nombre in ("hora", "reloj"):
+        pintor.drawEllipse(c, s * 0.25, s * 0.25)
+        pintor.drawLine(P(0, 0), P(0, -0.14))
+        pintor.drawLine(P(0, 0), P(0.1, 0.06))
+    elif nombre == "bloquear":
+        pintor.drawRoundedRect(QRectF(P(-0.2, -0.03), P(0.2, 0.26)), s * 0.04, s * 0.04)
+        pintor.drawArc(QRectF(P(-0.13, -0.27), P(0.13, 0.13)), 0, 180 * 16)
+    elif nombre == "adjunto":
+        pintor.drawRoundedRect(QRectF(P(-0.18, -0.26), P(0.18, 0.26)), s * 0.05, s * 0.05)
+        pintor.drawLine(P(-0.08, -0.06), P(0.08, -0.06))
+        pintor.drawLine(P(-0.08, 0.06), P(0.08, 0.06))
+    elif nombre == "copiar":
+        pintor.drawRoundedRect(QRectF(P(-0.2, -0.12), P(0.1, 0.24)), s * 0.04, s * 0.04)
+        pintor.drawPolyline([P(-0.1, -0.2), P(-0.1, -0.24), P(0.2, -0.24), P(0.2, 0.12), P(0.16, 0.12)])
+    elif nombre == "aviso":
+        pintor.drawLine(P(0, -0.2), P(0, 0.05))
+        pintor.drawPoint(P(0, 0.2))
+
+
+class IconoBoton(QPushButton):
+    """Un botón redondo con un ícono dibujado. tipo: "" (transparente), "suave" (vidrio) o "principal" (color)."""
+
+    def __init__(self, icono, accion=None, ayuda="", tamano=34, tipo=""):
+        super().__init__()
+        self.icono, self.tipo = icono, tipo
+        self.setFixedSize(tamano, tamano)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip(ayuda)
+        self.setStyleSheet("QPushButton { background: transparent; border: none; }")
+        self.encima = False
+        self.pulso = 0.0              # >0 = un anillo que late (el micrófono mientras escucha)
+        if accion:
+            self.clicked.connect(accion)
+
+    def poner_icono(self, icono, tipo=None):
+        self.icono = icono
+        if tipo is not None:
+            self.tipo = tipo
+        self.update()
+
+    def enterEvent(self, evento):
+        self.encima = True
+        self.update()
+
+    def leaveEvent(self, evento):
+        self.encima = False
         self.update()
 
     def paintEvent(self, evento):
         pintor = QPainter(self)
         pintor.setRenderHint(QPainter.Antialiasing)
-        color = QColor(PALETA.get("acento", "#4fb3e6"))
+        rect = QRectF(self.rect()).adjusted(2, 2, -2, -2)
+        acento = QColor(PALETA.get("acento", "#4fb3e6"))
+        texto = QColor(PALETA.get("texto", "#eceef4"))
+        activo = self.isChecked() or self.tipo == "principal"
+        if self.pulso > 0:
+            pintor.setPen(Qt.NoPen)
+            pintor.setBrush(con_alfa(acento, 60 * self.pulso))
+            crece = 2 + 3 * self.pulso
+            pintor.drawEllipse(rect.adjusted(-crece + 2, -crece + 2, crece - 2, crece - 2))
         pintor.setPen(Qt.NoPen)
-        pintor.setBrush(color)
-        alto = self.height() * (0.18 if self.parpadeo else 0.62)
-        ancho = self.height() * 0.30
-        mirar = math.sin(self.fase * 1.6) * 3 if self.pensando else 0
-        for x in (self.width() * 0.32, self.width() * 0.68):
-            pintor.drawRoundedRect(QRectF(x - ancho / 2 + mirar, (self.height() - alto) / 2, ancho, alto),
-                                   ancho / 2, ancho / 2)
+        if not self.isEnabled():
+            fondo = color_de("vidrio_encima") if self.tipo == "principal" else QColor(0, 0, 0, 0)
+        elif activo:
+            fondo = acento.lighter(112) if self.encima else acento
+        elif self.encima or self.tipo == "suave":
+            fondo = QColor(texto)
+            fondo.setAlpha(30 if self.encima else 16)
+        else:
+            fondo = QColor(0, 0, 0, 0)
+        pintor.setBrush(fondo)
+        pintor.drawEllipse(rect)
+        if activo and self.isEnabled():
+            color = QColor(PALETA.get("texto_boton", "#ffffff"))
+        else:
+            color = QColor(PALETA.get("suave" if self.isEnabled() else "tenue", "#a3a9b6"))
+            if self.encima:
+                color = texto
+        pintar_icono(pintor, self.icono, rect.adjusted(rect.width() * 0.18, rect.height() * 0.18,
+                                                       -rect.width() * 0.18, -rect.height() * 0.18), color)
         pintor.end()
+
+
+class Puntos(QWidget):
+    """«Brooh está escribiendo»: tres puntitos que saltan."""
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(46, 22)
+        self.t = 0.0
+        self.reloj = QTimer(self)
+        self.reloj.timeout.connect(self.paso)
+
+    def showEvent(self, evento):
+        self.reloj.start(40)
+
+    def hideEvent(self, evento):
+        self.reloj.stop()
+
+    def paso(self):
+        self.t += 0.04
+        self.update()
+
+    def paintEvent(self, evento):
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing)
+        pintor.setPen(Qt.NoPen)
+        for i in range(3):
+            salto = max(0.0, math.sin(self.t * 7 - i * 0.8))
+            pintor.setBrush(con_alfa(QColor(PALETA.get("suave", "#a3a9b6")), 120 + 120 * salto))
+            pintor.drawEllipse(QPointF(10 + i * 13, 13 - salto * 5), 3.6, 3.6)
+        pintor.end()
+
+
+class OndaVoz(QWidget):
+    """Mientras escucha: barritas que se mueven con tu voz."""
+
+    def __init__(self, nivel_de):
+        super().__init__()
+        self.nivel_de = nivel_de
+        self.setMinimumHeight(32)
+        self.barras = [0.0] * 28
+        self.reloj = QTimer(self)
+        self.reloj.timeout.connect(self.paso)
+
+    def showEvent(self, evento):
+        self.reloj.start(45)
+
+    def hideEvent(self, evento):
+        self.reloj.stop()
+
+    def paso(self):
+        nivel = self.nivel_de()
+        self.barras = self.barras[1:] + [min(1.0, nivel * (0.7 + 0.6 * ((len(self.barras) * 7919 + int(time.time() * 50)) % 10) / 10))]
+        self.update()
+
+    def paintEvent(self, evento):
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing)
+        pintor.setPen(Qt.NoPen)
+        acento = QColor(PALETA.get("acento", "#4fb3e6"))
+        ancho = self.width() / len(self.barras)
+        medio = self.height() / 2
+        for i, nivel in enumerate(self.barras):
+            alto = max(3.0, nivel * (self.height() - 6))
+            pintor.setBrush(con_alfa(acento, 90 + 165 * (i / len(self.barras))))
+            pintor.drawRoundedRect(QRectF(i * ancho + ancho * 0.25, medio - alto / 2, ancho * 0.5, alto), 2, 2)
+        pintor.end()
+
+
+def aparecer(pieza, ms=240):
+    """Animación de entrada: la pieza aparece suavecito (de transparente a visible)."""
+    efecto = QGraphicsOpacityEffect(pieza)
+    pieza.setGraphicsEffect(efecto)
+    animacion = QPropertyAnimation(efecto, b"opacity", pieza)
+    animacion.setDuration(ms)
+    animacion.setStartValue(0.0)
+    animacion.setEndValue(1.0)
+    animacion.setEasingCurve(QEasingCurve.OutCubic)
+    animacion.finished.connect(lambda: pieza.setGraphicsEffect(None))   # sin efecto después: el texto se ve nítido
+    animacion.start()
+
+
+def menu_bonito(padre):
+    """Un menú con esquinas redondas que combina con el estilo de Brooh."""
+    menu = QMenu(padre)
+    menu.setWindowFlags(menu.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+    menu.setAttribute(Qt.WA_TranslucentBackground)
+    return menu
 
 
 class VentanaIA(QWidget):
@@ -1849,6 +2447,16 @@ class PanelPrivacidad(QWidget):
         caja.addWidget(marco)
 
         marco, interior = tarjeta()
+        interior.addWidget(etiqueta("Acciones en tu PC", "subtitulo"))
+        self.acciones = QCheckBox("Hacer al instante lo que le pido (abrir, buscar, volumen, música)")
+        self.acciones.setChecked(nucleo.ajustes.get("acciones", True))
+        self.acciones.toggled.connect(self.cambiar_acciones)
+        interior.addWidget(self.acciones)
+        interior.addWidget(etiqueta("Lo que borra o cierra algo siempre te pregunta antes. Lo que propone la IA "
+                                    "también lleva un botón.", "pequeno"))
+        caja.addWidget(marco)
+
+        marco, interior = tarjeta()
         interior.addWidget(etiqueta("Apagar Brooh IA", "subtitulo"))
         interior.addWidget(etiqueta("Quita el atajo de teclado y suelta el cerebro de la memoria. Tus datos se quedan "
                                     "(los borras en «Lo que sé de ti») y los cerebros descargados también (los borras "
@@ -1865,6 +2473,10 @@ class PanelPrivacidad(QWidget):
 
     def cambiar_preguntar(self, si):
         self.nucleo.ajustes["preguntar_nube"] = bool(si)
+        self.nucleo.guardar()
+
+    def cambiar_acciones(self, si):
+        self.nucleo.ajustes["acciones"] = bool(si)
         self.nucleo.guardar()
 
     def sincronizar(self):
@@ -2140,6 +2752,321 @@ class PanelSobreTi(QWidget):
             self.nucleo.cambio.emit()
 
 
+class FilaDescargaVoz(QWidget):
+    """Una descarga opcional de la voz (voz natural u oído): estado, botón y barra de avance."""
+
+    def __init__(self, nucleo, que):
+        super().__init__()
+        self.nucleo, self.que = nucleo, que
+        datos = brooh_voz.DESCARGAS[que]
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.setSpacing(6)
+        self.titulo = etiqueta("", rico=True)
+        self.boton = boton("Descargar", self.accion, "principal")
+        caja.addLayout(fila(self.titulo, None, self.boton, estirar_en=0))
+        caja.addWidget(etiqueta(datos["para"], "pequeno"))
+        self.barra = QProgressBar()
+        self.barra.setTextVisible(False)
+        self.barra.hide()
+        caja.addWidget(self.barra)
+        self.estado = etiqueta("", "pequeno")
+        self.estado.hide()
+        caja.addWidget(self.estado)
+        nucleo.avance_voz.connect(self.al_avanzar)
+        self.pintar()
+
+    def listo(self):
+        return brooh_voz.voz_natural_lista() if self.que == "voz" else brooh_voz.oido_listo()
+
+    def pintar(self):
+        datos = brooh_voz.DESCARGAS[self.que]
+        descargando = self.que in self.nucleo.descargas_voz
+        if self.listo():
+            peso = brooh_acciones.texto_tamano(brooh_voz.tamano_descarga(self.que))
+            self.titulo.setText(f"<b>{datos['nombre']}</b> · <span style='color:{PALETA['local']}'>lista</span> ({peso})")
+            self.boton.setText("Borrar")
+            repulir(self.boton, "peligro")
+        else:
+            self.titulo.setText(f"<b>{datos['nombre']}</b> · {datos['peso']}")
+            self.boton.setText("Descargando…" if descargando else "Descargar")
+            repulir(self.boton, "principal")
+        self.boton.setEnabled(not descargando)
+
+    def accion(self):
+        if self.listo():
+            if QMessageBox.question(self, "Borrar", f"¿Borrar {brooh_voz.DESCARGAS[self.que]['nombre'].lower()} de tu PC? "
+                                    "Puedes volver a descargarla cuando quieras.") == QMessageBox.Yes:
+                brooh_voz.borrar_descarga(self.que)
+                self.pintar()
+                self.nucleo.cambio.emit()
+        else:
+            self.nucleo.descargar_voz(self.que)
+            self.pintar()
+
+    def al_avanzar(self, que, texto, fraccion):
+        if que != self.que:
+            return
+        self.estado.setText(texto)
+        self.estado.setVisible(bool(texto))
+        repulir(self.estado, "error" if fraccion == -3 else "pequeno")
+        if fraccion in (1.0, -3):
+            self.barra.hide()
+        else:
+            self.barra.show()
+            self.barra.setRange(0, 0 if fraccion < 0 else 1000)
+            if fraccion >= 0:
+                self.barra.setValue(int(fraccion * 1000))
+        self.pintar()
+
+
+class PanelVoz(QWidget):
+    """Hablar con Brooh: cuándo responde en voz alta, qué voz usa y el oído (Whisper)."""
+
+    def __init__(self, nucleo):
+        super().__init__()
+        self.nucleo = nucleo
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.setSpacing(12)
+
+        marco, interior = tarjeta()
+        interior.addWidget(etiqueta("Brooh responde en voz alta", "subtitulo"))
+        self.habla = QComboBox()
+        for clave, nombre in (("cuando_hablo", "Cuando le hablo (recomendado)"), ("siempre", "Siempre"), ("nunca", "Nunca")):
+            self.habla.addItem(nombre, clave)
+        self.habla.setCurrentIndex(max(0, self.habla.findData(nucleo.ajustes.get("voz_habla", "cuando_hablo"))))
+        self.habla.currentIndexChanged.connect(lambda: self.guardar("voz_habla", self.habla.currentData()))
+        self.velocidad = QComboBox()
+        for valor, nombre in ((0.85, "Lenta"), (1.0, "Normal"), (1.2, "Rápida")):
+            self.velocidad.addItem(nombre, valor)
+        self.velocidad.setCurrentIndex(max(0, self.velocidad.findData(float(nucleo.ajustes.get("voz_velocidad", 1.0)))))
+        self.velocidad.currentIndexChanged.connect(lambda: self.guardar("voz_velocidad", self.velocidad.currentData()))
+        interior.addLayout(fila(self.habla, etiqueta("Velocidad", "suave", ajustar=False), self.velocidad, estirar_en=0))
+        caja.addWidget(marco)
+
+        marco, interior = tarjeta()
+        interior.addWidget(etiqueta("Su voz", "subtitulo"))
+        self.tipo = QButtonGroup(self)
+        self.opcion_natural = QRadioButton("Voz natural (suena como una persona)")
+        self.opcion_sistema = QRadioButton("Voz del sistema")
+        for opcion, clave in ((self.opcion_natural, "natural"), (self.opcion_sistema, "sistema")):
+            opcion.setProperty("clave", clave)
+            self.tipo.addButton(opcion)
+        if brooh_voz.voz_natural_disponible():
+            interior.addWidget(self.opcion_natural)
+            self.descarga_voz = FilaDescargaVoz(nucleo, "voz")
+            self.descarga_voz.setContentsMargins(26, 0, 0, 6)
+            interior.addWidget(self.descarga_voz)
+        else:
+            self.opcion_natural.hide()
+            interior.addWidget(etiqueta("En Mac, Brooh usa las voces del sistema. Para una más natural, descarga una voz "
+                                        "«Mejorada» en Ajustes del Sistema → Accesibilidad → Contenido leído.", "pequeno"))
+        interior.addWidget(self.opcion_sistema)
+        self.voces = QComboBox()
+        self.voces.setMinimumContentsLength(18)
+        self.voces.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.voces.currentIndexChanged.connect(self.cambiar_voz)
+        interior.addLayout(fila(self.voces, boton("Probar", self.probar), None))
+        natural = nucleo.ajustes.get("voz_tipo", "natural") == "natural" and brooh_voz.voz_natural_disponible()
+        (self.opcion_natural if natural else self.opcion_sistema).setChecked(True)
+        self.tipo.buttonToggled.connect(self.cambiar_tipo)
+        caja.addWidget(marco)
+
+        marco, interior = tarjeta()
+        interior.addWidget(etiqueta("Su oído", "subtitulo"))
+        if brooh_voz.oido_disponible():
+            interior.addWidget(FilaDescargaVoz(nucleo, "oido"))
+        else:
+            interior.addWidget(etiqueta("Esta copia de Brooh no trae el oído (Whisper). Viene en el instalador completo.",
+                                        "aviso"))
+        interior.addWidget(separador())
+        interior.addWidget(etiqueta(f"Para hablarle: el micrófono del chat, <b>Ctrl + M</b> dentro del chat, o "
+                                    f"<b>{ATAJO_HABLAR}</b> desde cualquier app.", "pequeno", rico=True))
+        caja.addWidget(marco)
+        caja.addWidget(etiqueta("Tu voz se convierte en texto en tu PC y el audio no se guarda. Las descargas son "
+                                "opcionales y se borran cuando quieras.", "pequeno"))
+        caja.addStretch(1)
+
+    def guardar(self, clave, valor):
+        self.nucleo.ajustes[clave] = valor
+        self.nucleo.guardar()
+
+    def pintar(self):
+        self.voces.blockSignals(True)
+        self.voces.clear()
+        voces = self.nucleo.voz.voces_del_sistema()
+        self.voces.addItems(voces or ["(sin voces)"])
+        elegida = self.nucleo.ajustes.get("voz_sistema", "")
+        if elegida in voces:
+            self.voces.setCurrentText(elegida)
+        self.voces.blockSignals(False)
+
+    def cambiar_tipo(self, opcion, marcada):
+        if marcada:
+            self.guardar("voz_tipo", opcion.property("clave"))
+
+    def cambiar_voz(self):
+        self.guardar("voz_sistema", self.voces.currentText())
+        self.opcion_sistema.setChecked(True)
+
+    def probar(self):
+        nombre = self.nucleo.memoria.perfil.get("nombre", "").strip()
+        self.nucleo.voz.decir(f"Hola{', ' + nombre if nombre else ''}. Soy Brooh. Dime qué hacemos hoy.")
+
+
+class PanelTuPC(QWidget):
+    """Memoria y limpieza: cómo va tu PC y qué se puede liberar. Todo lo que borra pregunta antes."""
+
+    def __init__(self, nucleo):
+        super().__init__()
+        self.nucleo = nucleo
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.setSpacing(12)
+
+        marco, interior = tarjeta(espacio=10)
+        self.ram, self.disco = Medidor("Memoria (RAM)"), Medidor("Disco")
+        interior.addWidget(self.ram)
+        interior.addWidget(self.disco)
+        interior.addWidget(etiqueta("La RAM se libera cerrando programas. Borrar archivos libera espacio en el disco.",
+                                    "pequeno"))
+        caja.addWidget(marco)
+
+        marco, interior = tarjeta(espacio=6)
+        interior.addWidget(etiqueta("Lo que más memoria usa", "subtitulo"))
+        self.programas = QVBoxLayout()
+        self.programas.setSpacing(4)
+        interior.addLayout(self.programas)
+        caja.addWidget(marco)
+
+        marco, interior = tarjeta(espacio=8)
+        interior.addWidget(etiqueta("Limpiar", "subtitulo"))
+        self.filas = {}
+        for clave, titulo, ayuda, texto_boton in (
+                ("cerebro", "Cerebro de la IA en la memoria", "Lo saca de la RAM. Vuelve solo cuando le preguntes.", "Soltar"),
+                ("temporales", "Archivos temporales", "Lo que los programas dejaron hace más de un día.", "Limpiar"),
+                ("papelera", "Papelera", "Lo que ya borraste. Al vaciarla no se puede recuperar.", "Vaciar"),
+                ("brooh", "Archivos viejos de Brooh", "Registros anteriores y audios de voz ya dichos.", "Borrar")):
+            nombre = etiqueta(f"<b>{titulo}</b>", rico=True)
+            tamano = etiqueta("…", "suave", ajustar=False)
+            b = boton(texto_boton, lambda _=False, c=clave: self.limpiar(c), "chip")
+            interior.addLayout(fila(nombre, tamano, b, estirar_en=0))
+            interior.addWidget(etiqueta(ayuda, "pequeno"))
+            self.filas[clave] = (tamano, b)
+        self.sin_usar = QVBoxLayout()
+        interior.addLayout(self.sin_usar)
+        caja.addWidget(marco)
+        self.mensaje = etiqueta("", "bien")
+        self.mensaje.hide()
+        caja.addWidget(self.mensaje)
+        caja.addLayout(fila(None, boton("Volver a medir", self.medir, "chip")))
+        caja.addStretch(1)
+
+    def medir(self):
+        self.nucleo.tarea(brooh_acciones.estado_pc, al_terminar=self._al_medir_pc)
+        self.nucleo.tarea(brooh_acciones.medir_limpieza, al_terminar=self._al_medir_limpieza)
+        self.nucleo.revisar_ollama()
+        self.pintar_cerebros()
+
+    def _al_medir_pc(self, pc):
+        if not isinstance(pc, dict):
+            return
+        T = brooh_acciones.texto_tamano
+        self.ram.poner(pc["ram_usada"] / max(1, pc["ram_total"]), f"{T(pc['ram_usada'])} de {T(pc['ram_total'])}")
+        self.disco.poner(1 - pc["disco_libre"] / max(1, pc["disco_total"]), f"{T(pc['disco_libre'])} libres")
+        while self.programas.count():
+            item = self.programas.takeAt(0)
+            if item.layout():
+                while item.layout().count():
+                    pieza = item.layout().takeAt(0).widget()
+                    if pieza:
+                        pieza.deleteLater()
+        for programa in pc["programas"]:
+            nombre = etiqueta(programa["nombre"], ajustar=False)
+            tamano = etiqueta(T(programa["bytes"]), "suave", ajustar=False)
+            cerrar = boton("Cerrar", lambda _=False, p=programa: self.cerrar_programa(p), "chip",
+                           "Le pide que se cierre (si tiene algo sin guardar, te pregunta él)")
+            self.programas.addLayout(fila(nombre, None, tamano, cerrar))
+        cargado = self.nucleo.estado_local() == "listo"
+        tamano, b = self.filas["cerebro"]
+        cerebro = cerebro_por_id((self.nucleo.modelo() or "").replace(":latest", ""))
+        tamano.setText(f"≈ {cerebro['descarga_gb']:.0f} GB" if cargado and cerebro else "—")
+        b.setEnabled(cargado)
+
+    def _al_medir_limpieza(self, medidas):
+        if not isinstance(medidas, dict):
+            return
+        for clave, (bytes_, cuantos) in medidas.items():
+            tamano, b = self.filas[clave]
+            tamano.setText(brooh_acciones.texto_tamano(bytes_) if bytes_ is not None else "Sin permiso para medir")
+            b.setEnabled(bool(bytes_) or (clave == "papelera" and bytes_ is None))
+
+    def pintar_cerebros(self):
+        """Cerebros descargados que no estás usando: ocupan GB en el disco."""
+        while self.sin_usar.count():
+            item = self.sin_usar.takeAt(0)
+            if item.layout():
+                while item.layout().count():
+                    pieza = item.layout().takeAt(0).widget()
+                    if pieza:
+                        pieza.deleteLater()
+        actual = self.nucleo.modelo()
+        for modelo in [m for m in (self.nucleo.instalados or []) if m != actual and "embed" not in m]:
+            cerebro = cerebro_por_id(modelo.replace(":latest", ""))
+            peso = f"≈ {cerebro['descarga_gb']:.0f} GB" if cerebro else ""
+            self.sin_usar.addLayout(fila(etiqueta(f"<b>Cerebro sin usar:</b> {nombre_cerebro(modelo)}", rico=True),
+                                         etiqueta(peso, "suave", ajustar=False),
+                                         boton("Borrar", lambda _=False, m=modelo: self.borrar_cerebro(m), "chip"),
+                                         estirar_en=0))
+
+    def confirmar(self, titulo, texto):
+        return QMessageBox.question(self, titulo, texto) == QMessageBox.Yes
+
+    def limpiar(self, clave):
+        if clave == "cerebro":
+            self.nucleo.liberar(forzar=True)
+            self.avisar("Listo: el cerebro salió de la memoria.")
+            QTimer.singleShot(1500, self.medir)
+            return
+        preguntas = {"temporales": ("Limpiar temporales", "¿Borrar los archivos temporales de más de un día? Lo que "
+                                    "esté en uso se salta. Tus documentos no se tocan."),
+                     "papelera": ("Vaciar papelera", "¿Vaciar la papelera? Lo que hay ahí se borra para siempre."),
+                     "brooh": ("Archivos de Brooh", "¿Borrar los registros viejos y los audios de voz de Brooh?")}
+        if not self.confirmar(*preguntas[clave]):
+            return
+        funcion = {"temporales": brooh_acciones.borrar_temporales, "papelera": brooh_acciones.vaciar_papelera,
+                   "brooh": brooh_acciones.borrar_archivos_de_brooh}[clave]
+        self.filas[clave][1].setEnabled(False)
+        self.nucleo.tarea(funcion, al_terminar=self._al_limpiar)
+
+    def _al_limpiar(self, resultado):
+        if isinstance(resultado, bool):
+            self.avisar("Listo." if resultado else "No se pudo esta vez.")
+        elif isinstance(resultado, int):
+            self.avisar(f"Listo: liberé {brooh_acciones.texto_tamano(resultado)}.")
+        self.medir()
+
+    def cerrar_programa(self, programa):
+        if self.confirmar("Cerrar programa", f"¿Cerrar {programa['nombre']}? Si tiene algo sin guardar, te preguntará."):
+            self.nucleo.tarea(brooh_acciones.cerrar_programa, programa["procesos"], al_terminar=self._al_cerrar)
+
+    def _al_cerrar(self, resultado):
+        self.avisar("Le pedí que se cerrara." if resultado else "No quiso cerrarse (quizá tiene algo sin guardar).")
+        QTimer.singleShot(2000, self.medir)
+
+    def borrar_cerebro(self, modelo):
+        if self.confirmar("Borrar cerebro", f"¿Borrar {nombre_cerebro(modelo)} ({modelo}) de tu PC? Puedes volver a "
+                          "descargarlo después."):
+            self.nucleo.borrar_cerebro(modelo)
+            QTimer.singleShot(2500, self.medir)
+
+    def avisar(self, texto):
+        self.mensaje.setText(texto)
+        self.mensaje.show()
+        QTimer.singleShot(5000, self.mensaje.hide)
+
+
 # ======================================================================
 #  10. EL ASISTENTE (primera vez, 3 pasos) Y EL CENTRO DE BROOH IA
 # ======================================================================
@@ -2270,25 +3197,28 @@ class Asistente(VentanaIA):
 
 
 class CentroIA(VentanaIA):
-    """Los ajustes de Brooh IA: Cerebro, Nube, Privacidad y Lo que sé de ti."""
+    """Los ajustes de Brooh IA: Cerebro, Nube, Voz, Tu PC, Privacidad y Lo que sé de ti."""
     abrir_conversacion = Signal(str)
-    SECCIONES = ["Cerebro", "Nube", "Privacidad", "Lo que sé de ti"]
+    SECCIONES = [("cerebro", "Cerebro"), ("nube", "Nube"), ("voz", "Voz"), ("pc", "Tu PC"),
+                 ("privacidad", "Privacidad"), ("sobre_ti", "Lo que sé de ti")]
 
     def __init__(self, nucleo, fuente):
-        super().__init__(nucleo, fuente, "Brooh IA — Ajustes", 900, 640)
+        super().__init__(nucleo, fuente, "Brooh IA — Ajustes", 920, 660)
+        self.setWindowIcon(icono_brooh())
         caja = QHBoxLayout(self)
         caja.setContentsMargins(18, 20, 24, 20)
         caja.setSpacing(18)
         menu = QVBoxLayout()
         menu.setSpacing(4)
         cabeza = QHBoxLayout()
-        cabeza.addWidget(Ojos(22))
+        cabeza.setSpacing(10)
+        cabeza.addWidget(AvatarBrooh(36))
         cabeza.addWidget(etiqueta("Brooh IA", "subtitulo", ajustar=False))
         cabeza.addStretch(1)
         menu.addLayout(cabeza)
         menu.addSpacing(10)
         self.botones = []
-        for i, nombre in enumerate(self.SECCIONES):
+        for i, (_, nombre) in enumerate(self.SECCIONES):
             b = boton(nombre, lambda _=False, i=i: self.ir_a(i), "menu")
             b.setCheckable(True)
             b.setMinimumWidth(170)
@@ -2304,10 +3234,12 @@ class CentroIA(VentanaIA):
         self.titulo = etiqueta("", "titulo")
         derecha.addWidget(self.titulo)
         self.paginas = QStackedWidget()
+        self.panel_voz = PanelVoz(nucleo)
+        self.panel_pc = PanelTuPC(nucleo)
         self.panel_privacidad = PanelPrivacidad(nucleo)
         self.panel_sobre_ti = PanelSobreTi(nucleo)
         self.panel_sobre_ti.abrir_conversacion.connect(self.abrir_conversacion)
-        for panel in (PanelCerebro(nucleo), PanelNube(nucleo), self.panel_privacidad):
+        for panel in (PanelCerebro(nucleo), PanelNube(nucleo), self.panel_voz, self.panel_pc, self.panel_privacidad):
             self.paginas.addWidget(con_desplazamiento(panel))
         self.paginas.addWidget(self.panel_sobre_ti)
         derecha.addWidget(self.paginas, 1)
@@ -2315,14 +3247,23 @@ class CentroIA(VentanaIA):
         nucleo.cambio.connect(self.pintar_resumen)
         self.ir_a(0)
 
-    def ir_a(self, indice):
+    def ir_a(self, seccion):
+        """seccion: el número o la clave ("cerebro", "voz", "pc", "sobre_ti"…)."""
+        claves = [c for c, _ in self.SECCIONES]
+        indice = claves.index(seccion) if seccion in claves else (seccion if isinstance(seccion, int) else 0)
+        indice = max(0, min(len(claves) - 1, indice))
         for i, b in enumerate(self.botones):
             b.setChecked(i == indice)
-        self.titulo.setText(self.SECCIONES[indice])
+        self.titulo.setText(self.SECCIONES[indice][1])
         self.paginas.setCurrentIndex(indice)
-        if indice == 2:
+        clave = claves[indice]
+        if clave == "voz":
+            self.panel_voz.pintar()
+        elif clave == "pc":
+            self.panel_pc.medir()
+        elif clave == "privacidad":
             self.panel_privacidad.sincronizar()
-        if indice == 3:
+        elif clave == "sobre_ti":
             self.panel_sobre_ti.pintar()
         self.pintar_resumen()
 
@@ -2331,186 +3272,770 @@ class CentroIA(VentanaIA):
         local = {"listo": f"Tu PC: {nombre_cerebro(n.modelo())}", "sin_modelo": "Tu PC: falta el cerebro",
                  "cerrado": "Tu PC: Ollama cerrado", "sin_ollama": "Tu PC: sin Ollama"}[n.estado_local()]
         nube = "Nube: con clave" if n.hay_clave else "Nube: sin clave"
-        self.resumen.setText(f"{local}\n{nube}")
+        voz = "Voz: natural" if brooh_voz.voz_natural_lista() else "Voz: del sistema"
+        oido = "Oído: listo" if brooh_voz.oido_listo() else "Oído: sin descargar"
+        self.resumen.setText(f"{local}\n{nube}\n{voz}\n{oido}")
 
 
 # ======================================================================
-#  11. LA BARRA (la ventanita flotante)
+#  11. EL CHAT (la ventana donde hablas con Brooh: se mueve, escucha, habla y hace cosas)
 # ======================================================================
 ACCIONES_RAPIDAS = [
     ("resumir", "Resumir", "Resume esto en 5 puntos clave, claros y cortos:"),
     ("traducir", "Traducir", "Traduce esto al español (si ya está en español, tradúcelo al inglés). Solo la traducción:"),
     ("redactar", "Redactar", "Redacta esto de forma clara, correcta y natural, sin cambiar lo que quiero decir:"),
 ]
-ANCHO_BARRA = 700
-ALTO_CONVERSACION_MAX = 440
-MENSAJES_EN_PANTALLA = 30
+SUGERENCIAS = [("Ábreme YouTube", "Lo hago al instante"), ("Resume lo que copié", "Copia un texto y toca aquí"),
+               ("¿Cómo va mi PC?", "Memoria y limpieza"), ("Enfoque 25 minutos", "Te ayudo a concentrarte")]
+TAMANO_CHAT = (440, 660)
+MENSAJES_EN_PANTALLA = 40
+PATRON_HACER = re.compile(r"\[\[\s*HACER\s*:\s*(.+?)\s*\]\]", re.IGNORECASE)
+ATAJO_ESCRIBIR = ("Control" if ES_MAC else "Ctrl") + " + Shift + Espacio"
+ATAJO_HABLAR = "Option + Shift + Espacio" if ES_MAC else "Ctrl + Alt + Espacio"
 
 
-class Burbuja(QFrame):
-    """Un mensaje: lo tuyo a la derecha; lo de Brooh a la izquierda, con su marca LOCAL o NUBE."""
+def titulo_menu(menu, texto):
+    """Un título gris dentro de un menú (no se puede tocar)."""
+    accion = menu.addAction(texto.upper())
+    accion.setEnabled(False)
+    return accion
 
-    def __init__(self, rol, texto, cerebro=None, modelo="", nota="", motivo=""):
+
+class Punto(QWidget):
+    """Un puntito de color (verde = tu PC, morado = nube, ámbar = esperando)."""
+
+    def __init__(self, tamano=8):
         super().__init__()
-        self.rol = rol
-        self.setObjectName("burbujaTu" if rol == "tu" else "burbujaBrooh")
-        caja = QVBoxLayout(self)
-        caja.setContentsMargins(14, 9, 14, 9) if rol == "tu" else caja.setContentsMargins(2, 4, 2, 4)
-        caja.setSpacing(6)
-        if rol != "tu" and cerebro in ("local", "nube"):
-            cabeza = QHBoxLayout()
-            cabeza.setSpacing(8)
-            marca = insignia(cerebro)
-            if motivo:
-                marca.setToolTip(MOTIVOS.get(motivo, marca.toolTip()))
-            cabeza.addWidget(marca)
-            cabeza.addWidget(etiqueta(nombre_cerebro(modelo) if cerebro == "local" else modelo, "pequeno", ajustar=False))
-            cabeza.addStretch(1)
-            self.boton_copiar = boton("Copiar", self.copiar, "enlace", "Copiar la respuesta")
-            cabeza.addWidget(self.boton_copiar)
-            caja.addLayout(cabeza)
-        self.nota = etiqueta(nota, "aviso")
-        self.nota.setVisible(bool(nota))
-        caja.addWidget(self.nota)
-        self.cuerpo = QLabel()
-        self.cuerpo.setWordWrap(True)
-        self.cuerpo.setTextFormat(Qt.PlainText if rol == "tu" else Qt.MarkdownText)
-        self.cuerpo.setTextInteractionFlags(Qt.TextBrowserInteraction)
-        self.cuerpo.setOpenExternalLinks(True)
-        self.cuerpo.setSizePolicy(QSizePolicy.Preferred if rol == "tu" else QSizePolicy.Expanding, QSizePolicy.Preferred)
-        caja.addWidget(self.cuerpo)
-        self.texto = ""
-        self.poner_texto(texto)
+        self.setFixedSize(tamano, tamano)
+        self.color = QColor(PALETA.get("local", "#46c08f"))
 
-    def poner_texto(self, texto):
-        self.texto = texto
-        self.cuerpo.setText(texto or "…")
-
-    def poner_nota(self, nota, tipo="aviso"):
-        self.nota.setObjectName(tipo)
-        repulir(self.nota)
-        self.nota.setText(nota)
-        self.nota.setVisible(bool(nota))
-
-    def copiar(self):
-        QGuiApplication.clipboard().setText(self.texto)
-        self.boton_copiar.setText("Copiado")
-        QTimer.singleShot(1500, lambda: self.boton_copiar.setText("Copiar"))
-
-
-class BarraIA(QWidget):
-    """La barra de Brooh IA: escribes arriba y la conversación crece debajo."""
-    pedir_ajustes = Signal(int)        # abrir el Centro en una sección (0 Cerebro … 3 Lo que sé de ti)
-
-    def __init__(self, nucleo, fuente="Segoe UI"):
-        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setWindowTitle("Brooh IA")
-        self.nucleo, self.memoria, self.fuente = nucleo, nucleo.memoria, fuente
-        self.hilo = None
-        self.burbuja_actual = None
-        self.pendiente = None          # pregunta esperando tu permiso para ir a la nube
-        self.ultima = None             # la última pregunta (para «Reintentar»)
-        self.conversacion_pregunta = None
-        self.respuesta_actual = ""
-
-        caja = QVBoxLayout(self)
-        caja.setContentsMargins(24, 20, 24, 16)
-        caja.setSpacing(10)
-        self.ojos = Ojos(26)
-        self.campo = QLineEdit()
-        self.campo.setObjectName("campoBarra")
-        self.campo.setPlaceholderText("Pregúntale a Brooh…")
-        self.campo.returnPressed.connect(self.enviar)
-        caja.addLayout(fila(self.ojos, self.campo, espacio=10, estirar_en=1))
-
-        acciones = [boton(nombre, lambda _=False, c=clave: self.accion_rapida(c), "chip",
-                          "Usa lo que escribiste o, si no hay nada, lo que copiaste") for clave, nombre, _ in ACCIONES_RAPIDAS]
-        self.boton_adjuntar = boton("Adjuntar archivo", self.adjuntar, "chip", "PDF, Word o texto: Brooh lo lee contigo")
-        self.boton_nueva = boton("Nueva conversación", self.nueva_conversacion, "chip", "Empezar de cero")
-        caja.addLayout(fila(*acciones, self.boton_adjuntar, None, self.boton_nueva, espacio=6))
-
-        self.fila_documentos = QHBoxLayout()
-        self.fila_documentos.setSpacing(6)
-        caja.addLayout(self.fila_documentos)
-
-        self.contenedor = QWidget()
-        self.lista = QVBoxLayout(self.contenedor)
-        self.lista.setContentsMargins(0, 0, 8, 0)
-        self.lista.setSpacing(12)
-        self.lista.addStretch(1)
-        self.area = con_desplazamiento(self.contenedor)
-        self.area.hide()
-        caja.addWidget(self.area, 1)
-
-        self.tarjeta_nube, interior = tarjeta("tarjetaAviso", 14, 6)
-        self.titulo_nube = etiqueta("Esto irá a la nube de Google", "subtitulo")
-        self.texto_nube = etiqueta("", "suave")
-        self.no_preguntar = QCheckBox("No volver a preguntar")
-        interior.addWidget(self.titulo_nube)
-        interior.addWidget(self.texto_nube)
-        self.boton_usar_pc = boton("Responder con mi PC", lambda: self.decidir_nube("local"))
-        interior.addLayout(fila(self.no_preguntar, None, boton("Cancelar", lambda: self.decidir_nube(None)),
-                                self.boton_usar_pc, boton("Enviar a la nube", lambda: self.decidir_nube("nube"),
-                                                          "principal")))
-        self.tarjeta_nube.hide()
-        caja.addWidget(self.tarjeta_nube)
-
-        self.vacio = etiqueta("", "suave", rico=True)
-        caja.addWidget(self.vacio)
-
-        self.estado = etiqueta("", "pequeno")
-        self.boton_reintentar = boton("Reintentar", self.reintentar, "chip")
-        self.boton_reintentar.hide()
-        caja.addLayout(fila(self.estado, self.boton_reintentar,
-                            boton("Lo que sé de ti", lambda: self.pedir_ajustes.emit(3), "chip"),
-                            boton("Ajustes", lambda: self.pedir_ajustes.emit(0), "chip"), estirar_en=0))
-
-        self.reloj_pintar = QTimer(self)               # los trocitos se dibujan juntos (cada 60 ms), no uno por uno
-        self.reloj_pintar.setSingleShot(True)
-        self.reloj_pintar.timeout.connect(self.pintar_trozos)
-        self.reloj_liberar = QTimer(self)              # 3 min sin usar la barra: soltar el cerebro de la memoria
-        self.reloj_liberar.setSingleShot(True)
-        self.reloj_liberar.timeout.connect(self.liberar_si_no_se_usa)
-
-        nucleo.cambio.connect(self.actualizar_pie)
-        self.refrescar_estilo()
-        self.cargar_conversacion()
-
-    # ---------- estilo ----------
-    def refrescar_estilo(self):
-        self.setStyleSheet(hoja_de_estilo(self.fuente))
+    def poner(self, color):
+        self.color = QColor(color)
         self.update()
 
     def paintEvent(self, evento):
         pintor = QPainter(self)
         pintor.setRenderHint(QPainter.Antialiasing)
-        caja = QRectF(self.rect()).adjusted(8, 8, -8, -8)
         pintor.setPen(Qt.NoPen)
-        for i in range(8, 0, -1):                                  # sombra suave
-            pintor.setBrush(QColor(0, 0, 0, 6))
-            pintor.drawRoundedRect(caja.adjusted(-i, -i + 3, i, i + 3), 24 + i, 24 + i)
-        degradado = QLinearGradient(caja.topLeft(), caja.bottomLeft())
-        degradado.setColorAt(0, QColor(PALETA.get("arriba", "#24262f")))
-        degradado.setColorAt(1, QColor(PALETA.get("abajo", "#14151b")))
-        ruta = QPainterPath()
-        ruta.addRoundedRect(caja, 24, 24)
-        pintor.fillPath(ruta, degradado)
-        acento = QColor(PALETA.get("acento", "#4fb3e6"))
-        acento.setAlpha(110 if self.hilo is not None else 45)       # el borde brilla mientras piensa
-        pintor.setPen(acento)
-        pintor.setBrush(Qt.NoBrush)
-        pintor.drawRoundedRect(caja, 24, 24)
+        pintor.setBrush(self.color)
+        pintor.drawEllipse(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5))
         pintor.end()
 
-    # ---------- mostrar y esconder ----------
-    def mostrar(self, texto=None):
+
+class PildoraCerebro(QPushButton):
+    """El cerebro que responde (arriba, en la ventana). Al tocarla eliges otro."""
+
+    def __init__(self, accion):
+        super().__init__()
+        self.setObjectName("pildora")
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip("Quién responde: tu PC o la nube. Toca para cambiar.")
+        self.color = QColor(PALETA.get("local", "#46c08f"))
+        self.clicked.connect(accion)
+
+    def poner(self, texto, color):
+        self.setText("     " + texto + "      ")
+        self.color = QColor(color)
+        self.update()
+
+    def paintEvent(self, evento):
+        super().paintEvent(evento)
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing)
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(self.color)
+        pintor.drawEllipse(QPointF(15, self.height() / 2), 3.5, 3.5)
+        pintar_icono(pintor, "flecha", QRectF(self.width() - 24, self.height() / 2 - 8, 16, 16),
+                     QColor(PALETA.get("suave", "#a3a9b6")))
+        pintor.end()
+
+
+class IconoCirculo(QWidget):
+    """El ícono de una acción dentro de un círculo de color (en las tarjetas de acciones)."""
+
+    def __init__(self, icono, tamano=34):
+        super().__init__()
+        self.icono = icono
+        self.setFixedSize(tamano, tamano)
+        self.color = None
+
+    def paintEvent(self, evento):
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing)
+        acento = QColor(self.color or PALETA.get("acento", "#4fb3e6"))
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(con_alfa(acento, 40))
+        pintor.drawEllipse(QRectF(self.rect()))
+        r = QRectF(self.rect()).adjusted(self.width() * 0.24, self.height() * 0.24, -self.width() * 0.24, -self.height() * 0.24)
+        pintar_icono(pintor, self.icono, r, acento)
+        pintor.end()
+
+
+class MensajeBrooh(QWidget):
+    """Lo que dice Brooh: su carita, la burbuja y abajo quién respondió (LOCAL o NUBE) con botones chiquitos."""
+    escuchar = Signal(str)
+
+    def __init__(self, texto="", cerebro=None, modelo="", nota="", motivo=""):
+        super().__init__()
+        fila_ = QHBoxLayout(self)
+        fila_.setContentsMargins(0, 0, 30, 0)
+        fila_.setSpacing(8)
+        cara = QLabel()
+        cara.setPixmap(cara_brooh(28))
+        cara.setFixedSize(28, 28)
+        fila_.addWidget(cara, 0, Qt.AlignTop)
+        columna = QVBoxLayout()
+        columna.setSpacing(4)
+        self.burbuja = QFrame()
+        self.burbuja.setObjectName("mensajeBrooh")
+        caja = QVBoxLayout(self.burbuja)
+        caja.setContentsMargins(14, 10, 14, 10)
+        caja.setSpacing(6)
+        self.nota = etiqueta(nota, "aviso")
+        self.nota.setVisible(bool(nota))
+        caja.addWidget(self.nota)
+        self.puntos = Puntos()
+        caja.addWidget(self.puntos)
+        self.cuerpo = QLabel()
+        self.cuerpo.setWordWrap(True)
+        self.cuerpo.setTextFormat(Qt.MarkdownText)
+        self.cuerpo.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        self.cuerpo.setOpenExternalLinks(True)
+        self.cuerpo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        caja.addWidget(self.cuerpo)
+        columna.addWidget(self.burbuja)
+        self.pie = QHBoxLayout()
+        self.pie.setSpacing(4)
+        self.pie.setContentsMargins(4, 0, 0, 0)
+        if cerebro in ("local", "nube"):
+            marca = insignia(cerebro)
+            if motivo:
+                marca.setToolTip(MOTIVOS.get(motivo, marca.toolTip()))
+            self.pie.addWidget(marca)
+            self.pie.addWidget(etiqueta(nombre_cerebro(modelo) if cerebro == "local" else modelo, "pequeno", ajustar=False))
+        self.pie.addStretch(1)
+        self.boton_copiar = IconoBoton("copiar", self.copiar, "Copiar", 24)
+        self.boton_escuchar = IconoBoton("altavoz", lambda: self.escuchar.emit(self.texto), "Escuchar", 24)
+        self.pie.addWidget(self.boton_escuchar)
+        self.pie.addWidget(self.boton_copiar)
+        columna.addLayout(self.pie)
+        fila_.addLayout(columna, 1)
+        self.texto = ""
+        self.poner_texto(texto)
+
+    def poner_texto(self, texto):
+        self.texto = texto
+        self.puntos.setVisible(not texto)
+        self.cuerpo.setVisible(bool(texto))
+        self.cuerpo.setText(texto)
+        for b in (self.boton_copiar, self.boton_escuchar):
+            b.setVisible(bool(texto))
+
+    def poner_nota(self, nota, tipo="aviso"):
+        repulir(self.nota, tipo)
+        self.nota.setText(nota)
+        self.nota.setVisible(bool(nota))
+        if not self.texto:
+            self.puntos.hide()
+
+    def poner_espera(self, texto):
+        """Mientras no llega nada: los puntitos siguen y abajo se explica la espera ("" la quita)."""
+        if self.texto:
+            return
+        self.nota_antes = getattr(self, "nota_antes", self.nota.text())
+        self.nota.setText(texto or self.nota_antes)
+        self.nota.setVisible(bool(texto or self.nota_antes))
+
+    def copiar(self):
+        QGuiApplication.clipboard().setText(self.texto)
+        self.boton_copiar.setToolTip("Copiado")
+        self.boton_copiar.poner_icono("bien")
+        QTimer.singleShot(1400, lambda: self.boton_copiar.poner_icono("copiar"))
+
+
+class MensajeTu(QWidget):
+    """Lo que tú escribes o dices: a la derecha, en el color de tu estilo."""
+
+    def __init__(self, texto, por_voz=False):
+        super().__init__()
+        fila_ = QHBoxLayout(self)
+        fila_.setContentsMargins(48, 0, 0, 0)
+        fila_.addStretch(1)
+        self.burbuja = QFrame()
+        self.burbuja.setObjectName("mensajeTu")
+        self.burbuja.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
+        caja = QVBoxLayout(self.burbuja)
+        caja.setContentsMargins(14, 9, 14, 9)
+        caja.setSpacing(2)
+        cuerpo = QLabel(texto)
+        cuerpo.setWordWrap(True)
+        cuerpo.setTextFormat(Qt.PlainText)
+        cuerpo.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        # Una etiqueta con varias líneas pide ser angosta: se le dice cuánto mide el texto (hasta 290 px).
+        # Se mide antes de que llegue la letra del estilo (un poco más grande), por eso el margen extra.
+        cuerpo.setMinimumWidth(min(290, cuerpo.fontMetrics().horizontalAdvance(texto) * 5 // 4 + 20))
+        caja.addWidget(cuerpo)
+        if por_voz:
+            dicho = QLabel("Por voz")
+            dicho.setStyleSheet("font-size: 7.5pt; color: rgba(255,255,255,0.75);")
+            caja.addWidget(dicho, 0, Qt.AlignRight)
+        fila_.addWidget(self.burbuja)
+
+
+class TarjetaAccion(QFrame):
+    """Una acción en la PC: «Abrir YouTube». Si ya se hizo, muestra Hecho; si necesita tu permiso, dos botones."""
+    decidir = Signal(bool)
+
+    def __init__(self, accion_tipo, titulo, estado="haciendo", detalle=""):
+        super().__init__()
+        self.setObjectName("tarjeta")
+        caja = QHBoxLayout(self)
+        caja.setContentsMargins(12, 10, 12, 10)
+        caja.setSpacing(10)
+        self.icono = IconoCirculo(accion_tipo)
+        caja.addWidget(self.icono, 0, Qt.AlignTop)
+        textos = QVBoxLayout()
+        textos.setSpacing(1)
+        self.titulo = etiqueta(titulo)
+        self.titulo.setStyleSheet("font-weight: 600;")
+        self.estado = etiqueta("", "pequeno")
+        textos.addWidget(self.titulo)
+        textos.addWidget(self.estado)
+        caja.addLayout(textos, 1)
+        self.boton_no = boton("No", lambda: self.decidir.emit(False), "chip")
+        self.boton_si = boton("Hacerlo", lambda: self.decidir.emit(True), "principal")
+        caja.addWidget(self.boton_no, 0, Qt.AlignVCenter)
+        caja.addWidget(self.boton_si, 0, Qt.AlignVCenter)
+        self.poner(estado, detalle)
+
+    def poner(self, estado, detalle=""):
+        """estado: preguntar, haciendo, hecho, fallo o cancelada."""
+        textos = {"preguntar": "¿Lo hago?", "haciendo": "Haciéndolo…", "hecho": "Hecho", "fallo": "No se pudo",
+                  "cancelada": "Cancelada"}
+        self.estado.setText(detalle or textos.get(estado, ""))
+        repulir(self.estado, "error" if estado == "fallo" else ("bien" if estado == "hecho" else "pequeno"))
+        self.boton_no.setVisible(estado == "preguntar")
+        self.boton_si.setVisible(estado == "preguntar")
+        self.icono.color = PALETA.get("peligro") if estado == "fallo" else (PALETA.get("local") if estado == "hecho" else None)
+        self.icono.update()
+
+
+class Medidor(QWidget):
+    """Una barra con nombre y número: «Memoria (RAM) 78 %»."""
+
+    def __init__(self, nombre):
+        super().__init__()
+        self.nombre, self.fraccion, self.detalle = nombre, 0.0, ""
+        self.setMinimumHeight(40)
+
+    def poner(self, fraccion, detalle):
+        self.fraccion, self.detalle = max(0.0, min(1.0, fraccion)), detalle
+        self.update()
+
+    def paintEvent(self, evento):
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing)
+        texto, suave = QColor(PALETA["texto"]), QColor(PALETA["suave"])
+        pintor.setPen(texto)
+        fuente = pintor.font()
+        fuente.setBold(True)
+        pintor.setFont(fuente)
+        pintor.drawText(QRectF(0, 0, self.width(), 18), Qt.AlignLeft | Qt.AlignVCenter, self.nombre)
+        fuente.setBold(False)
+        pintor.setFont(fuente)
+        pintor.setPen(suave)
+        pintor.drawText(QRectF(0, 0, self.width(), 18), Qt.AlignRight | Qt.AlignVCenter, self.detalle)
+        canal = QRectF(0, 24, self.width(), 8)
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(color_de("vidrio_encima"))
+        pintor.drawRoundedRect(canal, 4, 4)
+        color = QColor(PALETA["peligro"] if self.fraccion > 0.88 else (PALETA["aviso"] if self.fraccion > 0.75
+                                                                      else PALETA["acento"]))
+        pintor.setBrush(color)
+        pintor.drawRoundedRect(QRectF(0, 24, max(8.0, self.width() * self.fraccion), 8), 4, 4)
+        pintor.end()
+
+
+class TarjetaMemoria(QFrame):
+    """En el chat: cómo va tu PC (RAM y disco) y lo que más memoria usa, con botones para liberar."""
+    ver_mas = Signal()
+    soltar_cerebro = Signal()
+
+    def __init__(self, hay_cerebro_cargado):
+        super().__init__()
+        self.setObjectName("tarjeta")
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(14, 12, 14, 12)
+        caja.setSpacing(8)
+        self.ram = Medidor("Memoria (RAM)")
+        self.disco = Medidor("Disco")
+        caja.addWidget(self.ram)
+        caja.addWidget(self.disco)
+        self.lista = etiqueta("Midiendo…", "pequeno", rico=True)
+        caja.addWidget(self.lista)
+        botones = [boton("Liberar y limpiar", self.ver_mas.emit, "principal")]
+        if hay_cerebro_cargado:
+            botones.insert(0, boton("Soltar el cerebro de la IA", self.soltar_cerebro.emit, "chip",
+                                    "Saca a la IA de la memoria (vuelve sola cuando le preguntes)"))
+        caja.addLayout(fila(None, *botones))
+
+    def poner(self, pc):
+        if not isinstance(pc, dict):
+            self.lista.setText("No pude medir tu PC esta vez.")
+            return
+        T = brooh_acciones.texto_tamano
+        self.ram.poner(pc["ram_usada"] / max(1, pc["ram_total"]),
+                       f"{T(pc['ram_usada'])} de {T(pc['ram_total'])}")
+        self.disco.poner(1 - pc["disco_libre"] / max(1, pc["disco_total"]), f"{T(pc['disco_libre'])} libres")
+        lineas = [f"{p['nombre']} · {T(p['bytes'])}" for p in pc["programas"][:3]]
+        self.lista.setText("Lo que más memoria usa: " + ", ".join(lineas) if lineas else "")
+
+
+class TarjetaDescargaVoz(QFrame):
+    """Cuando hace falta la voz natural o el oído: qué es, cuánto pesa, y un botón."""
+    cerrar = Signal()
+
+    def __init__(self, nucleo, que):
+        super().__init__()
+        self.nucleo, self.que = nucleo, que
+        self.setObjectName("tarjeta")
+        datos = brooh_voz.DESCARGAS[que]
+        caja = QVBoxLayout(self)
+        caja.setContentsMargins(14, 12, 14, 12)
+        caja.setSpacing(6)
+        caja.addWidget(etiqueta(f"<b>{datos['nombre']}</b> · {datos['peso']}", rico=True))
+        caja.addWidget(etiqueta(datos["para"] + " Funciona sin internet y nada sale de tu PC.", "suave"))
+        self.barra = QProgressBar()
+        self.barra.setTextVisible(False)
+        self.barra.hide()
+        caja.addWidget(self.barra)
+        self.estado = etiqueta("", "pequeno")
+        self.estado.hide()
+        caja.addWidget(self.estado)
+        self.boton = boton("Descargar", self.descargar, "principal")
+        caja.addLayout(fila(None, boton("Ahora no", self.cerrar.emit, "chip"), self.boton))
+        nucleo.avance_voz.connect(self.al_avanzar)
+        if que in nucleo.descargas_voz:
+            self.al_avanzar(que, "Descargando…", -1)
+
+    def descargar(self):
+        self.nucleo.descargar_voz(self.que)
+
+    def al_avanzar(self, que, texto, fraccion):
+        if que != self.que:
+            return
+        self.boton.setEnabled(fraccion in (-3, 1.0))
+        self.estado.setVisible(bool(texto))
+        self.estado.setText(texto)
+        if fraccion == 1.0:
+            self.barra.hide()
+            self.estado.setText("Listo. Ya puedes usarlo.")
+            self.estado.show()
+            QTimer.singleShot(1200, self.cerrar.emit)
+        elif fraccion == -3:
+            self.barra.hide()
+            self.boton.setText("Reintentar")
+            repulir(self.estado, "error")
+        else:
+            self.barra.show()
+            self.barra.setRange(0, 0 if fraccion < 0 else 1000)
+            if fraccion >= 0:
+                self.barra.setValue(int(fraccion * 1000))
+
+
+class CampoChat(QPlainTextEdit):
+    """El cuadro donde escribes: crece hasta 5 renglones. Enter envía; Shift + Enter hace otro renglón."""
+    enviar = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("campoChat")
+        self.setPlaceholderText("Escribe o di «ábreme YouTube»…")
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
+        self.document().documentLayout().documentSizeChanged.connect(self.ajustar)
+        self.setTabChangesFocus(True)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.ajustar()
+
+    def sizeHint(self):
+        return QSize(200, self.height())
+
+    def minimumSizeHint(self):
+        return QSize(60, self.height())
+
+    def ajustar(self, *_):
+        renglon = self.fontMetrics().lineSpacing()
+        lineas = max(1, min(5, int(self.document().size().height())))
+        margen = 2 * self.document().documentMargin() + 14          # el relleno de la hoja de estilo (6 + 6) y el borde
+        self.setFixedHeight(int(lineas * renglon + margen))
+        total = int(self.document().size().height())
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded if total > 5 else Qt.ScrollBarAlwaysOff)
+
+    def keyPressEvent(self, evento):
+        if evento.key() in (Qt.Key_Return, Qt.Key_Enter) and not (evento.modifiers() & Qt.ShiftModifier):
+            self.enviar.emit()
+            return
+        super().keyPressEvent(evento)
+
+    def text(self):
+        return self.toPlainText()
+
+    def setText(self, texto):
+        self.setPlainText(texto)
+        cursor = self.textCursor()
+        cursor.movePosition(cursor.MoveOperation.End)
+        self.setTextCursor(cursor)
+
+
+class Cabecera(QWidget):
+    """La parte de arriba: si la arrastras, mueves la ventana."""
+
+    def __init__(self):
+        super().__init__()
+        self.desde = None
+
+    def mousePressEvent(self, evento):
+        if evento.button() == Qt.LeftButton:
+            ventana = self.window().windowHandle()
+            if ventana is not None and ventana.startSystemMove():   # el sistema la mueve (con imán a los bordes)
+                return
+            self.desde = evento.globalPosition().toPoint() - self.window().frameGeometry().topLeft()
+
+    def mouseMoveEvent(self, evento):
+        if self.desde is not None:
+            self.window().move(evento.globalPosition().toPoint() - self.desde)
+
+    def mouseReleaseEvent(self, evento):
+        self.desde = None
+
+    def mouseDoubleClickEvent(self, evento):
+        self.window().centrar_en_pantalla()
+
+
+class ChatIA(QWidget):
+    """La ventana de Brooh IA. Arriba: Brooh (vivo), quién responde y el menú. En medio: la conversación.
+    Abajo: el cuadro para escribir, adjuntar y el micrófono."""
+    pedir_ajustes = Signal(str)          # abrir los ajustes en una sección ("cerebro", "pc", "sobre_ti"…)
+    pedir_herramienta = Signal(object)   # usar una herramienta de Brooh: {"cual": "enfoque", "minutos": 25}
+
+    MARGEN = 14                          # espacio transparente alrededor (para la sombra)
+
+    def __init__(self, nucleo, fuente="Segoe UI"):
+        super().__init__(None, Qt.Window | Qt.FramelessWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setWindowTitle("Brooh IA")
+        self.setWindowIcon(icono_brooh())
+        self.nucleo, self.memoria, self.fuente = nucleo, nucleo.memoria, fuente
+        self.hilo = None
+        self.mensaje_actual = None
+        self.pendiente = None            # pregunta esperando tu permiso para ir a la nube
+        self.ultima = None               # la última pregunta (para «Reintentar»)
+        self.conversacion_pregunta = None
+        self.respuesta_actual = ""
+        self.por_voz = False             # la última pregunta fue por voz (entonces responde hablando)
+        self.feliz_hasta = self.error_hasta = 0.0
+        self.entendiendo = False
+        self.acciones_en_curso = {}      # hilo -> (accion, tarjeta)
+        self.tarjeta_memoria = None
+        self.oido_conectado = False
+        self.animacion = None
+
+        raiz = QVBoxLayout(self)
+        m = self.MARGEN
+        raiz.setContentsMargins(m, m, m, m)
+        raiz.setSpacing(0)
+
+        # --- arriba ---
+        self.cabecera = Cabecera()
+        cab = QHBoxLayout(self.cabecera)
+        cab.setContentsMargins(14, 12, 10, 8)
+        cab.setSpacing(10)
+        self.avatar = AvatarBrooh(42, self.estado_brooh)
+        self.avatar.tocado.connect(self.saludar)
+        cab.addWidget(self.avatar)
+        textos = QVBoxLayout()
+        textos.setSpacing(0)
+        textos.addWidget(etiqueta("Brooh", "nombreBrooh", ajustar=False))
+        estado = QHBoxLayout()
+        estado.setSpacing(6)
+        self.punto = Punto(7)
+        self.estado = etiqueta("", "pequeno", ajustar=False)
+        self.estado.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)   # si no cabe, se corta (no empuja)
+        estado.addWidget(self.punto, 0, Qt.AlignVCenter)
+        estado.addWidget(self.estado, 1)
+        textos.addLayout(estado)
+        cab.addLayout(textos, 1)
+        self.pildora = PildoraCerebro(self.menu_cerebro)
+        cab.addWidget(self.pildora, 0, Qt.AlignVCenter)
+        self.boton_menu = IconoBoton("menu", self.menu_opciones, "Opciones", 32)
+        self.boton_fijar = IconoBoton("fijar", self.alternar_fijar, "Dejar encima de las demás ventanas", 32)
+        self.boton_fijar.setCheckable(True)
+        self.boton_fijar.setChecked(bool(nucleo.ajustes.get("fijar_encima")))
+        self.boton_cerrar = IconoBoton("cerrar", self.esconder, "Cerrar (Esc)", 32)
+        for b in (self.boton_menu, self.boton_fijar, self.boton_cerrar):
+            cab.addWidget(b, 0, Qt.AlignVCenter)
+        raiz.addWidget(self.cabecera)
+        raiz.addWidget(separador())
+
+        # --- en medio: bienvenida o conversación ---
+        self.medio = QStackedWidget()
+        self.medio.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
+        self.medio.addWidget(self.crear_bienvenida())
+        self.contenedor = QWidget()
+        self.lista = QVBoxLayout(self.contenedor)
+        self.lista.setContentsMargins(14, 14, 14, 10)
+        self.lista.setSpacing(14)
+        self.lista.addStretch(1)
+        self.area = con_desplazamiento(self.contenedor)
+        self.medio.addWidget(self.area)
+        raiz.addWidget(self.medio, 1)
+
+        # --- abajo: avisos, atajos y el cuadro ---
+        abajo = QVBoxLayout()
+        abajo.setContentsMargins(12, 4, 12, 12)
+        abajo.setSpacing(8)
+        self.avisos = QVBoxLayout()
+        self.avisos.setSpacing(8)
+        abajo.addLayout(self.avisos)
+        self.crear_tarjeta_nube()
+
+        self.fila_chips = QHBoxLayout()
+        self.fila_chips.setSpacing(6)
+        for clave, nombre, _ in ACCIONES_RAPIDAS:
+            self.fila_chips.addWidget(boton(nombre, lambda _=False, c=clave: self.accion_rapida(c), "chip",
+                                            "Usa lo que escribiste o, si no hay nada, lo que copiaste"))
+        self.fila_documentos = QHBoxLayout()
+        self.fila_documentos.setSpacing(6)
+        self.fila_chips.addLayout(self.fila_documentos)
+        self.fila_chips.addStretch(1)
+        self.boton_reintentar = boton("Reintentar", self.reintentar, "chip")
+        self.boton_reintentar.hide()
+        self.fila_chips.addWidget(self.boton_reintentar)
+        abajo.addLayout(self.fila_chips)
+
+        self.entrada = QFrame()
+        self.entrada.setObjectName("entrada")
+        en = QHBoxLayout(self.entrada)
+        en.setContentsMargins(6, 5, 6, 5)
+        en.setSpacing(4)
+        self.boton_adjuntar = IconoBoton("mas", self.adjuntar, "Adjuntar un archivo (PDF, Word o texto)", 34)
+        en.addWidget(self.boton_adjuntar, 0, Qt.AlignBottom)
+        self.pila_campo = QStackedWidget()
+        self.pila_campo.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
+        self.campo = CampoChat()
+        self.campo.enviar.connect(self.enviar)
+        self.campo.textChanged.connect(self.al_escribir)
+        self.pila_campo.addWidget(self.campo)
+        escuchando = QWidget()
+        es = QHBoxLayout(escuchando)
+        es.setContentsMargins(4, 0, 4, 0)
+        self.texto_escucha = etiqueta("Te escucho…", "suave", ajustar=False)
+        es.addWidget(self.texto_escucha)
+        self.onda = OndaVoz(lambda: self.nucleo.oido.nivel() if self.nucleo._oido else 0.0)
+        es.addWidget(self.onda, 1)
+        self.pila_campo.addWidget(escuchando)
+        en.addWidget(self.pila_campo, 1)
+        self.boton_micro = IconoBoton("micro", self.escuchar, f"Hablar ({ATAJO_HABLAR})", 34)
+        self.boton_enviar = IconoBoton("enviar", self.enviar_o_parar, "Enviar (Enter)", 34, "principal")
+        en.addWidget(self.boton_micro, 0, Qt.AlignBottom)
+        en.addWidget(self.boton_enviar, 0, Qt.AlignBottom)
+        abajo.addWidget(self.entrada)
+        raiz.addLayout(abajo)
+
+        self.agarradera = QSizeGrip(self)
+        self.agarradera.setStyleSheet("QSizeGrip { background: transparent; width: 16px; height: 16px; }")
+
+        # --- relojes ---
+        self.reloj_pintar = QTimer(self)               # los trocitos se dibujan juntos (cada 60 ms), no uno por uno
+        self.reloj_pintar.setSingleShot(True)
+        self.reloj_pintar.timeout.connect(self.pintar_trozos)
+        self.reloj_liberar = QTimer(self)              # 3 min sin usar la ventana: soltar el cerebro de la memoria
+        self.reloj_liberar.setSingleShot(True)
+        self.reloj_liberar.timeout.connect(self.liberar_si_no_se_usa)
+        self.reloj_lugar = QTimer(self)                # recordar dónde dejaste la ventana (sin guardar a cada pixel)
+        self.reloj_lugar.setSingleShot(True)
+        self.reloj_lugar.timeout.connect(self.guardar_lugar)
+        self.reloj_pulso = QTimer(self)                # el micrófono late mientras escucha
+        self.reloj_pulso.timeout.connect(self.latir)
+
+        QShortcut(QKeySequence("Ctrl+N"), self, activated=self.nueva_conversacion)
+        QShortcut(QKeySequence("Ctrl+M"), self, activated=self.escuchar)
+        nucleo.cambio.connect(self.actualizar_estado)
+        self.setMinimumSize(360 + 2 * m, 440 + 2 * m)
+        self.aplicar_fijar(primera=True)
+        self.refrescar_estilo()
+        self.cargar_conversacion()
+        self.poner_lugar()
+
+    # ---------- piezas ----------
+    def crear_bienvenida(self):
+        pagina = QWidget()
+        caja = QVBoxLayout(pagina)
+        caja.setContentsMargins(26, 18, 26, 10)
+        caja.setSpacing(6)
+        caja.addStretch(2)
+        self.avatar_grande = AvatarBrooh(108, self.estado_brooh)
+        self.avatar_grande.tocado.connect(self.saludar)
+        caja.addWidget(self.avatar_grande, 0, Qt.AlignHCenter)
+        caja.addSpacing(10)
+        self.saludo = etiqueta("Hola", "saludo")
+        self.saludo.setAlignment(Qt.AlignHCenter)
+        caja.addWidget(self.saludo)
+        self.subsaludo = etiqueta("", "suave", rico=True)
+        self.subsaludo.setAlignment(Qt.AlignHCenter)
+        caja.addWidget(self.subsaludo)
+        caja.addSpacing(14)
+        rejilla = QGridLayout()
+        rejilla.setSpacing(8)
+        for i, (titulo, ayuda) in enumerate(SUGERENCIAS):
+            b = QPushButton(f"{titulo}\n{ayuda}")
+            b.setObjectName("sugerencia")
+            b.setCursor(Qt.PointingHandCursor)
+            b.setMinimumHeight(58)
+            b.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            b.clicked.connect(lambda _=False, t=titulo: self.usar_sugerencia(t))
+            rejilla.addWidget(b, i // 2, i % 2)
+        caja.addLayout(rejilla)
+        caja.addStretch(3)
+        return pagina
+
+    def crear_tarjeta_nube(self):
+        self.tarjeta_nube, interior = tarjeta("tarjetaAviso", 14, 6)
+        self.titulo_nube = etiqueta("¿Lo mando a la nube?", "subtitulo")
+        self.texto_nube = etiqueta("", "suave")
+        self.no_preguntar = QCheckBox("No volver a preguntar")
+        interior.addWidget(self.titulo_nube)
+        interior.addWidget(self.texto_nube)
+        interior.addWidget(self.no_preguntar)
+        self.boton_usar_pc = boton("Con mi PC", lambda: self.decidir_nube("local"))
+        interior.addLayout(fila(None, boton("Cancelar", lambda: self.decidir_nube(None), "chip"), self.boton_usar_pc,
+                                boton("Enviar a la nube", lambda: self.decidir_nube("nube"), "principal")))
+        self.tarjeta_nube.hide()
+        self.avisos.addWidget(self.tarjeta_nube)
+
+    # ---------- estilo y dibujo ----------
+    def refrescar_estilo(self):
+        self.setStyleSheet(hoja_de_estilo(self.fuente))
+        self.setWindowIcon(icono_brooh())
+        self.actualizar_estado()
+        self.update()
+
+    def paintEvent(self, evento):
+        pintor = QPainter(self)
+        pintor.setRenderHint(QPainter.Antialiasing)
+        m = self.MARGEN
+        caja = QRectF(self.rect()).adjusted(m, m, -m, -m)
+        pintor.setPen(Qt.NoPen)
+        for i in range(m, 0, -2):                                         # sombra suave
+            pintor.setBrush(QColor(0, 0, 0, 5))
+            pintor.drawRoundedRect(caja.adjusted(-i, -i + 4, i, i + 4), 22 + i, 22 + i)
+        degradado = QLinearGradient(caja.topLeft(), caja.bottomLeft())
+        degradado.setColorAt(0, PALETA.get("color_arriba", QColor(36, 38, 47)))
+        degradado.setColorAt(1, PALETA.get("color_abajo", QColor(20, 21, 27)))
+        ruta = QPainterPath()
+        ruta.addRoundedRect(caja, 22, 22)
+        pintor.fillPath(ruta, degradado)
+        acento = QColor(PALETA.get("acento", "#4fb3e6"))
+        ocupado = self.hilo is not None or (self.nucleo._oido is not None and self.nucleo._oido.oyendo)
+        acento.setAlpha(140 if ocupado else 40)                          # el borde brilla mientras trabaja
+        pintor.setPen(QPen(acento, 1.2))
+        pintor.setBrush(Qt.NoBrush)
+        pintor.drawRoundedRect(caja.adjusted(0.5, 0.5, -0.5, -0.5), 22, 22)
+        pintor.end()
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        m = self.MARGEN
+        self.agarradera.move(self.width() - m - 18, self.height() - m - 18)
+        self.agarradera.raise_()
+        self.reloj_lugar.start(700)
+
+    def moveEvent(self, evento):
+        super().moveEvent(evento)
+        self.reloj_lugar.start(700)
+
+    # ---------- cara de Brooh ----------
+    def estado_brooh(self):
+        oido, voz = self.nucleo._oido, self.nucleo._voz
+        ahora = time.monotonic()
+        if oido is not None and oido.oyendo:
+            return "escuchando", oido.nivel()
+        if self.entendiendo or (self.hilo is not None and not self.respuesta_actual):
+            return "pensando", 0.0
+        if voz is not None and voz.hablando:
+            return "hablando", voz.nivel()
+        if self.hilo is not None:
+            return "curioso", 0.0
+        if ahora < self.error_hasta:
+            return "error", 0.0
+        if ahora < self.feliz_hasta:
+            return "feliz", 0.0
+        return "normal", 0.0
+
+    def ponerse_feliz(self, segundos=1.6):
+        self.feliz_hasta = time.monotonic() + segundos
+
+    def saludar(self):
+        """Tocar a Brooh: te guiña (feliz) un momento."""
+        self.ponerse_feliz(1.2)
+
+    # ---------- mostrar, esconder y mover ----------
+    def poner_lugar(self):
+        lugar = self.nucleo.ajustes.get("ventana_chat")
+        m = self.MARGEN
+        if isinstance(lugar, list) and len(lugar) == 4:
+            x, y, ancho, alto = lugar
+            pantalla = QGuiApplication.screenAt(QPoint(x + ancho // 2, y + 20))
+            if pantalla is not None:                                       # sigue existiendo esa pantalla
+                self.setGeometry(x, y, max(ancho, self.minimumWidth()), max(alto, self.minimumHeight()))
+                return
+        self.resize(TAMANO_CHAT[0] + 2 * m, TAMANO_CHAT[1] + 2 * m)
         pantalla = (QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()).availableGeometry()
+        alto = min(self.height(), pantalla.height() - 40)
+        self.resize(self.width(), alto)
+        self.move(pantalla.right() - self.width() - 12, pantalla.bottom() - alto - 12)
+
+    def centrar_en_pantalla(self):
+        pantalla = (QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()).availableGeometry()
+        self.move(pantalla.center().x() - self.width() // 2, pantalla.center().y() - self.height() // 2)
+
+    def guardar_lugar(self):
+        if self.isVisible():
+            g = self.geometry()
+            self.nucleo.ajustes["ventana_chat"] = [g.x(), g.y(), g.width(), g.height()]
+            self.nucleo.guardar()
+
+    def alternar_fijar(self):
+        self.nucleo.ajustes["fijar_encima"] = self.boton_fijar.isChecked()
+        self.nucleo.guardar()
+        self.aplicar_fijar()
+
+    def aplicar_fijar(self, primera=False):
+        visible = self.isVisible()
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, bool(self.nucleo.ajustes.get("fijar_encima")))
+        if visible and not primera:
+            self.show()                                    # cambiar las «banderas» esconde la ventana: se vuelve a mostrar
+
+    def mostrar(self, texto=None, escuchar=False):
         self.reloj_liberar.stop()
-        self.actualizar_pie()
-        self.ajustar_alto()
-        self.move(pantalla.center().x() - self.width() // 2, pantalla.top() + int(pantalla.height() * 0.16))
-        self.show()
+        self.actualizar_estado()
+        if not self.isVisible():
+            self.setWindowOpacity(0.0)
+            destino = self.pos()
+            self.move(destino + QPoint(0, 18))
+            self.show()
+            grupo = QParallelAnimationGroup(self)
+            for propiedad, inicio, fin in ((b"windowOpacity", 0.0, 1.0), (b"pos", destino + QPoint(0, 18), destino)):
+                animacion = QPropertyAnimation(self, propiedad, self)
+                animacion.setDuration(230)
+                animacion.setStartValue(inicio)
+                animacion.setEndValue(fin)
+                animacion.setEasingCurve(QEasingCurve.OutCubic)
+                grupo.addAnimation(animacion)
+            grupo.start(QParallelAnimationGroup.DeleteWhenStopped)
+            self.animacion = grupo
         self.raise_()
         self.activateWindow()
         self.campo.setFocus()
@@ -2519,128 +4044,245 @@ class BarraIA(QWidget):
         self.nucleo.revisar_ollama()
         if self.nucleo.pc is None:
             self.nucleo.revisar_pc()
-        QTimer.singleShot(400, self.nucleo.precargar)
+        # (el cerebro ya NO se carga al abrir: «ábreme YouTube» no lo necesita; se carga con la 1.ª pregunta)
+        if escuchar:
+            QTimer.singleShot(250, self.escuchar)
+
+    def esconder(self):
+        if not self.isVisible():
+            return
+        animacion = QPropertyAnimation(self, b"windowOpacity", self)
+        animacion.setDuration(140)
+        animacion.setStartValue(self.windowOpacity())
+        animacion.setEndValue(0.0)
+        animacion.finished.connect(self._terminar_de_esconder)
+        animacion.start(QPropertyAnimation.DeleteWhenStopped)
+        self.animacion = animacion
+
+    def _terminar_de_esconder(self):
+        self.hide()
+        self.setWindowOpacity(1.0)
 
     def hideEvent(self, evento):
         super().hideEvent(evento)
+        if self.nucleo._oido is not None and self.nucleo._oido.oyendo:
+            self.nucleo._oido.cancelar()
         self.reloj_liberar.start(LIBERAR_AL_OCULTAR_MS)
 
     def liberar_si_no_se_usa(self):
         if not self.isVisible() and self.hilo is None:
-            self.nucleo.liberar()
+            self.nucleo.liberar(forzar=True)       # forzar: también si se cargó al preguntar (no solo al precargar)
 
     def keyPressEvent(self, evento):
         if evento.key() == Qt.Key_Escape:
-            if self.hilo is not None:
+            oido, voz = self.nucleo._oido, self.nucleo._voz
+            if oido is not None and oido.oyendo:
+                oido.cancelar()
+            elif self.hilo is not None:
                 self.hilo.parar = True                 # Esc corta una respuesta larga
+            elif voz is not None and voz.hablando:
+                voz.callar()
             elif self.tarjeta_nube.isVisible():
                 self.decidir_nube(None)
             else:
-                self.hide()
+                self.esconder()
             return
         super().keyPressEvent(evento)
 
     def closeEvent(self, evento):
         evento.ignore()
-        self.hide()
+        self.esconder()
 
-    def ajustar_alto(self):
-        """La barra crece con la conversación (hasta un tope; después aparece la barrita para bajar)."""
-        if not self.area.isHidden():
-            ancho = ANCHO_BARRA - 48 - 16
-            contenido = (self.lista.totalHeightForWidth(ancho) if self.lista.hasHeightForWidth()
-                         else self.contenedor.sizeHint().height())
-            self.area.setFixedHeight(min(ALTO_CONVERSACION_MAX, max(60, contenido)))
-        caja = self.layout()
-        caja.activate()
-        alto = caja.totalHeightForWidth(ANCHO_BARRA) if caja.hasHeightForWidth() else caja.sizeHint().height()
-        self.setFixedSize(ANCHO_BARRA, max(150, alto))
+    # ---------- arriba: estado y menús ----------
+    def actualizar_estado(self):
+        n = self.nucleo
+        estado = n.estado_local()
+        modo = n.ajustes.get("modo", "auto")
+        if not n.activada:
+            texto, color, pildora = "Apagada", PALETA["tenue"], "Activar"
+        elif modo == "nube" or (estado != "listo" and n.hay_clave and modo != "local"):
+            texto, color, pildora = "Lista · nube", PALETA["nube"], "Nube"
+        elif estado == "listo":
+            texto, color = "Lista · en tu PC", PALETA["local"]
+            pildora = nombre_corto(n.modelo()) + (" · auto" if modo == "auto" and n.hay_clave else "")
+        else:
+            texto = {"sin_modelo": "Falta su cerebro", "cerrado": "Ollama está cerrado",
+                     "sin_ollama": "Falta su cerebro"}.get(estado, "")
+            color, pildora = PALETA["aviso"], "Preparar"
+        if self.hilo is not None:
+            texto = "Pensando…" if not self.respuesta_actual else "Escribiendo…"
+        oido = n._oido
+        if oido is not None and oido.oyendo:
+            texto = "Te escucho…"
+        elif self.entendiendo:
+            texto = "Entendiendo…"
+        elif n._voz is not None and n._voz.hablando:
+            texto = "Hablando…  (Esc para callar)"
+        if n.aviso and self.hilo is None:
+            texto = n.aviso if len(n.aviso) < 48 else "Tu PC va justa (toca el cerebro)"
+        self.estado.setText(texto)
+        self.estado.setToolTip(n.aviso or "")
+        self.punto.poner(color)
+        self.pildora.poner(pildora, color)
+        self.boton_enviar.poner_icono("parar" if self.hilo is not None else "enviar")
+        self.boton_enviar.setToolTip("Parar (Esc)" if self.hilo is not None else "Enviar (Enter)")
+        self.actualizar_saludo()
+        self.update()
+
+    def actualizar_saludo(self):
+        nombre = self.memoria.perfil.get("nombre", "").strip()
+        hora = time.localtime().tm_hour
+        saludo = "Buenos días" if 5 <= hora < 12 else ("Buenas tardes" if 12 <= hora < 19 else "Buenas noches")
+        self.saludo.setText(f"{saludo}, {nombre}" if nombre else saludo)
+        n = self.nucleo
+        if not n.activada:
+            sub = "Brooh IA está apagada. Toca <b>Activar</b> arriba."
+        elif n.estado_local() != "listo" and not n.hay_clave:
+            sub = "Aún no tengo cerebro: toca <b>Preparar</b> arriba (te guío).<br>Las acciones como «ábreme YouTube» ya funcionan."
+        else:
+            sub = f"Escribe o habla: <b>{ATAJO_HABLAR}</b>"
+        self.subsaludo.setText(sub)
+
+    def menu_cerebro(self):
+        n = self.nucleo
+        if not n.activada or (n.estado_local() != "listo" and not n.hay_clave):
+            self.pedir_ajustes.emit("cerebro")
+            return
+        menu = menu_bonito(self)
+        titulo_menu(menu, "Quién responde")
+        modo = n.ajustes.get("modo", "auto")
+        for clave, nombre in (("auto", "Automático (lo fácil en tu PC, lo difícil en la nube)"),
+                              ("local", "Solo mi PC (privado, sin internet)"), ("nube", "Solo la nube")):
+            accion = menu.addAction(("✓  " if clave == modo else "     ") + nombre)
+            accion.setEnabled(clave != "nube" or n.hay_clave)
+            accion.triggered.connect(lambda _=False, c=clave: self.cambiar_modo(c))
+        instalados = [m for m in (n.instalados or []) if "embed" not in m]
+        if instalados:
+            menu.addSeparator()
+            titulo_menu(menu, "Cerebro de tu PC")
+            actual = n.modelo()
+            for modelo in instalados:
+                accion = menu.addAction(("✓  " if modelo == actual else "     ") + f"{nombre_cerebro(modelo)}  ·  {modelo}")
+                accion.triggered.connect(lambda _=False, m=modelo: self.cambiar_modelo(m))
+        menu.addSeparator()
+        menu.addAction("     Descargar o cambiar cerebros…").triggered.connect(lambda: self.pedir_ajustes.emit("cerebro"))
+        menu.exec(self.pildora.mapToGlobal(QPoint(0, self.pildora.height() + 4)))
+
+    def cambiar_modo(self, modo):
+        self.nucleo.ajustes["modo"] = modo
+        self.nucleo.guardar()
+        self.nucleo.cambio.emit()
+
+    def cambiar_modelo(self, modelo):
+        anterior = self.nucleo.modelo()
+        self.nucleo.ajustes["modelo_local"] = modelo.replace(":latest", "")
+        self.nucleo.guardar()
+        if anterior and anterior != modelo:
+            self.nucleo.tarea(mantener_modelo, anterior, 0)       # suelta el de antes: no caben dos en la memoria
+        self.nucleo.cambio.emit()
+
+    def menu_opciones(self):
+        n = self.nucleo
+        menu = menu_bonito(self)
+        menu.addAction("Nueva conversación              Ctrl+N").triggered.connect(self.nueva_conversacion)
+        recientes = menu.addMenu("Conversaciones recientes")
+        recientes.setWindowFlags(recientes.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        recientes.setAttribute(Qt.WA_TranslucentBackground)
+        conversaciones = [c for c in reversed(self.memoria.conversaciones) if c["mensajes"]][:8]
+        for c in conversaciones:
+            titulo = c["titulo"] if len(c["titulo"]) <= 44 else c["titulo"][:42] + "…"
+            recientes.addAction(titulo).triggered.connect(lambda _=False, i=c["id"]: self.abrir_conversacion(i))
+        if not conversaciones:
+            recientes.addAction("Aún no hay").setEnabled(False)
+        recientes.addSeparator()
+        recientes.addAction("Ver todas…").triggered.connect(lambda: self.pedir_ajustes.emit("sobre_ti"))
+        hay = bool(self.memoria.mensajes)
+        menu.addAction("Terminar conversación").triggered.connect(self.terminar_conversacion)
+        borrar = menu.addAction("Borrar esta conversación…")
+        borrar.setEnabled(hay)
+        borrar.triggered.connect(self.preguntar_borrar)
+        menu.addSeparator()
+        habla = n.ajustes.get("voz_habla", "cuando_hablo")
+        voz = menu.addMenu("Brooh habla")
+        voz.setWindowFlags(voz.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        voz.setAttribute(Qt.WA_TranslucentBackground)
+        for clave, nombre in (("siempre", "Siempre"), ("cuando_hablo", "Cuando le hablo"), ("nunca", "Nunca")):
+            voz.addAction(("✓  " if clave == habla else "     ") + nombre).triggered.connect(
+                lambda _=False, c=clave: self.cambiar_habla(c))
+        voz.addSeparator()
+        voz.addAction("     Voz y oído…").triggered.connect(lambda: self.pedir_ajustes.emit("voz"))
+        menu.addAction("Memoria y limpieza de tu PC").triggered.connect(lambda: self.pedir_ajustes.emit("pc"))
+        menu.addAction("Lo que sé de ti").triggered.connect(lambda: self.pedir_ajustes.emit("sobre_ti"))
+        menu.addAction("Ajustes de Brooh IA").triggered.connect(lambda: self.pedir_ajustes.emit("cerebro"))
+        menu.exec(self.boton_menu.mapToGlobal(QPoint(-200, self.boton_menu.height() + 4)))
+
+    def cambiar_habla(self, cuando):
+        self.nucleo.ajustes["voz_habla"] = cuando
+        self.nucleo.guardar()
+        if cuando == "nunca" and self.nucleo._voz is not None:
+            self.nucleo._voz.callar()
 
     # ---------- la conversación en pantalla ----------
     def cargar_conversacion(self):
         while self.lista.count() > 1:
             item = self.lista.takeAt(0)
             if item.widget():
+                item.widget().hide()                       # se esconde ya; Qt la borra cuando pueda
                 item.widget().deleteLater()
+        self.mensaje_actual = None
         for m in self.memoria.mensajes[-MENSAJES_EN_PANTALLA:]:
-            self.agregar_burbuja(m["rol"], m.get("mostrar") or m["texto"], m.get("cerebro"), m.get("modelo", ""),
-                                 m.get("nota", ""), desplazar=False)
+            if m.get("cerebro") == "accion":
+                self.agregar(TarjetaAccion(m.get("tipo", "app"), m.get("nota") or m["texto"], "hecho", m["texto"]),
+                             animar=False)
+            elif m["rol"] == "tu":
+                self.agregar(MensajeTu(m.get("mostrar") or m["texto"], m.get("voz", False)), animar=False)
+            else:
+                self.agregar_brooh(m["texto"], m.get("cerebro"), m.get("modelo", ""), m.get("nota", ""), animar=False)
         self.pintar_documentos()
-        self.pintar_vacio()
-        self.ajustar_alto()
+        self.pintar_medio()
         QTimer.singleShot(0, self.bajar_del_todo)
 
-    def agregar_burbuja(self, rol, texto, cerebro=None, modelo="", nota="", motivo="", desplazar=True):
-        burbuja = Burbuja(rol, texto, cerebro, modelo, nota, motivo)
-        if rol == "tu":                                # tu mensaje a la derecha: un espacio a la izquierda lo empuja
-            renglon = QWidget()
-            caja = QHBoxLayout(renglon)
-            caja.setContentsMargins(0, 0, 0, 0)
-            caja.addStretch(1)
-            caja.addWidget(burbuja)
-            burbuja.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Preferred)
-            burbuja.setMaximumWidth(int(ANCHO_BARRA * 0.72))
-            self.lista.insertWidget(self.lista.count() - 1, renglon)
-            burbuja.renglon = renglon
-        else:
-            self.lista.insertWidget(self.lista.count() - 1, burbuja)
-        self.area.show()
-        self.pintar_vacio()
-        if desplazar:
-            self.ajustar_alto()
+    def agregar(self, pieza, animar=True):
+        self.lista.insertWidget(self.lista.count() - 1, pieza)
+        self.pintar_medio()
+        if animar:
+            aparecer(pieza)
             QTimer.singleShot(0, self.bajar_del_todo)
-        return burbuja
+            QTimer.singleShot(60, self.bajar_del_todo)
+        return pieza
+
+    def agregar_brooh(self, texto, cerebro=None, modelo="", nota="", motivo="", animar=True):
+        mensaje = MensajeBrooh(texto, cerebro, modelo, nota, motivo)
+        mensaje.escuchar.connect(self.decir)
+        return self.agregar(mensaje, animar)
 
     def bajar_del_todo(self):
         barra = self.area.verticalScrollBar()
         barra.setValue(barra.maximum())
 
-    def pintar_vacio(self):
-        hay = self.lista.count() > 1
-        self.area.setVisible(hay)
-        n = self.nucleo
-        if hay:
-            self.vacio.hide()
-            return
-        if not n.activada:
-            texto = "Brooh IA está apagada. Toca <b>Ajustes</b> para activarla."
-        elif n.estado_local() != "listo" and not n.hay_clave:
-            texto = "Aún no tengo cerebro. Toca <b>Ajustes</b>: te guío para prepararlo en unos minutos."
-        else:
-            texto = ("Pregúntame lo que quieras. Por ejemplo: <i>«Ayúdame a planear mi semana»</i>, "
-                     "<i>«Explícame esto como a un niño»</i>, o copia un texto y toca <b>Resumir</b>.<br>"
-                     "Para que recuerde algo escribe <i>«recuerda que…»</i>.")
-        self.vacio.setText(texto)
-        self.vacio.show()
+    def pintar_medio(self):
+        self.medio.setCurrentIndex(1 if self.lista.count() > 1 else 0)
 
     def pintar_documentos(self):
         while self.fila_documentos.count():
             item = self.fila_documentos.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
-        documentos = self.memoria.documentos_de_la_conversacion()
-        for documento in documentos:
-            nombre = documento["nombre"] if len(documento["nombre"]) <= 34 else documento["nombre"][:31] + "…"
-            self.fila_documentos.addWidget(boton(f"{nombre}   ×", lambda _=False, i=documento["id"]: self.soltar_documento(i),
+        for documento in self.memoria.documentos_de_la_conversacion():
+            nombre = documento["nombre"] if len(documento["nombre"]) <= 22 else documento["nombre"][:20] + "…"
+            self.fila_documentos.addWidget(boton(f"{nombre}  ×", lambda _=False, i=documento["id"]: self.soltar_documento(i),
                                                  "chip", "Quitar de esta conversación (sigue guardado en «Lo que sé de ti»)"))
-        if documentos:
-            self.fila_documentos.addStretch(1)
 
-    # ---------- pie ----------
-    def actualizar_pie(self):
-        n = self.nucleo
-        estado = n.estado_local()
-        local = {"listo": f"Tu PC: {nombre_cerebro(n.modelo())}", "sin_modelo": "Tu PC: falta el cerebro",
-                 "cerrado": "Tu PC: Ollama cerrado", "sin_ollama": "Tu PC: sin cerebro"}[estado]
-        nube = "nube lista" if n.hay_clave else "sin nube"
-        modo = {"auto": "automático", "local": "solo tu PC", "nube": "solo nube"}.get(n.ajustes.get("modo"), "")
-        if self.hilo is None:
-            texto = f"{local}  ·  {nube}  ·  {modo}"
-            if n.aviso:
-                texto += f"\n{n.aviso}"
-            self.estado.setText(texto)
-        if not self.lista.count() > 1:
-            self.pintar_vacio()
+    def mensaje_de_brooh(self, texto, error=False):
+        """Un aviso de Brooh en la conversación (no se guarda ni lo responde ningún cerebro)."""
+        if error:
+            self.error_hasta = time.monotonic() + 1.6
+        return self.agregar_brooh(texto)
+
+    def quitar_aviso(self, pieza):
+        pieza.hide()
+        self.avisos.removeWidget(pieza)
+        pieza.deleteLater()
 
     # ---------- documentos ----------
     def adjuntar(self):
@@ -2653,25 +4295,35 @@ class BarraIA(QWidget):
         except Exception:
             registro.exception("IA: no pude leer %s", ruta)
             self.mensaje_de_brooh("No pude leer el texto de ese archivo. Si es un PDF escaneado (una foto), no tiene "
-                                  "texto que leer. Prueba con otro archivo o copia el texto y pégalo aquí.")
+                                  "texto que leer. Prueba con otro o copia el texto y pégalo aquí.", error=True)
             return
         extra = ""
         if documento["letras"] > LETRAS_DOCS_LOCAL:
             extra = (" Es largo: tu PC lee solo el principio" + (", y la nube lo lee completo si le das permiso."
                                                                if self.nucleo.hay_clave else "."))
         self.pintar_documentos()
+        self.ponerse_feliz()
         self.mensaje_de_brooh(f"Leí **{documento['nombre']}**. Pregúntame lo que quieras sobre él.{extra}")
 
     def soltar_documento(self, identificador):
         self.memoria.soltar_documento(identificador)
         self.pintar_documentos()
-        self.ajustar_alto()
 
-    def mensaje_de_brooh(self, texto):
-        """Un aviso de Brooh en la conversación (no se guarda ni lo responde ningún cerebro)."""
-        self.agregar_burbuja("brooh", texto)
+    # ---------- escribir ----------
+    def al_escribir(self):
+        activa = bool(self.campo.text().strip())
+        if self.entrada.property("activa") != activa:
+            self.entrada.setProperty("activa", activa)
+            repulir(self.entrada)
 
-    # ---------- preguntar ----------
+    def usar_sugerencia(self, titulo):
+        if titulo.startswith("Resume"):
+            self.accion_rapida("resumir")
+        elif titulo.startswith("Enfoque"):
+            self.enviar_texto("Empieza el modo enfoque de 25 minutos")
+        else:
+            self.enviar_texto(titulo)
+
     def accion_rapida(self, clave):
         pedido = next(p for c, _, p in ACCIONES_RAPIDAS if c == clave)
         texto = self.campo.text().strip() or QGuiApplication.clipboard().text().strip()
@@ -2680,13 +4332,35 @@ class BarraIA(QWidget):
             return
         self.campo.clear()
         nombre = next(n for c, n, _ in ACCIONES_RAPIDAS if c == clave)
+        self.por_voz = False
         self.preguntar(f"{pedido}\n\n{texto}", mostrar=f"{nombre}: {texto[:160]}{'…' if len(texto) > 160 else ''}")
+
+    def enviar_o_parar(self):
+        if self.hilo is not None:
+            self.hilo.parar = True
+        else:
+            self.enviar()
 
     def enviar(self):
         texto = self.campo.text().strip()
         if not texto or self.hilo is not None:
             return
         self.campo.clear()
+        self.enviar_texto(texto)
+
+    def enviar_texto(self, texto, por_voz=False):
+        """Lo que escribiste o dijiste: si es una orden que Brooh sabe hacer, la hace al instante; si no, piensa."""
+        self.por_voz = por_voz
+        if self.nucleo._voz is not None:
+            self.nucleo._voz.callar()
+        if self.nucleo.ajustes.get("acciones", True):
+            accion = brooh_acciones.entender(texto)
+            if accion is not None:
+                self.hacer_accion(accion, texto, por_voz)
+                return
+        if not self.nucleo.activada:
+            self.pedir_ajustes.emit("activar")
+            return
         if texto.lower().rstrip(".!") in ("olvida todo", "olvídalo todo", "olvidalo todo"):
             self.memoria.cambiar_recuerdos([])
             self.mensaje_de_brooh("Listo, olvidé todo lo que me pediste recordar. (Tus conversaciones se borran en "
@@ -2697,13 +4371,179 @@ class BarraIA(QWidget):
             self.memoria.recordar(recordar.group(2))
         self.preguntar(texto)
 
+    # ---------- acciones en tu PC ----------
+    def hacer_accion(self, accion, texto=None, por_voz=False, ya_pregunto=False):
+        if texto is not None:
+            self.memoria.agregar("tu", texto, voz=por_voz)
+            self.agregar(MensajeTu(texto, por_voz))
+        if accion.permiso and not ya_pregunto:
+            tarjeta = self.agregar(TarjetaAccion(accion.tipo, accion.titulo, "preguntar"))
+            tarjeta.decidir.connect(lambda si, a=accion, t=tarjeta: self.decidir_accion(a, t, si))
+            return
+        if accion.tipo == "hora":
+            self.guardar_accion(accion, accion.hecho)
+            self.agregar_brooh(accion.hecho)
+            self.ponerse_feliz()
+            self.hablar_si_toca(accion.hecho)
+            return
+        if accion.tipo == "limpieza":
+            self.mostrar_memoria(accion.hecho)
+            return
+        tarjeta = self.agregar(TarjetaAccion(accion.tipo, accion.titulo, "haciendo"))
+        if accion.tipo == "herramienta":
+            self.pedir_herramienta.emit(dict(accion.datos))
+            self.al_terminar_accion(accion, tarjeta, True, accion.hecho)
+            return
+        hilo = self.nucleo.tarea(brooh_acciones.hacer, accion, al_terminar=self._al_hacer_accion)
+        self.acciones_en_curso[hilo] = (accion, tarjeta)
+
+    def decidir_accion(self, accion, tarjeta, si):
+        if not si:
+            tarjeta.poner("cancelada")
+            return
+        tarjeta.poner("haciendo")
+        if accion.tipo in ("herramienta", "limpieza", "hora"):
+            tarjeta.poner("hecho")
+            self.hacer_accion(accion, ya_pregunto=True)
+            return
+        hilo = self.nucleo.tarea(brooh_acciones.hacer, accion, al_terminar=self._al_hacer_accion)
+        self.acciones_en_curso[hilo] = (accion, tarjeta)
+
+    def _al_hacer_accion(self, resultado):
+        accion, tarjeta = self.acciones_en_curso.pop(self.sender(), (None, None))
+        if accion is None:
+            return
+        bien, mensaje = resultado if isinstance(resultado, tuple) else (False, "No pude hacerlo esta vez.")
+        self.al_terminar_accion(accion, tarjeta, bien, mensaje)
+
+    def al_terminar_accion(self, accion, tarjeta, bien, mensaje):
+        tarjeta.poner("hecho" if bien else "fallo", mensaje if not bien else "")
+        if bien:
+            self.ponerse_feliz()
+            self.guardar_accion(accion, mensaje)
+        else:
+            self.error_hasta = time.monotonic() + 1.6
+            tarjeta.estado.setText(mensaje)
+        self.hablar_si_toca(mensaje if bien else mensaje.split(".")[0] + ".")
+
+    def guardar_accion(self, accion, mensaje):
+        self.memoria.agregar("brooh", mensaje, cerebro="accion", nota=accion.titulo, tipo=accion.tipo)
+
+    def mostrar_memoria(self, titulo):
+        n = self.nucleo
+        cargado = n.estado_local() == "listo" and bool(n.precargado)
+        self.agregar_brooh(titulo)
+        tarjeta = self.agregar(TarjetaMemoria(cargado))
+        tarjeta.ver_mas.connect(lambda: self.pedir_ajustes.emit("pc"))
+        tarjeta.soltar_cerebro.connect(lambda t=tarjeta: self.soltar_cerebro(t))
+        self.tarjeta_memoria = tarjeta
+        n.tarea(brooh_acciones.estado_pc, al_terminar=self._al_medir_pc)
+
+    def _al_medir_pc(self, pc):
+        if self.tarjeta_memoria is not None:
+            try:
+                self.tarjeta_memoria.poner(pc)
+            except RuntimeError:
+                pass                                       # la tarjeta ya no existe (cambiaste de conversación)
+            QTimer.singleShot(0, self.bajar_del_todo)
+
+    def soltar_cerebro(self, tarjeta):
+        self.nucleo.liberar(forzar=True)
+        self.ponerse_feliz()
+        self.mensaje_de_brooh("Listo: saqué el cerebro de la IA de la memoria. Vuelve solo cuando me preguntes algo.")
+        QTimer.singleShot(1500, lambda: self.nucleo.tarea(brooh_acciones.estado_pc, al_terminar=self._al_medir_pc))
+
+    def ofrecer_acciones(self, texto):
+        """El cerebro propuso hacer algo ([[HACER: …]]): se muestra con un botón; nunca se hace solo."""
+        for orden in PATRON_HACER.findall(texto)[:2]:
+            accion = brooh_acciones.entender(orden)
+            if accion is not None:
+                tarjeta = self.agregar(TarjetaAccion(accion.tipo, accion.titulo, "preguntar"))
+                tarjeta.decidir.connect(lambda si, a=accion, t=tarjeta: self.decidir_accion(a, t, si))
+
+    # ---------- voz ----------
+    def conectar_oido(self):
+        if not self.oido_conectado:
+            oido = self.nucleo.oido
+            oido.estado.connect(self.al_cambiar_oido)
+            oido.escuchado.connect(self.al_escuchar)
+            oido.fallo.connect(self.al_fallar_oido)
+            voz = self.nucleo.voz
+            voz.empezo.connect(self.actualizar_estado)
+            voz.termino.connect(self.actualizar_estado)
+            self.oido_conectado = True
+
+    def escuchar(self):
+        """El botón del micrófono (o Ctrl + M, o el atajo para hablar)."""
+        self.conectar_oido()
+        oido = self.nucleo.oido
+        if oido.oyendo:
+            oido.parar()                                   # ya terminaste de hablar
+            return
+        if oido.ocupado:
+            return
+        self.nucleo.voz.callar()
+        idioma = "en" if self.memoria.perfil.get("idioma") == "en" else "es"
+        oido.empezar(idioma)
+
+    def al_cambiar_oido(self, estado):
+        self.entendiendo = estado == "entendiendo"
+        escuchando = estado == "escuchando"
+        self.pila_campo.setCurrentIndex(1 if estado else 0)
+        self.texto_escucha.setText("Te escucho…" if escuchando else "Entendiendo…")
+        self.onda.setVisible(escuchando)
+        self.boton_micro.poner_icono("parar" if escuchando else "micro", "principal" if escuchando else "")
+        self.boton_micro.setToolTip("Terminar de hablar" if escuchando else f"Hablar ({ATAJO_HABLAR})")
+        if escuchando:
+            self.reloj_pulso.start(50)
+        else:
+            self.reloj_pulso.stop()
+            self.boton_micro.pulso = 0.0
+            self.boton_micro.update()
+            if not estado:
+                self.campo.setFocus()
+        self.actualizar_estado()
+
+    def latir(self):
+        self.boton_micro.pulso = 0.5 + 0.5 * math.sin(time.monotonic() * 6)
+        self.boton_micro.update()
+
+    def al_escuchar(self, texto):
+        self.enviar_texto(texto.strip(), por_voz=True)
+
+    def al_fallar_oido(self, tipo):
+        self.entendiendo = False
+        if tipo == "sin_oido":
+            if not brooh_voz.oido_disponible():
+                self.mensaje_de_brooh("Esta copia de Brooh no trae el oído (Whisper). Instala la versión completa "
+                                      "para hablarme.", error=True)
+                return
+            if not any(isinstance(self.avisos.itemAt(i).widget(), TarjetaDescargaVoz) for i in range(self.avisos.count())):
+                tarjeta = TarjetaDescargaVoz(self.nucleo, "oido")
+                tarjeta.cerrar.connect(lambda t=tarjeta: self.quitar_aviso(t))
+                self.avisos.addWidget(tarjeta)
+                aparecer(tarjeta)
+            return
+        self.mensaje_de_brooh(brooh_voz.ERRORES_VOZ.get(tipo, brooh_voz.ERRORES_VOZ["whisper"]), error=True)
+
+    def decir(self, texto):
+        if texto:
+            self.conectar_oido()
+            self.nucleo.voz.decir(texto)
+
+    def hablar_si_toca(self, texto):
+        cuando = self.nucleo.ajustes.get("voz_habla", "cuando_hablo")
+        if cuando == "siempre" or (cuando == "cuando_hablo" and self.por_voz):
+            self.decir(texto)
+
+    # ---------- preguntar al cerebro ----------
     def preguntar(self, texto, mostrar=None, forzar=None, motivo_forzado=None):
         """forzar: "local" o "nube" para saltarse el enrutador (después del aviso o al usar el respaldo)."""
         if self.hilo is not None:
             return
         n = self.nucleo
         if not n.activada:
-            self.pedir_ajustes.emit(-1)
+            self.pedir_ajustes.emit("activar")
             return
         letras_documentos = sum(d["letras"] for d in self.memoria.documentos_de_la_conversacion())
         if forzar:
@@ -2720,10 +4560,10 @@ class BarraIA(QWidget):
                     self.campo.setText(texto)
                 return
             self.mensaje_de_brooh({
-                "falta_local": "Elegiste «Solo mi PC», pero tu PC aún no tiene cerebro. Toca **Ajustes** y te guío.",
-                "falta_clave": "Elegiste «Solo la nube», pero falta tu clave. Toca **Ajustes**, sección Nube.",
-                "falta_todo": "Todavía no tengo cerebro. Toca **Ajustes**: te guío para que tu PC piense "
-                              "(gratis y privado) o para usar la nube.",
+                "falta_local": "Elegiste «Solo mi PC», pero tu PC aún no tiene cerebro. Toca **Preparar** arriba.",
+                "falta_clave": "Elegiste «Solo la nube», pero falta tu clave. Abre el menú → Ajustes → Nube.",
+                "falta_todo": "Todavía no tengo cerebro para pensar. Toca **Preparar** arriba: te guío. (Las órdenes "
+                              "como «ábreme YouTube» sí funcionan ya.)",
             }[motivo])
             return
         if cerebro == "nube" and not forzar and (n.ajustes.get("preguntar_nube", True) or motivo == "privado_sin_local"):
@@ -2734,18 +4574,17 @@ class BarraIA(QWidget):
     def pedir_permiso_nube(self, texto, mostrar, motivo):
         self.pendiente = (texto, mostrar, motivo)
         documentos = self.memoria.documentos_de_la_conversacion()
-        que = "tu pregunta y la conversación reciente" + (" y los documentos adjuntos" if documentos else "")
-        porque = {"dificil": "Parece larga o difícil, así que la respondería mejor Gemini, la IA de Google.",
-                  "sin_local": "Tu PC aún no tiene cerebro, así que respondería Gemini, la IA de Google.",
-                  "privado_sin_local": "Ojo: parece que tu mensaje tiene datos privados (contraseñas, números o "
-                                       "correos) y tu PC aún no tiene cerebro.",
+        que = "tu pregunta y la conversación reciente" + (" y los documentos" if documentos else "")
+        porque = {"dificil": "Parece difícil: Gemini (Google) la responde mejor.",
+                  "sin_local": "Tu PC aún no tiene cerebro: respondería Gemini (Google).",
+                  "privado_sin_local": "Ojo: parece tener datos privados y tu PC aún no tiene cerebro.",
                   "elegiste solo la nube": "Elegiste «Solo la nube»."}.get(motivo, "")
         self.texto_nube.setText(f"{porque} Google recibirá {que}.")
         self.no_preguntar.setChecked(False)
         self.no_preguntar.setVisible(motivo != "privado_sin_local")
         self.boton_usar_pc.setVisible(self.nucleo.estado_local() == "listo")
         self.tarjeta_nube.show()
-        self.ajustar_alto()
+        aparecer(self.tarjeta_nube)
 
     def decidir_nube(self, decision):
         no_volver = not self.no_preguntar.isHidden() and self.no_preguntar.isChecked()   # (antes de esconder la tarjeta)
@@ -2759,14 +4598,13 @@ class BarraIA(QWidget):
             self.responder(texto, mostrar, decision, motivo if decision == "nube" else "tu_eleccion")
         elif pendiente and not pendiente[1]:
             self.campo.setText(pendiente[0])           # cancelaste: tu pregunta vuelve al cuadro
-        self.ajustar_alto()
         self.campo.setFocus()
 
     def responder(self, texto, mostrar, cerebro, motivo, nota="", repetir=False):
         n = self.nucleo
         if not repetir:
-            self.memoria.agregar("tu", texto, mostrar=mostrar)
-            self.agregar_burbuja("tu", mostrar or texto)
+            self.memoria.agregar("tu", texto, mostrar=mostrar, voz=self.por_voz)
+            self.agregar(MensajeTu(mostrar or texto, self.por_voz))
         if cerebro == "local":
             modelo = n.modelo()
         else:
@@ -2782,29 +4620,38 @@ class BarraIA(QWidget):
         self.conversacion_pregunta = self.memoria.actual    # si cambias de conversación, la respuesta no se mezcla
         self.cerebro, self.modelo_actual, self.motivo, self.nota = cerebro, modelo, motivo, nota
         self.respuesta_actual = ""
-        self.burbuja_actual = self.agregar_burbuja("brooh", "", cerebro, modelo, nota, motivo)
+        self.mensaje_actual = self.agregar_brooh("", cerebro, modelo, nota, motivo)
         self.hilo = HiloRespuesta(cerebro, modelo, n.clave, sistema, self.memoria.mensajes[-MENSAJES_AL_CEREBRO:])
         self.hilo.trozo.connect(self.al_llegar_trozo)
         self.hilo.terminado.connect(self.al_terminar)
         self.hilo.fallo.connect(self.al_fallar)
         self.hilo.finished.connect(self.al_soltar_hilo)
         self.boton_reintentar.hide()
-        self.ojos.pensando = True
-        self.estado.setText(("Tu PC" if cerebro == "local" else "La nube") + " está pensando…  (Esc para parar)")
         self.hilo.start()
-        self.update()
+        self.actualizar_estado()
+        # si tarda en empezar (el cerebro se está cargando en la memoria), se dice qué pasa: así no parece trabado
+        QTimer.singleShot(2500, lambda h=self.hilo, m=self.mensaje_actual: self.avisar_espera(h, m))
+
+    def avisar_espera(self, hilo, mensaje):
+        if self.hilo is hilo and mensaje is self.mensaje_actual and mensaje is not None and not self.respuesta_actual:
+            mensaje.poner_espera("Despertando mi cerebro… la primera respuesta tarda unos segundos."
+                                 if self.cerebro == "local" else "Esperando a la nube…")
 
     def al_llegar_trozo(self, trozo):
+        primero = not self.respuesta_actual
         self.respuesta_actual += trozo
+        if primero:
+            if self.mensaje_actual is not None:
+                self.mensaje_actual.poner_espera("")       # ya llegó la respuesta: se quita el aviso de espera
+            self.actualizar_estado()
         if not self.reloj_pintar.isActive():
             self.reloj_pintar.start(60)
 
     def pintar_trozos(self):
-        if self.burbuja_actual is not None:
+        if self.mensaje_actual is not None:
             barra = self.area.verticalScrollBar()
             abajo = barra.value() >= barra.maximum() - 6
-            self.burbuja_actual.poner_texto(self.respuesta_actual)
-            self.ajustar_alto()
+            self.mensaje_actual.poner_texto(PATRON_HACER.sub("", self.respuesta_actual).strip())
             if abajo:
                 QTimer.singleShot(0, self.bajar_del_todo)
 
@@ -2813,8 +4660,11 @@ class BarraIA(QWidget):
         if self.memoria.actual is not self.conversacion_pregunta:
             return
         self.pintar_trozos()
-        if texto.strip():
-            self.memoria.agregar("brooh", texto, cerebro=self.cerebro, modelo=self.modelo_actual, nota=self.nota)
+        limpio = PATRON_HACER.sub("", texto).strip()
+        if limpio:
+            self.memoria.agregar("brooh", limpio, cerebro=self.cerebro, modelo=self.modelo_actual, nota=self.nota)
+            self.hablar_si_toca(limpio)
+        self.ofrecer_acciones(texto)
         if self.cerebro == "local":
             self.nucleo.avisar_lentitud(velocidad)
 
@@ -2825,31 +4675,31 @@ class BarraIA(QWidget):
         n = self.nucleo
         que, hacer = ERRORES.get(tipo, ERRORES["local_error"])
         if self.cerebro == "nube" and tipo in ERRORES_CON_RESPALDO and n.estado_local() == "listo":
-            self.quitar_burbuja_actual()                 # la nube falló: responde tu PC, con una nota clara
+            self.quitar_mensaje_actual()                 # la nube falló: responde tu PC, con una nota clara
             texto, mostrar = self.ultima
             QTimer.singleShot(0, lambda: self.responder(texto, mostrar, "local", "respaldo",
                                                         nota=f"{que} Respondí con tu PC.", repetir=True))
             return
         if tipo == "ollama_cerrado":
             n.abrir_ollama()
-        if self.burbuja_actual is not None:
-            self.burbuja_actual.poner_nota(que, "error")
-            self.burbuja_actual.poner_texto(hacer if not self.respuesta_actual else self.respuesta_actual + "\n\n" + hacer)
+        self.error_hasta = time.monotonic() + 2.0
+        if self.mensaje_actual is not None:
+            self.mensaje_actual.poner_nota(que, "error")
+            self.mensaje_actual.poner_texto(hacer if not self.respuesta_actual else self.respuesta_actual + "\n\n" + hacer)
         self.boton_reintentar.show()
 
-    def quitar_burbuja_actual(self):
-        if self.burbuja_actual is not None:
-            self.lista.removeWidget(self.burbuja_actual)
-            self.burbuja_actual.deleteLater()
-            self.burbuja_actual = None
+    def quitar_mensaje_actual(self):
+        if self.mensaje_actual is not None:
+            self.mensaje_actual.hide()
+            self.lista.removeWidget(self.mensaje_actual)
+            self.mensaje_actual.deleteLater()
+            self.mensaje_actual = None
 
     def al_soltar_hilo(self):
         if self.hilo is not None:
             self.hilo.wait()
         self.hilo = None
-        self.ojos.pensando = False
-        self.actualizar_pie()
-        self.update()
+        self.actualizar_estado()
 
     def reintentar(self):
         if self.ultima and self.hilo is None:
@@ -2860,40 +4710,80 @@ class BarraIA(QWidget):
                 cerebro, motivo = elegir_cerebro(self.nucleo.ajustes.get("modo", "auto"),
                                                  self.nucleo.estado_local() == "listo", self.nucleo.hay_clave, texto)
                 if cerebro:
-                    self.quitar_burbuja_actual()
+                    self.quitar_mensaje_actual()
                     self.responder(texto, mostrar, cerebro, motivo, repetir=True)
                     return
             self.preguntar(texto, mostrar)
 
-    def nueva_conversacion(self):
+    # ---------- conversaciones ----------
+    def _cortar(self):
         if self.hilo is not None:
             self.hilo.parar = True
+        if self.nucleo._voz is not None:
+            self.nucleo._voz.callar()
+        self.mensaje_actual = self.conversacion_pregunta = None
+        self.tarjeta_memoria = None
+        self.boton_reintentar.hide()
+
+    def nueva_conversacion(self):
+        self._cortar()
         self.memoria.nueva_conversacion()
-        self.burbuja_actual = self.conversacion_pregunta = None
         self.cargar_conversacion()
         self.campo.setFocus()
 
+    def terminar_conversacion(self):
+        """Termina la conversación: queda guardada (la ves en «Conversaciones recientes»), Brooh suelta el cerebro
+        de la memoria y la ventana vuelve al inicio."""
+        hubo = bool(self.memoria.mensajes)
+        self.nueva_conversacion()
+        self.nucleo.liberar(forzar=True)
+        self.ponerse_feliz(2.0)
+        if hubo:
+            self.estado.setText("Conversación guardada. ¡Hasta luego!")
+            QTimer.singleShot(3500, self.actualizar_estado)
+
+    def preguntar_borrar(self):
+        if self.memoria.actual is None:
+            return
+        marco, interior = tarjeta("tarjetaAviso", 14, 6)
+        interior.addWidget(etiqueta("¿Borrar esta conversación?", "subtitulo"))
+        interior.addWidget(etiqueta("Se borra de tu PC y no se puede deshacer.", "suave"))
+        borrar = boton("Borrar", lambda: (self.quitar_aviso(marco), self.borrar_conversacion()), "peligro")
+        interior.addLayout(fila(None, boton("Cancelar", lambda: self.quitar_aviso(marco), "chip"), borrar))
+        self.avisos.addWidget(marco)
+        aparecer(marco)
+
+    def borrar_conversacion(self):
+        if self.memoria.actual is not None:
+            identificador = self.memoria.actual["id"]
+            self._cortar()
+            self.memoria.borrar_conversacion(identificador)
+            self.cargar_conversacion()
+            self.estado.setText("Conversación borrada")
+            QTimer.singleShot(3000, self.actualizar_estado)
+
     def abrir_conversacion(self, identificador):
-        if self.hilo is not None:
-            self.hilo.parar = True
+        self._cortar()
         self.memoria.abrir_conversacion(identificador)
-        self.burbuja_actual = self.conversacion_pregunta = None
         self.cargar_conversacion()
 
 
 # ======================================================================
-#  12. EL ATAJO GLOBAL (Ctrl + Shift + Espacio, aunque Brooh no esté adelante)
+#  12. LOS ATAJOS GLOBALES (funcionan aunque Brooh no esté adelante)
+#  Escribir: Ctrl + Shift + Espacio (Mac: Control + Shift + Espacio)
+#  Hablar:   Ctrl + Alt + Espacio   (Mac: Option + Shift + Espacio)
 #  Windows: RegisterHotKey avisa con el mensaje WM_HOTKEY.
 #  Mac: RegisterEventHotKey (Carbon) llama a nuestra función. No pide permisos de accesibilidad.
 # ======================================================================
 class AtajoGlobal(QAbstractNativeEventFilter):
     WM_HOTKEY = 0x0312
-    ID = 0xB100
+    ID, ID_HABLAR = 0xB100, 0xB101
 
-    def __init__(self, al_presionar):
+    def __init__(self, al_presionar, al_hablar=None):
         super().__init__()
-        self.al_presionar = al_presionar
+        self.al_presionar, self.al_hablar = al_presionar, al_hablar
         self.activo = False
+        self.registrados = []                     # Windows: ids · Mac: referencias de Carbon
         try:
             if ES_WINDOWS:
                 self._preparar_windows()
@@ -2901,13 +4791,19 @@ class AtajoGlobal(QAbstractNativeEventFilter):
                 self._preparar_mac()
         except Exception:
             registro.exception("IA: no pude preparar el atajo")
-        registro.info("IA: atajo %s", "listo" if self.activo else "no disponible (otro programa lo usa)")
+        registro.info("IA: atajos %s", "listos" if self.activo else "no disponibles (otro programa los usa)")
+
+    def _accion(self, identificador):
+        return self.al_hablar if identificador == self.ID_HABLAR and self.al_hablar else self.al_presionar
 
     def _preparar_windows(self):
         import ctypes
-        MOD_CONTROL, MOD_SHIFT, MOD_NOREPEAT, VK_SPACE = 0x2, 0x4, 0x4000, 0x20
-        self.activo = bool(ctypes.windll.user32.RegisterHotKey(None, self.ID, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT,
-                                                               VK_SPACE))
+        MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_NOREPEAT, VK_SPACE = 0x1, 0x2, 0x4, 0x4000, 0x20
+        atajos = [(self.ID, MOD_CONTROL | MOD_SHIFT)] + ([(self.ID_HABLAR, MOD_CONTROL | MOD_ALT)] if self.al_hablar else [])
+        for identificador, teclas in atajos:
+            if ctypes.windll.user32.RegisterHotKey(None, identificador, teclas | MOD_NOREPEAT, VK_SPACE):
+                self.registrados.append(identificador)
+        self.activo = bool(self.registrados)
         if self.activo:
             QApplication.instance().installNativeEventFilter(self)
 
@@ -2931,12 +4827,18 @@ class AtajoGlobal(QAbstractNativeEventFilter):
         carbon.RegisterEventHotKey.restype = ctypes.c_int32
         carbon.UnregisterEventHotKey.argtypes = [ctypes.c_void_p]
         carbon.RemoveEventHandler.argtypes = [ctypes.c_void_p]
+        carbon.GetEventParameter.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
+                                             ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p]
+        carbon.GetEventParameter.restype = ctypes.c_int32
 
         def cuatro_letras(texto):
             return int.from_bytes(texto.encode("ascii"), "big")
 
-        def al_evento(_llamada, _evento, _datos):
-            QTimer.singleShot(0, self.al_presionar)
+        def al_evento(_llamada, evento, _datos):
+            cual = IdAtajo()                                   # ¿cuál de los dos atajos fue?
+            carbon.GetEventParameter(evento, cuatro_letras("hkid"), cuatro_letras("hkid"), None,
+                                     ctypes.sizeof(cual), None, ctypes.byref(cual))
+            QTimer.singleShot(0, self._accion(self.ID_HABLAR if cual.id == 2 else self.ID))
             return 0
 
         self._carbon = carbon
@@ -2947,17 +4849,21 @@ class AtajoGlobal(QAbstractNativeEventFilter):
         if carbon.InstallEventHandler(destino, self._manejador, 1, ctypes.byref(tipo), None,
                                       ctypes.byref(self._ref_manejador)) != 0:
             return
-        self._ref_atajo = ctypes.c_void_p()
-        TECLA_ESPACIO, CONTROL, SHIFT = 49, 0x1000, 0x0200
-        self.activo = carbon.RegisterEventHotKey(TECLA_ESPACIO, CONTROL | SHIFT, IdAtajo(cuatro_letras("BRH1"), 1),
-                                                 destino, 0, ctypes.byref(self._ref_atajo)) == 0
+        TECLA_ESPACIO, CONTROL, SHIFT, OPTION = 49, 0x1000, 0x0200, 0x0800
+        atajos = [(1, CONTROL | SHIFT)] + ([(2, OPTION | SHIFT)] if self.al_hablar else [])
+        for numero, teclas in atajos:
+            referencia = ctypes.c_void_p()
+            if carbon.RegisterEventHotKey(TECLA_ESPACIO, teclas, IdAtajo(cuatro_letras("BRH1"), numero), destino, 0,
+                                          ctypes.byref(referencia)) == 0:
+                self.registrados.append(referencia)
+        self.activo = bool(self.registrados)
 
     def nativeEventFilter(self, tipo, mensaje):
         if self.activo and ES_WINDOWS and bytes(tipo) in (b"windows_generic_MSG", b"windows_dispatcher_MSG"):
             from ctypes import wintypes
             msg = wintypes.MSG.from_address(int(mensaje))
-            if msg.message == self.WM_HOTKEY and msg.wParam == self.ID:
-                QTimer.singleShot(0, self.al_presionar)
+            if msg.message == self.WM_HOTKEY and msg.wParam in (self.ID, self.ID_HABLAR):
+                QTimer.singleShot(0, self._accion(msg.wParam))
                 return True, 0
         return False, 0
 
@@ -2967,13 +4873,16 @@ class AtajoGlobal(QAbstractNativeEventFilter):
         try:
             if ES_WINDOWS:
                 import ctypes
-                ctypes.windll.user32.UnregisterHotKey(None, self.ID)
+                for identificador in self.registrados:
+                    ctypes.windll.user32.UnregisterHotKey(None, identificador)
                 QApplication.instance().removeNativeEventFilter(self)
             elif ES_MAC:
-                self._carbon.UnregisterEventHotKey(self._ref_atajo)
+                for referencia in self.registrados:
+                    self._carbon.UnregisterEventHotKey(referencia)
                 self._carbon.RemoveEventHandler(self._ref_manejador)
         except Exception:
             registro.exception("IA: no pude quitar el atajo")
+        self.registrados = []
         self.activo = False
 
 
@@ -2981,59 +4890,96 @@ class AtajoGlobal(QAbstractNativeEventFilter):
 #  13. BroohIA: la única puerta que usa main.py
 # ======================================================================
 class BroohIA(QObject):
-    """main.py crea una sola: BroohIA(colores, fuente, al_cambiar_atajo, preparar_ventana).
-    abrir() decide qué mostrar: el asistente (si aún no la activaste) o la barra."""
+    """main.py crea una sola: BroohIA(colores, fuente, al_cambiar_atajo, preparar_ventana, herramientas).
+    abrir() decide qué mostrar: el asistente (si aún no la activaste) o el chat.
+    herramientas: una función que recibe {"cual": "enfoque"|"captura"|"pdf", …} y usa esa herramienta de Brooh."""
 
-    def __init__(self, colores, fuente, al_cambiar_atajo=None, preparar_ventana=None):
+    def __init__(self, colores, fuente, al_cambiar_atajo=None, preparar_ventana=None, herramientas=None):
         super().__init__()
         calcular_paleta(colores)
         self.fuente = fuente
+        self.herramientas = herramientas
         self.nucleo = NucleoIA()
-        self.barra = BarraIA(self.nucleo, fuente)
+        self.chat = ChatIA(self.nucleo, fuente)
         if preparar_ventana:
-            preparar_ventana(self.barra)               # Mac: que la barra no se esconda al cambiar de app
-        self.barra.pedir_ajustes.connect(self.abrir_ajustes)
+            preparar_ventana(self.chat)                # Mac: que la ventana no se esconda al cambiar de app
+        self.chat.pedir_ajustes.connect(self.abrir_ajustes)
+        self.chat.pedir_herramienta.connect(self.usar_herramienta)
         self.asistente = self.centro = None
         if al_cambiar_atajo:
             self.nucleo.activacion.connect(al_cambiar_atajo)
         self.nucleo.activacion.connect(self.al_cambiar_activacion)
         QApplication.instance().aboutToQuit.connect(self.cerrar)
 
+    @property
+    def barra(self):
+        """(Nombre viejo: antes era una barra.)"""
+        return self.chat
+
     def al_cambiar_activacion(self, activada):
-        if not activada:
-            self.barra.hide()
+        self.chat.actualizar_estado()
+        if not activada and self.chat.isVisible():   # apagaste la IA: el chat se va (y deja de escuchar o hablar)
+            if self.nucleo._oido is not None:
+                self.nucleo._oido.cancelar()
+            if self.nucleo._voz is not None:
+                self.nucleo._voz.callar()
+            self.chat.esconder()
+
+    def usar_herramienta(self, datos):
+        if self.herramientas is None:
+            return
+        try:
+            self.herramientas(datos)
+        except Exception:
+            registro.exception("IA: no pude usar la herramienta %s", datos)
 
     def cerrar(self):
         """Al salir de Brooh: espera a los hilos (o los corta). Un hilo vivo al cerrar hace que el programa
         se caiga al final (en Mac sale el aviso «Python se cerró inesperadamente»)."""
         self.nucleo.reloj_ollama.stop()
-        hilos = list(self.nucleo.hilos) + ([self.barra.hilo] if self.barra.hilo is not None else [])
+        hilos = list(self.nucleo.hilos) + ([self.chat.hilo] if self.chat.hilo is not None else [])
+        for extra in (self.nucleo._oido, self.nucleo._voz):
+            if extra is not None:
+                hilos.extend(getattr(extra, "hilos", ()))     # todos los que siguen vivos, no solo el último
+        if self.nucleo._oido is not None:
+            self.nucleo._oido.cancelar()
+        if self.nucleo._voz is not None:
+            self.nucleo._voz.callar()
         for hilo in hilos:
             if hasattr(hilo, "parar"):
                 hilo.parar = True
         for hilo in hilos:
-            if hilo.isRunning() and not hilo.wait(1500):
+            # los que saben parar (parar = True) terminan rápido; Whisper no se puede cortar a la mitad: se le espera
+            # más, porque cortar un hilo de Python a la fuerza (terminate) también tumba el programa
+            if hilo.isRunning() and not hilo.wait(1500 if hasattr(hilo, "parar") else 8000):
                 hilo.terminate()
                 hilo.wait(500)
 
     def isVisible(self):
-        return self.barra.isVisible()
+        return self.chat.isVisible()
 
     def aplicar_colores(self, colores):
         calcular_paleta(colores)
-        for ventana in (self.barra, self.asistente, self.centro):
+        for ventana in (self.chat, self.asistente, self.centro):
             if ventana is not None:
                 ventana.refrescar_estilo()
 
-    def abrir(self, texto=None):
-        """El botón IA y el atajo: abre (o cierra) la barra. Si aún no activaste Brooh IA, abre el asistente."""
-        if not self.nucleo.activada:
+    def abrir(self, texto=None, escuchar=False):
+        """El botón IA y los atajos: abre (o cierra) el chat. Si aún no activaste Brooh IA, abre el asistente.
+        Las acciones («ábreme YouTube») y la voz funcionan aunque aún no tengas cerebro."""
+        if self.nucleo.ajustes.get("activada") is None:
             self.abrir_asistente()
             return
-        if texto is None and self.barra.isVisible() and self.barra.isActiveWindow():
-            self.barra.hide()
+        if escuchar:
+            self.chat.mostrar(texto, escuchar=True)
+        elif texto is None and self.chat.isVisible() and self.chat.isActiveWindow():
+            self.chat.esconder()
         else:
-            self.barra.mostrar(texto)
+            self.chat.mostrar(texto)
+
+    def hablar(self):
+        """El atajo para hablar: abre el chat y empieza a escuchar."""
+        self.abrir(escuchar=True)
 
     def abrir_asistente(self):
         if self.asistente is None:
@@ -3044,20 +4990,19 @@ class BroohIA(QObject):
 
     def al_terminar_asistente(self, activada):
         if activada:
-            self.barra.mostrar()
+            self.chat.mostrar()
 
-    def abrir_ajustes(self, seccion=0):
-        if seccion < 0 or not self.nucleo.activada:
+    def abrir_ajustes(self, seccion="cerebro"):
+        if seccion == "activar" or not self.nucleo.activada and seccion in ("cerebro", "nube", -1):
             self.abrir_asistente()
             return
         if self.centro is None:
             self.centro = CentroIA(self.nucleo, self.fuente)
             self.centro.abrir_conversacion.connect(self.seguir_conversacion)
         self.centro.ir_a(seccion)
-        self.barra.hide()
         self.centro.traer()
 
     def seguir_conversacion(self, identificador):
-        self.barra.abrir_conversacion(identificador)
+        self.chat.abrir_conversacion(identificador)
         self.centro.hide()
-        self.barra.mostrar()
+        self.chat.mostrar()

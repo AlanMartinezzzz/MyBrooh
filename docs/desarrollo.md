@@ -4,14 +4,22 @@
 - Windows 10/11
 - Python 3.12 o superior
 - `pip install -r requirements.txt` (PySide6, pypdf, cryptography, pillow, pyinstaller, winrt, pycaw, psutil, pywin32,
-  mammoth, openpyxl, python-pptx, certifi; en Mac además pyobjc Cocoa, Vision y Quartz)
+  mammoth, openpyxl, python-pptx, certifi, faster-whisper; en Mac además pyobjc Cocoa, Vision y Quartz)
 - Internet para el clima (Open-Meteo) y para descargar PresentMon la primera vez que se activa el Modo juego
 - Opcional: LibreOffice o Microsoft Word (la conversión de `.docx`, `.xlsx`, `.pptx` y `.txt` ya viene incluida)
 - Opcional, para Brooh IA: [Ollama](https://ollama.com/download). Brooh descarga el modelo la primera vez; para
-  probar a mano, `ollama run qwen2.5:7b`. La IA no necesita paquetes de Python nuevos: usa `urllib`, `ctypes`
-  (DPAPI y el atajo) y `pypdf` (que ya usa Brooh).
+  probar a mano, `ollama run qwen2.5:7b`. El cerebro usa `urllib`, `ctypes` (DPAPI y los atajos) y `pypdf`.
+- Para que Brooh IA escuche: `faster-whisper` (trae `ctranslate2`). Es el único paquete nuevo de la IA. En Python
+  3.15 su dependencia `onnxruntime` aún no existe (solo sirve para un filtro que Brooh no usa); en ese caso:
+  `pip install --only-binary=:all: av ctranslate2 tokenizers huggingface_hub tqdm numpy` y luego
+  `pip install --no-deps faster-whisper` (los scripts de construcción lo hacen solos). Sin la librería, Brooh
+  funciona igual pero sin oído. El modelo (~145 MB) y la voz
+  natural Piper (~85 MB, solo Windows) no van en el programa: se descargan desde Ajustes de Brooh IA → Voz a
+  `~/.brooh/voz/`.
 - Para ver el asistente de la primera vez otra vez, borra `activada` de `~/.brooh/ia/ajustes.json` (o el
   archivo entero; la clave cifrada se pierde).
+- Para ver la bienvenida otra vez, borra `politicas` de `~/.brooh/config.json`. Si pones ahí una fecha vieja,
+  verás la versión corta («Brooh se actualizó»).
 
 ## Scripts
 | Script | Uso | Tiempo |
@@ -21,6 +29,9 @@
 | `Brooh/subirGitHub.bat` | Guarda todos los cambios (commit) y los sube a GitHub | segundos |
 
 `actualizarBrooh.bat` construye en `%LOCALAPPDATA%\Brooh_construccion` e instala en `%LOCALAPPDATA%\Brooh`.
+Si `faster-whisper` se instaló bien, agrega `--collect-all faster_whisper --collect-all ctranslate2` a PyInstaller
+(si no, avisa y construye sin oído). `actualizarBrooh.command` hace lo mismo en Mac y además agrega
+`NSMicrophoneUsageDescription` al `Info.plist` (sin eso macOS no deja usar el micrófono) y vuelve a firmar la app.
 
 ## Mac
 Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de los `.bat`:
@@ -37,7 +48,8 @@ Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de
    Terminal `chmod +x Brooh/*.command` (al subir desde Windows, `subirGitHub.bat` ya los marca como ejecutables).
 3. Acepta los permisos que pide macOS:
    - **Automatización:** para leer Spotify o Música y las pestañas del navegador;
-   - **Accesibilidad:** solo para cerrar pestañas de Firefox.
+   - **Accesibilidad:** solo para cerrar pestañas de Firefox;
+   - **Micrófono:** solo si le hablas a Brooh IA.
 
 **Qué cambia en Mac**
 - Música: Spotify y Música por AppleScript (no hay volumen por app; se usa el del sistema).
@@ -45,6 +57,8 @@ Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de
   Cmd+W; las apps se ocultan.
 - No disponibles por ahora: lectura de texto (OCR) en Captura, la GPU en Rendimiento, el Modo juego y
   Word/PowerPoint con Office (sí con LibreOffice).
+- Brooh IA: la voz natural (Piper) es solo para Windows; en Mac habla con las voces del sistema. El atajo para
+  hablar es Option + Shift + Espacio.
 - El código usa `ES_MAC`, `FUENTE_UI`, `siempre_visible_en_mac()` y `arriba_de_la_pantalla()`.
 
 > Esta versión todavía no se ha probado en un Mac real: anota en Obsidian lo que falle.
