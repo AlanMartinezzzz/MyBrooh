@@ -275,7 +275,7 @@ class Brooh(QWidget):
             return   # sin bandeja no se puede ocultar (así nunca lo pierdes)
         self.hide()
         self.reloj.stop()
-        self.bandeja.showMessage("Brooh", "Sigo aquí en la bandeja. Dale clic a mi ícono para mostrarme.",
+        self.bandeja.showMessage("Brooh", f"Sigo aquí: mi ícono está {DONDE_ESTA_EL_ICONO}. Dale clic para mostrarme.",
                                  QSystemTrayIcon.Information, 3000)
 
     # ======================================================
@@ -4724,8 +4724,9 @@ class Brooh(QWidget):
         if self.recorte is not None:
             return
         if ES_MAC and not permiso_de_pantalla_mac():
-            self.decir("Dame permiso de «Grabación de pantalla» en Ajustes del Sistema → Privacidad y seguridad, "
-                       "y vuelve a intentarlo", segundos=8, importante=True)
+            self.decir("Necesito permiso para ver tu pantalla: Ajustes del Sistema → Privacidad y seguridad → "
+                       "Grabación de pantalla → activa Brooh. Luego ciérrame y ábreme otra vez", segundos=10,
+                       importante=True)
             return
         self.pantalla = "inicio"
         self.esconderse()

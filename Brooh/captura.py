@@ -188,7 +188,7 @@ class RecorteDePantalla(QWidget):
             self.close()
         elif clave == "imagen":
             portapapeles.setImage(self.imagen_recortada())
-            self.avisar("¡Imagen copiada!  Pégala con Ctrl + V")
+            self.avisar(f"¡Imagen copiada!  Pégala con {TECLA} + V")
         elif clave == "guardar":
             carpeta = Path(QStandardPaths.writableLocation(QStandardPaths.PicturesLocation)) / "Brooh"
             ruta = self.guardar_png(carpeta)
@@ -219,7 +219,7 @@ class RecorteDePantalla(QWidget):
             return
         QGuiApplication.clipboard().setText(texto)
         lineas = len(texto.splitlines())
-        self.avisar(f"¡Texto copiado!  {lineas} {'línea' if lineas == 1 else 'líneas'} · pégalo con Ctrl + V", 1500)
+        self.avisar(f"¡Texto copiado!  {lineas} {'línea' if lineas == 1 else 'líneas'} · pégalo con {TECLA} + V", 1500)
 
     def closeEvent(self, evento):
         self.brooh.recorte = None

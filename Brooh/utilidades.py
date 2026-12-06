@@ -46,7 +46,7 @@ BARRA = [
     ("pdf", "doc", 81, "Herramientas PDF"),
     ("enfoque", "reloj", 117, "Modo enfoque"),
     ("captura", "tijera", 153, "Captura inteligente"),
-    ("ia", "chat", 189, "Brooh IA (Ctrl + Shift + Espacio)"),
+    ("ia", "chat", 189, f"Brooh IA ({ATAJO_IA})"),
     ("opciones", "gear", 243, "Ajustes"),
     ("salir", "power", 279, "Salir"),
 ]

@@ -22,7 +22,7 @@ python3 -c "import faster_whisper" 2>/dev/null && OIDO="--collect-all faster_whi
 echo "Construyendo la nueva versión..."
 python3 -m PyInstaller --noconfirm --clean --windowed --workpath "$OBRA/build" --distpath "$OBRA/dist" \
     --specpath "$OBRA" --name Brooh --osx-bundle-identifier com.brooh.app \
-    --icon "$PWD/diseño/logo_512.png" --add-data "$PWD/Frames:frames" --hidden-import psutil $OIDO main.py
+    --icon "$PWD/diseño/logo_512.png" --add-data "$PWD/Frames:frames" --add-data "$PWD/fuentes:fuentes" --hidden-import psutil $OIDO main.py
 if [ $? -ne 0 ]; then
     echo; echo "ERROR: no se pudo construir. Revisa el mensaje de arriba."; read -p "Presiona Enter..."; exit 1
 fi
@@ -31,6 +31,7 @@ fi
 /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" "$OBRA/dist/Brooh.app/Contents/Info.plist" 2>/dev/null
 # Brooh IA: el texto que macOS muestra al pedir el micrófono (sin esto, macOS no deja escuchar)
 /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string Brooh escucha tu voz solo cuando tocas el micrófono. El audio no sale de tu Mac." "$OBRA/dist/Brooh.app/Contents/Info.plist" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Add :NSAppleEventsUsageDescription string Brooh lee la canción que suena y, en el modo enfoque, cierra la pestaña que te distrae." "$OBRA/dist/Brooh.app/Contents/Info.plist" 2>/dev/null
 codesign --force --deep --sign - "$OBRA/dist/Brooh.app" 2>/dev/null
 
 echo "Copiando a $DESTINO ..."

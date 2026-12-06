@@ -98,6 +98,17 @@ código dividido en módulos.
   Uncial Antiqua. Brooh las carga al arrancar; no hace falta instalarlas.
 
 ### Cambiado
+- **Textos correctos en cada sistema:** en Mac, Brooh dice **⌘** en vez de Ctrl (pegar, nueva conversación,
+  micrófono, zoom) y los atajos de Brooh IA de Mac (Control + Shift + Espacio y Option + Shift + Espacio) en la
+  barra y el Manual. El aviso de «sigo aquí» dice dónde está el ícono en cada sistema (barra de menús en Mac,
+  junto al reloj en Windows).
+- **Pasos más claros:** el aviso del micrófono dice exactamente qué activar en Windows y en Mac; el de Grabación de
+  pantalla (Mac) recuerda cerrar y abrir Brooh; los pasos para instalar Ollama son distintos para Windows y Mac.
+- **Manual:** estilos actuales (Estándar, Relieve, Analógico, Abismo y Ruinas) y permisos de cada sistema
+  (incluye el Micrófono en Mac).
+- **Guía de instalación rehecha** (`docs/instalacion.md`): una sección para Windows y otra para Mac, con
+  descargar, abrir, permisos, problemas comunes, actualizar y quitar, y una tabla de atajos para cada sistema.
+- **Mac:** los `.zip` ahora explican a macOS para qué usa Brooh la Automatización (texto en el `Info.plist`).
 - **Estilos rediseñados:** cada estilo tiene ahora su propio material, sus letras y sus botones en Brooh, las
   islas, Ajustes, el Manual, la bienvenida y Brooh IA. Brooh sigue siendo el mismo mando con dos ojos.
   - **Relieve:** negro mate en relieve, sobrio y formal, con títulos en Bebas Neue y texto en Poppins.
@@ -141,6 +152,10 @@ código dividido en módulos.
 - La opción **Tono** (Claro u Oscuro) de Relieve, en Ajustes → Apariencia y en la bienvenida.
 
 ### Corregido
+- **Mac: Brooh no aparecía en Privacidad y seguridad → Micrófono**, así que no se podía darle permiso. Los `.zip`
+  que construye GitHub no llevaban el texto que macOS necesita para preguntar. Ahora lo llevan.
+- **Los `.zip` publicados no incluían las letras ni el oído de Brooh IA.** Ahora se empaquetan las letras
+  (`fuentes/`) y `faster-whisper` en Windows y en Mac, igual que al construir en tu computadora.
 - **La nube de Brooh IA aceptaba solo claves que empiezan con «AIza».** Google AI Studio ahora entrega claves que
   empiezan con «AQ.» y Brooh las rechazaba. Ahora acepta los dos formatos.
 - `actualizarBrooh.bat` ya no muestra un error largo de `av` al instalar el oído de Brooh IA en Python 3.15:

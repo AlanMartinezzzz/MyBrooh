@@ -2448,7 +2448,7 @@ class PanelCerebro(QWidget):
             f"<tr style='color:{p['suave']}'><td>Cerebro</td><td>Descarga</td><td>RAM mínima</td><td>Para ir fluido</td>"
             f"<td>En tu PC</td></tr>{filas}</table>"
             f"<p style='color:{p['suave']}'>Sistema: {SISTEMA_MINIMO}. Sin tarjeta gráfica también funciona, más lento. "
-            "En Mac con chip M la gráfica usa la misma memoria (va muy bien); en Mac con Intel usa solo el procesador.</p>")
+            "En Mac con chip M la gráfica usa la misma memoria (va muy bien).</p>")
 
     def pintar_pasos(self):
         n = self.nucleo
@@ -2461,14 +2461,21 @@ class PanelCerebro(QWidget):
         self.boton_accion.setEnabled(not descargando)
         n.vigilar_ollama(estado in ("sin_ollama", "cerrado") and self.isVisible())
         if estado == "sin_ollama":
-            archivo = "el archivo de Ollama" if ES_MAC else "<b>OllamaSetup.exe</b>"
-            instalar = ("ábrelo y arrastra Ollama a <b>Aplicaciones</b>; luego ábrelo una vez" if ES_MAC
-                        else "ábrelo y toca <b>Install</b> (tarda un minuto)")
+            if ES_MAC:
+                pasos = ("<li>En <b>Descargas</b>, abre <b>Ollama.dmg</b> con doble clic.</li>"
+                         "<li>En la ventana que sale, arrastra la llama sobre la carpeta <b>Applications</b>.</li>"
+                         "<li>Abre <b>Aplicaciones</b> (en Finder) y abre <b>Ollama</b>. Si macOS pregunta, toca "
+                         "<b>Abrir</b>. Verás una llamita en la barra de menús, arriba junto al reloj.</li>")
+            else:
+                pasos = ("<li>En <b>Descargas</b>, abre <b>OllamaSetup.exe</b> y toca <b>Install</b> (tarda un "
+                         "minuto).</li>"
+                         "<li>Al terminar verás una llamita junto al reloj, abajo a la derecha (si no la ves, toca "
+                         "la flechita ^).</li>")
             self.texto_paso.setText(
                 "Tu PC piensa con <b>Ollama</b>, un programa gratis y de código abierto. Se instala una sola vez:"
-                f"<ol><li>Toca <b>Descargar Ollama</b>: se abre su página oficial. Elige <b>{sistema}</b>.</li>"
-                f"<li>Cuando baje {archivo}, {instalar}.</li>"
-                "<li>Vuelve aquí: Brooh lo nota solo y sigue con el cerebro.</li></ol>")
+                f"<ol><li>Toca <b>Descargar Ollama</b>: se abre su página oficial. Elige <b>{sistema}</b> y toca "
+                "<b>Download</b>.</li>" + pasos +
+                "<li>Vuelve aquí: Brooh lo nota solo (en unos segundos) y sigue con el cerebro.</li></ol>")
             self.boton_accion.setText("Descargar Ollama")
         elif estado == "cerrado":
             self.texto_paso.setText("Ollama está instalado pero cerrado. Ábrelo y Brooh sigue solo.")
@@ -2505,7 +2512,7 @@ class PanelCerebro(QWidget):
             if n.abrir_ollama():
                 self.texto_avance.setText("Abriendo Ollama…")
             else:
-                self.texto_avance.setText("No pude abrir Ollama. Ábrelo tú desde el menú Inicio (o Aplicaciones en Mac).")
+                self.texto_avance.setText("No pude abrir Ollama. Ábrelo tú desde " + ("Finder → Aplicaciones." if ES_MAC else "el menú Inicio (escribe «Ollama»)."))
             self.texto_avance.show()
         elif self.cerebro_del_selector() not in (n.instalados or []):
             cerebro = cerebro_por_id(self.cerebro_del_selector())
@@ -3132,7 +3139,7 @@ class PanelVoz(QWidget):
             interior.addWidget(etiqueta("Esta copia de Brooh no trae el oído (Whisper). Viene en el instalador completo.",
                                         "aviso"))
         interior.addWidget(separador())
-        interior.addWidget(etiqueta(f"Para hablarle: el micrófono del chat, <b>Ctrl + M</b> dentro del chat, o "
+        interior.addWidget(etiqueta(f"Para hablarle: el micrófono del chat, <b>{TECLA} + M</b> dentro del chat, o "
                                     f"<b>{ATAJO_HABLAR}</b> desde cualquier app.", "pequeno", rico=True))
         caja.addWidget(marco)
         caja.addWidget(etiqueta("Tu voz se convierte en texto en tu PC y el audio no se guarda. Las descargas son "
@@ -3542,6 +3549,7 @@ TAMANO_CHAT = (440, 660)
 MENSAJES_EN_PANTALLA = 40
 PATRON_HACER = re.compile(r"\[\[\s*HACER\s*:\s*(.+?)\s*\]\]", re.IGNORECASE)
 ATAJO_ESCRIBIR = ("Control" if ES_MAC else "Ctrl") + " + Shift + Espacio"
+TECLA = "⌘" if ES_MAC else "Ctrl"     # en Mac, los atajos «Ctrl+…» de Qt son ⌘
 ATAJO_HABLAR = "Option + Shift + Espacio" if ES_MAC else "Ctrl + Alt + Espacio"
 
 
@@ -4435,7 +4443,7 @@ class ChatIA(QWidget):
     def menu_opciones(self):
         n = self.nucleo
         menu = menu_bonito(self)
-        menu.addAction("Nueva conversación              Ctrl+N").triggered.connect(self.nueva_conversacion)
+        menu.addAction(f"Nueva conversación              {TECLA}+N").triggered.connect(self.nueva_conversacion)
         recientes = menu.addMenu("Conversaciones recientes")
         recientes.setWindowFlags(recientes.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
         recientes.setAttribute(Qt.WA_TranslucentBackground)
@@ -4589,7 +4597,7 @@ class ChatIA(QWidget):
         pedido = next(p for c, _, p in ACCIONES_RAPIDAS if c == clave)
         texto = self.campo.text().strip() or QGuiApplication.clipboard().text().strip()
         if not texto:
-            self.mensaje_de_brooh("Escribe o copia el texto primero (Ctrl + C), y vuelve a tocar el botón.")
+            self.mensaje_de_brooh(f"Escribe o copia el texto primero ({TECLA} + C), y vuelve a tocar el botón.")
             return
         self.campo.clear()
         nombre = next(n for c, n, _ in ACCIONES_RAPIDAS if c == clave)

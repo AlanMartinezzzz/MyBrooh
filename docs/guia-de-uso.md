@@ -60,7 +60,7 @@ solas cuando quitas el mouse. Usarlas no despierta a Brooh. Se encienden o apaga
 - **Hoy:** el clima viene de Open-Meteo (gratis) cada 20 minutos; la ciudad sale de la zona horaria de Windows.
   Para usar otra, extiende la isla y toca el nombre de la ciudad (✎).
 - **Con pestañas arriba (opcional):** por defecto las islas siempre se ven. Si prefieres que no tapen tus pestañas,
-  en Opciones → Islas → **Con pestañas** elige **Discretas** (se guardan en rayitas cuando una ventana usa la parte
+  en Ajustes → Islas → **Con ventanas arriba** elige **Rayitas** (se guardan en rayitas cuando una ventana usa la parte
   de arriba; lleva el mouse al borde para verlas) o **Escondidas**.
 - **Pantalla completa:** mientras ves un video, juegas o presentas en pantalla completa, Brooh y sus islas se
   hacen a un lado y regresan al salir.
@@ -113,16 +113,18 @@ a la izquierda las opciones y a la derecha **cómo va quedando el resultado**.
 - Al cerrarla (o minimizarla), Brooh vuelve a su lugar arriba de la pantalla. **Esc** quita la selección o cierra.
 - Deja el mouse quieto sobre un botón y aparece su nombre.
 - **Firmar**: elige *Dibujar* (firma con el mouse), *Escribir* (tu nombre con letra de firma) o *Pegar*
-  (copia la foto de tu firma y presiona Ctrl+V). Luego **toca la página** donde va, arrástrala y estírala de la
+  (copia la foto de tu firma y presiona Ctrl + V; en Mac, ⌘ + V). Luego **toca la página** donde va, arrástrala y estírala de la
   esquina. "Firmar PDF" guarda una copia firmada.
 - **Documentos largos**: se ven **una hoja a la vez**; la rueda del mouse (o ↓ ↑) pasa de hoja en hoja.
 - **Ver la vista previa a tu gusto** (barrita arriba a la derecha):
   ▦ **Hojas** para ver todo el documento · ▯ **Lectura** para leer (100% = del ancho de la vista).
-  − / + o **Ctrl + rueda** para acercar o alejar; el % abre un menú (Hoja completa, Ajustar al ancho, 50%…400%).
+  − / + o **Ctrl + rueda** (Mac: **⌘ + rueda**) para acercar o alejar; el % abre un menú (Hoja completa, Ajustar al ancho, 50%…400%).
   La rueda baja; **Shift + rueda** se mueve de lado.
 
-**Requisitos:** imágenes y PDF no necesitan nada. Documentos: [LibreOffice](https://www.libreoffice.org/) (gratis) o Microsoft Office.
-**Si algo falla:** el mensaje aparece en la pantalla y el detalle queda en `C:\Users\<tu usuario>\.brooh\brooh.log`.
+**Requisitos:** nada extra. Brooh trae su propio convertidor de Word, Excel y PowerPoint; si tienes Microsoft Office o
+[LibreOffice](https://www.libreoffice.org/) (gratis), los usa para formatos viejos como `.doc`.
+**Si algo falla:** el mensaje aparece en la pantalla y el detalle queda en `brooh.log`, dentro de la carpeta `.brooh`
+de tu usuario (Windows: `C:\Users\<tu usuario>\.brooh\brooh.log` · Mac: `~/.brooh/brooh.log`).
 
 ## Música cuando cierras tu app
 Si cierras Spotify, la isla de música no desaparece: dice **Abrir Spotify** con un botón ▶. Al tocarla se
@@ -185,7 +187,7 @@ Brooh te habla con burbujas cortas; se calla con No molestar y en pantalla compl
 
 ## Captura inteligente (✂️)
 Toca ✂️ y luego la tarjeta grande **Recortar pantalla** (Brooh se hace a un lado). Arrastra sobre lo que quieras y escoge:
-**Copiar texto** (Brooh lee el texto de la imagen; pégalo con Ctrl + V), **Copiar imagen**, **Guardar**
+**Copiar texto** (Brooh lee el texto de la imagen; pégalo con Ctrl + V, o ⌘ + V en Mac), **Copiar imagen**, **Guardar**
 (Imágenes › Brooh) o **Llevar a PDF**. **Esc** cancela.
 Si copiaste algo, abajo aparece **Copiado (n) ›**: ábrelo para ver lo último que copiaste y tocar una
 línea para copiarla otra vez (**‹ Volver** regresa, **Borrar** lo limpia). Solo vive mientras Brooh está abierto.
@@ -228,7 +230,7 @@ alfiler queda encima de todo. Recuerda dónde la dejaste (doble clic en la cabec
 - **Resumir**, **Traducir** y **Redactar** usan lo que escribiste o, si el campo está vacío, lo que copiaste.
 - **Adjuntar archivo** lee un PDF, un Word (.docx) o un texto para preguntarle sobre él. Si es largo, tu PC lee
   el principio y la nube puede leerlo completo.
-- El menú **⋯** tiene: **Nueva conversación** (Ctrl + N), conversaciones recientes, **Terminar conversación**
+- El menú **⋯** tiene: **Nueva conversación** (Ctrl + N; Mac: ⌘ + N), conversaciones recientes, **Terminar conversación**
   (la guarda y libera la memoria), **Borrar conversación** (pregunta antes), cuándo habla Brooh, memoria y
   limpieza, «Lo que sé de ti» y Ajustes.
 - Si algo falla, el mensaje dice qué pasó y qué hacer, con un botón **Reintentar**. Brooh nunca se queda
@@ -240,10 +242,11 @@ alfiler queda encima de todo. Recuerda dónde la dejaste (doble clic en la cabec
 - Brooh IA responde directo a preguntas, cuentas, explicaciones y código. Solo cuando le pides **hacer** algo en
   tu PC (abrir, buscar, poner música, volumen…) propone la acción con un botón.
 
-**Hablar con Brooh.** Toca el micrófono (o **Ctrl + M**), o presiona **Ctrl + Alt + Espacio** desde cualquier app
-(en Mac, **Option + Shift + Espacio**). Habla y, cuando te callas, Brooh entiende y responde. La primera vez
-ofrece descargar su **oído** (Whisper, ~145 MB): entiende tu voz en tu PC, sin internet. En Mac, macOS pide permiso
-para el micrófono.
+**Hablar con Brooh.** Toca el micrófono (o **Ctrl + M**; Mac: **⌘ + M**), o presiona **Ctrl + Alt + Espacio** (Mac: **Option + Shift + Espacio**) desde cualquier app.
+Habla y, cuando te callas, Brooh entiende y responde. La primera vez
+ofrece descargar su **oído** (Whisper, ~145 MB): entiende tu voz en tu PC, sin internet. La primera vez, tu sistema
+pide permiso para el micrófono: en Mac toca **OK**; en Windows, si no te escucha, revisa **Configuración →
+Privacidad y seguridad → Micrófono** (ver [Instalar](instalacion.md)).
 
 **La voz de Brooh.** Por defecto responde en voz alta **cuando le hablas**; puedes elegir **Siempre** o **Nunca**.
 Usa la voz de tu sistema o, en Windows, una **voz natural** opcional (Piper, ~85 MB) que suena más humana. Todo

@@ -21,6 +21,13 @@ except Exception:
     pass
 VERSION = "1.0.0-beta.3"                        # la versión publicada (igual que en CHANGELOG.md)
 NOMBRE_VERSION = "1.0 Beta 3"
+# Las teclas se llaman distinto en cada sistema: en Mac, lo que en Windows es Ctrl es ⌘ (Comando).
+# (Qt ya convierte los atajos «Ctrl+…» a ⌘ en Mac; estos textos solo dicen lo correcto al usuario.)
+TECLA = "⌘" if ES_MAC else "Ctrl"
+ATAJO_IA = "Control + Shift + Espacio" if ES_MAC else "Ctrl + Shift + Espacio"
+ATAJO_IA_HABLAR = "Option + Shift + Espacio" if ES_MAC else "Ctrl + Alt + Espacio"
+DONDE_ESTA_EL_ICONO = ("en la barra de menús, arriba a la derecha (junto al reloj)" if ES_MAC else
+                       "junto al reloj, abajo a la derecha (si no lo ves, toca la flechita ^)")
 FUENTE_UI = "Helvetica Neue" if ES_MAC else "Segoe UI"   # la letra del sistema en cada uno
 TRAPECIO_ARRIBA, TRAPECIO_ABAJO, TRAPECIO_ALTO = 100, 76, 38   # forma de Brooh dormido (ancho arriba, ancho abajo, alto)
 # (Si cambias estos tamaños, cambia también los scripts de la carpeta diseño/ y vuelve a ejecutarlos)

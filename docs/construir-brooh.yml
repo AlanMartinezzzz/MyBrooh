@@ -34,7 +34,8 @@ jobs:
           --collect-submodules winrt --collect-submodules comtypes
           --hidden-import win32pdh --hidden-import psutil
           --collect-data pptx --hidden-import mammoth --hidden-import openpyxl
-          --icon brooh.ico --add-data "Frames;frames" main.py
+          --collect-all faster_whisper --collect-all ctranslate2
+          --icon brooh.ico --add-data "Frames;frames" --add-data "fuentes;fuentes" main.py
       - name: Empaquetar
         shell: pwsh
         run: Compress-Archive -Path Brooh/dist/Brooh -DestinationPath Brooh-Windows.zip
@@ -65,11 +66,15 @@ jobs:
           --osx-bundle-identifier com.brooh.app --hidden-import psutil
           --collect-data pptx --hidden-import mammoth --hidden-import openpyxl
           --hidden-import Vision --hidden-import Quartz --collect-data certifi
-          --icon "diseño/logo_512.png" --add-data "Frames:frames" main.py
+          --collect-all faster_whisper --collect-all ctranslate2
+          --icon "diseño/logo_512.png" --add-data "Frames:frames" --add-data "fuentes:fuentes" main.py
       - name: Sin ícono en el Dock, volver a sellar y empaquetar
         working-directory: Brooh
         run: |
           /usr/libexec/PlistBuddy -c "Add :LSUIElement bool true" dist/Brooh.app/Contents/Info.plist
+          # Sin este texto, macOS nunca pregunta por el micrófono y Brooh no aparece en Privacidad > Micrófono
+          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string Brooh escucha tu voz solo cuando tocas el micrófono. El audio no sale de tu Mac." dist/Brooh.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSAppleEventsUsageDescription string Brooh lee la canción que suena y, en el modo enfoque, cierra la pestaña que te distrae." dist/Brooh.app/Contents/Info.plist
           # Cambiar el Info.plist rompe la firma: hay que volver a firmar (si no, macOS dice "está dañado")
           codesign --force --deep --sign - dist/Brooh.app
           codesign --verify --deep --strict --verbose=2 dist/Brooh.app

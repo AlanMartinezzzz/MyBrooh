@@ -1,103 +1,147 @@
-# Instalar Brooh 1.0 Beta
+# Instalar Brooh
 
-Solo son tres pasos: **descargar, descomprimir y liberar a Brooh.** No hay que instalar nada más.
+Son tres pasos: **descargar, descomprimir y abrir.** No hay que instalar nada más.
+Antes de empezar, revisa que tu computadora sea compatible: **[Requisitos del sistema](requisitos.md)**.
+
+Salta a tu sistema: **[🪟 Windows](#-windows)** · **[🍎 Mac](#-mac)**
 
 ---
 
-## 1. Descarga
-Entra a **[Brooh 1.0 Beta 3](https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.3)**, baja hasta
-**Assets** y toca el archivo de tu computadora:
+## 🪟 Windows
 
-| Tu computadora | Descarga |
+**Necesitas:** Windows 10 (versión 1809 o más nueva) u 11, de 64 bits.
+
+### 1. Descarga
+1. Entra a **[la última versión de Brooh](https://github.com/AlanMartinezzzz/MyBrooh/releases/latest)**.
+   Si no aparece, usa **[Brooh 1.0 Beta 3](https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.3)**.
+2. Baja hasta **Assets** y toca **`Brooh-Windows.zip`**. Se guarda en tu carpeta **Descargas**.
+
+### 2. Descomprime
+1. Abre **Descargas** (`Windows + E` → **Descargas**).
+2. Clic derecho sobre **`Brooh-Windows.zip`** → **Extraer todo…** → **Extraer**.
+3. Se abre una carpeta llamada **Brooh**. Puedes moverla a donde quieras (por ejemplo, a **Documentos**).
+   **No** abras Brooh desde dentro del `.zip` sin extraerlo: no funciona.
+
+### 3. Abre Brooh
+1. Dentro de la carpeta **Brooh**, haz doble clic en **`Brooh.exe`** (el que tiene el ícono de Brooh).
+2. Si aparece **«Windows protegió su PC»**: toca **Más información** → **Ejecutar de todas formas**.
+   Solo pasa la primera vez.
+3. Verás una presentación corta y luego Brooh se acomoda arriba, al centro de tu pantalla.
+
+**Para tenerlo siempre a mano:** en Brooh, **⚙ Ajustes → General → Iniciar con Windows**.
+
+### Si algo sale mal (Windows)
+| Problema | Solución |
 |---|---|
-| 🪟 Windows 10 u 11 | **`Brooh-Windows.zip`** |
-| 🍎 Mac con chip de Apple (M1, M2, M3, M4… o A18 Pro, como el MacBook Neo) | **`Brooh-Mac.zip`** |
+| No me deja extraer el `.zip` | Clic derecho en el `.zip` → **Propiedades** → marca **Desbloquear** → **Aceptar**, y vuelve a extraer. |
+| «Control inteligente de aplicaciones bloqueó Brooh» | Brooh todavía no tiene la firma de pago de Microsoft. Abre **Seguridad de Windows → Control de aplicaciones y navegador** y revisa la opción. Si no quieres cambiarla, espera a una versión firmada. |
+| No veo a Brooh | Busca su ícono junto al reloj, abajo a la derecha (si no lo ves, toca la flechita **^**). Clic en el ícono para mostrarlo. |
+| Brooh IA no me escucha | **Configuración → Privacidad y seguridad → Micrófono**: activa **Acceso al micrófono** y **Permitir que las aplicaciones de escritorio accedan al micrófono**. |
+| La descarga se cortó | Borra el archivo a medias (termina en `.crdownload`) y vuelve a tocar el `.zip` en la página. |
+
+### Actualizar Brooh (Windows)
+1. Cierra Brooh: despiértalo → **⏻**.
+2. Descarga el `Brooh-Windows.zip` nuevo y extráelo.
+3. Borra la carpeta **Brooh** vieja y pon la nueva en el mismo lugar.
+Tus ajustes, tu memoria y tus conversaciones **no se pierden**: viven en otra carpeta (`.brooh`, en tu usuario).
+
+### Quitar Brooh (Windows)
+1. **⚙ Ajustes → General** → apaga **Iniciar con Windows**.
+2. Cierra Brooh (**⏻**) y borra la carpeta **Brooh**.
+3. (Opcional) Para borrar también tus datos: `Windows + R` → escribe `%USERPROFILE%\.brooh` → Enter → borra esa
+   carpeta.
 
 ---
 
-## 2. Descomprime
+## 🍎 Mac
 
-**🪟 Windows:** en **Descargas**, haz clic derecho sobre `Brooh-Windows.zip` → **Extraer todo…** → **Extraer**.
-Se abre la carpeta **Brooh**. Puedes moverla a donde quieras (por ejemplo, **Documentos**).
+**Necesitas:** una Mac con **chip de Apple** (M1, M2, M3, M4…) y **macOS 14 (Sonoma)** o más nuevo.
+Las Mac con procesador Intel no son compatibles. ¿No sabes cuál tienes? Menú  → **Acerca de este Mac**:
+debe decir **Chip Apple M…**.
 
-**🍎 Mac:** en **Descargas**, haz doble clic en `Brooh-Mac.zip` (Safari a veces lo descomprime solo).
-Arrastra **Brooh** a la carpeta **Aplicaciones**.
+### 1. Descarga
+1. Entra a **[la última versión de Brooh](https://github.com/AlanMartinezzzz/MyBrooh/releases/latest)**.
+   Si no aparece, usa **[Brooh 1.0 Beta 3](https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.3)**.
+2. Baja hasta **Assets** y toca **`Brooh-Mac.zip`**. Se guarda en tu carpeta **Descargas**.
 
----
+### 2. Descomprime y mueve a Aplicaciones
+1. Abre **Finder → Descargas**.
+2. Si ves **`Brooh-Mac.zip`**, haz doble clic para descomprimirlo. (Safari a veces lo descomprime solo: entonces ya
+   verás **Brooh** directamente.)
+3. Arrastra **Brooh** a **Aplicaciones** (en la barra lateral de Finder).
 
-## 3. Libera a Brooh
-
-**🪟 Windows**
-1. Dentro de la carpeta **Brooh**, abre **`Brooh.exe`** (el que tiene el ícono de Brooh).
-2. Si aparece **«Windows protegió su PC»**, toca **Más información** → **Ejecutar de todas formas**.
-   Solo pasa la primera vez.
-
-**🍎 Mac**
-1. En **Aplicaciones**, abre **Brooh** (el que tiene el ícono de Brooh) con doble clic. No entres a sus carpetas
-   ni abras archivos de adentro.
+### 3. Abre Brooh
+1. En **Finder → Aplicaciones**, haz doble clic en **Brooh**. No entres a sus carpetas ni abras archivos de adentro.
 2. Si macOS dice que **no puede comprobar que Brooh no tenga software malicioso**:
-   - toca **Aceptar** (o **Listo**);
-   - abre **Ajustes del Sistema → Privacidad y seguridad**, baja hasta el final y toca **Abrir igualmente**;
-   - confirma con tu contraseña o Touch ID.
-
+   1. Toca **Listo** (o **Aceptar**).
+   2. Abre **Ajustes del Sistema → Privacidad y seguridad** y baja hasta el final.
+   3. Junto a «Se bloqueó Brooh…», toca **Abrir igualmente** y confirma con tu contraseña o Touch ID.
    Solo pasa la primera vez.
-3. Cuando Brooh te pida permiso para controlar **Spotify**, **Música** o tu **navegador**, toca **Permitir**.
-   Es para la isla de música y el escudo contra distracciones.
+3. Verás una presentación corta y luego Brooh se acomoda arriba, al centro de tu pantalla. En Mac, Brooh **no
+   aparece en el Dock**: su ícono está en la **barra de menús**, arriba a la derecha.
 
-> **¿Por qué salen esos avisos?** Brooh es gratis y todavía no tiene la firma digital de pago de Microsoft
-> y de Apple. El aviso no significa que tenga algo malo.
+**Para tenerlo siempre a mano:** en Brooh, **⚙ Ajustes → General → Iniciar con tu Mac**.
 
-**¡Listo! 🎉** Verás una presentación corta y luego Brooh se acomoda arriba de tu pantalla.
+### Permisos en Mac
+macOS te pide permiso la primera vez que Brooh necesita algo. Toca **Permitir** (o **OK**):
+
+| Permiso | Cuándo lo pide | Para qué |
+|---|---|---|
+| **Automatización** (Spotify, Música, tu navegador) | Al poner música o usar el modo enfoque | Ver la canción y cerrar la pestaña que te distrae |
+| **Grabación de pantalla** | La primera vez que usas **Captura → Recortar** | Tomar la foto de la pantalla. **Después de darlo, cierra Brooh y ábrelo otra vez.** |
+| **Micrófono** | La primera vez que le hablas a Brooh IA | Escuchar tu voz. El audio no sale de tu Mac |
+
+Si dijiste que no por error: **Ajustes del Sistema → Privacidad y seguridad →** el permiso (**Micrófono**,
+**Grabación de pantalla** o **Automatización**) → activa **Brooh**.
+
+### Si algo sale mal (Mac)
+| Problema | Solución |
+|---|---|
+| «Brooh está dañado y no puede abrirse» | Abre **Terminal** (Finder → Aplicaciones → Utilidades → Terminal), pega `xattr -dr com.apple.quarantine /Applications/Brooh.app`, presiona Enter y abre Brooh otra vez. |
+| **Brooh no aparece en la lista de Micrófono** | Tu copia es de antes de la Beta 3 corregida. Descarga la versión más nueva (ver «Actualizar»). Si aun así no aparece, en Terminal pega `tccutil reset Microphone com.brooh.app`, abre Brooh y toca el micrófono: macOS preguntará. |
+| Brooh no aparece en **Grabación de pantalla** | Toca **Captura → Recortar** una vez (así macOS lo agrega a la lista), actívalo y luego cierra y abre Brooh. |
+| No veo a Brooh | Busca su ícono en la barra de menús, arriba a la derecha, y haz clic. |
+| «Safari no puede reanudar la descarga» | Borra `Brooh-Mac.zip.download` de Descargas y vuelve a tocar el `.zip` en la página. No uses «reanudar». |
+
+### Actualizar Brooh (Mac)
+1. Cierra Brooh: despiértalo → **⏻**.
+2. Descarga y descomprime el `Brooh-Mac.zip` nuevo.
+3. Arrastra el **Brooh** nuevo a **Aplicaciones** y toca **Reemplazar**.
+4. La primera vez puede volver a salir el aviso de seguridad: repite el paso «Abrir igualmente».
+Tus ajustes, tu memoria y tus conversaciones **no se pierden** (viven en la carpeta `.brooh` de tu usuario).
+
+### Quitar Brooh (Mac)
+1. **⚙ Ajustes → General** → apaga **Iniciar con tu Mac**.
+2. Cierra Brooh (**⏻**) y arrastra **Brooh** de Aplicaciones a la **Papelera**.
+3. (Opcional) Para borrar también tus datos: en Finder, `Cmd + Shift + G` → escribe `~/.brooh` → Enter → borra
+   esa carpeta.
 
 ---
 
 ## Primeros pasos con Brooh
 
-| Quiero… | Hago… |
-|---|---|
-| Despertar a Brooh | Paso el mouse por encima de Brooh (arriba, al centro) |
-| Ver mis islas (música, hora y clima, rendimiento) | Ya están junto a Brooh; toca una para ver más |
-| Que una isla muestre más o menos | Paso el mouse por la isla y uso **−** / **+** debajo |
-| Concentrarme | ⏱ **Modo enfoque**: escribo qué voy a hacer y toco **Empezar** |
-| Convertir o unir PDF | 📄 **Herramientas PDF**: arrastro mis archivos encima de Brooh |
-| Copiar el texto de una imagen o de la pantalla | ✂️ **Captura inteligente** → **Recortar pantalla** (solo Windows por ahora) |
-| Preguntarle algo a la IA | 💬 **Brooh IA** o **Ctrl + Shift + Espacio** (es opcional: la primera vez te pregunta si la quieres y te guía en 3 pasos) |
-| Que se abra al encender la compu | ⚙ **Opciones** → **Iniciar con Windows** / **Iniciar con tu Mac** |
-| Cerrar Brooh | Lo despierto → ⏻ |
+| Quiero… | 🪟 Windows | 🍎 Mac |
+|---|---|---|
+| Despertar a Brooh | Paso el mouse por encima de Brooh (arriba, al centro) | Igual |
+| Ver más o menos de una isla | Paso el mouse por la isla y elijo **▪ ▪▪ ▪▪▪** debajo | Igual |
+| Concentrarme | ⏱ **Modo enfoque**: elijo el tiempo y toco **Empezar** | Igual |
+| Convertir o unir PDF | 📄 Arrastro mis archivos encima de Brooh | Igual |
+| Copiar el texto de la pantalla | ✂️ **Captura → Recortar pantalla** | Igual (pide Grabación de pantalla) |
+| Abrir Brooh IA | 💬 o **Ctrl + Shift + Espacio** | 💬 o **Control + Shift + Espacio** |
+| Hablarle a Brooh IA | **Ctrl + Alt + Espacio** | **Option + Shift + Espacio** |
+| Pegar lo que copió Brooh | **Ctrl + V** | **⌘ + V** |
+| Ver los FPS al jugar | ⚙ Ajustes → Islas → **Modo juego** | No disponible en Mac |
+| Leer el manual | ⚙ Ajustes → General → **Manual de Brooh** | Igual |
+| Cerrar Brooh | Lo despierto → **⏻** | Igual |
 
+Brooh IA es opcional: la primera vez te pregunta si la quieres y te guía en 3 pasos.
 Guía completa: **[Cómo usar Brooh](guia-de-uso.md)**.
 
----
-
-## Lo que trae esta beta
-- ✅ **Windows:** todas las funciones.
-- ✅ **Mac:** todas, menos leer texto en Captura (OCR), la GPU en Rendimiento y el Modo juego. Llegan pronto.
-- 📄 **Convertir Word, PowerPoint o Excel a PDF:**
-  - **Windows:** con Microsoft Office o [LibreOffice](https://www.libreoffice.org/download/) (gratis).
-  - **Mac:** con **Pages**, **Keynote** o **Numbers** (gratis; casi todas las Mac ya las traen, y si no, están en
-    el App Store) o con [LibreOffice](https://www.libreoffice.org/download/). La primera vez, toca **Permitir**
-    cuando Brooh pida usar esa app.
-  - Las imágenes y los PDF no necesitan nada.
-- 🔒 **Tus datos se quedan en tu computadora:** temas, progreso y configuración se guardan en la carpeta
-  `.brooh` de tu usuario y Brooh no los sube a ningún lado. Solo usa internet para el clima (la ciudad) y, si
-  pones una clave en Brooh IA, para la nube. Con Ollama, la IA piensa en tu PC, sin internet.
-
-## Si algo sale mal al instalar
-- **«Safari no puede reanudar la descarga»** o **la descarga se cortó:** borra el archivo a medias
-  (`Brooh-Mac.zip.download` en Mac, o el que termina en `.crdownload` en Chrome) y vuelve a tocar el `.zip` en la
-  página de la versión. No uses «reanudar»: el enlace de GitHub caduca y hay que empezar de cero. Mientras
-  descarga, no cierres la tapa ni el navegador.
-- **«El archivo está dañado» (Mac):** abre **Terminal** y escribe `xattr -dr com.apple.quarantine /Applications/Brooh.app`,
-  y luego ábrelo otra vez.
-- **Windows no deja extraer el zip:** clic derecho en el zip → **Propiedades** → marca **Desbloquear** → **Aceptar**,
-  y extrae otra vez.
+## Tus datos
+Ajustes, progreso, memoria y conversaciones se guardan en la carpeta `.brooh` de tu usuario y Brooh no los sube a
+ningún lado. Solo usa internet para el clima (el nombre de tu ciudad) y, si pones una clave en Brooh IA, para la
+nube (siempre te avisa antes). Más detalle: [Políticas](politicas.md).
 
 ## ¿Algo falló?
 Es una beta, así que tu ayuda vale mucho. Abre un **[reporte (Issue)](https://github.com/AlanMartinezzzz/MyBrooh/issues/new)**
-y cuenta qué pasó, en qué computadora, y si puedes agrega una captura.
-
-## Quitar Brooh
-1. En ⚙ **Opciones**, apaga **Iniciar con Windows** / **Iniciar con tu Mac**.
-2. Cierra Brooh (⏻).
-3. **Windows:** borra la carpeta **Brooh**. **Mac:** arrastra **Brooh** de Aplicaciones a la Papelera.
-4. (Opcional) Para borrar también tus datos, elimina la carpeta `.brooh` de tu usuario.
+y cuenta qué pasó, en qué computadora (Windows o Mac y su versión) y, si puedes, agrega una captura.

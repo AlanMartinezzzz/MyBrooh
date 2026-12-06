@@ -312,7 +312,7 @@ PAGINAS_MANUAL = [
     ]),
     ("Captura inteligente", [
         "Toca la tijera y la tarjeta Recortar. Me hago a un lado y arrastras sobre lo que quieras.",
-        "• Copiar texto: leo las letras de la imagen y las pego donde quieras (Ctrl/⌘ + V).",
+        f"• Copiar texto: leo las letras de la imagen y las pegas donde quieras ({TECLA} + V).",
         "• Copiar imagen, guardarla o llevarla a PDF.",
         "• Esc cancela.",
         "» Copiado hace poco",
@@ -320,7 +320,7 @@ PAGINAS_MANUAL = [
         "Solo vive en la memoria: se borra al cerrarme.",
     ]),
     ("Brooh IA", [
-        "Toca el globo de chat de mi barra o presiona Ctrl + Shift + Espacio. Para hablarme: Ctrl + Alt + Espacio.",
+        f"Toca el globo de chat de mi barra o presiona {ATAJO_IA}. Para hablarme: {ATAJO_IA_HABLAR}.",
         "• Es opcional: la primera vez te pregunto. Si dices que no, no descargo nada.",
         "• «Ábreme YouTube», «sube el volumen»: lo hago al instante. Si algo borra o cierra, te pregunto antes.",
         "• Pienso en tu PC con Ollama (gratis y privado). La nube (Gemini) es opcional y siempre te aviso.",
@@ -331,7 +331,7 @@ PAGINAS_MANUAL = [
     ("Ajustes", [
         "Todo está ordenado en una ventana: General, Apariencia (estilo y tamaño), Islas, "
         "Vista de islas, Modo enfoque, PDF, Privacidad y Acerca de. También eliges el tipo de sonido.",
-        "• Estilos: Formal (blanco y negro), Estándar y Pastel (con 5 colores). Cambian todo.",
+        "• Estilos: Estándar, Relieve, Analógico, Abismo y Ruinas. Cambian todo.",
         "• Tamaño: Pequeño, Estándar, Grande o Ultra, para leer mejor.",
     ]),
     ("Lo que uso de tu compu (1/2)", [
@@ -348,9 +348,11 @@ PAGINAS_MANUAL = [
         "• Internet — para el clima (Open-Meteo, solo el nombre de tu ciudad) y, si pones tu clave, la nube de Brooh IA.",
         "• Iniciar con tu compu — solo si lo activas en Ajustes → General.",
         "• Tus archivos — solo los que tú me das para convertir o editar.",
-        "» Permisos en Mac",
-        "Automatización (música y cerrar pestañas que distraen) y Grabación de pantalla (solo para Captura). "
-        "Se quitan en Ajustes del Sistema → Privacidad y seguridad.",
+        "» Permisos en Mac" if ES_MAC else "» Permisos en Windows",
+        "Automatización (música y cerrar pestañas que distraen), Grabación de pantalla (solo para Captura) y "
+        "Micrófono (solo si le hablas a Brooh IA). Se dan o se quitan en Ajustes del Sistema → Privacidad y "
+        "seguridad." if ES_MAC else "En Windows no pido permisos de administrador. El micrófono se permite en "
+        "Configuración → Privacidad y seguridad → Micrófono.",
     ]),
     ("Lo que NUNCA hago", [
         "• No tengo cuentas ni servidores: no subo tus datos a ningún lado.",
@@ -366,7 +368,7 @@ PAGINAS_MANUAL = [
         "• Clic en la ✕ de una pantalla: me duermo.",
         "• No molestar (debajo de mí): no despierto solo ni mando avisos.",
         "• ▴ Enrollar: me escondo arriba y dejo solo una cejita.",
-        "• Si me pierdes: clic en mi ícono junto al reloj (bandeja del sistema).",
+        f"• Si me pierdes: clic en mi ícono {DONDE_ESTA_EL_ICONO}.",
         "» ¿Algo falló?",
         "Cuéntanos en GitHub (Ajustes → Acerca de Brooh → Reportar). Es una beta: tu reporte me ayuda "
         "a mejorar para todos. ¡Gracias por usarme!",

@@ -494,9 +494,12 @@ class Oido(QObject):
 
 ERRORES_VOZ = {
     "sin_micro": "No encontré un micrófono. Conecta uno (o revisa que no esté apagado) y vuelve a intentarlo.",
-    "sin_permiso": ("No tengo permiso para usar el micrófono. Actívalo en " +
-                    ("Ajustes del Sistema → Privacidad y seguridad → Micrófono → Brooh." if ES_MAC else
-                     "Configuración → Privacidad y seguridad → Micrófono (permite las apps de escritorio).")),
+    "sin_permiso": ("No tengo permiso para usar el micrófono. Abre Ajustes del Sistema → Privacidad y seguridad → "
+                    "Micrófono, activa Brooh y vuelve a tocar el micrófono. Si Brooh no está en esa lista, descarga "
+                    "la versión más nueva de Brooh (las anteriores no se lo pedían bien a macOS)." if ES_MAC else
+                    "No tengo permiso para usar el micrófono. Abre Configuración → Privacidad y seguridad → "
+                    "Micrófono y activa «Acceso al micrófono» y «Permitir que las aplicaciones de escritorio "
+                    "accedan al micrófono». Luego vuelve a tocar el micrófono."),
     "no_te_oi": "No te escuché. Habla un poco más cerca del micrófono e inténtalo otra vez.",
     "sin_oido": "Para entender tu voz necesito el «oído» (Whisper, ≈ 145 MB, funciona sin internet).",
     "whisper": "No pude entender el audio esta vez. Inténtalo de nuevo.",

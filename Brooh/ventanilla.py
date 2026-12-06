@@ -942,7 +942,7 @@ class Ventanilla(QWidget):
             poner("firma_vista", None, QRectF(cuadro.left(), cuadro.top() + 38, cuadro.width(), 46))
         else:
             mitad = (cuadro.width() - 6) / 2
-            poner("pildora", "firma_pegar", QRectF(cuadro.left(), cuadro.top(), mitad, 28), texto="Pegar (Ctrl+V)", activo=False)
+            poner("pildora", "firma_pegar", QRectF(cuadro.left(), cuadro.top(), mitad, 28), texto=f"Pegar ({TECLA}+V)", activo=False)
             poner("pildora", "firma_archivo", QRectF(cuadro.left() + mitad + 6, cuadro.top(), mitad, 28), texto="Elegir imagen…", activo=False)
             poner("firma_vista", None, QRectF(cuadro.left(), cuadro.top() + 34, cuadro.width(), 50))
         y = cuadro.bottom() + 8
@@ -1171,7 +1171,7 @@ class Ventanilla(QWidget):
         nombres = {"min": "Minimizar", "max": "Restaurar" if self.maximizada else "Maximizar", "cerrar": "Cerrar",
                     "carpeta_original": "Volver a la carpeta del archivo", "carpeta": "Elegir otra carpeta",
                     "ver_clave": "Ocultar la contraseña" if self.ver_clave else "Mostrar la contraseña",                    
-                    "zoom_menos": "Alejar  (Ctrl + rueda)", "zoom_mas": "Acercar  (Ctrl + rueda)",
+                    "zoom_menos": f"Alejar  ({TECLA} + rueda)", "zoom_mas": f"Acercar  ({TECLA} + rueda)",
                     "vista_hojas": "Ver como hojas (todo el documento)", "vista_lectura": "Ver para leer (una debajo de otra)",
                     "zoom_menu": "Elegir tamaño", "firma_esquina": "Cambiar el tamaño",
                     "firma_objeto": "Arrastra para moverla", "firma_color_negro": "Tinta negra", "firma_color_azul": "Tinta azul"}
