@@ -17,6 +17,7 @@ from bienvenida import *
 from ventanilla import *
 from materiales import *
 from actualizaciones import HiloActualizacion
+from ayuda import GloboAyuda, Recorrido, PANTALLA_A_DEMO, ROJO_AYUDA
 from seguridad import abrir_enlace_seguro
 from herramientas_pdf import _HILOS_VIVOS
 from islas import _FOCOS
@@ -27,6 +28,10 @@ registrar_tema(globals())          # recibe los colores nuevos cuando cambias de
 # ------------------------------------------------------------------
 #  7. LA VENTANA DE BROOH
 # ------------------------------------------------------------------
+CAPITULO_DE_PANTALLA = {"pdf": "Herramientas PDF", "enfoque": "Modo enfoque", "captura": "Captura inteligente",
+                        "islas": "Las islas", "opciones": "Ajustes", "tareas": "Las islas"}
+
+
 class Brooh(QWidget):
     """
     La ventana de Brooh. Tiene tres modos:
@@ -148,6 +153,8 @@ class Brooh(QWidget):
         self.desde_tarea = 0                   # para bajar con la rueda en la lista
         self.hechas_ahora = {}                 # id -> hora en que la marcaste (para su animación)
         self.ms_feliz = 0                      # Brooh feliz un ratito (al completar o agregar una tarea)
+        self.hada_ms = -1                      # la hadita que distrae a Brooh (-1 = no está)
+        self.ms_quieto, self.pos_quieto, self.ms_sin_hada = 0, None, 0
         self.campo_tarea = CampoTarea(self)
         self.campo_tarea.hide()
         self.campo_tarea.setPlaceholderText("¿Qué tienes que entregar?")
@@ -250,6 +257,8 @@ class Brooh(QWidget):
         self.bandeja.setToolTip(f"Brooh {NOMBRE_VERSION}")
         self.menu_bandeja = QMenu()
         self.menu_bandeja.addAction("Mostrar / ocultar Brooh", self.alternar_visible)
+        self.menu_bandeja.addAction("Maestro Brooh (inglés)", self.abrir_maestro)
+        self.menu_bandeja.addAction("Ver el recorrido", self.ver_recorrido)
         self.menu_bandeja.addAction("Salir", QApplication.quit)
         self.bandeja.setContextMenu(self.menu_bandeja)
         self.bandeja.activated.connect(self.al_clic_bandeja)
@@ -590,9 +599,11 @@ class Brooh(QWidget):
             self.campo_enfoque.clearFocus()
         if self.ms_feliz > 0:
             self.ms_feliz -= MS_POR_PASO
+        self.animar_hada()
         if self.ms_guino > 0:
             self.ms_guino -= MS_POR_PASO
         self.revisar_mouse_encima()
+        self.revisar_globo_ayuda()
         self.animar_vistas()
         for zona in list(self.rebote):                   # el "pop" después de un clic
             self.rebote[zona] *= 0.86
@@ -1745,6 +1756,42 @@ class Brooh(QWidget):
             return 1.0
         return APERTURA_OJOS_AL_PARPADEAR[min(self.cuadro_parpadeo, len(APERTURA_OJOS_AL_PARPADEAR) - 1)]
 
+    # ---------- la hadita: cuando Brooh está libre, algo lo distrae ----------
+    DURACION_HADA = 7000
+    CAMINO_HADA = [(-82, -30), (-82, -30), (74, -24), (62, 20), (-70, 18), (0, -64)]
+
+    def animar_hada(self):
+        pos = QCursor.pos()
+        if pos != self.pos_quieto:
+            self.pos_quieto, self.ms_quieto = pos, 0
+        else:
+            self.ms_quieto += MS_POR_PASO
+        self.ms_sin_hada += MS_POR_PASO
+        if self.hada_ms >= 0:
+            self.hada_ms += MS_POR_PASO
+            if self.hada_ms >= self.DURACION_HADA or self.pantalla != "inicio" or self.apertura < 0.5:
+                feliz = self.hada_ms >= self.DURACION_HADA
+                self.hada_ms, self.ms_sin_hada = -1, 0
+                if feliz:
+                    self.ms_feliz = 1400                 # se acuerda de ti y te sonríe
+        elif (self.pantalla == "inicio" and self.apertura > 0.9 and self.sesion is None
+              and self.ms_quieto > 6000 and self.ms_sin_hada > 40000 and not self.config.get("no_molestar")):
+            self.hada_ms = 0
+
+    def pos_hada(self, centro):
+        puntos = self.CAMINO_HADA
+        t = limitar(self.hada_ms / self.DURACION_HADA, 0.0, 1.0) * (len(puntos) - 1)
+        i = min(int(t), len(puntos) - 2)
+        f = suave(t - i)
+        x = mezclar(puntos[i][0], puntos[i + 1][0], f)
+        y = mezclar(puntos[i][1], puntos[i + 1][1], f) + 3 * math.sin(self.tiempo * 6)   # flota
+        return QPointF(centro.x() + x, centro.y() + y)
+
+    def opacidad_hada(self):
+        aparece = limitar(self.hada_ms / 400, 0.0, 1.0)
+        se_va = limitar((self.DURACION_HADA - self.hada_ms) / 900, 0.0, 1.0)
+        return min(aparece, se_va)
+
     def mirada(self, centro, fuerza):
         """Hacia dónde miran los ojos: hacia el mouse, un poquito."""
         mouse = self.mapFromGlobal(QCursor.pos())
@@ -1764,7 +1811,14 @@ class Brooh(QWidget):
             tamano = mezclar(1.0, 0.85, suave(self.panel_musica))     # con música, los ojos se hacen un poquito
             if self.al_ritmo():
                 tamano = mezclar(1.0, 0.78, suave(self.panel_musica)) * (1.0 + 0.06 * self.golpe)   # ...y "laten"
-            self.dibujar_ojos(pintor, centro, 26 * tamano, 34 * tamano, ojos_abiertos, self.mirada(centro, 1.0))
+            mirar = self.mirada(centro, 1.0)
+            hada = self.pos_hada(centro) if self.hada_ms >= 0 else None
+            if hada is not None:                       # se distrae: sigue a la hadita con la mirada
+                mirar = (limitar((hada.x() - centro.x()) / 80, -1.0, 1.0) * 5,
+                         limitar((hada.y() - centro.y()) / 50, -1.0, 1.0) * 3.5)
+            self.dibujar_ojos(pintor, centro, 26 * tamano, 34 * tamano, ojos_abiertos, mirar)
+            if hada is not None:
+                pintar_hada(pintor, hada, self.tiempo, self.opacidad_hada())
             if self.panel_musica > 0.01:
                 pintor.setOpacity(opacidad * suave(self.panel_musica))
                 if self.al_ritmo():
@@ -1797,6 +1851,14 @@ class Brooh(QWidget):
             pintor.drawEllipse(cerrar.center(), 9, 9)
         self.dibujar_icono(pintor, "close", cerrar.center(), 1.0,
                            COLOR_TEXTO if self.zona_bajo_mouse == "volver" else COLOR_TEXTO_GRIS)
+        ayuda = self.zonas().get("ayuda")
+        if ayuda is not None:                                   # grande y rojo: imposible no verlo
+            pintor.setPen(Qt.NoPen)
+            pintor.setBrush(ROJO_AYUDA.lighter(115) if self.zona_bajo_mouse == "ayuda" else ROJO_AYUDA)
+            pintor.drawRoundedRect(ayuda, ayuda.height() / 2, ayuda.height() / 2)
+            pintor.setPen(QColor(255, 255, 255))
+            pintor.setFont(self.fuente_negrita)
+            pintor.drawText(ayuda, Qt.AlignCenter, "?  Ayuda")
 
         if self.pantalla == "pdf":
             self.pintar_pantalla_pdf(pintor)
@@ -2038,6 +2100,9 @@ class Brooh(QWidget):
             resultado[zona] = rect_en_pantalla(x - r, BARRA_Y - r, x + r, BARRA_Y + r)
         if self.pantalla != "inicio":
             resultado["volver"] = rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 18, CONTENIDO_Y, PANTALLA_ANCHO - MARGEN, CONTENIDO_Y + 18)
+            if self.pantalla in PANTALLA_A_DEMO:             # el botón rojo «? Ayuda»
+                resultado["ayuda"] = rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 92, CONTENIDO_Y - 1,
+                                                      PANTALLA_ANCHO - MARGEN - 26, CONTENIDO_Y + 19)
         if self.pantalla == "pdf":
             resultado["soltar"] = self.rect_soltar()
         elif self.pantalla == "inicio" and self.panel_musica > 0.9:
@@ -2152,6 +2217,9 @@ class Brooh(QWidget):
                 self.pantalla = "pronto"
         elif zona == "opciones":
             self.abrir_ajustes()
+        elif zona == "ayuda":
+            self.esconder_globo_ayuda()
+            self.abrir_manual(CAPITULO_DE_PANTALLA.get(self.pantalla))
         elif zona == "volver":
             self.cancelar_tarea_nueva()
             self.cierre_enfoque = None
@@ -4084,10 +4152,59 @@ class Brooh(QWidget):
         enlace = getattr(self, "enlace_actualizacion", None) or URL_VERSIONES_WEB
         abrir_enlace_seguro(enlace)
 
-    def abrir_manual(self):
+    def abrir_maestro(self):
+        """Maestro Brooh: inglés en modo gamer (se carga solo cuando lo abres)."""
+        try:
+            import maestro
+            if getattr(self, "ventana_maestro", None) is None or not self.ventana_maestro.isVisible():
+                self.ventana_maestro = maestro.VentanaMaestro()
+            self.ventana_maestro.show()
+            self.ventana_maestro.raise_()
+            self.ventana_maestro.activateWindow()
+        except Exception:
+            registro.exception("No pude abrir Maestro Brooh")
+            self.avisar("Maestro Brooh", "No pude abrirlo (mira brooh.log)")
+
+    def abrir_manual(self, capitulo=None):
         if getattr(self, "ventana_manual", None) is None or not self.ventana_manual.isVisible():
             self.ventana_manual = VentanaManual(self)
         self.ventana_manual.mostrar()
+        if capitulo:
+            numero = next((n for n, (titulo, _) in enumerate(self.ventana_manual.paginas) if titulo == capitulo), None)
+            if numero is not None:
+                self.ventana_manual.ir(numero // 2)
+
+    # ---------- ayuda: botón rojo con demo y recorrido ----------
+    def revisar_globo_ayuda(self):
+        encima = self.zona_bajo_mouse == "ayuda" and self.apertura > 0.9
+        globo = getattr(self, "globo_ayuda", None)
+        if encima and (globo is None or not globo.isVisible()):
+            if globo is None:
+                self.globo_ayuda = globo = GloboAyuda()
+            caja = self.zonas().get("ayuda")
+            if caja is not None:
+                globo.mostrar(PANTALLA_A_DEMO.get(self.pantalla, "ayuda"), self.mapToGlobal(caja.bottomLeft().toPoint()))
+        elif not encima and globo is not None and globo.isVisible():
+            globo.hide()
+
+    def esconder_globo_ayuda(self):
+        if getattr(self, "globo_ayuda", None) is not None:
+            self.globo_ayuda.hide()
+
+    def ver_recorrido(self, al_terminar=None):
+        """El recorrido de bienvenida (la primera vez, o desde el Manual / el ícono de la bandeja)."""
+        if getattr(self, "recorrido", None) is not None and self.recorrido.isVisible():
+            self.recorrido.raise_()
+            return
+        self.recorrido = Recorrido()
+
+        def listo():
+            self.config["recorrido_visto"] = True
+            guardar_config(self.config)
+            if al_terminar is not None:
+                QTimer.singleShot(400, al_terminar)
+        self.recorrido.terminado.connect(listo)
+        self.recorrido.mostrar()
 
     # ---------- Ajustes (la ventana ordenada) ----------
     def abrir_ajustes(self):
@@ -4169,6 +4286,9 @@ class Brooh(QWidget):
             return
         if clave == "manual":
             self.abrir_manual()
+            return
+        if clave == "maestro":
+            self.abrir_maestro()
             return
         if clave == "buscar_actualizacion":
             self.buscar_actualizacion(manual=True)
@@ -4263,7 +4383,19 @@ class Brooh(QWidget):
         else:
             izquierda = max(isla.right() - ancho, rapidos.right() + 8)
         izquierda = limitar(izquierda, 4, VENTANA_ANCHO - ancho - 4)
-        return QRectF(izquierda, isla.bottom() + 6, ancho, alto)
+        caja = QRectF(izquierda, isla.bottom() + 6, ancho, alto)
+        # Si otra isla (más alta) está debajo de donde cae la barrita, bájala para que no se encimen
+        visibles = {"musica": self.mini, "hoy": self.vis_hoy, "rend": self.vis_rend, "enf": self.vis_enf}
+        for _ in range(4):
+            choque = [self.rect_isla_por_nombre(otra) for otra, vis in visibles.items()
+                      if otra != self.isla_vista and vis > 0.1
+                      and self.rect_isla_por_nombre(otra).adjusted(-4, -4, 4, 4).intersects(caja)]
+            if not choque:
+                break
+            caja.moveTop(max(r.bottom() for r in choque) + 6)
+        if caja.bottom() > VENTANA_ALTO - 2:                   # nunca fuera de la ventana
+            caja.moveTop(VENTANA_ALTO - 2 - alto)
+        return caja
 
     def zonas_barra_vista(self):
         caja = self.rect_barra_vista()
@@ -5003,7 +5135,7 @@ class Brooh(QWidget):
                 "cuerpo": cuerpo, "material": MATERIAL_ACTUAL,
                 "letras": {"titulo": FUENTE_TITULO, "numero": FUENTE_NUMERO} if MATERIAL_ACTUAL != "vidrio" else {}}
 
-    def abrir_ia(self, texto=None, escuchar=False):
+    def abrir_ia(self, texto=None, escuchar=False, enviar=False):
         """Abre (o cierra) Brooh IA. La primera vez carga brooh_ia.py; si aún no la activaste, sale el asistente.
         escuchar=True: abre y empieza a escuchar el micrófono (el atajo para hablar)."""
         if self.ia is None:
@@ -5016,7 +5148,7 @@ class Brooh(QWidget):
                 self.avisar("Brooh IA", "No pude abrirla (mira brooh.log)")
                 return
         self.ia.aplicar_colores(self.colores_ia())
-        self.ia.abrir(texto, escuchar)
+        self.ia.abrir(texto, escuchar, enviar)
 
     def herramienta_desde_ia(self, datos):
         """Brooh IA pide usar una herramienta («empieza el modo enfoque de 45 minutos», «toma una captura»)."""
@@ -5027,6 +5159,8 @@ class Brooh(QWidget):
             else:
                 self.pantalla, self.anillo_visto = "enfoque", 0.0
                 self.ms_mantener_abierto = max(self.ms_mantener_abierto, 3000)
+        elif cual == "maestro":
+            self.abrir_maestro()
         elif cual == "captura":
             QTimer.singleShot(350, self.iniciar_recorte)       # un momento para que la ventana de la IA no salga en la foto
         elif cual == "pdf":

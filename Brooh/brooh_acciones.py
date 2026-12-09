@@ -177,6 +177,8 @@ def entender(texto):
             return Accion("volumen", "Bajar el volumen", "Listo, más bajito.", {"cambio": "menos"})
 
     # --- herramientas de Brooh ---
+    if re.search(r"\bmaestro brooh\b", t) or re.fullmatch(r"(quiero )?(aprender|estudiar|practicar) ingles", t.strip()):
+        return Accion("herramienta", "Maestro Brooh", "¡Vamos a jugar en inglés!", {"cual": "maestro"})
     if re.search(r"\b(captura|screenshot|recorta(r)? (la )?pantalla|recorte)\b", t) and \
             re.search(r"\b(toma|haz|hazme|saca|captura|recorta|quiero|screenshot)\b", t):
         return Accion("herramienta", "Captura de pantalla", "Recorta lo que quieras.", {"cual": "captura"})

@@ -33,14 +33,17 @@ cómo resolverlo en 10 segundos y cómo dar los primeros pasos.
   **rendimiento** (CPU, GPU, RAM, red). Se extienden al tocarlas y cada una se puede apagar.
 - 🎮 **Modo juego**: barra de FPS, CPU, GPU y RAM mientras juegas.
 - ⏱️ **Modo enfoque**: elige el tiempo y listo; Brooh ilumina las orillas de tu pantalla, te cuida con pausas y cierra distracciones.
-- ✂️ **Captura inteligente**: recorta la pantalla y copia su texto (OCR de Windows o de Mac, sin internet).
+- ✂️ **Captura inteligente**: recorta la pantalla, copia su texto (OCR de Windows o de Mac, sin internet) o tradúcelo.
+- 🎮 **Maestro Brooh**: aprende inglés en modo gamer (misiones, vidas, combo, XP y un jefe final), con el método
+  inductivo y ejemplos de tu carrera (General o Ingeniería en Sistemas).
 - 💬 **Brooh IA** (opcional): escríbele con **Ctrl + Shift + Espacio** (Mac: **Control + Shift + Espacio**) o háblale con **Ctrl + Alt + Espacio** (Mac: **Option + Shift + Espacio**), y
   te contesta con voz. Pídele «ábreme YouTube», «sube el volumen» o «modo enfoque de 25 minutos» y lo hace al
   instante (lo que borra o cierra algo te pregunta antes). Te muestra cómo va tu memoria y te ayuda a liberarla.
   Piensa en tu PC (gratis y privado, con Ollama) o, si quieres, en la nube con tu clave gratis, siempre
   avisándote antes. Resume, traduce, redacta, lee tus documentos y recuerda lo que le pidas; en «Lo que sé de ti»
   ves y borras todo.
-- 👋 **Bienvenida en pasos cortos**: eliges cómo se ve Brooh, ves qué hace con tus datos y qué permisos pedirá.
+- 👋 **Bienvenida en pasos cortos** y un **recorrido** con demos animadas (se puede saltar y repetir desde el Manual).
+- ❓ **Botón rojo «? Ayuda»** en cada pantalla: al pasar el mouse muestra una demo de cómo funciona.
 - 🚀 **Inicia con Windows** y se esconde en la bandeja del sistema.
 - 🎨 **5 estilos que cambian todo** (Brooh, islas, ventanas e ícono): Estándar, Relieve (negro),
   Analógico, Abismo y Ruinas.

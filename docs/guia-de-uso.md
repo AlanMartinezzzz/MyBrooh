@@ -187,13 +187,18 @@ Brooh te habla con burbujas cortas; se calla con No molestar y en pantalla compl
 
 ## Captura inteligente (✂️)
 Toca ✂️ y luego la tarjeta grande **Recortar pantalla** (Brooh se hace a un lado). Arrastra sobre lo que quieras y escoge:
-**Copiar texto** (Brooh lee el texto de la imagen; pégalo con Ctrl + V, o ⌘ + V en Mac), **Copiar imagen**, **Guardar**
+**Copiar texto** (Brooh lee el texto de la imagen; pégalo con Ctrl + V, o ⌘ + V en Mac), **Traducir** (Brooh IA lo
+traduce entre inglés y español y explica las palabras difíciles), **Copiar imagen**, **Guardar**
 (Imágenes › Brooh) o **Llevar a PDF**. **Esc** cancela.
 Si copiaste algo, abajo aparece **Copiado (n) ›**: ábrelo para ver lo último que copiaste y tocar una
 línea para copiarla otra vez (**‹ Volver** regresa, **Borrar** lo limpia). Solo vive mientras Brooh está abierto.
 
 ## Brooh IA (💬)
 Toca 💬 o presiona **Ctrl + Shift + Espacio** desde cualquier app (en Mac, **Control + Shift + Espacio**).
+
+**La ventana:** como un chat normal en pequeño. A la izquierda tus **charlas recientes** (tócalas para volver a
+ellas), **＋ Nueva charla**, **Maestro Brooh · Inglés** y **Lo que sé de ti**. El botón de tres rayitas (arriba a la
+izquierda) esconde o muestra esa columna.
 
 **Es opcional.** La primera vez aparece un asistente de 3 pasos:
 1. **¿Quieres activar Brooh IA?** Con **No, gracias** Brooh no descarga nada, no registra el atajo y sigue igual.
@@ -302,6 +307,26 @@ texto plano.
 segundos después de cerrar el chat. Por eso la primera respuesta puede tardar unos segundos («Despertando mi
 cerebro…»). Para
 apagar la IA: **Ajustes de Brooh IA → Privacidad → Desactivar Brooh IA**.
+## Maestro Brooh (inglés en modo gamer)
+Ábrelo desde **Brooh IA** (botón «Maestro Brooh · Inglés» a la izquierda), desde el ícono de Brooh en la bandeja o
+diciéndole a Brooh IA «quiero aprender inglés».
+1. **Elige tu clase**: General o Ingeniería en Sistemas (cambia los ejemplos y las palabras).
+2. **Mapa del Mundo 1 (A1)**: 5 misiones que se desbloquean en orden y un **jefe final**.
+3. **Cada misión** sigue el método inductivo: observa los ejemplos → descubre la regla (responde con **A, B, X, Y**
+   o con el teclado) → confirma la regla → practica. Tienes **3 vidas**; los aciertos seguidos suben el **combo** y
+   dan más XP. Al terminar ganas de 1 a 3 estrellas.
+4. **Bonus**: escribe una frase tuya y Brooh IA local la revisa.
+5. **Jefe final**: una conversación en inglés con la IA local (Ollama). Cada respuesta bien dicha le baja vida.
+
+La voz en inglés es la de tu sistema (despacio). Sin IA local, las misiones funcionan igual. Tu progreso se guarda en
+`.brooh/maestro.json`.
+
+## Ayuda y recorrido
+- En cada pantalla (PDF, enfoque, captura, islas, opciones) hay un botón rojo **«? Ayuda»**: al pasar el mouse
+  muestra una demo animada; al tocarlo abre el Manual en esa página.
+- La primera vez, Brooh te da un **recorrido** por todo (puedes saltarlo). Para verlo otra vez: Manual →
+  **▶ Ver el recorrido**, o el ícono de Brooh en la bandeja → **Ver el recorrido**.
+
 ## Manual (📖)
 Ajustes → General → **Manual de Brooh** abre un librito con todo explicado en orden: cómo despertar a Brooh, las
 islas, cada herramienta, **qué usa Brooh de tu computadora y por qué**, y lo que nunca hace. Pasa las hojas con
@@ -318,7 +343,7 @@ El botón ⚙ abre la ventana de **Ajustes**. A la izquierda eliges la sección;
 | Islas | Estilo de música (al ritmo o clásica), encender Música, Hoy y Rendimiento, qué pasa con ventanas arriba, ciudad del clima y Modo juego (Windows) |
 | Vista de islas | Poco / Normal / Mucho para Música, Hoy, Rendimiento y Enfoque |
 | Modo enfoque | Luz de la pantalla, intensidad, bordes de luz, cerrar distracciones y lado de la isla |
-| PDF | Unir en un solo PDF y dónde guardarlos |
+| PDF | Dónde guardarlos (unir varios se elige al arrastrarlos a Brooh) |
 | Privacidad | Qué datos guarda Brooh, tu carpeta de datos y las políticas |
 | Acerca de Brooh | Versión y cómo reportar un problema |
 
@@ -352,6 +377,7 @@ Para volver a mostrar Brooh oculto: clic en su ícono de la bandeja del sistema.
 |---|---|
 | Configuración | `C:\Users\<tu usuario>\.brooh\config.json` |
 | Brooh IA (conversaciones, recuerdos, perfil, documentos y ajustes) | `C:\Users\<tu usuario>\.brooh\ia\` |
+| Maestro Brooh (clase, XP, racha y estrellas) | `C:\Users\<tu usuario>\.brooh\maestro.json` |
 | Registro (lo que pasa y errores) | `C:\Users\<tu usuario>\.brooh\brooh.log` |
 | PresentMon (Modo juego) | `C:\Users\<tu usuario>\.brooh\PresentMon` |
 | Programa instalado | `C:\Users\<tu usuario>\AppData\Local\Brooh` |

@@ -283,6 +283,8 @@ class Memoria:
     def _guardar_conversaciones(self):
         self.conversaciones = self.conversaciones[-LIMITE_CONVERSACIONES:]
         guardar_json(ARCHIVO_CONVERSACIONES, self.conversaciones)
+        if callable(getattr(self, "al_cambiar", None)):
+            self.al_cambiar()                            # la ventana actualiza «Recientes»
 
     @property
     def mensajes(self):
@@ -1550,6 +1552,8 @@ def _hoja_base(fuente):
         QFrame#burbujaTu {{ background: {p['acento_suave']}; border-radius: 14px; }}
         QFrame#burbujaBrooh {{ background: transparent; }}
         QFrame#separador {{ background: {p['linea']}; max-height: 1px; min-height: 1px; border: none; }}
+        QFrame#lateral {{ background: transparent; border: none; border-right: 1px solid {p['linea']}; }}
+        QListWidget#recientes {{ background: transparent; border: none; padding: 0; }}
         QLineEdit, QPlainTextEdit {{ background: {p['vidrio']}; border: 1px solid {p['vidrio_encima']}; border-radius: 10px;
                          padding: 7px 10px; selection-background-color: {p['acento']}; }}
         QLineEdit:focus, QPlainTextEdit:focus {{ border: 1px solid {p['acento']}; }}
@@ -2002,6 +2006,9 @@ def pintar_icono(pintor, nombre, rect, color):
         pintor.setPen(Qt.NoPen)
         for x in (-0.2, 0, 0.2):
             pintor.drawEllipse(P(x, 0), s * 0.055, s * 0.055)
+    elif nombre == "lista":
+        for y in (-0.15, 0, 0.15):
+            pintor.drawLine(P(-0.19, y), P(0.19, y))
     elif nombre == "cerrar":
         pintor.drawLine(P(-0.17, -0.17), P(0.17, 0.17))
         pintor.drawLine(P(-0.17, 0.17), P(0.17, -0.17))
@@ -4036,6 +4043,8 @@ class ChatIA(QWidget):
         cab.addLayout(textos, 1)
         self.pildora = PildoraCerebro(self.menu_cerebro)
         cab.addWidget(self.pildora, 0, Qt.AlignVCenter)
+        self.boton_lista = IconoBoton("lista", self.alternar_lateral, "Charlas recientes", 32)
+        cab.insertWidget(0, self.boton_lista, 0, Qt.AlignVCenter)
         self.boton_menu = IconoBoton("menu", self.menu_opciones, "Opciones", 32)
         self.boton_fijar = IconoBoton("fijar", self.alternar_fijar, "Dejar encima de las demás ventanas", 32)
         self.boton_fijar.setCheckable(True)
@@ -4057,7 +4066,16 @@ class ChatIA(QWidget):
         self.lista.addStretch(1)
         self.area = con_desplazamiento(self.contenedor)
         self.medio.addWidget(self.area)
-        raiz.addWidget(self.medio, 1)
+        cuerpo = QHBoxLayout()
+        cuerpo.setContentsMargins(0, 0, 0, 0)
+        cuerpo.setSpacing(0)
+        cuerpo.addWidget(self.crear_lateral())
+        columna = QVBoxLayout()
+        columna.setContentsMargins(0, 0, 0, 0)
+        columna.setSpacing(0)
+        columna.addWidget(self.medio, 1)
+        cuerpo.addLayout(columna, 1)
+        raiz.addLayout(cuerpo, 1)
 
         # --- abajo: avisos, atajos y el cuadro ---
         abajo = QVBoxLayout()
@@ -4109,7 +4127,7 @@ class ChatIA(QWidget):
         en.addWidget(self.boton_micro, 0, Qt.AlignBottom)
         en.addWidget(self.boton_enviar, 0, Qt.AlignBottom)
         abajo.addWidget(self.entrada)
-        raiz.addLayout(abajo)
+        columna.addLayout(abajo)
 
         self.agarradera = QSizeGrip(self)
         self.agarradera.setStyleSheet("QSizeGrip { background: transparent; width: 16px; height: 16px; }")
@@ -4135,8 +4153,58 @@ class ChatIA(QWidget):
         self.refrescar_estilo()
         self.cargar_conversacion()
         self.poner_lugar()
+        if self.lateral.isVisible() and self.width() < 600 + 2 * m:      # que quepan las charlas y el chat
+            self.resize(640 + 2 * m, self.height())
 
     # ---------- piezas ----------
+    def crear_lateral(self):
+        """A la izquierda, como un chat normal: nueva charla, Maestro Brooh y tus charlas recientes."""
+        self.lateral = QFrame()
+        self.lateral.setObjectName("lateral")
+        self.lateral.setFixedWidth(210)
+        caja = QVBoxLayout(self.lateral)
+        caja.setContentsMargins(10, 10, 8, 10)
+        caja.setSpacing(6)
+        caja.addWidget(boton("＋  Nueva charla", self.nueva_conversacion, "", "Empieza una conversación nueva (Ctrl + N)"))
+        caja.addWidget(boton("Maestro Brooh · Inglés", lambda: self.pedir_herramienta.emit({"cual": "maestro"}), "chip",
+                             "Aprende inglés jugando"))
+        caja.addWidget(etiqueta("Recientes", "pequeno", ajustar=False))
+        self.recientes = QListWidget()
+        self.recientes.setObjectName("recientes")
+        self.recientes.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.recientes.setTextElideMode(Qt.ElideRight)
+        self.recientes.itemClicked.connect(lambda item: self.abrir_conversacion(item.data(Qt.UserRole)))
+        caja.addWidget(self.recientes, 1)
+        caja.addWidget(boton("Lo que sé de ti", lambda: self.pedir_ajustes.emit("sobre_ti"), "chip"))
+        self.memoria.al_cambiar = self.refrescar_recientes
+        self.lateral.setVisible(bool(self.nucleo.ajustes.get("barra_lateral", True)))
+        return self.lateral
+
+    def refrescar_recientes(self):
+        if not hasattr(self, "recientes"):
+            return
+        actual = self.memoria.actual["id"] if self.memoria.actual else None
+        self.recientes.blockSignals(True)
+        self.recientes.clear()
+        for conversacion in reversed(self.memoria.conversaciones):
+            if not conversacion.get("mensajes"):
+                continue
+            item = QListWidgetItem(conversacion["titulo"])
+            item.setData(Qt.UserRole, conversacion["id"])
+            item.setToolTip(f"{conversacion['titulo']}\n{conversacion['creada']}")
+            self.recientes.addItem(item)
+            if conversacion["id"] == actual:
+                item.setSelected(True)
+        self.recientes.blockSignals(False)
+
+    def alternar_lateral(self):
+        visible = not self.lateral.isVisible()
+        self.lateral.setVisible(visible)
+        self.nucleo.ajustes["barra_lateral"] = visible
+        self.nucleo.guardar()
+        if visible and self.width() < 600:
+            self.resize(max(self.width(), 640), self.height())
+
     def crear_bienvenida(self):
         pagina = QWidget()
         caja = QVBoxLayout(pagina)
@@ -4491,6 +4559,7 @@ class ChatIA(QWidget):
 
     # ---------- la conversación en pantalla ----------
     def cargar_conversacion(self):
+        self.refrescar_recientes()
         while self.lista.count() > 1:
             item = self.lista.takeAt(0)
             if item.widget():
@@ -5264,7 +5333,7 @@ class BroohIA(QObject):
             if ventana is not None:
                 ventana.refrescar_estilo()
 
-    def abrir(self, texto=None, escuchar=False):
+    def abrir(self, texto=None, escuchar=False, enviar=False):
         """El botón IA y los atajos: abre (o cierra) el chat. Si aún no activaste Brooh IA, abre el asistente.
         Las acciones («ábreme YouTube») y la voz funcionan aunque aún no tengas cerebro."""
         if self.nucleo.ajustes.get("activada") is None:
@@ -5276,6 +5345,8 @@ class BroohIA(QObject):
             self.chat.esconder()
         else:
             self.chat.mostrar(texto)
+            if enviar and texto:
+                QTimer.singleShot(300, lambda: (self.chat.campo.clear(), self.chat.enviar_texto(texto)))   # p. ej. «Traducir» desde una captura
 
     def hablar(self):
         """El atajo para hablar: abre el chat y empieza a escuchar."""

@@ -90,7 +90,10 @@ if __name__ == "__main__":
         vivo["brooh"] = Brooh()
 
     def ofrecer_ia():
-        if getattr(vivo.get("politicas"), "quiere_ia", False):   # en la bienvenida dijo «Sí» a Brooh IA
+        quiere_ia = getattr(vivo.get("politicas"), "quiere_ia", False)   # en la bienvenida dijo «Sí» a Brooh IA
+        if not vivo["brooh"].config.get("recorrido_visto"):            # la primera vez: el recorrido (y luego la IA)
+            QTimer.singleShot(1800, lambda: vivo["brooh"].ver_recorrido(vivo["brooh"].abrir_ia if quiere_ia else None))
+        elif quiere_ia:
             QTimer.singleShot(2200, vivo["brooh"].abrir_ia)
         if reinicio_de_estilo:
             QTimer.singleShot(500, vivo["brooh"].abrir_apariencia)

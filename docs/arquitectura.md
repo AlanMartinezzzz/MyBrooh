@@ -25,6 +25,9 @@ así que no hay importaciones circulares.
 | `enfoque.py` | Modo enfoque, distracciones, tareas y metas |
 | `seguridad.py` | Ayudantes de seguridad: escapar AppleScript/PowerShell, enlaces seguros, huellas SHA-256 |
 | `actualizaciones.py` | Aviso de versión nueva (consulta la lista oficial de GitHub; solo avisa) |
+| `maestro.py` | Maestro Brooh: `VentanaMaestro` (mapa, misiones, jefe), `Progreso` (`~/.brooh/maestro.json`), `VozIngles`, `HiloIA` (Ollama local, JSON, temperatura 0.2) |
+| `lecciones_ingles.py` | Contenido de Maestro Brooh: rutas, misiones A1 (ejemplos, regla, práctica) y jefes. La IA no inventa reglas |
+| `ayuda.py` | `Demo` (animaciones dibujadas), `GloboAyuda` (botón rojo «? Ayuda») y `Recorrido` (bienvenida) |
 | `islas.py` | Sección 9: islas (música, clima, rendimiento, modo juego) e isla de estudio (Pomodoro) |
 | `ventanas.py` | `VentanaPintada` (base de vidrio), `VentanaManual`, `VentanaAjustes`, `reiniciar_brooh` |
 | `bienvenida.py` | `VentanaPoliticas` (bienvenida por pasos) e `IntroBrooh` (presentación) |

@@ -46,6 +46,7 @@ CONFIG_POR_DEFECTO = {
     "brooh_calido": True,        # de noche los ojos de Brooh se vuelven cálidos
     "intro": True,               # la pantalla de inicio al abrir Brooh
     "escala": "estandar",        # tamaño de Brooh: "pequeno", "estandar", "grande" o "ultra"
+    "recorrido_visto": False,     # el recorrido de bienvenida (se repite desde el Manual)
     "avisar_actualizaciones": True,   # mirar de vez en cuando si hay una versión nueva (solo avisa, nunca instala)
     "ultima_revision": "",       # el día de la última vez que miró
     "politicas": None,           # la versión de las políticas que aceptaste (se pregunta una sola vez)

@@ -315,6 +315,7 @@ PAGINAS_MANUAL = [
     ("Captura inteligente", [
         "Toca la tijera y la tarjeta Recortar. Me hago a un lado y arrastras sobre lo que quieras.",
         f"• Copiar texto: leo las letras de la imagen y las pegas donde quieras ({TECLA} + V).",
+        "• Traducir: leo el texto y Brooh IA lo traduce (inglés ↔ español) y te explica las palabras difíciles.",
         "• Copiar imagen, guardarla o llevarla a PDF.",
         "• Esc cancela.",
         "» Copiado hace poco",
@@ -329,6 +330,16 @@ PAGINAS_MANUAL = [
         "• Te escucho y te respondo con voz; tu voz no sale de tu PC. Cada respuesta dice LOCAL o NUBE.",
         "» Memoria",
         "Escribe «recuerda que …». En «Lo que sé de ti» ves, editas, exportas o borras todo; vive solo en tu PC.",
+    ]),
+    ("Maestro Brooh", [
+        "Inglés en modo gamer: misiones, vidas, combo, XP y un jefe final.",
+        "• Ábrelo desde Brooh IA (a la izquierda), el ícono de la bandeja o diciendo «quiero aprender inglés».",
+        "• Elige tu clase: General o Ingeniería en Sistemas. Cambia los ejemplos y las palabras.",
+        "• Cada misión: observa, descubre la regla (A B X Y), confirma y practica.",
+        "• El jefe final es una conversación en inglés con la IA local (Ollama).",
+        "» Sin IA también funciona",
+        "Las lecciones vienen dentro de Brooh y la voz en inglés es la de tu sistema. La IA solo revisa tus frases "
+        "libres y hace de jefe.",
     ]),
     ("Ajustes", [
         "Todo está ordenado en una ventana: General, Apariencia (estilo y tamaño), Islas, "
@@ -426,9 +437,10 @@ class VentanaManual(VentanaPintada):
         t, libro = self.tarjeta(), self.libro()
         zonas["atras"] = QRectF(t.center().x() - 90, t.bottom() - 42, 34, 30)
         zonas["adelante"] = QRectF(t.center().x() + 56, t.bottom() - 42, 34, 30)
+        zonas["recorrido"] = QRectF(t.right() - 182, t.bottom() - 42, 160, 30)
         if self.pliego == 0:                                      # índice: cada capítulo es tocable
             for n in range(1, len(self.paginas)):
-                zonas[f"ir={n}"] = QRectF(libro.left() + 26, libro.top() + 64 + (n - 1) * 27, libro.width() / 2 - 52, 24)
+                zonas[f"ir={n}"] = QRectF(libro.left() + 26, libro.top() + 64 + (n - 1) * 23, libro.width() / 2 - 52, 21)
         return zonas
 
     def ir(self, pliego):
@@ -447,6 +459,9 @@ class VentanaManual(VentanaPintada):
             self.ir(self.pliego + 1)
         elif zona.startswith("ir="):
             self.ir(int(zona[3:]) // 2)
+        elif zona == "recorrido":
+            self.close()
+            self.brooh.ver_recorrido()
 
     def sonido_de(self, zona):
         return "tic"
@@ -498,7 +513,7 @@ class VentanaManual(VentanaPintada):
         if numero == 0:                                           # el índice
             pintor.setFont(QFont(FUENTE_UI, 10))
             for n in range(1, len(self.paginas)):
-                fila = QRectF(texto.left() - 6, caja.top() + 64 + (n - 1) * 27, texto.width() + 12, 24)
+                fila = QRectF(texto.left() - 6, caja.top() + 64 + (n - 1) * 23, texto.width() + 12, 21)
                 if self.encima == f"ir={n}":
                     pintor.setBrush(con_transparencia(acento, 40))
                     pintor.setPen(Qt.NoPen)
@@ -534,7 +549,19 @@ class VentanaManual(VentanaPintada):
         pintor.drawText(QRectF(caja.left(), caja.bottom() - 26, caja.width(), 16), Qt.AlignCenter, str(numero + 1))
         pintor.restore()
 
+    def pintar_boton_recorrido(self, pintor):
+        caja = self.zonas()["recorrido"]
+        pintor.save()
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(con_transparencia(COLOR_LUZ, 70 if self.encima == "recorrido" else 40))
+        pintor.drawRoundedRect(caja, caja.height() / 2, caja.height() / 2)
+        pintor.setPen(color_ventana("texto"))
+        pintor.setFont(QFont(FUENTE_UI, 9, QFont.DemiBold))
+        pintor.drawText(caja, Qt.AlignCenter, "▶  Ver el recorrido")
+        pintor.restore()
+
     def pintar_contenido(self, pintor):
+        self.pintar_boton_recorrido(pintor)
         libro = self.libro()
         abre = suave(limitar(self.abre))
         mitad = libro.width() / 2
@@ -694,7 +721,7 @@ class VentanaAjustes(VentanaPintada):
                     ("segmentos", "lado_enfoque", "Lugar de la isla", "Junto a la música o junto a Hoy",
                      c.get("lado_enfoque", "izquierda"), [("izquierda", "Izquierda"), ("derecha", "Derecha")])]
         if self.seccion == "pdf":
-            return [("interruptor", "unir_pdf", "Unir en un solo PDF", "Varios archivos se juntan en uno", c.get("unir_pdf")),
+            return [("texto", "", "Unir PDF", "Arrastra varios archivos a Brooh: ahí mismo eliges si se juntan en uno"),
                     ("boton", "carpeta_pdf", "Dónde guardar los PDF", c.get("carpeta_pdf") or "Junto al archivo original", "Elegir")]
         if self.seccion == "privacidad":
             return [("texto", "", "Tus datos se quedan en tu computadora",

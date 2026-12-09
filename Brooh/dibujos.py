@@ -205,12 +205,16 @@ EXPRESIONES = {   # cómo cambia cada ojo: (alto del izquierdo, alto del derecho
 }
 
 
+INCLINACION = {"enfocado": 0.3, "preocupado": -0.26}   # ojos con el borde de arriba inclinado (decidido / triste)
+
+
 def pintar_ojos(pintor, centro, ancho, alto, apertura=1.0, mirar=(0.0, 0.0), feliz=False, expresion="normal"):
-    """Ojos de Brooh: píldoras de vidrio con volumen (degradado, sombra abajo y un brillo que se mueve
-    un poquito al revés de la mirada, como un reflejo de verdad). feliz=True -> ojos ^ ^ con cachetes.
-    expresion: normal, curioso, concentrado, sorprendido o sueno (ver EXPRESIONES)."""
+    """Ojos de Brooh, estilo pantallita OLED: formas lisas de un solo color, sin brillos ni sombras.
+    La vida está en el movimiento (parpadeo, mirada, expresiones). feliz=True -> ojos ^ ^.
+    expresion: ver EXPRESIONES e INCLINACION."""
     espacio = ancho * 1.35
     alto_izquierdo, alto_derecho, apertura_extra, extra_x, extra_y = EXPRESIONES.get(expresion, EXPRESIONES["normal"])
+    inclinacion = INCLINACION.get(expresion, 0.0)
     escala_mirada = ancho / 26                            # la mirada extra es proporcional al tamaño
     for lado in (-1, 1):
         x = centro.x() + lado * (espacio / 2 + ancho / 2) + mirar[0] + extra_x * escala_mirada
@@ -223,40 +227,45 @@ def pintar_ojos(pintor, centro, ancho, alto, apertura=1.0, mirar=(0.0, 0.0), fel
             arco = QPainterPath(QPointF(x - ancho * 0.6, y + alto * 0.15))
             arco.quadTo(QPointF(x, y - alto * 0.55), QPointF(x + ancho * 0.6, y + alto * 0.15))
             pintor.drawPath(arco)
-            if ancho >= 9:                                # cachetes
-                pintor.setPen(Qt.NoPen)
-                pintor.setBrush(QColor(255, 120, 150, 60))
-                pintor.drawEllipse(QPointF(x, y + alto * 0.62), ancho * 0.5, ancho * 0.26)
             continue
         alto_ahora = max(2.0, alto * apertura * apertura_extra * (alto_izquierdo if lado < 0 else alto_derecho))
         ojo = QRectF(x - ancho / 2, y - alto_ahora / 2, ancho, alto_ahora)
         radio = min(ancho, alto_ahora) / 2
+        forma = QPainterPath()
+        forma.addRoundedRect(ojo, radio, radio)
+        if inclinacion and alto_ahora > ancho * 0.6:
+            # Corta la parte de arriba con una línea inclinada (como una ceja). Positivo = el lado de adentro baja.
+            baja = abs(inclinacion) * alto_ahora
+            adentro_baja = (inclinacion > 0)
+            izq_baja = (lado < 0) != adentro_baja             # ¿qué lado del ojo queda más abajo?
+            arriba_izq = ojo.top() + (baja if izq_baja else 0)
+            arriba_der = ojo.top() + (0 if izq_baja else baja)
+            corte = QPainterPath()
+            corte.addPolygon(QPolygonF([QPointF(ojo.left() - 2, arriba_izq), QPointF(ojo.right() + 2, arriba_der),
+                                        QPointF(ojo.right() + 2, ojo.bottom() + 2), QPointF(ojo.left() - 2, ojo.bottom() + 2)]))
+            forma = forma.intersected(corte)
         pintor.setPen(Qt.NoPen)
-        if COLOR_BRILLO_OJOS is not None:                  # el tema claro no lleva resplandor
-            for crece, alfa in ((ancho * 0.42, 9), (ancho * 0.28, 14), (ancho * 0.16, 26), (ancho * 0.07, 48)):
-                aura = ojo.adjusted(-crece, -crece, crece, crece)
-                pintor.setBrush(con_transparencia(COLOR_BRILLO_OJOS, alfa))
-                pintor.drawRoundedRect(aura, min(aura.width(), aura.height()) / 2, min(aura.width(), aura.height()) / 2)
-        # Cuerpo con volumen: más claro arriba, un poco más oscuro abajo
-        blanco, profundo = QColor(255, 255, 255), color_entre(COLOR_OJO, QColor(60, 100, 220), 0.35)
-        degradado = QLinearGradient(ojo.topLeft(), ojo.bottomLeft())
-        degradado.setColorAt(0, color_entre(COLOR_OJO, blanco, 0.45))
-        degradado.setColorAt(0.55, COLOR_OJO)
-        degradado.setColorAt(1, color_entre(COLOR_OJO, profundo, 0.6))
-        pintor.setBrush(degradado)
-        pintor.drawRoundedRect(ojo, radio, radio)
-        if ancho < 8 or alto_ahora < ancho * 0.6:          # muy chiquito o cerrado: sin detalles
-            continue
-        # Sombra interna abajo
-        pintor.setBrush(con_transparencia(profundo, 45))
-        pintor.drawRoundedRect(QRectF(ojo.left() + ancho * 0.14, ojo.bottom() - alto_ahora * 0.22, ancho * 0.72, alto_ahora * 0.15),
-                               ancho * 0.3, alto_ahora * 0.07)
-        # Brillo: se mueve un poquito al revés de la mirada (parece vidrio)
-        brillo = QPointF(ojo.left() + ancho * 0.33 - mirar[0] * 0.25, ojo.top() + alto_ahora * 0.25 - mirar[1] * 0.25)
-        pintor.setBrush(QColor(255, 255, 255, 225))
-        pintor.drawEllipse(brillo, ancho * 0.13, alto_ahora * 0.085)
-        pintor.setBrush(QColor(255, 255, 255, 110))
-        pintor.drawEllipse(QPointF(ojo.left() + ancho * 0.64, ojo.top() + alto_ahora * 0.37), ancho * 0.06, alto_ahora * 0.04)
+        pintor.setBrush(COLOR_OJO)
+        pintor.drawPath(forma)
+
+
+def pintar_hada(pintor, punto, tiempo, opacidad=1.0):
+    """La hadita de luz que distrae a Brooh: una bolita cálida con dos alitas que aletean."""
+    if opacidad <= 0.01:
+        return
+    pintor.save()
+    pintor.setOpacity(pintor.opacity() * opacidad)
+    pintor.setPen(Qt.NoPen)
+    aleteo = 0.3 + 0.7 * abs(math.sin(tiempo * 38))
+    pintor.setBrush(QColor(255, 250, 230, 110))
+    for lado in (-1, 1):
+        pintor.drawEllipse(QPointF(punto.x() + lado * 4.2, punto.y() - 1.2), 3.4, 2.6 * aleteo)
+    for radio, alfa in ((7.5, 30), (5, 60)):
+        pintor.setBrush(QColor(255, 236, 170, alfa))
+        pintor.drawEllipse(punto, radio, radio)
+    pintor.setBrush(QColor(255, 246, 214))
+    pintor.drawEllipse(punto, 2.6, 2.6)
+    pintor.restore()
 
 
 _GRANO = {}

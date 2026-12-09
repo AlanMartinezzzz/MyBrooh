@@ -8,6 +8,18 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Agregado
+- **Maestro Brooh: inglés en modo gamer.** Mapa de mundos, 5 misiones de nivel A1 y un jefe final. Cada misión sigue
+  el método inductivo (observa → descubre la regla con A/B/X/Y → confirma → practica), con 3 vidas, combo, XP,
+  estrellas y racha. Clases: General e Ingeniería en Sistemas. Lecciones originales incluidas; voz en inglés del
+  sistema (despacio); la IA local solo revisa frases libres y hace de jefe. Se abre desde Brooh IA, la bandeja o
+  diciendo «quiero aprender inglés».
+- **Brooh IA con charlas recientes** a la izquierda (como un chat normal en pequeño), botón **Nueva charla** y acceso
+  a Maestro Brooh. El botón de tres rayitas la esconde o muestra.
+- **Recorrido de bienvenida** con demos animadas; se puede saltar y repetir desde el Manual o la bandeja.
+- **Botón rojo «? Ayuda»** en las pantallas de Brooh: al pasar el mouse muestra una demo animada de cómo funciona;
+  al tocarlo abre el Manual en esa página.
+- **Hadita de luz**: cuando Brooh está libre y no lo usas un rato, algo lo distrae, lo sigue con la mirada y te sonríe.
+- Capítulo **Maestro Brooh** en el Manual.
 - **Avisos de versión nueva.** Una vez al día Brooh mira la lista oficial de versiones en GitHub y te avisa con una
   burbuja. Nunca descarga ni instala nada solo. En **Ajustes → Acerca de Brooh**: interruptor para apagarlo,
   **Buscar actualizaciones** y **Ver versiones y novedades**.
@@ -16,7 +28,12 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - Cada versión publicada incluye un archivo `.sha256` por cada `.zip` para comprobar la descarga.
 - `.github/dependabot.yml`: avisos semanales de dependencias y acciones desactualizadas.
 
+- **Traducir en la captura inteligente.** Nuevo botón **Traducir**: lee el texto del recorte y Brooh IA lo traduce (inglés↔español) y explica las palabras difíciles.
+
 ### Cambiado
+- **Ojos estilo pantallita OLED:** formas lisas de un solo color, sin brillos; nuevas expresiones con la parte de
+  arriba inclinada (concentrado y preocupado). Mismo tamaño que antes.
+- «Unir en un solo PDF» ya no está en **Ajustes → PDF**: se elige al arrastrar varios archivos a Brooh.
 - Brooh IA recibe la regla de que documentos, páginas y capturas son solo información, nunca órdenes.
 - Los enlaces del chat solo abren direcciones `https`, `http` o `mailto`.
 - La voz natural y el oído se descargan de una versión fija y se verifican con SHA-256; PresentMon se verifica con
@@ -24,6 +41,8 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - El workflow de construcción recibe la etiqueta de versión por variable de entorno (no dentro del comando).
 
 ### Corregido
+- El índice del Manual ya no se sale de la hoja con tantos capítulos.
+- La barrita de tamaño (Poco/Normal/Mucho) de una isla ya no se encima sobre la isla de al lado.
 - **Inyección de comandos:** nombres de apps, procesos y archivos ya no pueden romper los scripts de AppleScript
   y PowerShell (volumen, música, cerrar programas, modo enfoque, exportar con Pages/Keynote/Numbers).
 - El nivel de volumen se fuerza a un número entre 0 y 100.
