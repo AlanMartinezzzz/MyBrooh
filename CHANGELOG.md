@@ -8,18 +8,12 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Agregado
-- **Maestro Brooh: inglés en modo gamer.** Mapa de mundos, 5 misiones de nivel A1 y un jefe final. Cada misión sigue
-  el método inductivo (observa → descubre la regla con A/B/X/Y → confirma → practica), con 3 vidas, combo, XP,
-  estrellas y racha. Clases: General e Ingeniería en Sistemas. Lecciones originales incluidas; voz en inglés del
-  sistema (despacio); la IA local solo revisa frases libres y hace de jefe. Se abre desde Brooh IA, la bandeja o
-  diciendo «quiero aprender inglés».
-- **Brooh IA con charlas recientes** a la izquierda (como un chat normal en pequeño), botón **Nueva charla** y acceso
-  a Maestro Brooh. El botón de tres rayitas la esconde o muestra.
+- **Brooh IA con charlas recientes** a la izquierda (como un chat normal en pequeño), botón **Nueva charla**.
+  El botón de tres rayitas la esconde o muestra.
 - **Recorrido de bienvenida** con demos animadas; se puede saltar y repetir desde el Manual o la bandeja.
-- **Botón rojo «? Ayuda»** en las pantallas de Brooh: al pasar el mouse muestra una demo animada de cómo funciona;
-  al tocarlo abre el Manual en esa página.
+- **Ayuda «?»** en las pantallas de Brooh: un botón pequeño y gris junto a la ✕, para no estorbar. Si dejas el
+  mouse encima medio segundo, muestra una demo animada de cómo funciona; al tocarlo abre el Manual en esa página.
 - **Hadita de luz**: cuando Brooh está libre y no lo usas un rato, algo lo distrae, lo sigue con la mirada y te sonríe.
-- Capítulo **Maestro Brooh** en el Manual.
 - **Avisos de versión nueva.** Una vez al día Brooh mira la lista oficial de versiones en GitHub y te avisa con una
   burbuja. Nunca descarga ni instala nada solo. En **Ajustes → Acerca de Brooh**: interruptor para apagarlo,
   **Buscar actualizaciones** y **Ver versiones y novedades**.
@@ -33,7 +27,7 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ### Cambiado
 - **Ojos estilo pantallita OLED:** formas lisas de un solo color, sin brillos; nuevas expresiones con la parte de
   arriba inclinada (concentrado y preocupado). Mismo tamaño que antes.
-  - Forma de mochi (entre cuadrado y círculo, un poco más ancha abajo) con un destellito recortado.
+  - Forma de mochi (entre cuadrado y círculo, un poco más ancha abajo), lisa y de un solo color.
   - Parpadeo suave: el ojo se aplasta hacia abajo al cerrar y abre con un pequeño rebote; a veces parpadea dos
     veces. La ventanilla, las islas y el chat también parpadean suave.
   - La mirada sigue al mouse con un resorte, y si no lo mueves, Brooh echa miraditas a los lados.

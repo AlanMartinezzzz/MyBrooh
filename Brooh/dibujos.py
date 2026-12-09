@@ -291,15 +291,6 @@ def pintar_ojos(pintor, centro, ancho, alto, apertura=1.0, mirar=(0.0, 0.0), fel
             corte.addPolygon(QPolygonF([QPointF(ojo.left() - 2, arriba_izq), QPointF(ojo.right() + 2, arriba_der),
                                         QPointF(ojo.right() + 2, ojo.bottom() + 2), QPointF(ojo.left() - 2, ojo.bottom() + 2)]))
             forma = forma.intersected(corte)
-        elif ancho >= 9 and alto_ahora > ancho * 0.8:
-            # Brillo recortado: dos puntitos por donde se ve la pantalla (se mueven un poco al revés de la mirada)
-            brillo = QPainterPath()
-            r = ancho_ahora * 0.1
-            bx = ojo.left() + ancho_ahora * 0.3 - mirar[0] * 0.15
-            by = ojo.top() + alto_ahora * 0.22 - mirar[1] * 0.15
-            brillo.addEllipse(QPointF(bx, by), r, r * 1.15)
-            brillo.addEllipse(QPointF(bx + r * 1.7, by + r * 1.1), r * 0.45, r * 0.45)
-            forma = forma.subtracted(brillo)
         pintor.drawPath(forma)
 
 

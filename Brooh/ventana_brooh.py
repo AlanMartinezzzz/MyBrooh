@@ -17,7 +17,7 @@ from bienvenida import *
 from ventanilla import *
 from materiales import *
 from actualizaciones import HiloActualizacion
-from ayuda import GloboAyuda, Recorrido, PANTALLA_A_DEMO, ROJO_AYUDA
+from ayuda import GloboAyuda, Recorrido, PANTALLA_A_DEMO
 from seguridad import abrir_enlace_seguro
 from herramientas_pdf import _HILOS_VIVOS
 from islas import _FOCOS
@@ -262,7 +262,6 @@ class Brooh(QWidget):
         self.bandeja.setToolTip(f"Brooh {NOMBRE_VERSION}")
         self.menu_bandeja = QMenu()
         self.menu_bandeja.addAction("Mostrar / ocultar Brooh", self.alternar_visible)
-        self.menu_bandeja.addAction("Maestro Brooh (inglés)", self.abrir_maestro)
         self.menu_bandeja.addAction("Ver el recorrido", self.ver_recorrido)
         self.menu_bandeja.addAction("Salir", QApplication.quit)
         self.bandeja.setContextMenu(self.menu_bandeja)
@@ -1879,13 +1878,15 @@ class Brooh(QWidget):
         self.dibujar_icono(pintor, "close", cerrar.center(), 1.0,
                            COLOR_TEXTO if self.zona_bajo_mouse == "volver" else COLOR_TEXTO_GRIS)
         ayuda = self.zonas().get("ayuda")
-        if ayuda is not None:                                   # grande y rojo: imposible no verlo
-            pintor.setPen(Qt.NoPen)
-            pintor.setBrush(ROJO_AYUDA.lighter(115) if self.zona_bajo_mouse == "ayuda" else ROJO_AYUDA)
-            pintor.drawRoundedRect(ayuda, ayuda.height() / 2, ayuda.height() / 2)
-            pintor.setPen(QColor(255, 255, 255))
+        if ayuda is not None:                                   # discreto, igual que la ✕: gris y se aclara al pasar
+            encima = self.zona_bajo_mouse == "ayuda"
+            if encima:
+                pintor.setPen(Qt.NoPen)
+                pintor.setBrush(COLOR_BOTON_ENCIMA)
+                pintor.drawEllipse(ayuda.center(), 9, 9)
+            pintor.setPen(COLOR_TEXTO if encima else COLOR_TEXTO_GRIS)
             pintor.setFont(self.fuente_negrita)
-            pintor.drawText(ayuda, Qt.AlignCenter, "?  Ayuda")
+            pintor.drawText(ayuda, Qt.AlignCenter, "?")
 
         if self.pantalla == "pdf":
             self.pintar_pantalla_pdf(pintor)
@@ -2127,9 +2128,9 @@ class Brooh(QWidget):
             resultado[zona] = rect_en_pantalla(x - r, BARRA_Y - r, x + r, BARRA_Y + r)
         if self.pantalla != "inicio":
             resultado["volver"] = rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 18, CONTENIDO_Y, PANTALLA_ANCHO - MARGEN, CONTENIDO_Y + 18)
-            if self.pantalla in PANTALLA_A_DEMO:             # el botón rojo «? Ayuda»
-                resultado["ayuda"] = rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 92, CONTENIDO_Y - 1,
-                                                      PANTALLA_ANCHO - MARGEN - 26, CONTENIDO_Y + 19)
+            if self.pantalla in PANTALLA_A_DEMO:             # el «?» de ayuda, pequeñito junto a la ✕
+                resultado["ayuda"] = rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 40, CONTENIDO_Y,
+                                                      PANTALLA_ANCHO - MARGEN - 22, CONTENIDO_Y + 18)
         if self.pantalla == "pdf":
             resultado["soltar"] = self.rect_soltar()
         elif self.pantalla == "inicio" and self.panel_musica > 0.9:
@@ -4179,19 +4180,6 @@ class Brooh(QWidget):
         enlace = getattr(self, "enlace_actualizacion", None) or URL_VERSIONES_WEB
         abrir_enlace_seguro(enlace)
 
-    def abrir_maestro(self):
-        """Maestro Brooh: inglés en modo gamer (se carga solo cuando lo abres)."""
-        try:
-            import maestro
-            if getattr(self, "ventana_maestro", None) is None or not self.ventana_maestro.isVisible():
-                self.ventana_maestro = maestro.VentanaMaestro()
-            self.ventana_maestro.show()
-            self.ventana_maestro.raise_()
-            self.ventana_maestro.activateWindow()
-        except Exception:
-            registro.exception("No pude abrir Maestro Brooh")
-            self.avisar("Maestro Brooh", "No pude abrirlo (mira brooh.log)")
-
     def abrir_manual(self, capitulo=None):
         if getattr(self, "ventana_manual", None) is None or not self.ventana_manual.isVisible():
             self.ventana_manual = VentanaManual(self)
@@ -4201,11 +4189,13 @@ class Brooh(QWidget):
             if numero is not None:
                 self.ventana_manual.ir(numero // 2)
 
-    # ---------- ayuda: botón rojo con demo y recorrido ----------
+    # ---------- ayuda: el «?» con demo y recorrido ----------
     def revisar_globo_ayuda(self):
         encima = self.zona_bajo_mouse == "ayuda" and self.apertura > 0.9
+        # La demo sale solo si dejas el mouse quieto encima medio segundo: pasar de largo no la abre
+        self.ms_sobre_ayuda = getattr(self, "ms_sobre_ayuda", 0) + MS_POR_PASO if encima else 0
         globo = getattr(self, "globo_ayuda", None)
-        if encima and (globo is None or not globo.isVisible()):
+        if encima and self.ms_sobre_ayuda >= 500 and (globo is None or not globo.isVisible()):
             if globo is None:
                 self.globo_ayuda = globo = GloboAyuda()
             caja = self.zonas().get("ayuda")
@@ -4313,9 +4303,6 @@ class Brooh(QWidget):
             return
         if clave == "manual":
             self.abrir_manual()
-            return
-        if clave == "maestro":
-            self.abrir_maestro()
             return
         if clave == "buscar_actualizacion":
             self.buscar_actualizacion(manual=True)
@@ -5186,8 +5173,6 @@ class Brooh(QWidget):
             else:
                 self.pantalla, self.anillo_visto = "enfoque", 0.0
                 self.ms_mantener_abierto = max(self.ms_mantener_abierto, 3000)
-        elif cual == "maestro":
-            self.abrir_maestro()
         elif cual == "captura":
             QTimer.singleShot(350, self.iniciar_recorte)       # un momento para que la ventana de la IA no salga en la foto
         elif cual == "pdf":

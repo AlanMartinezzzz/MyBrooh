@@ -1,4 +1,4 @@
-"""Ayuda de Brooh: demos animadas (como un GIF hecho con dibujo), el botón rojo «? Ayuda» de cada
+"""Ayuda de Brooh: demos animadas (como un GIF hecho con dibujo), el «?» de ayuda de cada
 pantalla y el recorrido de bienvenida (se puede saltar y se repite desde el Manual).
 
 Las demos se dibujan con QPainter: no pesan nada y se ven nítidas en cualquier pantalla.
@@ -9,8 +9,6 @@ from utilidades import *
 from temas import *
 from dibujos import pintar_ojos
 from PySide6.QtWidgets import QLabel, QHBoxLayout, QPushButton
-
-ROJO_AYUDA = QColor(229, 72, 77)
 
 # Qué explica cada demo: (título, texto). La clave es la pantalla de Brooh.
 TEXTOS_AYUDA = {
@@ -24,9 +22,8 @@ TEXTOS_AYUDA = {
                                        "llévalo a PDF."),
     "tareas": ("Tareas", "Anota lo que tienes que hacer y márcalo al terminar. Brooh te recuerda lo de hoy."),
     "ia": ("Brooh IA", f"Tu asistente: escríbele o háblale ({ATAJO_IA}). Tus charlas recientes quedan a la izquierda."),
-    "maestro": ("Maestro Brooh", "Aprende inglés jugando: misiones, vidas, XP y un jefe final. Ábrelo desde Brooh IA o "
-                                 "diciendo «quiero aprender inglés»."),
-    "ayuda": ("¿Dudas? Botón rojo", "En cada pantalla hay un botón rojo «? Ayuda». Pasa el mouse y ves cómo funciona."),
+    "ayuda": ("¿Dudas? Toca «?»", "En cada pantalla, junto a la ✕, hay un «?». Deja el mouse encima y ves cómo "
+                                  "funciona; tócalo y se abre el Manual."),
     "opciones": ("Ajustes", "Todo lo de Brooh en un lugar: estilo, islas, privacidad, versiones nuevas y más."),
     "islas_ajustes": ("Islas", "Enciende o apaga cada isla y elige cuánto muestra."),
 }
@@ -271,33 +268,16 @@ class Demo(QWidget):
         p.setBrush(QColor(255, 255, 255, 18))
         p.drawRoundedRect(QRectF(c.left() + 90, c.bottom() - 36, c.width() - 104, 24), 12, 12)
 
-    def demo_maestro(self, p, c, t):
-        _mando(p, QPointF(c.left() + 56, c.center().y()), 70, feliz=t > 0.55)
-        letras = [("A", QColor(139, 255, 106)), ("B", QColor(255, 90, 110)), ("X", QColor(77, 163, 255)), ("Y", QColor(255, 207, 90))]
-        for i, (letra, color) in enumerate(letras):
-            boton = QRectF(c.left() + 116 + (i % 2) * 88, c.top() + 46 + (i // 2) * 40, 80, 30)
-            elegido = letra == "A" and t > 0.45
-            p.setPen(QPen(color if elegido else QColor(255, 255, 255, 40), 2))
-            p.setBrush(QColor(18, 41, 26) if elegido else QColor(255, 255, 255, 10))
-            p.drawRoundedRect(boton, 9, 9)
-            p.setPen(color)
-            p.setFont(QFont(FUENTE_UI, 10, QFont.Bold))
-            p.drawText(boton, Qt.AlignCenter, letra)
-        p.setPen(QColor(139, 255, 106))
-        p.setFont(QFont(FUENTE_UI, 9, QFont.Bold))
-        p.drawText(QRectF(c.left() + 110, c.top() + 14, 180, 20), Qt.AlignCenter,
-                   "¡CORRECTO! +50 XP" if t > 0.5 else "¿Cuál es la regla?")
-        p.setPen(QColor(255, 79, 109))
-        p.drawText(QRectF(c.left() + 110, c.bottom() - 30, 180, 20), Qt.AlignCenter, "♥♥♥  COMBO ×2" if t > 0.5 else "♥♥♥")
-
     def demo_ayuda(self, p, c, t):
-        boton = QRectF(c.right() - 110, c.top() + 18, 84, 26)
+        boton = QRectF(c.right() - 60, c.top() + 18, 24, 24)
         p.setPen(Qt.NoPen)
-        p.setBrush(ROJO_AYUDA)
-        p.drawRoundedRect(boton, 13, 13)
-        p.setPen(QColor(255, 255, 255))
-        p.setFont(QFont(FUENTE_UI, 9, QFont.Bold))
-        p.drawText(boton, Qt.AlignCenter, "?  Ayuda")
+        p.setBrush(QColor(255, 255, 255, 34 if t > 0.3 else 0))      # se aclara cuando llega el mouse
+        p.drawEllipse(boton)
+        p.setPen(QColor(230, 234, 242) if t > 0.3 else QColor(255, 255, 255, 120))
+        p.setFont(QFont(FUENTE_UI, 10, QFont.Bold))
+        p.drawText(boton, Qt.AlignCenter, "?")
+        p.setPen(QColor(255, 255, 255, 120))
+        p.drawText(QRectF(c.right() - 34, c.top() + 18, 24, 24), Qt.AlignCenter, "✕")
         llega = _fase(t, 0.05, 0.35)
         _cursor(p, _ir(QPointF(c.left() + 40, c.bottom() - 30), boton.center(), llega))
         abre = _fase(t, 0.4, 0.55)
@@ -377,7 +357,7 @@ class GloboAyuda(QWidget):
 
 
 # El recorrido: (demo, título y texto salen de TEXTOS_AYUDA)
-PASOS_RECORRIDO = ["despertar", "islas", "pdf", "captura", "enfoque", "ia", "maestro", "ayuda"]
+PASOS_RECORRIDO = ["despertar", "islas", "pdf", "captura", "enfoque", "ia", "ayuda"]
 
 
 class Recorrido(QWidget):

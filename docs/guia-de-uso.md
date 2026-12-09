@@ -197,7 +197,7 @@ línea para copiarla otra vez (**‹ Volver** regresa, **Borrar** lo limpia). So
 Toca 💬 o presiona **Ctrl + Shift + Espacio** desde cualquier app (en Mac, **Control + Shift + Espacio**).
 
 **La ventana:** como un chat normal en pequeño. A la izquierda tus **charlas recientes** (tócalas para volver a
-ellas), **＋ Nueva charla**, **Maestro Brooh · Inglés** y **Lo que sé de ti**. El botón de tres rayitas (arriba a la
+ellas), **＋ Nueva charla** y **Lo que sé de ti**. El botón de tres rayitas (arriba a la
 izquierda) esconde o muestra esa columna. Si la ventana es angosta, «Recientes» ocupa la ventana hasta que eliges
 una charla.
 
@@ -322,23 +322,9 @@ texto plano.
 segundos después de cerrar el chat. Por eso la primera respuesta puede tardar unos segundos («Despertando mi
 cerebro…»). Para
 apagar la IA: **Ajustes de Brooh IA → Privacidad → Desactivar Brooh IA**.
-## Maestro Brooh (inglés en modo gamer)
-Ábrelo desde **Brooh IA** (botón «Maestro Brooh · Inglés» a la izquierda), desde el ícono de Brooh en la bandeja o
-diciéndole a Brooh IA «quiero aprender inglés».
-1. **Elige tu clase**: General o Ingeniería en Sistemas (cambia los ejemplos y las palabras).
-2. **Mapa del Mundo 1 (A1)**: 5 misiones que se desbloquean en orden y un **jefe final**.
-3. **Cada misión** sigue el método inductivo: observa los ejemplos → descubre la regla (responde con **A, B, X, Y**
-   o con el teclado) → confirma la regla → practica. Tienes **3 vidas**; los aciertos seguidos suben el **combo** y
-   dan más XP. Al terminar ganas de 1 a 3 estrellas.
-4. **Bonus**: escribe una frase tuya y Brooh IA local la revisa.
-5. **Jefe final**: una conversación en inglés con la IA local (Ollama). Cada respuesta bien dicha le baja vida.
-
-La voz en inglés es la de tu sistema (despacio). Sin IA local, las misiones funcionan igual. Tu progreso se guarda en
-`.brooh/maestro.json`.
-
 ## Ayuda y recorrido
-- En cada pantalla (PDF, enfoque, captura, islas, opciones) hay un botón rojo **«? Ayuda»**: al pasar el mouse
-  muestra una demo animada; al tocarlo abre el Manual en esa página.
+- En cada pantalla (PDF, enfoque, captura, islas, opciones) hay un **«?»** pequeño junto a la ✕:
+  si dejas el mouse encima medio segundo muestra una demo animada; al tocarlo abre el Manual en esa página.
 - La primera vez, Brooh te da un **recorrido** por todo (puedes saltarlo). Para verlo otra vez: Manual →
   **▶ Ver el recorrido**, o el ícono de Brooh en la bandeja → **Ver el recorrido**.
 
@@ -392,7 +378,6 @@ Para volver a mostrar Brooh oculto: clic en su ícono de la bandeja del sistema.
 |---|---|
 | Configuración | `C:\Users\<tu usuario>\.brooh\config.json` |
 | Brooh IA (conversaciones, recuerdos, perfil, documentos y ajustes) | `C:\Users\<tu usuario>\.brooh\ia\` |
-| Maestro Brooh (clase, XP, racha y estrellas) | `C:\Users\<tu usuario>\.brooh\maestro.json` |
 | Registro (lo que pasa y errores) | `C:\Users\<tu usuario>\.brooh\brooh.log` |
 | PresentMon (Modo juego) | `C:\Users\<tu usuario>\.brooh\PresentMon` |
 | Programa instalado | `C:\Users\<tu usuario>\AppData\Local\Brooh` |

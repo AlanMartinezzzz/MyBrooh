@@ -25,9 +25,7 @@ así que no hay importaciones circulares.
 | `enfoque.py` | Modo enfoque, distracciones, tareas y metas |
 | `seguridad.py` | Ayudantes de seguridad: escapar AppleScript/PowerShell, enlaces seguros, huellas SHA-256 |
 | `actualizaciones.py` | Aviso de versión nueva (consulta la lista oficial de GitHub; solo avisa) |
-| `maestro.py` | Maestro Brooh: `VentanaMaestro` (mapa, misiones, jefe), `Progreso` (`~/.brooh/maestro.json`), `VozIngles`, `HiloIA` (Ollama local, JSON, temperatura 0.2) |
-| `lecciones_ingles.py` | Contenido de Maestro Brooh: rutas, misiones A1 (ejemplos, regla, práctica) y jefes. La IA no inventa reglas |
-| `ayuda.py` | `Demo` (animaciones dibujadas), `GloboAyuda` (botón rojo «? Ayuda») y `Recorrido` (bienvenida) |
+| `ayuda.py` | `Demo` (animaciones dibujadas), `GloboAyuda` (la demo del «?»; sale tras 500 ms con el mouse encima, `ms_sobre_ayuda`) y `Recorrido` (bienvenida) |
 | `islas.py` | Sección 9: islas (música, clima, rendimiento, modo juego) e isla de estudio (Pomodoro) |
 | `ventanas.py` | `VentanaPintada` (base de vidrio), `VentanaManual`, `VentanaAjustes`, `reiniciar_brooh` |
 | `bienvenida.py` | `VentanaPoliticas` (bienvenida por pasos) e `IntroBrooh` (presentación) |
@@ -193,7 +191,6 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 ## Cara de Brooh (sección 6b)
 - `pintar_ojos(..., expresion=)`: `EXPRESIONES` cambia el alto de cada ojo, la apertura y la mirada.
   - Cada ojo es `forma_mochi(rect)`: un «squircle» (superelipse) un poco más ancho abajo.
-  - El destellito se recorta del camino con `subtracted`, así el ojo sigue siendo de un solo color.
   - Al cerrarse, el ojo baja y se ensancha (squash).
 - `curva_parpadeo(avance)`: la apertura durante un parpadeo (cierra, pausa y abre con rebote).
   - `Brooh.apertura_ojos()` la usa con los cuadros de `APERTURA_OJOS_AL_PARPADEAR` solo como reloj

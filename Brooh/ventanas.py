@@ -331,16 +331,6 @@ PAGINAS_MANUAL = [
         "» Memoria",
         "Escribe «recuerda que …». En «Lo que sé de ti» ves, editas, exportas o borras todo; vive solo en tu PC.",
     ]),
-    ("Maestro Brooh", [
-        "Inglés en modo gamer: misiones, vidas, combo, XP y un jefe final.",
-        "• Ábrelo desde Brooh IA (a la izquierda), el ícono de la bandeja o diciendo «quiero aprender inglés».",
-        "• Elige tu clase: General o Ingeniería en Sistemas. Cambia los ejemplos y las palabras.",
-        "• Cada misión: observa, descubre la regla (A B X Y), confirma y practica.",
-        "• El jefe final es una conversación en inglés con la IA local (Ollama).",
-        "» Sin IA también funciona",
-        "Las lecciones vienen dentro de Brooh y la voz en inglés es la de tu sistema. La IA solo revisa tus frases "
-        "libres y hace de jefe.",
-    ]),
     ("Ajustes", [
         "Todo está ordenado en una ventana: General, Apariencia (estilo y tamaño), Islas, "
         "Vista de islas, Modo enfoque, PDF, Privacidad y Acerca de. También eliges el tipo de sonido.",

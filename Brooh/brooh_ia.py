@@ -1760,25 +1760,15 @@ def _curva_parpadeo(avance):
     return min(1.06, 0.06 + 1.0 * (1 - (1 - q) ** 3) + 0.1 * math.sin(q * math.pi) * q)
 
 
-def pintar_ojo(pintor, x, y, ancho, alto, mirar, brillo_activo=True):
-    """Un ojo de Brooh, igual que en su pantalla: estilo OLED (un solo color, sin degradados) con forma de
-    mochi y un destellito recortado que se mueve un poco al revés de la mirada."""
+def pintar_ojo(pintor, x, y, ancho, alto, mirar):
+    """Un ojo de Brooh, igual que en su pantalla: estilo OLED (un solo color, liso) con forma de mochi."""
     rect = QRectF(x - ancho / 2, y - alto / 2, ancho, alto)
     pintor.setPen(Qt.NoPen)
     pintor.setBrush(PALETA["ojo"])
     if alto < ancho * 0.32:                                  # casi cerrado: una rayita con puntas redondas
         pintor.drawRoundedRect(rect, alto / 2, alto / 2)
         return
-    forma = _forma_mochi(rect, curva=2.7 if alto > ancho * 0.9 else 2.3)
-    if brillo_activo and ancho >= 9 and alto > ancho * 0.8:
-        r = ancho * 0.1
-        bx = rect.left() + ancho * 0.3 - mirar[0] * 0.15
-        by = rect.top() + alto * 0.22 - mirar[1] * 0.15
-        brillo = QPainterPath()
-        brillo.addEllipse(QPointF(bx, by), r, r * 1.15)
-        brillo.addEllipse(QPointF(bx + r * 1.7, by + r * 1.1), r * 0.45, r * 0.45)
-        forma = forma.subtracted(brillo)
-    pintor.drawPath(forma)
+    pintor.drawPath(_forma_mochi(rect, curva=2.7 if alto > ancho * 0.9 else 2.3))
 
 
 def pintar_brooh(pintor, rect, estado="normal", t=0.0, mirar=(0.0, 0.0), apertura=1.0, nivel=0.0, sombra=True):
@@ -4363,7 +4353,7 @@ class ChatIA(QWidget):
 
     # ---------- piezas ----------
     def crear_lateral(self):
-        """A la izquierda, como un chat normal: nueva charla, Maestro Brooh y tus charlas recientes."""
+        """A la izquierda, como un chat normal: nueva charla y tus charlas recientes."""
         self.lateral = QFrame()
         self.lateral.setObjectName("lateral")
         self.lateral.setFixedWidth(210)
@@ -4372,8 +4362,6 @@ class ChatIA(QWidget):
         caja.setSpacing(6)
         caja.addWidget(boton("＋  Nueva charla", lambda: (self.nueva_conversacion(), self.cerrar_cajon()), "",
                              "Empieza una conversación nueva (Ctrl + N)"))
-        caja.addWidget(boton("Maestro Brooh · Inglés", lambda: self.pedir_herramienta.emit({"cual": "maestro"}), "chip",
-                             "Aprende inglés jugando"))
         caja.addWidget(etiqueta("Recientes", "pequeno", ajustar=False))
         self.recientes = QListWidget()
         self.recientes.setObjectName("recientes")
