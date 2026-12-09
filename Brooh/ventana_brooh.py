@@ -92,6 +92,11 @@ class Brooh(QWidget):
         self.cuadro_parpadeo = None        # None = ojos abiertos; 0..3 = parpadeando
         self.ms_en_cuadro = 0
         self.ms_para_parpadear = random.randint(*MS_ENTRE_PARPADEOS)
+        self.doble_parpadeo = False        # a veces parpadea dos veces seguidas (se ve más vivo)
+        self.mirada_x = self.mirada_y = 0.0            # hacia dónde miran (de -1 a 1), con resorte
+        self.vel_mirada_x = self.vel_mirada_y = 0.0
+        self.vistazo = (0.0, 0.0)          # una miradita a un lado cuando no mueves el mouse
+        self.ms_para_vistazo = 2500
         self._mascara_actual = None
 
         # --- Qué se ve en la pantalla ---
@@ -600,6 +605,7 @@ class Brooh(QWidget):
         if self.ms_feliz > 0:
             self.ms_feliz -= MS_POR_PASO
         self.animar_hada()
+        self.animar_mirada()
         if self.ms_guino > 0:
             self.ms_guino -= MS_POR_PASO
         self.revisar_mouse_encima()
@@ -765,6 +771,9 @@ class Brooh(QWidget):
                     if self.cuadro_parpadeo >= len(APERTURA_OJOS_AL_PARPADEAR):
                         self.cuadro_parpadeo = None
                         self.ms_para_parpadear = random.randint(*MS_ENTRE_PARPADEOS)
+                        if not self.doble_parpadeo and random.random() < 0.18:
+                            self.ms_para_parpadear = 120          # ...y otra vez, rapidito
+                        self.doble_parpadeo = self.ms_para_parpadear == 120
         else:
             self.cuadro_parpadeo = None
             if self.cambiar_tema_pendiente:                      # dormido: cambia sin parpadear
@@ -1751,10 +1760,12 @@ class Brooh(QWidget):
         pintar_ojos(pintor, centro, ancho, alto, apertura, mirar, feliz=self.ms_feliz > 0, expresion=expresion)
 
     def apertura_ojos(self):
-        """1 = abiertos; cuando parpadea usa APERTURA_OJOS_AL_PARPADEAR."""
+        """1 = abiertos. Al parpadear sigue curva_parpadeo (cierra, se queda un instante y abre con rebotito);
+        los cuadros de APERTURA_OJOS_AL_PARPADEAR solo marcan el tiempo."""
         if self.cuadro_parpadeo is None:
             return 1.0
-        return APERTURA_OJOS_AL_PARPADEAR[min(self.cuadro_parpadeo, len(APERTURA_OJOS_AL_PARPADEAR) - 1)]
+        total = len(APERTURA_OJOS_AL_PARPADEAR) * MS_POR_CUADRO_PARPADEO
+        return curva_parpadeo(limitar((self.cuadro_parpadeo * MS_POR_CUADRO_PARPADEO + self.ms_en_cuadro) / total))
 
     # ---------- la hadita: cuando Brooh está libre, algo lo distrae ----------
     DURACION_HADA = 7000
@@ -1792,12 +1803,28 @@ class Brooh(QWidget):
         se_va = limitar((self.DURACION_HADA - self.hada_ms) / 900, 0.0, 1.0)
         return min(aparece, se_va)
 
-    def mirada(self, centro, fuerza):
-        """Hacia dónde miran los ojos: hacia el mouse, un poquito."""
+    def animar_mirada(self):
+        """La mirada persigue al mouse con un resorte (llega, se pasa un pelito y se acomoda, como gelatina).
+        Si no mueves el mouse un rato, de vez en cuando echa una miradita a un lado y regresa."""
+        centro = self.centro_ojos_inicio()
         mouse = self.mapFromGlobal(QCursor.pos())
-        dx = limitar((mouse.x() - centro.x()) / 180, -1.0, 1.0)
-        dy = limitar((mouse.y() - centro.y()) / 140, -1.0, 1.0)
-        return dx * 3 * fuerza, dy * 2 * fuerza
+        meta_x = limitar((mouse.x() - centro.x()) / 180, -1.0, 1.0)
+        meta_y = limitar((mouse.y() - centro.y()) / 140, -1.0, 1.0)
+        self.ms_para_vistazo -= MS_POR_PASO
+        if self.ms_quieto < 2500 or self.hada_ms >= 0:
+            self.vistazo = (0.0, 0.0)
+        elif self.ms_para_vistazo <= 0:
+            mirando = self.vistazo != (0.0, 0.0)
+            self.vistazo = (0.0, 0.0) if mirando else random.choice([(-0.7, 0.0), (0.7, 0.0), (0.0, -0.5), (0.5, 0.35)])
+            self.ms_para_vistazo = random.randint(1800, 4200) if mirando else random.randint(500, 900)
+        meta_x = limitar(meta_x + self.vistazo[0], -1.0, 1.0)
+        meta_y = limitar(meta_y + self.vistazo[1], -1.0, 1.0)
+        self.mirada_x, self.vel_mirada_x = resorte(self.mirada_x, self.vel_mirada_x, meta_x, 0.12, 0.72, -1.2, 1.2)
+        self.mirada_y, self.vel_mirada_y = resorte(self.mirada_y, self.vel_mirada_y, meta_y, 0.12, 0.72, -1.2, 1.2)
+
+    def mirada(self, centro, fuerza):
+        """Hacia dónde miran los ojos: hacia el mouse, un poquito (con el resorte de animar_mirada)."""
+        return self.mirada_x * 3 * fuerza, self.mirada_y * 2 * fuerza
 
     # ======================================================
     #  7.8 Lo que se ve dentro de la pantalla

@@ -208,9 +208,48 @@ EXPRESIONES = {   # cómo cambia cada ojo: (alto del izquierdo, alto del derecho
 INCLINACION = {"enfocado": 0.3, "preocupado": -0.26}   # ojos con el borde de arriba inclinado (decidido / triste)
 
 
+def forma_mochi(rect, abajo_ancho=0.06, curva=2.7):
+    """La forma de un ojo de Brooh: un «squircle» (entre cuadrado y círculo, como un mochi) un poquito más ancho
+    abajo, para que se sienta blandito. curva: 2 = elipse; más alto = más cuadrado."""
+    camino = QPainterPath()
+    cx, cy, a, b = rect.center().x(), rect.center().y(), rect.width() / 2, rect.height() / 2
+    puntos = 44 if rect.width() > 10 else 24
+    for i in range(puntos):
+        angulo = 2 * math.pi * i / puntos
+        c, s = math.cos(angulo), math.sin(angulo)
+        x = math.copysign(abs(c) ** (2 / curva), c)
+        y = math.copysign(abs(s) ** (2 / curva), s)
+        x *= 1 + abajo_ancho * y                       # y > 0 es abajo: ahí se ensancha
+        punto = QPointF(cx + x * a, cy + y * b)
+        camino.moveTo(punto) if i == 0 else camino.lineTo(punto)
+    camino.closeSubpath()
+    return camino
+
+
+def curva_parpadeo(avance):
+    """Qué tan abiertos están los ojos durante un parpadeo (avance de 0 a 1). Cierra rápido, se queda un
+    instante cerrado y abre con un rebotito (se pasa un poquito de abierto, como gelatina)."""
+    if avance < 0.36:
+        return 1 - 0.94 * (avance / 0.36) ** 2         # cierra acelerando
+    if avance < 0.5:
+        return 0.06                                    # cerrado un instante
+    q = (avance - 0.5) / 0.5                           # abre frenando y rebota
+    return min(1.06, 0.06 + 1.0 * (1 - (1 - q) ** 3) + 0.1 * math.sin(q * math.pi) * q)
+
+
+def parpadeo_ciclico(tiempo, periodo, duracion=0.28):
+    """Para las ventanitas que parpadean «cada tanto» (ventanilla, islas): 1 casi siempre y, al final de cada
+    periodo, un parpadeo suave con curva_parpadeo (en vez de saltar de abierto a cerrado)."""
+    fase = tiempo % periodo
+    if fase < periodo - duracion:
+        return 1.0
+    return curva_parpadeo((fase - (periodo - duracion)) / duracion)
+
+
 def pintar_ojos(pintor, centro, ancho, alto, apertura=1.0, mirar=(0.0, 0.0), feliz=False, expresion="normal"):
-    """Ojos de Brooh, estilo pantallita OLED: formas lisas de un solo color, sin brillos ni sombras.
-    La vida está en el movimiento (parpadeo, mirada, expresiones). feliz=True -> ojos ^ ^.
+    """Ojos de Brooh, estilo pantallita OLED (tipo mochi): formas lisas de un solo color, sin degradados.
+    El brillo es un puntito recortado (se ve la pantalla a través), así sigue siendo de un solo color.
+    Al parpadear, el ojo se aplasta hacia abajo y se ensancha un poco (squash). feliz=True -> ojos ^ ^.
     expresion: ver EXPRESIONES e INCLINACION."""
     espacio = ancho * 1.35
     alto_izquierdo, alto_derecho, apertura_extra, extra_x, extra_y = EXPRESIONES.get(expresion, EXPRESIONES["normal"])
@@ -219,20 +258,28 @@ def pintar_ojos(pintor, centro, ancho, alto, apertura=1.0, mirar=(0.0, 0.0), fel
     for lado in (-1, 1):
         x = centro.x() + lado * (espacio / 2 + ancho / 2) + mirar[0] + extra_x * escala_mirada
         y = centro.y() + mirar[1] + extra_y * escala_mirada
-        if feliz:
-            lapiz = QPen(COLOR_OJO, ancho * 0.42)
+        if feliz or (expresion == "guino" and lado > 0):   # el ojo guiñado también es un arquito ^
+            lapiz = QPen(COLOR_OJO, ancho * (0.46 if feliz else 0.36))
             lapiz.setCapStyle(Qt.RoundCap)
             pintor.setPen(lapiz)
             pintor.setBrush(Qt.NoBrush)
-            arco = QPainterPath(QPointF(x - ancho * 0.6, y + alto * 0.15))
-            arco.quadTo(QPointF(x, y - alto * 0.55), QPointF(x + ancho * 0.6, y + alto * 0.15))
+            arco = QPainterPath(QPointF(x - ancho * 0.56, y + alto * 0.16))          # ^ gordito, puntas redondas
+            arco.cubicTo(QPointF(x - ancho * 0.42, y - alto * 0.34), QPointF(x + ancho * 0.42, y - alto * 0.34),
+                         QPointF(x + ancho * 0.56, y + alto * 0.16))
             pintor.drawPath(arco)
             continue
-        alto_ahora = max(2.0, alto * apertura * apertura_extra * (alto_izquierdo if lado < 0 else alto_derecho))
-        ojo = QRectF(x - ancho / 2, y - alto_ahora / 2, ancho, alto_ahora)
-        radio = min(ancho, alto_ahora) / 2
-        forma = QPainterPath()
-        forma.addRoundedRect(ojo, radio, radio)
+        factor = apertura * apertura_extra * (alto_izquierdo if lado < 0 else alto_derecho)
+        alto_ahora = max(2.0, alto * factor)
+        cerrado = limitar(1 - factor)                     # 0 = abierto, 1 = cerrado
+        ancho_ahora = ancho * (1 + 0.1 * cerrado * (apertura < 0.999))   # squash: al cerrarse se ensancha
+        y += (alto - alto_ahora) * 0.32 * (apertura < 0.999)              # el párpado baja: el ojo se va abajo
+        ojo = QRectF(x - ancho_ahora / 2, y - alto_ahora / 2, ancho_ahora, alto_ahora)
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(COLOR_OJO)
+        if alto_ahora < ancho_ahora * 0.32:               # casi cerrado: una rayita con puntas redondas
+            pintor.drawRoundedRect(ojo, alto_ahora / 2, alto_ahora / 2)
+            continue
+        forma = forma_mochi(ojo, curva=2.7 if alto_ahora > ancho_ahora * 0.9 else 2.3)
         if inclinacion and alto_ahora > ancho * 0.6:
             # Corta la parte de arriba con una línea inclinada (como una ceja). Positivo = el lado de adentro baja.
             baja = abs(inclinacion) * alto_ahora
@@ -244,8 +291,15 @@ def pintar_ojos(pintor, centro, ancho, alto, apertura=1.0, mirar=(0.0, 0.0), fel
             corte.addPolygon(QPolygonF([QPointF(ojo.left() - 2, arriba_izq), QPointF(ojo.right() + 2, arriba_der),
                                         QPointF(ojo.right() + 2, ojo.bottom() + 2), QPointF(ojo.left() - 2, ojo.bottom() + 2)]))
             forma = forma.intersected(corte)
-        pintor.setPen(Qt.NoPen)
-        pintor.setBrush(COLOR_OJO)
+        elif ancho >= 9 and alto_ahora > ancho * 0.8:
+            # Brillo recortado: dos puntitos por donde se ve la pantalla (se mueven un poco al revés de la mirada)
+            brillo = QPainterPath()
+            r = ancho_ahora * 0.1
+            bx = ojo.left() + ancho_ahora * 0.3 - mirar[0] * 0.15
+            by = ojo.top() + alto_ahora * 0.22 - mirar[1] * 0.15
+            brillo.addEllipse(QPointF(bx, by), r, r * 1.15)
+            brillo.addEllipse(QPointF(bx + r * 1.7, by + r * 1.1), r * 0.45, r * 0.45)
+            forma = forma.subtracted(brillo)
         pintor.drawPath(forma)
 
 

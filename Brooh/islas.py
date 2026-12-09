@@ -1738,7 +1738,7 @@ class IslaPomodoro(QWidget):
         pintor.end()
 
     def apertura(self):
-        return 0.12 if (self.tiempo % 4.6) > 4.45 else 1.0
+        return parpadeo_ciclico(self.tiempo, 4.6)
 
     def mirada(self, centro):
         mouse = self.mapFromGlobal(QCursor.pos())

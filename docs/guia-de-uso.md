@@ -198,7 +198,21 @@ Toca 💬 o presiona **Ctrl + Shift + Espacio** desde cualquier app (en Mac, **C
 
 **La ventana:** como un chat normal en pequeño. A la izquierda tus **charlas recientes** (tócalas para volver a
 ellas), **＋ Nueva charla**, **Maestro Brooh · Inglés** y **Lo que sé de ti**. El botón de tres rayitas (arriba a la
-izquierda) esconde o muestra esa columna.
+izquierda) esconde o muestra esa columna. Si la ventana es angosta, «Recientes» ocupa la ventana hasta que eliges
+una charla.
+
+**Los botones de arriba**, de izquierda a derecha:
+- el **cerebro** que responde (**Preparar cerebro** si aún no tiene uno);
+- **Ajustes** (engrane);
+- **Más opciones** (⋯);
+- el **alfiler** para dejarla encima de todo;
+- **Minimizar**, **Maximizar** y **Cerrar**. En Mac, estos tres van a la izquierda.
+
+En ventanas angostas se esconden el nombre, el estado y el alfiler, y el botón del cerebro muestra solo su color.
+
+**Ajustes de Brooh IA** se abren dentro de la misma ventana: **Cerebro**, **Nube**, **Voz**, **Tu PC**,
+**Privacidad** y **Lo que sé de ti**. **Volver al chat** (o **Esc**) regresa a la conversación. Si la ventana es
+chica, crece lo necesario mientras estás en Ajustes y vuelve a su tamaño al regresar.
 
 **Es opcional.** La primera vez aparece un asistente de 3 pasos:
 1. **¿Quieres activar Brooh IA?** Con **No, gracias** Brooh no descarga nada, no registra el atajo y sigue igual.
@@ -226,9 +240,10 @@ descarga más 2 GB libres. Si tu PC va justa, Brooh lo avisa y sugiere un cerebr
 
 **El chat.** Una ventana propia con Brooh animado arriba: parpadea, te sigue con la mirada y cambia de cara
 cuando escucha, piensa o habla. Arrástrala por la cabecera para moverla, estírala desde la esquina, y con el
-alfiler queda encima de todo. Recuerda dónde la dejaste (doble clic en la cabecera la centra).
+alfiler queda encima de todo. Recuerda dónde la dejaste (doble clic en la cabecera la maximiza o la regresa a su tamaño).
 - Escribe abajo y presiona **Enter** (**Shift + Enter** hace un salto de línea). La respuesta se escribe en vivo.
-- **Esc**, en este orden: deja de escuchar, detiene la respuesta, calla la voz y, si no pasa nada, cierra el chat.
+- **Esc**, en este orden: deja de escuchar, detiene la respuesta, calla la voz, sale de Ajustes y, si no pasa
+  nada, cierra el chat.
 - Cada respuesta dice **LOCAL** (respondió tu PC; no salió de aquí) o **NUBE** (respondió Gemini; Google recibió la
   pregunta), y tiene **Escuchar** y **Copiar**.
 - La **píldora** de la cabecera muestra el cerebro en uso; tócala para cambiarlo.

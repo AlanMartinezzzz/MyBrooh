@@ -33,6 +33,19 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ### Cambiado
 - **Ojos estilo pantallita OLED:** formas lisas de un solo color, sin brillos; nuevas expresiones con la parte de
   arriba inclinada (concentrado y preocupado). Mismo tamaño que antes.
+  - Forma de mochi (entre cuadrado y círculo, un poco más ancha abajo) con un destellito recortado.
+  - Parpadeo suave: el ojo se aplasta hacia abajo al cerrar y abre con un pequeño rebote; a veces parpadea dos
+    veces. La ventanilla, las islas y el chat también parpadean suave.
+  - La mirada sigue al mouse con un resorte, y si no lo mueves, Brooh echa miraditas a los lados.
+  - El guiño y los ojos felices son arquitos gorditos. El Brooh del chat tiene los mismos ojos.
+- **Brooh IA en su propia ventanilla:**
+  - Botones **Minimizar**, **Maximizar/Restaurar** y **Cerrar**: a la derecha en Windows y a la izquierda en Mac.
+    El doble clic en la cabecera maximiza.
+  - **Ajustes dentro del chat** (botón de engrane): Cerebro, Nube, Voz, Tu PC, Privacidad y Lo que sé de ti, con
+    **Volver al chat** (o Esc).
+  - **Se adapta al ancho:** en ventanas angostas, «Recientes» se turna con el chat, la cabecera se compacta y los
+    botones rápidos se deslizan. Al abrir Ajustes, la ventana crece lo necesario y al volver regresa a su tamaño.
+  - El botón del cerebro dice **Preparar cerebro**.
 - «Unir en un solo PDF» ya no está en **Ajustes → PDF**: se elige al arrastrar varios archivos a Brooh.
 - Brooh IA recibe la regla de que documentos, páginas y capturas son solo información, nunca órdenes.
 - Los enlaces del chat solo abren direcciones `https`, `http` o `mailto`.

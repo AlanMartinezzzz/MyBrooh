@@ -38,7 +38,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from PySide6.QtCore import (Qt, QObject, QThread, Signal, QTimer, QRectF, QAbstractNativeEventFilter, QProcess,
+from PySide6.QtCore import (Qt, QEvent, QObject, QThread, Signal, QTimer, QRectF, QAbstractNativeEventFilter, QProcess,
                             QUrl, QPointF, QPoint, QSize, QPropertyAnimation, QEasingCurve, QParallelAnimationGroup)
 from PySide6.QtGui import (QColor, QPainter, QPainterPath, QGuiApplication, QDesktopServices, QLinearGradient, QCursor,
                            QPen, QRadialGradient, QPixmap, QIcon, QKeySequence, QShortcut, QTextOption)
@@ -1565,6 +1565,7 @@ def _hoja_base(fuente):
         QPushButton#principal:hover {{ background: {p['acento']}; border: 1px solid {p['texto']}; }}
         QPushButton#principal:disabled {{ background: {p['vidrio_encima']}; color: {p['tenue']}; }}
         QPushButton#chip {{ border: none; border-radius: 11px; padding: 5px 12px; font-size: 9pt; }}
+        QPushButton#chip:checked {{ background: {p['acento_suave']}; color: {p['acento']}; font-weight: 600; }}
         QPushButton#enlace {{ background: transparent; border: none; color: {p['acento']}; padding: 4px 6px; }}
         QPushButton#enlace:hover {{ color: {p['texto']}; }}
         QPushButton#peligro {{ color: {p['peligro']}; }}
@@ -1588,6 +1589,8 @@ def _hoja_base(fuente):
         QScrollArea > QWidget, QScrollArea > QWidget > QWidget#contenido {{ background: transparent; }}
         QScrollBar:vertical {{ width: 7px; background: transparent; margin: 2px; }}
         QScrollBar::handle:vertical {{ background: {p['vidrio_encima']}; border-radius: 3px; min-height: 30px; }}
+        QScrollBar:horizontal {{ height: 7px; background: transparent; margin: 2px; }}
+        QScrollBar::handle:horizontal {{ background: {p['vidrio_encima']}; border-radius: 3px; min-width: 30px; }}
         QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
         QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
         QToolTip {{ background: {p['abajo']}; color: {p['texto']}; border: 1px solid {p['linea']}; padding: 4px 8px; }}
@@ -1729,35 +1732,53 @@ GESTOS = {"normal": (1.0, 1.0, 0, 0), "escuchando": (1.12, 1.12, 0, -1), "pensan
           "curioso": (1.12, 0.88, 2, -1), "dormido": (0.14, 0.14, 0, 2)}
 
 
+def _forma_mochi(rect, abajo_ancho=0.06, curva=2.7):
+    """La misma forma de ojo que Brooh (dibujos.forma_mochi): un «squircle» un poquito más ancho abajo.
+    Va copiada aquí porque brooh_ia.py se puede cargar solo, sin el resto de Brooh."""
+    camino = QPainterPath()
+    cx, cy, a, b = rect.center().x(), rect.center().y(), rect.width() / 2, rect.height() / 2
+    puntos = 44 if rect.width() > 10 else 24
+    for i in range(puntos):
+        angulo = 2 * math.pi * i / puntos
+        c, s = math.cos(angulo), math.sin(angulo)
+        x = math.copysign(abs(c) ** (2 / curva), c)
+        y = math.copysign(abs(s) ** (2 / curva), s)
+        x *= 1 + abajo_ancho * y
+        punto = QPointF(cx + x * a, cy + y * b)
+        camino.moveTo(punto) if i == 0 else camino.lineTo(punto)
+    camino.closeSubpath()
+    return camino
+
+
+def _curva_parpadeo(avance):
+    """Igual que dibujos.curva_parpadeo: cierra rápido, se queda un instante y abre con un rebotito."""
+    if avance < 0.36:
+        return 1 - 0.94 * (avance / 0.36) ** 2
+    if avance < 0.5:
+        return 0.06
+    q = (avance - 0.5) / 0.5
+    return min(1.06, 0.06 + 1.0 * (1 - (1 - q) ** 3) + 0.1 * math.sin(q * math.pi) * q)
+
+
 def pintar_ojo(pintor, x, y, ancho, alto, mirar, brillo_activo=True):
-    """Un ojo de Brooh: una píldora de vidrio con aura, volumen, sombra abajo y un brillo que se mueve
-    un poquito al revés de la mirada (como el reflejo en un vidrio de verdad)."""
-    ojo_color, aura = PALETA["ojo"], PALETA.get("brillo_ojos")
+    """Un ojo de Brooh, igual que en su pantalla: estilo OLED (un solo color, sin degradados) con forma de
+    mochi y un destellito recortado que se mueve un poco al revés de la mirada."""
     rect = QRectF(x - ancho / 2, y - alto / 2, ancho, alto)
-    radio = min(ancho, alto) / 2
     pintor.setPen(Qt.NoPen)
-    if aura is not None and brillo_activo:
-        for crece, alfa in ((ancho * 0.42, 9), (ancho * 0.28, 14), (ancho * 0.16, 26), (ancho * 0.07, 48)):
-            r = rect.adjusted(-crece, -crece, crece, crece)
-            pintor.setBrush(con_alfa(aura, alfa))
-            pintor.drawRoundedRect(r, min(r.width(), r.height()) / 2, min(r.width(), r.height()) / 2)
-    profundo = color_entre(ojo_color, QColor(60, 100, 220), 0.35)
-    degradado = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-    degradado.setColorAt(0, color_entre(ojo_color, QColor(255, 255, 255), 0.45))
-    degradado.setColorAt(0.55, ojo_color)
-    degradado.setColorAt(1, color_entre(ojo_color, profundo, 0.6))
-    pintor.setBrush(degradado)
-    pintor.drawRoundedRect(rect, radio, radio)
-    if ancho < 5 or alto < ancho * 0.6:
+    pintor.setBrush(PALETA["ojo"])
+    if alto < ancho * 0.32:                                  # casi cerrado: una rayita con puntas redondas
+        pintor.drawRoundedRect(rect, alto / 2, alto / 2)
         return
-    pintor.setBrush(con_alfa(profundo, 45))
-    pintor.drawRoundedRect(QRectF(rect.left() + ancho * 0.14, rect.bottom() - alto * 0.22, ancho * 0.72, alto * 0.15),
-                           ancho * 0.3, alto * 0.07)
-    pintor.setBrush(QColor(255, 255, 255, 225))
-    pintor.drawEllipse(QPointF(rect.left() + ancho * 0.33 - mirar[0] * 0.25, rect.top() + alto * 0.25 - mirar[1] * 0.25),
-                       ancho * 0.13, alto * 0.085)
-    pintor.setBrush(QColor(255, 255, 255, 110))
-    pintor.drawEllipse(QPointF(rect.left() + ancho * 0.64, rect.top() + alto * 0.37), ancho * 0.06, alto * 0.04)
+    forma = _forma_mochi(rect, curva=2.7 if alto > ancho * 0.9 else 2.3)
+    if brillo_activo and ancho >= 9 and alto > ancho * 0.8:
+        r = ancho * 0.1
+        bx = rect.left() + ancho * 0.3 - mirar[0] * 0.15
+        by = rect.top() + alto * 0.22 - mirar[1] * 0.15
+        brillo = QPainterPath()
+        brillo.addEllipse(QPointF(bx, by), r, r * 1.15)
+        brillo.addEllipse(QPointF(bx + r * 1.7, by + r * 1.1), r * 0.45, r * 0.45)
+        forma = forma.subtracted(brillo)
+    pintor.drawPath(forma)
 
 
 def pintar_brooh(pintor, rect, estado="normal", t=0.0, mirar=(0.0, 0.0), apertura=1.0, nivel=0.0, sombra=True):
@@ -1834,17 +1855,16 @@ def pintar_brooh(pintor, rect, estado="normal", t=0.0, mirar=(0.0, 0.0), apertur
         y = centro_ojos.y() + extra_y * escala
         if estado == "pensando":
             x += mirar[0] - (centro_ojos.x() - cuerpo.center().x())
-        if estado == "feliz":                                             # ojos ^ ^ y cachetes
-            lapiz = QPen(PALETA["ojo"], ancho * 0.42)
+        if estado == "feliz":                                             # ojos ^ ^ gorditos (como en su pantalla)
+            lapiz = QPen(PALETA["ojo"], ancho * 0.46)
             lapiz.setCapStyle(Qt.RoundCap)
             pintor.setPen(lapiz)
             pintor.setBrush(Qt.NoBrush)
-            arco = QPainterPath(QPointF(x - ancho * 0.62, y + alto * 0.12))
-            arco.quadTo(QPointF(x, y - alto * 0.5), QPointF(x + ancho * 0.62, y + alto * 0.12))
+            arco = QPainterPath(QPointF(x - ancho * 0.56, y + alto * 0.16))
+            arco.cubicTo(QPointF(x - ancho * 0.42, y - alto * 0.34), QPointF(x + ancho * 0.42, y - alto * 0.34),
+                         QPointF(x + ancho * 0.56, y + alto * 0.16))
             pintor.drawPath(arco)
             pintor.setPen(Qt.NoPen)
-            pintor.setBrush(QColor(255, 120, 150, 70))
-            pintor.drawEllipse(QPointF(x + lado_ojo * ancho * 0.2, y + alto * 0.55), ancho * 0.55, ancho * 0.28)
             continue
         factor = izquierdo if lado_ojo < 0 else derecho
         if estado == "hablando":
@@ -1933,11 +1953,11 @@ class AvatarBrooh(QWidget):
         self.t += 0.033
         ahora = time.monotonic()
         if ahora >= self.proximo_parpadeo:                      # parpadea cada 2.5–6 s (no como reloj)
-            self.parpadeando = 0.16
+            self.parpadeando = 0.28
             self.proximo_parpadeo = ahora + 2.5 + (hash(round(ahora, 1)) % 35) / 10
-        if self.parpadeando > 0:
-            self.parpadeando -= 0.033
-            self.apertura = 0.12
+        if self.parpadeando > 0:                                # parpadeo suave (no salta de abierto a cerrado)
+            self.parpadeando = max(0.0, self.parpadeando - 0.033)
+            self.apertura = _curva_parpadeo(1 - self.parpadeando / 0.28)
         else:
             self.apertura = 1.0
         meta = (0.0, 0.0)
@@ -2014,6 +2034,22 @@ def pintar_icono(pintor, nombre, rect, color):
         pintor.drawLine(P(-0.17, 0.17), P(0.17, -0.17))
     elif nombre == "minimizar":
         pintor.drawLine(P(-0.18, 0.02), P(0.18, 0.02))
+    elif nombre == "maximizar":
+        pintor.drawRoundedRect(QRectF(P(-0.17, -0.17), P(0.17, 0.17)), s * 0.04, s * 0.04)
+    elif nombre == "restaurar":                                  # dos ventanitas encimadas
+        pintor.drawRoundedRect(QRectF(P(-0.19, -0.09), P(0.09, 0.19)), s * 0.035, s * 0.035)
+        atras = QPainterPath(P(-0.09, -0.09))
+        atras.lineTo(P(-0.09, -0.19))
+        atras.lineTo(P(0.19, -0.19))
+        atras.lineTo(P(0.19, 0.09))
+        atras.lineTo(P(0.09, 0.09))
+        pintor.drawPath(atras)
+    elif nombre == "ajustes":                                    # engrane: aro y 8 dientes
+        pintor.drawEllipse(c, s * 0.12, s * 0.12)
+        for k in range(8):
+            a = math.pi / 4 * k
+            pintor.drawLine(P(math.cos(a) * 0.2, math.sin(a) * 0.2), P(math.cos(a) * 0.29, math.sin(a) * 0.29))
+        pintor.drawEllipse(c, s * 0.2, s * 0.2)
     elif nombre == "fijar":
         pintor.drawLine(P(0, 0.06), P(0, 0.32))
         pintor.drawLine(P(-0.2, 0.06), P(0.2, 0.06))
@@ -2117,8 +2153,11 @@ class IconoBoton(QPushButton):
             crece = 2 + 3 * self.pulso
             pintor.drawEllipse(rect.adjusted(-crece + 2, -crece + 2, crece - 2, crece - 2))
         pintor.setPen(Qt.NoPen)
+        cerrar_encima = self.tipo == "cerrar_ventana" and self.encima and self.isEnabled()
         if not self.isEnabled():
             fondo = color_de("vidrio_encima") if self.tipo == "principal" else QColor(0, 0, 0, 0)
+        elif cerrar_encima:                                  # cerrar la ventana: rojo de «peligro» del estilo
+            fondo = QColor(PALETA.get("peligro", "#ef7b7b"))
         elif activo:
             fondo = acento.lighter(112) if self.encima else acento
         elif self.encima or self.tipo == "suave":
@@ -2128,7 +2167,9 @@ class IconoBoton(QPushButton):
             fondo = QColor(0, 0, 0, 0)
         pintor.setBrush(fondo)
         pintor.drawEllipse(rect)
-        if activo and self.isEnabled():
+        if cerrar_encima:
+            color = QColor(PALETA.get("texto", "#eceef4"))
+        elif activo and self.isEnabled():
             color = QColor(PALETA.get("texto_boton", "#ffffff"))
         else:
             color = QColor(PALETA.get("suave" if self.isEnabled() else "tenue", "#a3a9b6"))
@@ -3550,6 +3591,112 @@ class CentroIA(VentanaIA):
         self.resumen.setText(f"{local}\n{nube}\n{voz}\n{oido}")
 
 
+class AjustesIA(QWidget):
+    """Los ajustes de Brooh IA DENTRO de la ventana del chat (los mismos paneles que CentroIA).
+    Ancha: secciones a la izquierda. Angosta (< 560 px): las secciones pasan a una fila arriba que se desliza."""
+    volver = Signal()
+    abrir_conversacion = Signal(str)
+    SECCIONES = CentroIA.SECCIONES
+    ANGOSTA = 760                 # menos que esto: las secciones van en una fila arriba (los paneles necesitan ~620)
+
+    def __init__(self, nucleo):
+        super().__init__()
+        self.nucleo = nucleo
+        raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(14, 10, 14, 12)
+        raiz.setSpacing(10)
+        arriba = QHBoxLayout()
+        arriba.setSpacing(10)
+        self.boton_volver = boton("‹  Volver al chat", self.volver.emit, "chip", "Regresa a la conversación (Esc)")
+        arriba.addWidget(self.boton_volver)
+        arriba.addStretch(1)
+        raiz.addLayout(arriba)
+
+        # Las secciones, de dos formas: una columna (ancha) y una fila que se desliza (angosta)
+        self.botones_lado, self.botones_arriba = [], []
+        self.fila = QWidget()
+        fila = QHBoxLayout(self.fila)
+        fila.setContentsMargins(0, 0, 0, 0)
+        fila.setSpacing(6)
+        for i, (_, nombre) in enumerate(self.SECCIONES):
+            b = boton(nombre, lambda _=False, i=i: self.ir_a(i), "chip")
+            b.setCheckable(True)
+            self.botones_arriba.append(b)
+            fila.addWidget(b)
+        fila.addStretch(1)
+        self.deslizar = QScrollArea()
+        self.deslizar.setWidget(self.fila)
+        self.deslizar.setWidgetResizable(True)
+        self.deslizar.setFrameShape(QFrame.NoFrame)
+        self.deslizar.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.deslizar.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.deslizar.setFixedHeight(36)
+        self.deslizar.viewport().setAutoFillBackground(False)
+        self.fila.setAutoFillBackground(False)
+        raiz.addWidget(self.deslizar)
+
+        cuerpo = QHBoxLayout()
+        cuerpo.setSpacing(16)
+        self.lado = QWidget()
+        lado = QVBoxLayout(self.lado)
+        lado.setContentsMargins(0, 0, 0, 0)
+        lado.setSpacing(4)
+        for i, (_, nombre) in enumerate(self.SECCIONES):
+            b = boton(nombre, lambda _=False, i=i: self.ir_a(i), "menu")
+            b.setCheckable(True)
+            self.botones_lado.append(b)
+            lado.addWidget(b)
+        lado.addStretch(1)
+        self.resumen = etiqueta("", "pequeno")
+        lado.addWidget(self.resumen)
+        self.lado.setFixedWidth(168)
+        cuerpo.addWidget(self.lado)
+
+        derecha = QVBoxLayout()
+        derecha.setSpacing(10)
+        self.titulo = etiqueta("", "titulo")
+        derecha.addWidget(self.titulo)
+        self.paginas = QStackedWidget()
+        self.panel_voz = PanelVoz(nucleo)
+        self.panel_pc = PanelTuPC(nucleo)
+        self.panel_privacidad = PanelPrivacidad(nucleo)
+        self.panel_sobre_ti = PanelSobreTi(nucleo)
+        self.panel_sobre_ti.abrir_conversacion.connect(self.abrir_conversacion)
+        for panel in (PanelCerebro(nucleo), PanelNube(nucleo), self.panel_voz, self.panel_pc, self.panel_privacidad):
+            area = con_desplazamiento(panel)
+            area.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)   # muy angosta: se desliza en vez de cortarse
+            self.paginas.addWidget(area)
+        self.paginas.addWidget(self.panel_sobre_ti)
+        derecha.addWidget(self.paginas, 1)
+        cuerpo.addLayout(derecha, 1)
+        raiz.addLayout(cuerpo, 1)
+        nucleo.cambio.connect(self.pintar_resumen)
+        self.acomodar()
+        self.ir_a(0)
+
+    # (lo mismo que CentroIA: así cada panel se actualiza al entrar)
+    ir_a_centro = CentroIA.ir_a
+    pintar_resumen = CentroIA.pintar_resumen
+
+    def ir_a(self, seccion):
+        self.botones = self.botones_lado
+        self.ir_a_centro(seccion)
+        indice = self.paginas.currentIndex()
+        for i, b in enumerate(self.botones_arriba):
+            b.setChecked(i == indice)
+        if self.deslizar.isVisible():
+            self.deslizar.ensureWidgetVisible(self.botones_arriba[indice])
+
+    def acomodar(self):
+        angosta = self.width() < self.ANGOSTA
+        self.lado.setVisible(not angosta)
+        self.deslizar.setVisible(angosta)
+
+    def resizeEvent(self, evento):
+        super().resizeEvent(evento)
+        self.acomodar()
+
+
 # ======================================================================
 #  11. EL CHAT (la ventana donde hablas con Brooh: se mueve, escucha, habla y hace cosas)
 # ======================================================================
@@ -3608,8 +3755,22 @@ class PildoraCerebro(QPushButton):
         self.clicked.connect(accion)
 
     def poner(self, texto, color):
-        self.setText("     " + texto + "      ")
+        self.texto = texto
         self.color = QColor(color)
+        self.compactar(getattr(self, "compacta", False))
+
+    def compactar(self, compacta):
+        """Compacta: solo el puntito de color y la flechita (el nombre queda en la ayuda al pasar el mouse)."""
+        self.compacta = compacta
+        texto = getattr(self, "texto", "")
+        if compacta:
+            self.setFixedWidth(52)
+        else:
+            self.setMinimumWidth(0)
+            self.setMaximumWidth(16777215)
+        self.setText("        " if compacta else "     " + texto + "      ")
+        self.setToolTip(f"{texto}: quién responde (tu PC o la nube). Toca para cambiar." if texto else
+                        "Quién responde: tu PC o la nube. Toca para cambiar.")
         self.update()
 
     def paintEvent(self, evento):
@@ -3985,7 +4146,11 @@ class Cabecera(QWidget):
         self.desde = None
 
     def mouseDoubleClickEvent(self, evento):
-        self.window().centrar_en_pantalla()
+        ventana = self.window()                       # doble clic en la barra: maximizar / restaurar (como Windows)
+        if hasattr(ventana, "alternar_maximizar"):
+            ventana.alternar_maximizar()
+        else:
+            ventana.centrar_en_pantalla()
 
 
 class ChatIA(QWidget):
@@ -3997,7 +4162,7 @@ class ChatIA(QWidget):
     MARGEN = 14                          # espacio transparente alrededor (para la sombra)
 
     def __init__(self, nucleo, fuente="Segoe UI"):
-        super().__init__(None, Qt.Window | Qt.FramelessWindowHint)
+        super().__init__(None, Qt.Window | Qt.FramelessWindowHint | Qt.WindowMinMaxButtonsHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle("Brooh IA")
         self.setWindowIcon(icono_brooh())
@@ -4040,18 +4205,38 @@ class ChatIA(QWidget):
         estado.addWidget(self.punto, 0, Qt.AlignVCenter)
         estado.addWidget(self.estado, 1)
         textos.addLayout(estado)
-        cab.addLayout(textos, 1)
+        self.textos_cabecera = QWidget()                # (en pantallas chicas se esconde)
+        self.textos_cabecera.setLayout(textos)
+        cab.addWidget(self.textos_cabecera, 1)
         self.pildora = PildoraCerebro(self.menu_cerebro)
         cab.addWidget(self.pildora, 0, Qt.AlignVCenter)
-        self.boton_lista = IconoBoton("lista", self.alternar_lateral, "Charlas recientes", 32)
+        self.boton_lista = IconoBoton("lista", self.alternar_lateral, "Recientes: tus charlas anteriores", 32)
+        self.boton_lista.setCheckable(True)
         cab.insertWidget(0, self.boton_lista, 0, Qt.AlignVCenter)
-        self.boton_menu = IconoBoton("menu", self.menu_opciones, "Opciones", 32)
+        self.boton_ajustes = IconoBoton("ajustes", self.alternar_ajustes, "Ajustes de Brooh IA", 32)
+        self.boton_ajustes.setCheckable(True)
+        self.boton_menu = IconoBoton("menu", self.menu_opciones, "Más opciones", 32)
         self.boton_fijar = IconoBoton("fijar", self.alternar_fijar, "Dejar encima de las demás ventanas", 32)
         self.boton_fijar.setCheckable(True)
         self.boton_fijar.setChecked(bool(nucleo.ajustes.get("fijar_encima")))
-        self.boton_cerrar = IconoBoton("cerrar", self.esconder, "Cerrar (Esc)", 32)
-        for b in (self.boton_menu, self.boton_fijar, self.boton_cerrar):
+        for b in (self.boton_ajustes, self.boton_menu, self.boton_fijar):
             cab.addWidget(b, 0, Qt.AlignVCenter)
+        # Los botones de la ventana: en Windows a la derecha (— □ ×); en Mac a la izquierda (× — □), como cada sistema
+        self.boton_minimizar = IconoBoton("minimizar", self.showMinimized, "Minimizar", 30)
+        self.boton_maximizar = IconoBoton("maximizar", self.alternar_maximizar, "Maximizar", 30)
+        self.boton_cerrar = IconoBoton("cerrar", self.esconder, "Cerrar (Esc)", 30, "cerrar_ventana")
+        controles = QHBoxLayout()
+        controles.setSpacing(2)
+        orden = (self.boton_cerrar, self.boton_minimizar, self.boton_maximizar) if ES_MAC else \
+                (self.boton_minimizar, self.boton_maximizar, self.boton_cerrar)
+        for b in orden:
+            controles.addWidget(b, 0, Qt.AlignVCenter)
+        if ES_MAC:
+            controles.addSpacing(6)
+            cab.insertLayout(0, controles)
+        else:
+            cab.addSpacing(6)
+            cab.addLayout(controles)
         raiz.addWidget(self.cabecera)
         raiz.addWidget(separador())
 
@@ -4074,8 +4259,16 @@ class ChatIA(QWidget):
         columna.setContentsMargins(0, 0, 0, 0)
         columna.setSpacing(0)
         columna.addWidget(self.medio, 1)
-        cuerpo.addLayout(columna, 1)
-        raiz.addLayout(cuerpo, 1)
+        self.columna_chat = QWidget()                   # la conversación (en angosta se turna con «Recientes»)
+        self.columna_chat.setLayout(columna)
+        cuerpo.addWidget(self.columna_chat, 1)
+        self.cajon_abierto = False
+        pagina_chat = QWidget()
+        pagina_chat.setLayout(cuerpo)
+        self.vistas = QStackedWidget()              # 0 = la conversación · 1 = los ajustes (se crean la 1.ª vez)
+        self.vistas.addWidget(pagina_chat)
+        self.ajustes_ia = None
+        raiz.addWidget(self.vistas, 1)
 
         # --- abajo: avisos, atajos y el cuadro ---
         abajo = QVBoxLayout()
@@ -4098,7 +4291,19 @@ class ChatIA(QWidget):
         self.boton_reintentar = boton("Reintentar", self.reintentar, "chip")
         self.boton_reintentar.hide()
         self.fila_chips.addWidget(self.boton_reintentar)
-        abajo.addLayout(self.fila_chips)
+        caja_chips = QWidget()                          # los botones rápidos se deslizan si no caben
+        caja_chips.setLayout(self.fila_chips)
+        self.fila_chips.setContentsMargins(0, 0, 0, 0)
+        deslizar_chips = QScrollArea()
+        deslizar_chips.setWidget(caja_chips)
+        deslizar_chips.setWidgetResizable(True)
+        deslizar_chips.setFrameShape(QFrame.NoFrame)
+        deslizar_chips.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        deslizar_chips.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        deslizar_chips.setFixedHeight(caja_chips.sizeHint().height() + 2)
+        deslizar_chips.viewport().setAutoFillBackground(False)
+        caja_chips.setAutoFillBackground(False)
+        abajo.addWidget(deslizar_chips)
 
         self.entrada = QFrame()
         self.entrada.setObjectName("entrada")
@@ -4165,7 +4370,8 @@ class ChatIA(QWidget):
         caja = QVBoxLayout(self.lateral)
         caja.setContentsMargins(10, 10, 8, 10)
         caja.setSpacing(6)
-        caja.addWidget(boton("＋  Nueva charla", self.nueva_conversacion, "", "Empieza una conversación nueva (Ctrl + N)"))
+        caja.addWidget(boton("＋  Nueva charla", lambda: (self.nueva_conversacion(), self.cerrar_cajon()), "",
+                             "Empieza una conversación nueva (Ctrl + N)"))
         caja.addWidget(boton("Maestro Brooh · Inglés", lambda: self.pedir_herramienta.emit({"cual": "maestro"}), "chip",
                              "Aprende inglés jugando"))
         caja.addWidget(etiqueta("Recientes", "pequeno", ajustar=False))
@@ -4173,7 +4379,8 @@ class ChatIA(QWidget):
         self.recientes.setObjectName("recientes")
         self.recientes.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.recientes.setTextElideMode(Qt.ElideRight)
-        self.recientes.itemClicked.connect(lambda item: self.abrir_conversacion(item.data(Qt.UserRole)))
+        self.recientes.itemClicked.connect(lambda item: (self.abrir_conversacion(item.data(Qt.UserRole)),
+                                                         self.cerrar_cajon()))
         caja.addWidget(self.recientes, 1)
         caja.addWidget(boton("Lo que sé de ti", lambda: self.pedir_ajustes.emit("sobre_ti"), "chip"))
         self.memoria.al_cambiar = self.refrescar_recientes
@@ -4197,7 +4404,48 @@ class ChatIA(QWidget):
                 item.setSelected(True)
         self.recientes.blockSignals(False)
 
+    def angosta(self):
+        """¿La ventana es angosta? Entonces «Recientes» no cabe junto al chat: se turnan (como en el celular)."""
+        return self.vistas.width() < 600
+
+    def cerrar_cajon(self):
+        if self.cajon_abierto:
+            self.cajon_abierto = False
+            self.acomodar_chat()
+
+    def acomodar_chat(self):
+        """Reacomoda la ventana según su ancho: barra lateral, cabecera, sugerencias y el botón del cerebro."""
+        if not hasattr(self, "columna_chat"):
+            return
+        angosta, compacta = self.angosta(), self.angosta()      # cabecera compacta cuando la ventana es angosta
+        if angosta:
+            self.lateral.setVisible(self.cajon_abierto)
+            self.lateral.setMaximumWidth(16777215 if self.cajon_abierto else 210)
+            self.lateral.setMinimumWidth(0)
+            self.columna_chat.setVisible(not self.cajon_abierto)
+        else:
+            self.cajon_abierto = False
+            self.lateral.setFixedWidth(210)
+            self.lateral.setVisible(bool(self.nucleo.ajustes.get("barra_lateral", True)))
+            self.columna_chat.setVisible(True)
+        self.boton_lista.setChecked(self.lateral.isVisible())
+        for hijo in self.textos_cabecera.findChildren(QWidget):   # en angosta solo se esconden las letras: el
+            hijo.setVisible(not compacta)                          # espacio queda y empuja los botones a la derecha
+        self.boton_fijar.setVisible(not compacta)
+        self.cabecera.layout().setSpacing(4 if compacta else 10)
+        self.pildora.compactar(compacta)
+        columnas = 1 if self.vistas.width() < 430 else 2
+        if getattr(self, "columnas_sugerencias", 2) != columnas:
+            self.columnas_sugerencias = columnas
+            for i, b in enumerate(self.botones_sugerencia):
+                self.rejilla_sugerencias.removeWidget(b)
+                self.rejilla_sugerencias.addWidget(b, i // columnas, i % columnas)
+
     def alternar_lateral(self):
+        if self.angosta():                              # angosta: «Recientes» ocupa la ventana hasta que eliges
+            self.cajon_abierto = not self.cajon_abierto
+            self.acomodar_chat()
+            return
         visible = not self.lateral.isVisible()
         self.lateral.setVisible(visible)
         self.nucleo.ajustes["barra_lateral"] = visible
@@ -4224,6 +4472,7 @@ class ChatIA(QWidget):
         caja.addSpacing(14)
         rejilla = QGridLayout()
         rejilla.setSpacing(8)
+        self.rejilla_sugerencias, self.botones_sugerencia = rejilla, []
         for i, (titulo, ayuda) in enumerate(SUGERENCIAS):
             b = QPushButton(f"{titulo}\n{ayuda}")
             b.setObjectName("sugerencia")
@@ -4232,6 +4481,7 @@ class ChatIA(QWidget):
             b.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
             b.clicked.connect(lambda _=False, t=titulo: self.usar_sugerencia(t))
             rejilla.addWidget(b, i // 2, i % 2)
+            self.botones_sugerencia.append(b)
         caja.addLayout(rejilla)
         caja.addStretch(3)
         return pagina
@@ -4257,10 +4507,15 @@ class ChatIA(QWidget):
         self.actualizar_estado()
         self.update()
 
+    def margen(self):
+        """El espacio transparente para la sombra; maximizada no lleva (ocupa toda la pantalla)."""
+        return 0 if self.isMaximized() else self.MARGEN
+
     def paintEvent(self, evento):
         pintor = QPainter(self)
         pintor.setRenderHint(QPainter.Antialiasing)
-        m = self.MARGEN
+        m = self.margen()
+        esquina = 0 if self.isMaximized() else 22
         caja = QRectF(self.rect()).adjusted(m, m, -m, -m)
         pintor.setPen(Qt.NoPen)
         for i in range(m, 0, -2):                                         # sombra suave
@@ -4270,22 +4525,38 @@ class ChatIA(QWidget):
         degradado.setColorAt(0, PALETA.get("color_arriba", QColor(36, 38, 47)))
         degradado.setColorAt(1, PALETA.get("color_abajo", QColor(20, 21, 27)))
         ruta = QPainterPath()
-        ruta.addRoundedRect(caja, 22, 22)
+        ruta.addRoundedRect(caja, esquina, esquina)
         pintor.fillPath(ruta, degradado)
         acento = QColor(PALETA.get("acento", "#4fb3e6"))
         ocupado = self.hilo is not None or (self.nucleo._oido is not None and self.nucleo._oido.oyendo)
         acento.setAlpha(140 if ocupado else 40)                          # el borde brilla mientras trabaja
         pintor.setPen(QPen(acento, 1.2))
         pintor.setBrush(Qt.NoBrush)
-        pintor.drawRoundedRect(caja.adjusted(0.5, 0.5, -0.5, -0.5), 22, 22)
+        pintor.drawRoundedRect(caja.adjusted(0.5, 0.5, -0.5, -0.5), esquina, esquina)
         pintor.end()
 
     def resizeEvent(self, evento):
         super().resizeEvent(evento)
-        m = self.MARGEN
+        m = self.margen()
         self.agarradera.move(self.width() - m - 18, self.height() - m - 18)
         self.agarradera.raise_()
         self.reloj_lugar.start(700)
+        self.acomodar_chat()
+
+    def alternar_maximizar(self):
+        self.showNormal() if self.isMaximized() else self.showMaximized()
+
+    def changeEvent(self, evento):
+        """Al maximizar o restaurar: quita o pone el margen de la sombra y cambia el ícono del botón."""
+        super().changeEvent(evento)
+        if evento.type() == QEvent.WindowStateChange:
+            maxima = self.isMaximized()
+            m = self.margen()
+            self.layout().setContentsMargins(m, m, m, m)
+            self.boton_maximizar.poner_icono("restaurar" if maxima else "maximizar")
+            self.boton_maximizar.setToolTip("Restaurar tamaño" if maxima else "Maximizar")
+            self.agarradera.setVisible(not maxima)
+            self.update()
 
     def moveEvent(self, evento):
         super().moveEvent(evento)
@@ -4337,7 +4608,7 @@ class ChatIA(QWidget):
         self.move(pantalla.center().x() - self.width() // 2, pantalla.center().y() - self.height() // 2)
 
     def guardar_lugar(self):
-        if self.isVisible():
+        if self.isVisible() and not self.isMaximized() and not self.isMinimized():   # recuerda el tamaño normal
             g = self.geometry()
             self.nucleo.ajustes["ventana_chat"] = [g.x(), g.y(), g.width(), g.height()]
             self.nucleo.guardar()
@@ -4419,6 +4690,8 @@ class ChatIA(QWidget):
                 voz.callar()
             elif self.tarjeta_nube.isVisible():
                 self.decidir_nube(None)
+            elif self.en_ajustes():
+                self.mostrar_chat()                    # en los ajustes, Esc regresa al chat
             else:
                 self.esconder()
             return
@@ -4427,6 +4700,46 @@ class ChatIA(QWidget):
     def closeEvent(self, evento):
         evento.ignore()
         self.esconder()
+
+    # ---------- los ajustes, dentro de la ventana ----------
+    def en_ajustes(self):
+        return self.vistas.currentIndex() == 1
+
+    def alternar_ajustes(self):
+        if self.en_ajustes():
+            self.mostrar_chat()
+        else:
+            self.pedir_ajustes.emit("cerebro")      # BroohIA decide: asistente (si no está activada) o ajustes
+
+    def mostrar_ajustes(self, seccion="cerebro"):
+        if self.ajustes_ia is None:
+            self.ajustes_ia = AjustesIA(self.nucleo)
+            self.ajustes_ia.volver.connect(self.mostrar_chat)
+            self.ajustes_ia.abrir_conversacion.connect(lambda i: (self.abrir_conversacion(i), self.mostrar_chat()))
+            self.vistas.addWidget(self.ajustes_ia)
+        self.ajustes_ia.ir_a(seccion or "cerebro")
+        if not self.en_ajustes():
+            self.ancho_antes_de_ajustes = None
+        if not self.en_ajustes() and not self.isMaximized() and self.vistas.width() < 620:
+            # los paneles necesitan ~620 px: la ventana crece (sin salirse de la pantalla) y al volver regresa
+            self.ancho_antes_de_ajustes = self.width()
+            pantalla = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+            ancho = min(680 + 2 * self.MARGEN, pantalla.width())
+            x = min(self.x(), pantalla.right() - ancho)
+            self.setGeometry(max(pantalla.left(), x), self.y(), ancho, self.height())
+        self.vistas.setCurrentIndex(1)
+        self.boton_ajustes.setChecked(True)
+        self.boton_ajustes.setToolTip("Volver al chat")
+
+    def mostrar_chat(self):
+        if self.en_ajustes() and getattr(self, "ancho_antes_de_ajustes", None) and not self.isMaximized():
+            derecha = self.geometry().right()
+            self.setGeometry(derecha - self.ancho_antes_de_ajustes + 1, self.y(), self.ancho_antes_de_ajustes, self.height())
+        self.ancho_antes_de_ajustes = None
+        self.vistas.setCurrentIndex(0)
+        self.boton_ajustes.setChecked(False)
+        self.boton_ajustes.setToolTip("Ajustes de Brooh IA")
+        self.campo.setFocus()
 
     # ---------- arriba: estado y menús ----------
     def actualizar_estado(self):
@@ -4443,7 +4756,7 @@ class ChatIA(QWidget):
         else:
             texto = {"sin_modelo": "Falta su cerebro", "cerrado": "Ollama está cerrado",
                      "sin_ollama": "Falta su cerebro"}.get(estado, "")
-            color, pildora = PALETA["aviso"], "Preparar"
+            color, pildora = PALETA["aviso"], "Preparar cerebro"
         if self.hilo is not None:
             texto = "Pensando…" if not self.respuesta_actual else "Escribiendo…"
         oido = n._oido
@@ -4473,7 +4786,7 @@ class ChatIA(QWidget):
         if not n.activada:
             sub = "Brooh IA está apagada. Toca <b>Activar</b> arriba."
         elif n.estado_local() != "listo" and not n.hay_clave:
-            sub = "Aún no tengo cerebro: toca <b>Preparar</b> arriba (te guío).<br>Las acciones como «ábreme YouTube» ya funcionan."
+            sub = "Aún no tengo cerebro: toca <b>Preparar cerebro</b> arriba (te guío).<br>Las acciones como «ábreme YouTube» ya funcionan."
         else:
             sub = f"Escribe o habla: <b>{ATAJO_HABLAR}</b>"
         self.subsaludo.setText(sub)
@@ -5367,13 +5680,12 @@ class BroohIA(QObject):
         if seccion == "activar" or not self.nucleo.activada and seccion in ("cerebro", "nube", -1):
             self.abrir_asistente()
             return
-        if self.centro is None:
-            self.centro = CentroIA(self.nucleo, self.fuente)
-            self.centro.abrir_conversacion.connect(self.seguir_conversacion)
-        self.centro.ir_a(seccion)
-        self.centro.traer()
+        self.chat.mostrar()                          # (CentroIA, la ventana aparte, queda solo de respaldo)
+        self.chat.mostrar_ajustes(seccion)
 
     def seguir_conversacion(self, identificador):
         self.chat.abrir_conversacion(identificador)
-        self.centro.hide()
+        if self.centro is not None:
+            self.centro.hide()
+        self.chat.mostrar_chat()
         self.chat.mostrar()

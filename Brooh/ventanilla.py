@@ -1854,7 +1854,7 @@ class Ventanilla(QWidget):
             self.campo_firma.hide()
 
     def apertura_ojos(self):
-        return 0.12 if (self.tiempo % 4.2) > 4.05 else 1.0
+        return parpadeo_ciclico(self.tiempo, 4.2)
 
     def expresion(self):
         """La cara de Brooh según lo que pasa."""
