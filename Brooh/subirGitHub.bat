@@ -9,7 +9,7 @@ for /f %%b in ('git branch --show-current') do set RAMA=%%b
 if not "%RAMA%"=="main" (
     echo.
     echo  OJO: estas en la rama "%RAMA%", no en "main".
-    echo  Pidele ayuda a Claude antes de subir.
+    echo  Pide ayuda antes de subir.
     pause
     exit /b 1
 )
@@ -20,11 +20,11 @@ echo.
 set /p MENSAJE=Describe en pocas palabras lo que hiciste hoy: 
 if "%MENSAJE%"=="" set MENSAJE=Avances del %date%
 
-rem Primero trae lo que haya cambiado en GitHub (por ejemplo, si Claude arreglo algo alla) para no chocar
+rem Primero trae lo que haya cambiado en GitHub (por ejemplo, si algo se arreglo alla) para no chocar
 git pull --rebase --autostash
 if errorlevel 1 (
     echo.
-    echo  No pude traer los cambios de GitHub. Copia el mensaje de arriba y mandaselo a Claude.
+    echo  No pude traer los cambios de GitHub. Copia el mensaje de arriba para pedir ayuda.
     pause
     exit /b 1
 )
@@ -35,7 +35,7 @@ git commit -m "%MENSAJE%"
 git push
 if errorlevel 1 (
     echo.
-    echo  ALGO FALLO al subir. Copia el mensaje de arriba y mandaselo a Claude.
+    echo  ALGO FALLO al subir. Copia el mensaje de arriba para pedir ayuda.
     pause
     exit /b 1
 )

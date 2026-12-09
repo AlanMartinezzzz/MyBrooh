@@ -7,6 +7,27 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Agregado
+- **Avisos de versión nueva.** Una vez al día Brooh mira la lista oficial de versiones en GitHub y te avisa con una
+  burbuja. Nunca descarga ni instala nada solo. En **Ajustes → Acerca de Brooh**: interruptor para apagarlo,
+  **Buscar actualizaciones** y **Ver versiones y novedades**.
+- **Módulo de seguridad** (`Brooh/seguridad.py`), `SECURITY.md`, [`docs/seguridad.md`](docs/seguridad.md),
+  página «Seguridad» en el Manual y botón **Seguridad de Brooh** en Ajustes.
+- Cada versión publicada incluye un archivo `.sha256` por cada `.zip` para comprobar la descarga.
+- `.github/dependabot.yml`: avisos semanales de dependencias y acciones desactualizadas.
+
+### Cambiado
+- Brooh IA recibe la regla de que documentos, páginas y capturas son solo información, nunca órdenes.
+- Los enlaces del chat solo abren direcciones `https`, `http` o `mailto`.
+- La voz natural y el oído se descargan de una versión fija y se verifican con SHA-256; PresentMon se verifica con
+  la huella publicada por GitHub; el programa de voz tiene tope de tamaño y revisión del zip.
+- El workflow de construcción recibe la etiqueta de versión por variable de entorno (no dentro del comando).
+
+### Corregido
+- **Inyección de comandos:** nombres de apps, procesos y archivos ya no pueden romper los scripts de AppleScript
+  y PowerShell (volumen, música, cerrar programas, modo enfoque, exportar con Pages/Keynote/Numbers).
+- El nivel de volumen se fuerza a un número entre 0 y 100.
+
 ## [1.0.0-beta.3] - 2026-12-05
 
 Tercera beta: **Brooh IA**, un asistente con chat, voz y acciones en tu computadora, 4 estilos nuevos y el
@@ -152,6 +173,8 @@ código dividido en módulos.
 - La opción **Tono** (Claro u Oscuro) de Relieve, en Ajustes → Apariencia y en la bienvenida.
 
 ### Corregido
+- **Mac: Captura pedía «Grabación de pantalla» una y otra vez** aunque ya estuviera activado. Ahora lo pide una
+  sola vez por sesión, y el aviso explica qué hacer cuando el permiso quedó de una versión anterior.
 - **Mac: Brooh no aparecía en Privacidad y seguridad → Micrófono**, así que no se podía darle permiso. Los `.zip`
   que construye GitHub no llevaban el texto que macOS necesita para preguntar. Ahora lo llevan.
 - **Los `.zip` publicados no incluían las letras ni el oído de Brooh IA.** Ahora se empaquetan las letras

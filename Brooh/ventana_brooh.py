@@ -16,6 +16,8 @@ from ventanas import *
 from bienvenida import *
 from ventanilla import *
 from materiales import *
+from actualizaciones import HiloActualizacion
+from seguridad import abrir_enlace_seguro
 from herramientas_pdf import _HILOS_VIVOS
 from islas import _FOCOS
 from temas import _mezcla
@@ -181,6 +183,7 @@ class Brooh(QWidget):
         self.respirar_desde = 0.0              # pantalla "Respira conmigo"
         self.ms_animo = 90 * 60 * 1000         # cada hora y media, si hay pendientes, Brooh te anima un poquito
         QTimer.singleShot(4500, self.saludar)
+        QTimer.singleShot(15000, lambda: self.buscar_actualizacion(manual=False))
         self.oculto = 0.0                      # 0 = se ve; 1 = escondido (por la pantalla completa)
         self.golpe = 0.0                       # "Al ritmo": qué tan fuerte está sonando (0 a 1, suavizado)
         self.hora_golpe = 0.0
@@ -4047,6 +4050,40 @@ class Brooh(QWidget):
             if ventana.isVisible():
                 ventana.update()
 
+    def buscar_actualizacion(self, manual=False):
+        """Mira si hay una versión nueva. Solo avisa: nunca descarga ni instala nada solo."""
+        if getattr(self, "hilo_actualizacion", None) is not None and self.hilo_actualizacion.isRunning():
+            return
+        if not manual:
+            if not self.config.get("avisar_actualizaciones", True) or self.config.get("ultima_revision") == hoy_iso():
+                return
+        self.hilo_actualizacion = HiloActualizacion()
+        self.hilo_actualizacion.resultado.connect(lambda e, u, t, ok: self._actualizacion_lista(e, u, t, ok, manual))
+        self.hilo_actualizacion.start()
+
+    def _actualizacion_lista(self, etiqueta, enlace, titulo, salio_bien, manual):
+        if salio_bien and not manual:
+            self.config["ultima_revision"] = hoy_iso()
+            guardar_config(self.config)
+        if etiqueta:
+            self.enlace_actualizacion = enlace
+            self._avisar_version(titulo, manual)
+        elif manual:
+            self.decir("Ya tienes la versión más nueva de Brooh." if salio_bien
+                       else "No pude revisar ahora (¿sin internet?). Inténtalo más tarde.", segundos=6.0, importante=True)
+
+    def _avisar_version(self, titulo, manual):
+        """Si estás en No molestar o en pantalla completa (un juego, un video), espera 10 minutos y vuelve a intentar."""
+        if not manual and (self.config.get("no_molestar") or self.en_pantalla_completa):
+            QTimer.singleShot(10 * 60 * 1000, lambda: self._avisar_version(titulo, False))
+            return
+        self.decir(f"Hay una versión nueva de Brooh: {titulo}. Ábrela en Ajustes → Acerca de Brooh.",
+                   segundos=9.0, importante=True)
+
+    def abrir_novedades(self):
+        enlace = getattr(self, "enlace_actualizacion", None) or URL_VERSIONES_WEB
+        abrir_enlace_seguro(enlace)
+
     def abrir_manual(self):
         if getattr(self, "ventana_manual", None) is None or not self.ventana_manual.isVisible():
             self.ventana_manual = VentanaManual(self)
@@ -4132,6 +4169,12 @@ class Brooh(QWidget):
             return
         if clave == "manual":
             self.abrir_manual()
+            return
+        if clave == "buscar_actualizacion":
+            self.buscar_actualizacion(manual=True)
+            return
+        if clave == "ver_novedades":
+            self.abrir_novedades()
             return
         if clave == "ciudad":
             self.cambiar_ciudad()
@@ -4724,9 +4767,10 @@ class Brooh(QWidget):
         if self.recorte is not None:
             return
         if ES_MAC and not permiso_de_pantalla_mac():
-            self.decir("Necesito permiso para ver tu pantalla: Ajustes del Sistema → Privacidad y seguridad → "
-                       "Grabación de pantalla → activa Brooh. Luego ciérrame y ábreme otra vez", segundos=10,
-                       importante=True)
+            self.decir("Necesito permiso para ver tu pantalla. En Ajustes del Sistema → Privacidad y seguridad → "
+                       "Grabación de pantalla, activa Brooh y luego ciérrame y ábreme. Si ya estaba activado, "
+                       "quítame de la lista con «−» y vuelve a intentarlo (pasa al actualizar Brooh)",
+                       segundos=14, importante=True)
             return
         self.pantalla = "inicio"
         self.esconderse()

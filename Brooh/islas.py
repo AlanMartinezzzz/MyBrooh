@@ -38,6 +38,8 @@ COLOR_FASE = {"enfoque": "LUZ", "descanso": "VERDE", "largo": "VERDE"}
 NOMBRE_FASE = {"enfoque": "ENFOQUE", "descanso": "DESCANSO", "largo": "DESCANSO LARGO"}
 
 
+from seguridad import aps, ps_comilla, coincide_sha256
+
 def modulos_de_medios():
     """El control de medios de Windows (el panel de música de Windows). None si no está instalado.
     Se instala con: pip install winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation"""
@@ -176,7 +178,7 @@ class VolumenMusica:
         """(volumen de 0 a 1, silenciado) o (None, False) si no se puede saber."""
         if ES_MAC:
             nombre = self.app_mac(app)
-            texto = applescript(f'tell application "{nombre}" to sound volume') if nombre else ""
+            texto = applescript(f'tell application "{aps(nombre)}" to sound volume') if nombre else ""
             try:
                 valor = int(float(texto)) / 100
                 return valor, valor == 0 and app in self.antes_de_silenciar
@@ -194,7 +196,7 @@ class VolumenMusica:
         if ES_MAC:
             nombre = self.app_mac(app)
             if nombre:
-                applescript(f'tell application "{nombre}" to set sound volume to {int(limitar(valor) * 100)}')
+                applescript(f'tell application "{aps(nombre)}" to set sound volume to {int(limitar(valor) * 100)}')
                 self.antes_de_silenciar.pop(app, None)
             return
         for control in self.controles(app):
@@ -213,10 +215,10 @@ class VolumenMusica:
             if silencio:
                 actual = self.leer(app)[0]
                 self.antes_de_silenciar[app] = actual if actual else 0.5
-                applescript(f'tell application "{nombre}" to set sound volume to 0')
+                applescript(f'tell application "{aps(nombre)}" to set sound volume to 0')
             else:
                 nivel = self.antes_de_silenciar.pop(app, 0.5)
-                applescript(f'tell application "{nombre}" to set sound volume to {int(nivel * 100)}')
+                applescript(f'tell application "{aps(nombre)}" to set sound volume to {int(nivel * 100)}')
             return
         for control in self.controles(app):
             try:
@@ -577,7 +579,7 @@ def pedir_permiso_fps():
     Después hay que cerrar sesión y volver a entrar."""
     import ctypes
     usuario = f"{os.environ.get('USERDOMAIN', '')}\\{os.environ.get('USERNAME', '')}".strip("\\")
-    comando = f"-NoProfile -WindowStyle Hidden -Command \"Add-LocalGroupMember -SID 'S-1-5-32-559' -Member '{usuario}'\""
+    comando = f"-NoProfile -WindowStyle Hidden -Command \"Add-LocalGroupMember -SID 'S-1-5-32-559' -Member '{ps_comilla(usuario)}'\""
     resultado = ctypes.windll.shell32.ShellExecuteW(None, "runas", "powershell.exe", comando, None, 0)
     return resultado > 32                     # > 32 = Windows lo aceptó (dijiste que sí)
 
@@ -603,6 +605,11 @@ class DescargaPresentMon(QThread):
             temporal = destino.with_suffix(".descargando")
             with urllib.request.urlopen(archivo["browser_download_url"], timeout=60) as respuesta, open(temporal, "wb") as salida:
                 shutil.copyfileobj(respuesta, salida)
+            huella = str(archivo.get("digest") or "").lower().removeprefix("sha256:")
+            if len(huella) != 64 or not coincide_sha256(temporal, huella):
+                temporal.unlink(missing_ok=True)          # no coincide con lo que GitHub publicó: no se usa
+                self.terminado.emit("", "La descarga no pasó la revisión de seguridad (SHA-256). No la usé.")
+                return
             temporal.replace(destino)
             self.terminado.emit(str(destino), "")
         except Exception as error:

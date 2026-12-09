@@ -20,9 +20,11 @@ registrar_tema(globals())          # recibe los colores nuevos cuando cambias de
 #  VENTANAS DE BROOH: Ajustes y Políticas (mismo estilo de vidrio 3D)
 # ==================================================================
 ESCALAS = [("pequeno", "Pequeño", 0.85), ("estandar", "Estándar", 1.0), ("grande", "Grande", 1.25), ("ultra", "Ultra", 1.5)]
-POLITICAS_VERSION = "2026-12-04"                 # 1.0 Beta 3: se agregó Brooh IA (se piden otra vez)
+POLITICAS_VERSION = "2026-12-08"                 # avisos de versión nueva (se piden otra vez)
 URL_POLITICAS = "https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/politicas.md"
 URL_REPORTAR = "https://github.com/AlanMartinezzzz/MyBrooh/issues/new"
+URL_VERSIONES_WEB = "https://github.com/AlanMartinezzzz/MyBrooh/releases"
+URL_SEGURIDAD = "https://github.com/AlanMartinezzzz/MyBrooh/blob/main/SECURITY.md"
 
 
 def factor_de_escala(clave):
@@ -360,9 +362,22 @@ PAGINAS_MANUAL = [
         "• No abro ni reviso tus archivos por mi cuenta.",
         "• No vendo ni comparto nada: no hay publicidad.",
         "• No cierro programas ni borro tu trabajo.",
+        "• No instalo nada solo: las actualizaciones solo te las aviso.",
         "» Tus datos",
         "Viven en la carpeta .brooh de tu usuario. Ábrela en Ajustes → Privacidad; si la borras, "
         "empiezo de cero.",
+    ]),
+    ("Seguridad", [
+        "• Descarga Brooh solo de su página oficial en GitHub.",
+        "• Las acciones de Brooh IA solo pasan si tocas su botón. Revísalo antes.",
+        "• Un documento o página no puede darle órdenes a Brooh: para él es solo texto.",
+        "• Solo abro enlaces web normales (https). Nada de archivos ni programas raros.",
+        "• Lo que descargo (voz, oído, PresentMon) lo reviso con su huella SHA-256.",
+        "» Actualizaciones",
+        "Una vez al día miro si hay versión nueva y te aviso. Nunca instalo nada solo. "
+        "Ajustes → Acerca de Brooh: apagar el aviso, buscar ahora o abrir las novedades.",
+        "» Reportar un fallo",
+        "De forma privada, en GitHub → Security → Report a vulnerability.",
     ]),
     ("Trucos y ayuda", [
         "• Clic en la ✕ de una pantalla: me duermo.",
@@ -684,11 +699,16 @@ class VentanaAjustes(VentanaPintada):
         if self.seccion == "privacidad":
             return [("texto", "", "Tus datos se quedan en tu computadora",
                      "Temas, progreso y ajustes viven en la carpeta .brooh de tu usuario. Brooh no los sube a ningún lado."),
-                    ("texto", "", "Internet", "Para el clima (Open-Meteo) y, solo si pones tu clave, la nube de Brooh IA."),
+                    ("texto", "", "Internet", "Para el clima (Open-Meteo), avisarte de versiones nuevas (GitHub) y, solo si pones tu clave, la nube de Brooh IA."),
                     ("boton", "carpeta_datos", "Mi carpeta de datos", str(CARPETA_DATOS), "Abrir"),
                     ("boton", "politicas", "Políticas de Brooh", "Privacidad y términos de uso", "Leer")]
         return [("texto", "", f"Brooh {NOMBRE_VERSION}", f"Versión {VERSION} · hecho por Alan Martínez"),
                 ("texto", "", "Es una beta", "Si algo falla, cuéntanos: así Brooh mejora para todos."),
+                ("interruptor", "avisar_actualizaciones", "Avisarme de versiones nuevas",
+                 "Mira una vez al día la página oficial. Nunca instala nada solo", c.get("avisar_actualizaciones", True)),
+                ("boton", "buscar_actualizacion", "Buscar actualizaciones", "Revisa ahora mismo si hay una versión nueva", "Buscar"),
+                ("boton", "ver_novedades", "Ver versiones y novedades", "Abre la página oficial de Brooh en GitHub", "Abrir"),
+                ("boton", "seguridad", "Seguridad de Brooh", "Cómo cuidamos tu computadora y cómo reportar un fallo", "Leer"),
                 ("boton", "reportar", "Reportar un problema", "Abre un reporte en GitHub", "Reportar")]
 
     def rect_seccion(self, i):
@@ -742,6 +762,8 @@ class VentanaAjustes(VentanaPintada):
             QDesktopServices.openUrl(QUrl(URL_POLITICAS))
         elif zona == "reportar":
             QDesktopServices.openUrl(QUrl(URL_REPORTAR))
+        elif zona == "seguridad":
+            QDesktopServices.openUrl(QUrl(URL_SEGURIDAD))
         elif zona == "carpeta_datos":
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(CARPETA_DATOS)))
         else:

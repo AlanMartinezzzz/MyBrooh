@@ -16,14 +16,22 @@ def siempre_visible_en_mac(ventana):
         QTimer.singleShot(0, lambda: en_todos_los_escritorios(ventana))
 
 
+_YA_PEDI_PANTALLA = False
+
+
 def permiso_de_pantalla_mac():
     """Mac: para fotografiar la pantalla (Captura) macOS pide «Grabación de pantalla». La primera vez sale
-    su ventana de permiso; devuelve True si ya está dado."""
+    su ventana de permiso; devuelve True si ya está dado.
+    Se pide UNA vez por sesión: macOS solo aplica el permiso al volver a abrir Brooh, así que pedirlo otra vez
+    solo repetía su ventana sin arreglar nada."""
+    global _YA_PEDI_PANTALLA
     try:
         import Quartz
         if Quartz.CGPreflightScreenCaptureAccess():
             return True
-        Quartz.CGRequestScreenCaptureAccess()
+        if not _YA_PEDI_PANTALLA:
+            _YA_PEDI_PANTALLA = True
+            Quartz.CGRequestScreenCaptureAccess()
         return False
     except Exception:
         return True                                   # sin el complemento: intentamos igual

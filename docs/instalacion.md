@@ -22,6 +22,9 @@ Salta a tu sistema: **[🪟 Windows](#-windows)** · **[🍎 Mac](#-mac)**
 3. Se abre una carpeta llamada **Brooh**. Puedes moverla a donde quieras (por ejemplo, a **Documentos**).
    **No** abras Brooh desde dentro del `.zip` sin extraerlo: no funciona.
 
+### Comprueba tu descarga (opcional)
+Mira [cómo verificar el archivo](seguridad.md#comprueba-que-tu-descarga-no-fue-alterada-opcional-30-segundos).
+
 ### 3. Abre Brooh
 1. Dentro de la carpeta **Brooh**, haz doble clic en **`Brooh.exe`** (el que tiene el ícono de Brooh).
 2. Si aparece **«Windows protegió su PC»**: toca **Más información** → **Ejecutar de todas formas**.
@@ -99,6 +102,7 @@ Si dijiste que no por error: **Ajustes del Sistema → Privacidad y seguridad �
 |---|---|
 | «Brooh está dañado y no puede abrirse» | Abre **Terminal** (Finder → Aplicaciones → Utilidades → Terminal), pega `xattr -dr com.apple.quarantine /Applications/Brooh.app`, presiona Enter y abre Brooh otra vez. |
 | **Brooh no aparece en la lista de Micrófono** | Tu copia es de antes de la Beta 3 corregida. Descarga la versión más nueva (ver «Actualizar»). Si aun así no aparece, en Terminal pega `tccutil reset Microphone com.brooh.app`, abre Brooh y toca el micrófono: macOS preguntará. |
+| **Ya activé Grabación de pantalla (o Micrófono) y Brooh sigue pidiéndolo** | Pasa después de actualizar Brooh: macOS recuerda la copia vieja. En **Ajustes del Sistema → Privacidad y seguridad →** el permiso, selecciona **Brooh** y toca **−** para quitarlo. Cierra Brooh, ábrelo, toca **Captura → Recortar** (o el micrófono), acepta y vuelve a cerrar y abrir Brooh. Por Terminal es igual: `tccutil reset ScreenCapture com.brooh.app` (o `Microphone`). |
 | Brooh no aparece en **Grabación de pantalla** | Toca **Captura → Recortar** una vez (así macOS lo agrega a la lista), actívalo y luego cierra y abre Brooh. |
 | No veo a Brooh | Busca su ícono en la barra de menús, arriba a la derecha, y haz clic. |
 | «Safari no puede reanudar la descarga» | Borra `Brooh-Mac.zip.download` de Descargas y vuelve a tocar el `.zip` en la página. No uses «reanudar». |

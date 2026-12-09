@@ -38,16 +38,25 @@ CARPETA_WHISPER = CARPETA_VOZ / "whisper-base"
 
 # Piper: voz neuronal en español de México (licencia MIT el programa; la voz viene de rhasspy/piper-voices).
 PIPER_PROGRAMA = "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip"
-PIPER_VOZ = "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/claude/high/es_MX-claude-high.onnx"
+PIPER_VOZ = "https://huggingface.co/rhasspy/piper-voices/resolve/7e394cbe8861b97c4b4bccbae60f2ce57dcd916f/es/es_MX/claude/high/es_MX-claude-high.onnx"
 ARCHIVO_VOZ = CARPETA_VOZ / "es_MX-claude-high.onnx"
 # Whisper «base» convertido para faster-whisper (MIT). ~145 MB.
 WHISPER_ARCHIVOS = ["config.json", "model.bin", "tokenizer.json", "vocabulary.txt"]
-WHISPER_URL = "https://huggingface.co/Systran/faster-whisper-base/resolve/main/"
+WHISPER_URL = "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/"
+# Huellas SHA-256 de los archivos grandes: si lo descargado no coincide, Brooh lo tira y no lo usa.
+HUELLAS = {
+    "es_MX-claude-high.onnx": "3ef40a71ea63852cd8ab7e6fa7d2ecdcfa67a0b47c9c48e3f10e02ee02083ea0",
+    "model.bin": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+}
+TOPE_PIPER_ZIP = 400 * 1048576           # el programa de voz no debería pesar más que esto
 
 DESCARGAS = {   # qué se descarga, cuánto pesa (aprox.) y para qué
     "voz": {"nombre": "Voz natural", "peso": "≈ 85 MB", "para": "Brooh habla con una voz humana (español de México)."},
     "oido": {"nombre": "Oído (Whisper)", "peso": "≈ 145 MB", "para": "Brooh entiende lo que le dices al micrófono."},
 }
+
+
+from seguridad import coincide_sha256
 
 
 def programa_piper():
@@ -523,7 +532,7 @@ class HiloDescargaVoz(QThread):
         self.que = que                   # "voz" u "oido"
         self.parar = False
 
-    def _bajar(self, url, destino, texto, desde=0.0, hasta=1.0):
+    def _bajar(self, url, destino, texto, desde=0.0, hasta=1.0, tope=None):
         temporal = destino.with_name(destino.name + ".parcial")
         pedido = urllib.request.Request(url, headers={"User-Agent": "Brooh"})
         with urllib.request.urlopen(pedido, timeout=30) as respuesta, open(temporal, "wb") as archivo:
@@ -537,10 +546,16 @@ class HiloDescargaVoz(QThread):
                     break
                 archivo.write(trozo)
                 bajado += len(trozo)
+                if tope and bajado > tope:
+                    raise ValueError("descarga demasiado grande")
                 if total:
                     # los archivos chiquitos (menos de 1 MB) no dicen «0 de 0 MB»: solo «Terminando…»
                     medida = f"{bajado / 1048576:.0f} de {total / 1048576:.0f} MB" if total >= 1048576 else "terminando…"
                     self.avance.emit(f"{texto} {medida}", desde + (hasta - desde) * bajado / total)
+        esperada = HUELLAS.get(destino.name)
+        if esperada and not coincide_sha256(temporal, esperada):
+            temporal.unlink(missing_ok=True)
+            raise ValueError(f"huella SHA-256 distinta en {destino.name}")
         temporal.replace(destino)
 
     def run(self):
@@ -548,12 +563,14 @@ class HiloDescargaVoz(QThread):
         try:
             if self.que == "voz":
                 comprimido = CARPETA_VOZ / "piper.zip"
-                self._bajar(PIPER_PROGRAMA, comprimido, "Programa de voz:", 0.0, 0.25)
+                self._bajar(PIPER_PROGRAMA, comprimido, "Programa de voz:", 0.0, 0.25, tope=TOPE_PIPER_ZIP)
                 shutil.rmtree(CARPETA_PIPER, ignore_errors=True)
                 with zipfile.ZipFile(comprimido) as archivo:
                     for nombre in archivo.namelist():
                         if not _dentro(CARPETA_VOZ, nombre):
                             raise ValueError("archivo comprimido inseguro")
+                    if sum(i.file_size for i in archivo.infolist()) > 2 * 1024 ** 3:
+                        raise ValueError("archivo comprimido sospechoso")
                     archivo.extractall(CARPETA_VOZ)           # trae su carpeta «piper/»
                 comprimido.unlink(missing_ok=True)
                 self._bajar(PIPER_VOZ + ".json", ARCHIVO_VOZ.with_suffix(".onnx.json"), "Voz:", 0.25, 0.27)

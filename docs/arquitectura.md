@@ -23,6 +23,8 @@ así que no hay importaciones circulares.
 | `sonidos.py` | `Sonidos`: los clics, hechos con matemáticas |
 | `captura.py` | Captura inteligente: recorte de pantalla y OCR |
 | `enfoque.py` | Modo enfoque, distracciones, tareas y metas |
+| `seguridad.py` | Ayudantes de seguridad: escapar AppleScript/PowerShell, enlaces seguros, huellas SHA-256 |
+| `actualizaciones.py` | Aviso de versión nueva (consulta la lista oficial de GitHub; solo avisa) |
 | `islas.py` | Sección 9: islas (música, clima, rendimiento, modo juego) e isla de estudio (Pomodoro) |
 | `ventanas.py` | `VentanaPintada` (base de vidrio), `VentanaManual`, `VentanaAjustes`, `reiniciar_brooh` |
 | `bienvenida.py` | `VentanaPoliticas` (bienvenida por pasos) e `IntroBrooh` (presentación) |

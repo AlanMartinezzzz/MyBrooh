@@ -8,7 +8,7 @@ echo Preparando la receta para que GitHub construya Brooh (Windows y Mac)...
 if not exist ".github\workflows" mkdir ".github\workflows"
 copy /Y "docs\construir-brooh.yml" ".github\workflows\construir.yml" >nul
 if errorlevel 1 (
-    echo  No pude copiar la receta. Mandale una captura a Claude.
+    echo  No pude copiar la receta. Toma una captura para pedir ayuda.
     pause
     exit /b 1
 )
@@ -16,7 +16,7 @@ echo Listo. Ahora se sube todo a GitHub...
 echo.
 call "%~dp0subirGitHub.bat"
 if errorlevel 1 (
-    echo  La subida fallo: no abro GitHub. Mandale una captura a Claude.
+    echo  La subida fallo: no abro GitHub. Toma una captura para pedir ayuda.
     pause
     exit /b 1
 )

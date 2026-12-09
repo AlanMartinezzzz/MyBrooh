@@ -10,6 +10,7 @@ from herramientas_pdf import *
 from dibujos import *
 from sonidos import *
 from captura import *
+from seguridad import aps
 registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
 
 
@@ -266,7 +267,7 @@ def cerrar_distraccion(ventana, titulo_esperado, programa):
     Si es una app (no un navegador), la minimiza: nunca cierra programas ni pierde tu trabajo."""
     if ES_MAC:
         if programa.startswith("juego::"):
-            applescript(f'tell application "System Events" to set visible of process "{ventana}" to false')
+            applescript(f'tell application "System Events" to set visible of process "{aps(ventana)}" to false')
             return True
         return cerrar_distraccion_mac(ventana, titulo_esperado)
     if sys.platform != "win32":
@@ -672,7 +673,7 @@ def ventana_adelante_mac():
     tipo = NAVEGADORES_MAC.get(app.lower())
     titulo = ""
     if tipo == "chrome":
-        titulo = applescript(f'tell application "{app}" to get title of active tab of front window')
+        titulo = applescript(f'tell application "{aps(app)}" to get title of active tab of front window')
     elif tipo == "safari":
         titulo = applescript('tell application "Safari" to get name of current tab of front window')
     else:
@@ -687,11 +688,11 @@ def cerrar_distraccion_mac(app, titulo_esperado):
         return False                                             # cambiaste a algo bueno: no cierro nada
     tipo = NAVEGADORES_MAC.get(app.lower())
     if tipo == "chrome":
-        applescript(f'tell application "{app}" to close active tab of front window')
+        applescript(f'tell application "{aps(app)}" to close active tab of front window')
     elif tipo == "safari":
         applescript('tell application "Safari" to close current tab of front window')
     elif tipo == "otro":                                         # Firefox: Cmd+W (pide permiso de Accesibilidad)
         applescript('tell application "System Events" to keystroke "w" using command down')
     else:                                                        # una app: se esconde (no se cierra)
-        applescript(f'tell application "System Events" to set visible of process "{app}" to false')
+        applescript(f'tell application "System Events" to set visible of process "{aps(app)}" to false')
     return True

@@ -22,7 +22,7 @@ exit /b 0
 echo.
 echo ==============================================
 echo  ALGO FALLO. Copia el mensaje de arriba y
-echo  mandaselo a Claude para resolverlo.
+echo  guardalo para resolverlo.
 echo ==============================================
 pause
 exit /b 1

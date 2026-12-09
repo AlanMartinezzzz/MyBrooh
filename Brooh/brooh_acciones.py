@@ -31,6 +31,9 @@ SIN_VENTANA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # ======================================================================
 #  1. ENTENDER LA ORDEN
 # ======================================================================
+from seguridad import aps, direccion_segura
+
+
 @dataclass
 class Accion:
     tipo: str                    # web, app, carpeta, buscar, volumen, musica, herramienta, hora, limpieza, bloquear…
@@ -288,6 +291,8 @@ def hacer(accion):
 
 
 def abrir_direccion(direccion):
+    if not direccion_segura(direccion) and not os.path.exists(str(direccion)):
+        return False                                   # solo enlaces web o rutas que existen
     if ES_WINDOWS:
         os.startfile(direccion)                       # el programa que Windows tenga para eso (navegador, Explorador…)
         return True
@@ -390,6 +395,7 @@ def _applescript(orden):
 
 def cambiar_volumen(cambio=None, nivel=None):
     """El volumen de toda la computadora. Windows: las teclas de volumen (cada toque = 2 %). Mac: AppleScript."""
+    nivel = None if nivel is None else max(0, min(100, int(nivel)))
     if ES_MAC:
         if nivel is not None:
             return _applescript(f"set volume output volume {nivel}")
@@ -418,7 +424,7 @@ def tecla_musica(cual):
     if ES_MAC:
         orden = {"play": "playpause", "siguiente": "next track", "anterior": "previous track"}[cual]
         for app in ("Spotify", "Music"):
-            if _applescript(f'if application "{app}" is running then tell application "{app}" to {orden}'):
+            if _applescript(f'if application "{aps(app)}" is running then tell application "{aps(app)}" to {orden}'):
                 return True
     return False
 
@@ -486,7 +492,7 @@ def cerrar_programa(procesos):
                 cerrados += subprocess.run(["taskkill", "/IM", proceso], capture_output=True, timeout=10,
                                            creationflags=SIN_VENTANA).returncode == 0
             elif ES_MAC:
-                cerrados += _applescript(f'tell application "{proceso}" to quit')
+                cerrados += _applescript(f'tell application "{aps(proceso)}" to quit')
         except Exception:
             registro.exception("Cerrar %s", proceso)
     return cerrados > 0

@@ -6,6 +6,7 @@ from utilidades import *
 from temas import *
 from sistema import *
 from config import *
+from seguridad import aps
 registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
 
 
@@ -523,9 +524,9 @@ def convertir_con_apps_apple(tipo, grupo, carpeta_para, al_convertir, errores):
     listos = set()
     for archivo in grupo:
         temporal = Path(tempfile.mkdtemp(prefix="brooh_apple_")) / f"{archivo.stem}.pdf"
-        script = (f'tell application "{app}"\n'
-                  f'  set documento to open (POSIX file "{archivo}")\n'
-                  f'  export documento to (POSIX file "{temporal}") as PDF\n'
+        script = (f'tell application "{aps(app)}"\n'
+                  f'  set documento to open (POSIX file "{aps(archivo)}")\n'
+                  f'  export documento to (POSIX file "{aps(temporal)}") as PDF\n'
                   f'  close documento saving no\n'
                   f'end tell')
         try:

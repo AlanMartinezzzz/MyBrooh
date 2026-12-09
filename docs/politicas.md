@@ -19,6 +19,7 @@ aceptarlas; se piden de nuevo solo si cambian.
 |---|---|---|
 | Clima de la isla Hoy | Open-Meteo (open-meteo.com) | El nombre de tu ciudad o sus coordenadas |
 | Brooh IA con la nube (solo si pones tu clave y lo permites) | Google (Gemini API) | Tu pregunta, la conversación reciente, tu perfil, tus recuerdos y los documentos adjuntos de esa conversación |
+| Avisos de versión nueva (se puede apagar en Ajustes) | GitHub (api.github.com) | Nada personal: solo pregunta cuál es la última versión |
 | Brooh IA: descargar su cerebro (una vez) | Ollama (ollama.com) | Nada personal: solo la descarga del modelo |
 | Brooh IA: descargar la voz natural (opcional, una vez) | GitHub y Hugging Face (Piper) | Nada personal: solo la descarga |
 | Brooh IA: descargar el oído (opcional, una vez) | Hugging Face (Whisper) | Nada personal: solo la descarga |

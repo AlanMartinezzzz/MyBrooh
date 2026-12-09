@@ -47,7 +47,10 @@ jobs:
         if: github.event_name == 'release' || inputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload ${{ github.event.release.tag_name || inputs.version }} Brooh-Windows.zip --clobber
+          ETIQUETA: ${{ github.event.release.tag_name || inputs.version }}
+        run: |
+          "$((Get-FileHash Brooh-Windows.zip -Algorithm SHA256).Hash.ToLower())  Brooh-Windows.zip" | Out-File -Encoding ascii Brooh-Windows.zip.sha256
+          gh release upload "$env:ETIQUETA" Brooh-Windows.zip Brooh-Windows.zip.sha256 --clobber
 
   mac:
     name: Mac
@@ -87,4 +90,7 @@ jobs:
         if: github.event_name == 'release' || inputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload ${{ github.event.release.tag_name || inputs.version }} Brooh-Mac.zip --clobber
+          ETIQUETA: ${{ github.event.release.tag_name || inputs.version }}
+        run: |
+          shasum -a 256 Brooh-Mac.zip > Brooh-Mac.zip.sha256
+          gh release upload "$ETIQUETA" Brooh-Mac.zip Brooh-Mac.zip.sha256 --clobber
