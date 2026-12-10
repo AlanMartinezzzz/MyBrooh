@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Brooh · Tu compañero de escritorio</title>
+  <meta name="description" content="Brooh es una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramientas en un inventario. Gratis para Windows y Mac.">
+  <meta name="theme-color" content="#16171c">
+  <meta property="og:title" content="Brooh · Tu compañero de escritorio">
+  <meta property="og:description" content="Una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramientas en un inventario.">
+  <meta property="og:image" content="img/brooh.png">
+  <link rel="icon" type="image/png" href="img/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+
+<!-- ===================== Barra de arriba ===================== -->
+<header class="barra">
+  <a class="marca" href="#inicio">
+    <img src="img/logo.png" alt="" width="32" height="32">
+    <span>Brooh</span>
+    <span class="etiqueta-beta">Beta</span>
+  </a>
+  <nav class="menu" aria-label="Secciones">
+    <a href="#funciones">Qué hace</a>
+    <a href="#ia">Brooh IA</a>
+    <a href="#instalar">Instalar</a>
+    <a href="#requisitos">Requisitos</a>
+    <a href="#preguntas">Preguntas</a>
+  </nav>
+  <a class="boton boton-chico" href="#inicio">Descargar</a>
+</header>
+
+<main>
+
+<!-- ===================== 1. Inicio ===================== -->
+<section id="inicio" class="inicio">
+  <div class="inicio-texto">
+    <p class="aviso-version">
+      <span class="punto"></span>
+      <span data-version>Brooh 1.0 Beta 3</span> · <span id="tipo-version">versión beta</span>
+    </p>
+    <h1>Brooh</h1>
+    <p class="frase"><strong>Tu compañero de escritorio para el día a día.</strong>
+      Una pequeña isla flotante que vive arriba de tu pantalla y guarda tus herramientas en un inventario.</p>
+
+    <!-- La caja de descarga: descarga.js elige Windows o Mac y pone siempre la versión más nueva -->
+    <div class="descarga" id="descarga">
+      <a class="boton boton-grande" id="boton-principal"
+         href="https://github.com/AlanMartinezzzz/MyBrooh/releases/download/v1.0.0-beta.3/Brooh-Windows.zip">
+        <span class="icono" id="icono-principal" aria-hidden="true"></span>
+        <span class="boton-textos">
+          <span class="boton-titulo" id="titulo-principal">Descargar para Windows</span>
+          <span class="boton-detalle" id="detalle-principal">Brooh 1.0 Beta 3 · Windows 10/11 · .zip</span>
+        </span>
+      </a>
+      <a class="otra-opcion" id="boton-secundario"
+         href="https://github.com/AlanMartinezzzz/MyBrooh/releases/download/v1.0.0-beta.3/Brooh-Mac.zip">
+        <span class="icono" id="icono-secundario" aria-hidden="true"></span>
+        <span id="titulo-secundario">¿Usas Mac con chip Apple? Descarga para Mac</span>
+      </a>
+      <p class="nota-celular" id="nota-celular" hidden>
+        Brooh es para computadora. Abre esta página en tu PC o Mac para instalarlo,
+        o descárgalo aquí y pásalo después.
+      </p>
+      <p class="info-version">
+        Gratis · sin cuentas ·
+        <a id="enlace-novedades" href="https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.3">Novedades de <span data-version>Brooh 1.0 Beta 3</span></a>
+      </p>
+
+      <ol class="pasos-mini">
+        <li><span>1</span> Descarga</li>
+        <li><span>2</span> Descomprime</li>
+        <li><span>3</span> Abre Brooh</li>
+      </ol>
+
+      <details class="ayuda-aviso">
+        <summary>¿Te sale un aviso de seguridad la primera vez?</summary>
+        <div class="ayuda-cuerpo">
+          <p>Es normal: Brooh todavía no tiene la firma de pago de Microsoft o Apple. Solo pasa la primera vez.</p>
+          <div class="ayuda-columnas">
+            <div>
+              <h4>Windows · «Windows protegió su PC»</h4>
+              <p>Toca <b>Más información</b> → <b>Ejecutar de todas formas</b>.</p>
+            </div>
+            <div>
+              <h4>Mac · «No se puede comprobar…»</h4>
+              <p>Toca <b>Listo</b>. Abre <b>Ajustes del Sistema → Privacidad y seguridad</b>, baja al final y toca
+                <b>Abrir igualmente</b>.</p>
+            </div>
+          </div>
+          <a href="#instalar">Ver la guía completa ↓</a>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- Brooh flotando (dibujado en SVG: los ojos parpadean y siguen al mouse) -->
+  <div class="inicio-visual" aria-hidden="true">
+    <div class="halo"></div>
+    <svg class="brooh-flotante" id="brooh" viewBox="0 0 200 140">
+      <defs>
+        <linearGradient id="cuerpo" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#3a3d47"/>
+          <stop offset="1" stop-color="#1c1d23"/>
+        </linearGradient>
+        <filter id="brillo-ojo" x="-100%" y="-100%" width="300%" height="300%">
+          <feGaussianBlur stdDeviation="4" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <path class="mando" fill="url(#cuerpo)"
+        d="M42,22 Q100,12 158,22 Q177,25 181,44 L194,102 Q199,128 176,129 Q160,130 151,114 L142,100 Q100,92 58,100 L49,114 Q40,130 24,129 Q1,128 6,102 L19,44 Q23,25 42,22 Z"/>
+      <path d="M44,26 Q100,17 156,26" stroke="#ffffff" stroke-opacity=".08" stroke-width="2" fill="none"/>
+      <g id="ojos" filter="url(#brillo-ojo)">
+        <ellipse class="ojo" cx="80" cy="62" rx="10" ry="14" fill="#dcebff"/>
+        <ellipse class="ojo" cx="120" cy="62" rx="10" ry="14" fill="#dcebff"/>
+      </g>
+    </svg>
+    <div class="sombra-piso"></div>
+  </div>
+</section>
+
+<!-- Imagen principal: dormido → despierto -->
+<section class="vitrina" aria-label="Brooh dormido y despierto">
+  <img src="img/brooh.png" alt="Brooh dormido arriba de la pantalla y Brooh despierto mostrando sus herramientas" width="1600" height="400" loading="lazy">
+</section>
+
+<!-- ===================== 2. Qué hace ===================== -->
+<section id="funciones" class="seccion">
+  <p class="antetitulo">Qué hace</p>
+  <h2>Todo lo que necesitas, guardado en una isla</h2>
+  <p class="subtitulo">Duerme arriba de tu pantalla y despierta cuando pasas el mouse. Cada herramienta vive en su inventario.</p>
+
+  <div class="bento">
+    <article class="tarjeta t-alta t-ancha-2 aparece">
+      <div class="dibujo dibujo-pdf">
+        <span class="hoja h1">DOC</span><span class="hoja h2">XLS</span><span class="hoja h3">IMG</span>
+        <span class="flecha-pdf">→</span><span class="hoja pdf">PDF</span>
+      </div>
+      <h3>📄 Herramientas PDF</h3>
+      <p>Convierte Word, PowerPoint, Excel e imágenes sin instalar nada más. Une, divide, rota, pasa a imágenes y pon o
+        quita contraseñas. Brooh te muestra solo lo que sirve para tus archivos.</p>
+    </article>
+
+    <article class="tarjeta t-ancha-2 aparece">
+      <div class="dibujo dibujo-islas">
+        <span class="isla">♫ <i>Música</i></span>
+        <span class="isla">☀ <i>22° · Hoy</i></span>
+        <span class="isla">▮ <i>CPU 12%</i></span>
+      </div>
+      <h3>🏝️ Islas: música, clima y rendimiento</h3>
+      <p>Junto a Brooh dormido: tu música con controles, la hora y el clima, y tu CPU, GPU, RAM y red. Se extienden al
+        tocarlas y cada una se apaga si quieres.</p>
+    </article>
+
+    <article class="tarjeta t-alta t-ancha-2 aparece destacada">
+      <div class="dibujo dibujo-ia">
+        <span class="burbuja tu">Ábreme YouTube</span>
+        <span class="burbuja brooh">¡Listo! Ya está abierto.</span>
+        <span class="burbuja brooh escribiendo"><i></i><i></i><i></i></span>
+      </div>
+      <h3>💬 Brooh IA</h3>
+      <p>Escríbele o háblale y te contesta con voz. Abre páginas, sube el volumen o empieza un modo enfoque. Opcional
+        y privada: piensa en tu PC. <a href="#ia">Saber más ↓</a></p>
+    </article>
+
+    <article class="tarjeta t-ancha-2 aparece">
+      <div class="dibujo dibujo-enfoque"><span class="marco"></span><span class="reloj">25:00</span></div>
+      <h3>⏱️ Modo enfoque</h3>
+      <p>Elige el tiempo y listo: Brooh ilumina las orillas de tu pantalla, te cuida con pausas y cierra distracciones.</p>
+    </article>
+
+    <article class="tarjeta t-ancha-2 aparece">
+      <div class="dibujo dibujo-juego"><span class="fps"><b id="fps">144</b> FPS</span><span class="mini">CPU 38% · GPU 71% · RAM 9.2 GB</span></div>
+      <h3>🎮 Modo juego</h3>
+      <p>Una barra con FPS, CPU, GPU y RAM mientras juegas. <small>(Solo Windows)</small></p>
+    </article>
+
+    <article class="tarjeta t-ancha-2 aparece">
+      <div class="dibujo dibujo-captura"><span class="recorte"><span class="linea-escaneo"></span>Hola mundo</span></div>
+      <h3>✂️ Captura con OCR</h3>
+      <p>Recorta la pantalla, copia su texto (sin internet) o tradúcelo al momento.</p>
+    </article>
+
+    <article class="tarjeta t-ancha-2 aparece">
+      <div class="dibujo dibujo-estilos">
+        <span style="--c:#212228;--o:#dcebff" title="Estándar"></span>
+        <span style="--c:#0f0f11;--o:#f0f0f4" title="Relieve"></span>
+        <span style="--c:#28282a;--o:#ffdfa0" title="Analógico"></span>
+        <span style="--c:#181e30;--o:#c6d8ff" title="Abismo"></span>
+        <span style="--c:#34452a;--o:#ffc15a" title="Ruinas"></span>
+      </div>
+      <h3>🎨 5 estilos</h3>
+      <p>Estándar, Relieve, Analógico, Abismo y Ruinas. Cambian todo: Brooh, islas, ventanas e ícono.</p>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 3. Brooh IA ===================== -->
+<section id="ia" class="seccion seccion-ia">
+  <div class="ia-columnas">
+    <div>
+      <p class="antetitulo">Brooh IA</p>
+      <h2>Una IA que vive en tu computadora</h2>
+      <ul class="lista-puntos">
+        <li><b>Opcional.</b> Está apagada hasta que dices que sí. Si eliges «No, gracias», no descarga nada.</li>
+        <li><b>Privada.</b> Piensa en tu PC con <a href="https://ollama.com" rel="noopener">Ollama</a>: gratis y sin enviar tus datos. Tu voz se convierte en texto ahí mismo y no se guarda.</li>
+        <li><b>Hace cosas por ti.</b> «Ábreme YouTube», «sube el volumen», «modo enfoque de 25 minutos». Lo que cierra o borra algo siempre te pregunta antes.</li>
+        <li><b>Tú mandas.</b> ¿Prefieres la nube? Pon tu clave gratis y Brooh te avisa antes de enviar algo. En «Lo que sé de ti» ves y borras todo.</li>
+      </ul>
+    </div>
+    <div class="atajos">
+      <h3>Atajos de teclado</h3>
+      <div class="atajo">
+        <p>Escribirle</p>
+        <div><span class="so">Windows</span> <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Espacio</kbd></div>
+        <div><span class="so">Mac</span> <kbd>Control</kbd>+<kbd>Shift</kbd>+<kbd>Espacio</kbd></div>
+      </div>
+      <div class="atajo">
+        <p>Hablarle</p>
+        <div><span class="so">Windows</span> <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Espacio</kbd></div>
+        <div><span class="so">Mac</span> <kbd>Option</kbd>+<kbd>Shift</kbd>+<kbd>Espacio</kbd></div>
+      </div>
+      <p class="nota">Cada respuesta dice si vino de tu PC (<b>LOCAL</b>) o de la nube (<b>NUBE</b>).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 4. Cómo instalar ===================== -->
+<section id="instalar" class="seccion">
+  <p class="antetitulo">Cómo instalar</p>
+  <h2>Tres pasos, sin instalar nada más</h2>
+
+  <div class="pestanas" role="tablist" aria-label="Sistema">
+    <button role="tab" id="pestana-windows" aria-selected="true" aria-controls="pasos-windows">Windows</button>
+    <button role="tab" id="pestana-mac" aria-selected="false" aria-controls="pasos-mac">Mac</button>
+  </div>
+
+  <div id="pasos-windows" role="tabpanel" aria-labelledby="pestana-windows" class="pasos">
+    <div class="paso"><span class="numero">1</span><h3>Descarga</h3><p>Toca el botón de descarga. Se guarda <b>Brooh-Windows.zip</b> en tu carpeta <b>Descargas</b>.</p></div>
+    <div class="paso"><span class="numero">2</span><h3>Descomprime</h3><p>Clic derecho sobre el .zip → <b>Extraer todo…</b> → <b>Extraer</b>. No lo abras sin extraerlo.</p></div>
+    <div class="paso"><span class="numero">3</span><h3>Abre Brooh</h3><p>Doble clic en <b>Brooh.exe</b>. Si aparece «Windows protegió su PC», toca <b>Más información → Ejecutar de todas formas</b>.</p></div>
+  </div>
+
+  <div id="pasos-mac" role="tabpanel" aria-labelledby="pestana-mac" class="pasos" hidden>
+    <div class="paso"><span class="numero">1</span><h3>Descarga</h3><p>Toca el botón de descarga. Se guarda <b>Brooh-Mac.zip</b> en tu carpeta <b>Descargas</b>.</p></div>
+    <div class="paso"><span class="numero">2</span><h3>Descomprime</h3><p>Doble clic en el .zip y arrastra <b>Brooh</b> a <b>Aplicaciones</b>.</p></div>
+    <div class="paso"><span class="numero">3</span><h3>Abre Brooh</h3><p>Si macOS no puede comprobarlo: <b>Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente</b>. En Mac, su ícono está en la barra de menús.</p></div>
+  </div>
+
+  <p class="centrado"><a class="enlace" href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/instalacion.md">Guía completa de instalación (y si algo sale mal) →</a></p>
+</section>
+
+<!-- ===================== 5. Requisitos ===================== -->
+<section id="requisitos" class="seccion">
+  <p class="antetitulo">Requisitos</p>
+  <h2>Casi cualquier computadora</h2>
+  <div class="requisitos">
+    <div class="req">
+      <h3>Windows</h3>
+      <ul>
+        <li>Windows 10 (1809 o más nuevo) u 11</li>
+        <li>64 bits (x64)</li>
+        <li>Nada más que instalar</li>
+      </ul>
+    </div>
+    <div class="req">
+      <h3>Mac</h3>
+      <ul>
+        <li>Chip de Apple: M1, M2, M3, M4…</li>
+        <li>macOS 14 (Sonoma) o más nuevo</li>
+        <li>Las Mac con Intel no son compatibles</li>
+      </ul>
+    </div>
+    <div class="req req-ia">
+      <h3>Brooh IA en tu PC <small>(opcional)</small></h3>
+      <table>
+        <tr><th>Nivel</th><th>RAM</th><th>Espacio</th></tr>
+        <tr><td>Básico</td><td>4 GB</td><td>3 GB</td></tr>
+        <tr><td><b>Recomendado</b></td><td>8 GB</td><td>4 GB</td></tr>
+        <tr><td>Alto</td><td>16 GB</td><td>6.7 GB</td></tr>
+        <tr><td>Máximo</td><td>32 GB</td><td>≈ 11 GB</td></tr>
+      </table>
+      <p class="nota">Sin memoria suficiente, puedes usar la nube. Brooh te recomienda el nivel correcto.</p>
+    </div>
+  </div>
+  <p class="centrado"><a class="enlace" href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/requisitos.md">Todos los requisitos →</a></p>
+</section>
+
+<!-- ===================== 6. Preguntas frecuentes ===================== -->
+<section id="preguntas" class="seccion seccion-angosta">
+  <p class="antetitulo">Preguntas frecuentes</p>
+  <h2>Lo que más nos preguntan</h2>
+
+  <div class="preguntas">
+    <details>
+      <summary>¿Es gratis?</summary>
+      <p>Sí. Brooh es gratis y de código abierto. No tiene cuentas, anuncios ni suscripciones. Brooh IA en tu PC
+        también es gratis; la nube es opcional y usa tu propia clave gratis de Google.</p>
+    </details>
+    <details>
+      <summary>¿Es seguro?</summary>
+      <p>El código es público en GitHub y cualquiera lo puede revisar. El aviso de seguridad de la primera vez sale
+        porque Brooh todavía no tiene la firma de pago de Microsoft o Apple, no porque sea peligroso. Lo que cierra
+        programas o borra archivos siempre te pregunta antes.
+        <a href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/seguridad.md">Más sobre seguridad</a>.</p>
+    </details>
+    <details>
+      <summary>¿Qué hace con mis datos?</summary>
+      <p>Tus ajustes, tu memoria y tus conversaciones se quedan en la carpeta <code>.brooh</code> de tu usuario.
+        Brooh no tiene servidores propios ni estadísticas de uso, y no envía tus archivos, capturas ni textos a ningún
+        lado. Solo usa internet para el clima (el nombre de tu ciudad), para avisarte de versiones nuevas (se puede
+        apagar) y, si tú pones una clave, para la nube de Brooh IA, siempre avisándote antes. Puedes borrarlo todo
+        eliminando la carpeta <code>.brooh</code>.
+        <a href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/politicas.md">Políticas completas</a>.</p>
+    </details>
+    <details>
+      <summary>¿Por qué dice «beta»?</summary>
+      <p>Porque Brooh todavía está creciendo: puede tener errores. Guarda copia de tus archivos importantes antes de
+        convertirlos. Si algo falla, <a href="https://github.com/AlanMartinezzzz/MyBrooh/issues/new">cuéntanos aquí</a>
+        (qué pasó y en qué computadora). Tu ayuda vale mucho.</p>
+    </details>
+    <details>
+      <summary>¿Cómo actualizo a una versión nueva?</summary>
+      <p>Brooh te avisa con una burbuja cuando hay una versión nueva. Cierra Brooh, descarga el .zip nuevo desde esta
+        página y reemplaza la carpeta (o la app) vieja. Tus ajustes y conversaciones no se pierden.</p>
+    </details>
+    <details>
+      <summary>¿Funciona en Linux o en una Mac con Intel?</summary>
+      <p>Todavía no. Por ahora Brooh funciona en Windows 10/11 y en Mac con chip de Apple. Linux está en los planes.</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<!-- ===================== 7. Pie de página ===================== -->
+<footer class="pie">
+  <div class="pie-marca">
+    <img src="img/logo.png" alt="" width="40" height="40">
+    <div>
+      <b>Brooh</b>
+      <span>Versión actual: <span data-version>Brooh 1.0 Beta 3</span></span>
+    </div>
+  </div>
+  <nav class="pie-enlaces" aria-label="Enlaces">
+    <a href="https://github.com/AlanMartinezzzz/MyBrooh">GitHub</a>
+    <a href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/CHANGELOG.md">Registro de cambios</a>
+    <a href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/politicas.md">Privacidad</a>
+    <a href="https://github.com/AlanMartinezzzz/MyBrooh/issues/new">Reportar un problema</a>
+  </nav>
+  <p class="firma">Hecho con 🎮 por <a href="https://github.com/AlanMartinezzzz">Alan Martínez</a></p>
+</footer>
+
+<script src="descarga.js"></script>
+</body>
+</html>

@@ -8,6 +8,9 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Agregado
+- **Página web de Brooh** (`web/`, publicada con GitHub Pages por `.github/workflows/pagina.yml`). Detecta si
+  usas Windows o Mac y ofrece tu versión primero; el botón de descarga siempre apunta a la versión más nueva
+  publicada en GitHub (incluidas las beta), sin editar la página.
 - **Brooh IA con charlas recientes** a la izquierda (como un chat normal en pequeño), botón **Nueva charla**.
   El botón de tres rayitas la esconde o muestra.
 - **Recorrido de bienvenida** con demos animadas; se puede saltar y repetir desde el Manual o la bandeja.
@@ -22,7 +25,33 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - Cada versión publicada incluye un archivo `.sha256` por cada `.zip` para comprobar la descarga.
 - `.github/dependabot.yml`: avisos semanales de dependencias y acciones desactualizadas.
 
-- **Traducir en la captura inteligente.** Nuevo botón **Traducir**: lee el texto del recorte y Brooh IA lo traduce (inglés↔español) y explica las palabras difíciles.
+- **Traducir en la captura inteligente.** Nuevo botón **Traducir**: lee el texto del recorte y lo cambia por su
+  traducción (inglés↔español) **en la misma imagen**, en su lugar, como si la pantalla estuviera en tu idioma.
+  - Traduce **por párrafos**: junta los renglones de un mismo bloque y traduce el párrafo completo, así las
+    frases quedan con buena gramática aunque en la imagen estén partidas en varios renglones.
+  - Si el lector confundió una letra («tine» en vez de «line»), el traductor la corrige por el contexto antes de
+    traducir. Las traducciones al español son en español neutro y natural, tratan de tú, ponen los botones en
+    infinitivo y abren las preguntas con «¿». Una captura en español se traduce al inglés.
+  - Cada párrafo va en una caja blanca con letra negra, que tapa por completo el texto original, y su traducción
+    se acomoda en renglones con una sola letra para todo el párrafo.
+  - Usa la letra del sistema (la de casi todas las apps y páginas), del mismo tamaño y grosor que el original
+    (nunca más grande). Funciona igual con la pantalla al 100 %, 125 % o 150 %. Si la traducción es más larga,
+    el párrafo entero se achica un poco; nunca se corta. Los párrafos que tenían la misma letra quedan del mismo
+    tamaño entre sí.
+  - Si el lector parte un renglón en dos trozos, se vuelven a juntar: ya no queda un trozo suelto encima del
+    párrafo. Términos técnicos como «queue counts» o «worker» se traducen como se dicen en el oficio.
+  - Cuando el texto habla de caracteres («"1", "l", or "I"»), conserva cada uno aunque el lector los confunda,
+    y las órdenes van siempre de tú («verifica», no «verifique»).
+  - Traduce de forma más fiel y pareja (la misma captura sale igual cada vez), con mejor concordancia
+    («1 reintento», «otros equipos») y términos técnicos del oficio («despliegue», «cuellos de botella»,
+    «mecanismo de respaldo», «accionable», «de guardia»…). Corrige códigos HTTP mal leídos («HTTP 563» →
+    «HTTP 503»).
+  - Sirve para textos grandes: los traduce por partes y muestra el avance.
+  - Botones del resultado: **Copiar imagen**, **Guardar**, **Ver original** y **Explicar en el chat** (traduce y
+    explica las palabras difíciles).
+  - Traduce con el cerebro de tu PC (si Ollama está cerrado, lo abre). La nube solo se usa si ya la aceptaste y
+    el texto no parece privado.
+  - Nunca te manda al chat sola: si falta algo, lo dice en la misma captura y puedes elegir otra acción.
 
 ### Cambiado
 - **Ojos estilo pantallita OLED:** formas lisas de un solo color, sin brillos; nuevas expresiones con la parte de
@@ -48,6 +77,9 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - El workflow de construcción recibe la etiqueta de versión por variable de entorno (no dentro del comando).
 
 ### Corregido
+- **Copiar texto y Traducir leen mejor la letra chica:** antes de leer, el recorte se pasa a grises, se le sube
+  el contraste y, si la letra es chica, se agranda con buena calidad. En nuestras pruebas con letra de 10 a 13 px
+  las palabras mal leídas bajaron de 17 a 3 (ya no confunde l, i, t y 1 tan seguido).
 - El índice del Manual ya no se sale de la hoja con tantos capítulos.
 - La barrita de tamaño (Poco/Normal/Mucho) de una isla ya no se encima sobre la isla de al lado.
 - **Inyección de comandos:** nombres de apps, procesos y archivos ya no pueden romper los scripts de AppleScript

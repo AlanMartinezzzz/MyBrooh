@@ -1,0 +1,51 @@
+# Publica la página de Brooh (carpeta web/) en GitHub Pages.
+# Se ejecuta sola:
+#   - cuando cambias algo dentro de web/ y lo subes a main,
+#   - cuando "Construir Brooh" termina de subir los .zip de una versión nueva,
+#   - cuando publicas, editas o borras una versión (Releases).
+# También se puede lanzar a mano: Actions → "Publicar página" → Run workflow.
+#
+# La página ya busca la versión más nueva en GitHub cada vez que alguien la abre.
+# Además, aquí se guarda una copia (versiones.json) por si GitHub no responde en ese momento.
+name: Publicar página
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/pagina.yml"]
+  workflow_run:
+    workflows: ["Construir Brooh"]
+    types: [completed]
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Si se lanzan dos a la vez, solo sigue la más nueva
+concurrency:
+  group: pagina
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacion.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Guardar la lista de versiones (copia de respaldo)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${{ github.repository }}/releases?per_page=20" > web/versiones.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: web
+      - name: Publicar
+        id: publicacion
+        uses: actions/deploy-pages@v4

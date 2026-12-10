@@ -1,0 +1,188 @@
+/*
+  Brooh · página de descarga
+
+  Qué hace este archivo:
+  1. Mira si el visitante usa Windows o Mac y le ofrece su versión primero.
+  2. Pregunta a GitHub cuál es la versión MÁS NUEVA de Brooh (incluye las "pre-release")
+     y pone ese enlace en los botones. Así, al publicar otra versión, la página se actualiza sola.
+  3. Si GitHub no contesta, usa "versiones.json" (lo genera la acción al publicar la página)
+     y, si tampoco existe, la versión escrita abajo en RESPALDO.
+  4. Pequeñas animaciones: los ojos de Brooh siguen al mouse y las tarjetas aparecen al bajar.
+*/
+(function () {
+  "use strict";
+
+  const REPO = "AlanMartinezzzz/MyBrooh";
+  const ARCHIVOS = { windows: "Brooh-Windows.zip", mac: "Brooh-Mac.zip" };
+  const MINUTOS_GUARDADO = 15; // cuánto tiempo recordar la respuesta de GitHub (para no preguntarle a cada rato)
+
+  // Solo se usa si GitHub no responde y tampoco existe versiones.json
+  const BASE = "https://github.com/" + REPO + "/releases";
+  const RESPALDO = {
+    windows: { url: BASE + "/download/v1.0.0-beta.3/Brooh-Windows.zip", tamano: 182780021,
+               version: "Brooh 1.0 Beta 3", beta: true, notas: BASE + "/tag/v1.0.0-beta.3" },
+    mac:     { url: BASE + "/download/v1.0.0-beta.3/Brooh-Mac.zip", tamano: 126718047,
+               version: "Brooh 1.0 Beta 3", beta: true, notas: BASE + "/tag/v1.0.0-beta.3" }
+  };
+
+  const ICONOS = { windows: "🪟", mac: "🍎" };
+
+  // ---------- 1. ¿Qué computadora usa el visitante? ----------
+  function detectarSistema() {
+    const ua = navigator.userAgent || "";
+    // Los iPad nuevos dicen "Macintosh", pero tienen pantalla táctil
+    const esMovil = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) ||
+                    (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    if (esMovil) return "movil";
+    const plataforma = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+    if (/mac/i.test(plataforma) || /Mac OS X/.test(ua)) return "mac";
+    if (/win/i.test(plataforma) || /Windows/.test(ua)) return "windows";
+    return "otro"; // Linux u otro
+  }
+
+  // ---------- 2. ¿Cuál es la versión más nueva? ----------
+  // Recibe la lista de versiones de GitHub y, para cada sistema, toma la más nueva que YA tenga su .zip.
+  // (Al publicar una versión, los .zip tardan unos minutos en construirse: mientras, se ofrece la anterior.)
+  function elegirVersiones(lista) {
+    if (!Array.isArray(lista)) return null;
+    const ordenadas = lista
+      .filter(function (v) { return !v.draft; })
+      .sort(function (a, b) { return new Date(b.published_at) - new Date(a.published_at); });
+    const resultado = {};
+    ["windows", "mac"].forEach(function (so) {
+      for (const v of ordenadas) {
+        const archivo = (v.assets || []).find(function (a) { return a.name === ARCHIVOS[so]; });
+        if (archivo) {
+          resultado[so] = {
+            url: archivo.browser_download_url, tamano: archivo.size,
+            version: v.name || v.tag_name, beta: !!v.prerelease, notas: v.html_url
+          };
+          break;
+        }
+      }
+    });
+    return resultado.windows || resultado.mac ? resultado : null;
+  }
+
+  async function pedirJSON(url) {
+    const r = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }
+
+  async function obtenerVersiones() {
+    // a) ¿Ya preguntamos hace poco?
+    try {
+      const guardado = JSON.parse(sessionStorage.getItem("brooh-versiones") || "null");
+      if (guardado && Date.now() - guardado.hora < MINUTOS_GUARDADO * 60000) return guardado.datos;
+    } catch (e) { /* sin sessionStorage: no pasa nada */ }
+
+    // b) Preguntarle a GitHub (la lista incluye las pre-release; "latest" no las incluiría)
+    let datos = null;
+    try {
+      datos = elegirVersiones(await pedirJSON("https://api.github.com/repos/" + REPO + "/releases?per_page=20"));
+    } catch (e) { /* GitHub no respondió o llegamos al límite de consultas */ }
+
+    // c) Copia que guarda la acción de GitHub al publicar la página
+    if (!datos) {
+      try { datos = elegirVersiones(await pedirJSON("versiones.json")); } catch (e) { /* no existe */ }
+    }
+
+    if (datos) {
+      try { sessionStorage.setItem("brooh-versiones", JSON.stringify({ hora: Date.now(), datos: datos })); } catch (e) {}
+    }
+    // d) Si nada funcionó, la versión escrita arriba
+    return datos || RESPALDO;
+  }
+
+  // ---------- 3. Poner todo en la página ----------
+  function megas(bytes) {
+    return bytes ? Math.round(bytes / 1048576) + " MB" : ".zip";
+  }
+
+  function pintar(versiones, sistema) {
+    const principal = sistema === "mac" ? "mac" : "windows";
+    const otro = principal === "mac" ? "windows" : "mac";
+    const vp = versiones[principal] || RESPALDO[principal];
+    const vo = versiones[otro] || RESPALDO[otro];
+    const $ = function (id) { return document.getElementById(id); };
+
+    const botonPrincipal = $("boton-principal");
+    botonPrincipal.href = vp.url;
+    $("icono-principal").textContent = ICONOS[principal];
+    $("titulo-principal").textContent = principal === "mac" ? "Descargar para Mac" : "Descargar para Windows";
+    $("detalle-principal").textContent = vp.version + " · " +
+      (principal === "mac" ? "Mac con chip Apple" : "Windows 10/11") + " · " + megas(vp.tamano);
+
+    $("boton-secundario").href = vo.url;
+    $("icono-secundario").textContent = ICONOS[otro];
+    $("titulo-secundario").textContent = otro === "mac"
+      ? "¿Usas Mac con chip Apple? Descarga para Mac"
+      : "¿Usas Windows? Descarga para Windows";
+
+    if (sistema === "movil") $("nota-celular").hidden = false;
+    if (sistema === "otro") {
+      const nota = $("nota-celular");
+      nota.textContent = "Brooh todavía no funciona en Linux. Por ahora es para Windows 10/11 y Mac con chip Apple.";
+      nota.hidden = false;
+    }
+
+    $("enlace-novedades").href = vp.notas;
+    document.querySelectorAll("[data-version]").forEach(function (el) { el.textContent = vp.version; });
+    $("tipo-version").textContent = vp.beta ? "versión beta" : "versión estable";
+    document.querySelectorAll(".etiqueta-beta").forEach(function (el) { el.hidden = !vp.beta; });
+
+    // En la sección "Cómo instalar", abrir la pestaña del sistema del visitante
+    if (principal === "mac") elegirPestana("mac");
+  }
+
+  // ---------- Pestañas Windows / Mac ----------
+  function elegirPestana(so) {
+    ["windows", "mac"].forEach(function (s) {
+      document.getElementById("pestana-" + s).setAttribute("aria-selected", String(s === so));
+      document.getElementById("pasos-" + s).hidden = s !== so;
+    });
+  }
+  ["windows", "mac"].forEach(function (s) {
+    document.getElementById("pestana-" + s).addEventListener("click", function () { elegirPestana(s); });
+  });
+
+  // ---------- 4. Animaciones ----------
+  // Los ojos de Brooh miran hacia el mouse (solo un poquito)
+  const ojos = document.getElementById("ojos");
+  const brooh = document.getElementById("brooh");
+  if (ojos && brooh && window.matchMedia("(pointer: fine)").matches) {
+    window.addEventListener("mousemove", function (e) {
+      const caja = brooh.getBoundingClientRect();
+      const dx = (e.clientX - (caja.left + caja.width / 2)) / window.innerWidth;
+      const dy = (e.clientY - (caja.top + caja.height / 2)) / window.innerHeight;
+      ojos.style.transform = "translate(" + (dx * 16).toFixed(1) + "px," + (dy * 10).toFixed(1) + "px)";
+    });
+  }
+
+  // Las tarjetas aparecen al bajar
+  const tarjetas = document.querySelectorAll(".aparece");
+  if ("IntersectionObserver" in window) {
+    const observador = new IntersectionObserver(function (entradas) {
+      entradas.forEach(function (en, i) {
+        if (en.isIntersecting) {
+          en.target.style.transitionDelay = (i * 0.08) + "s";
+          en.target.classList.add("visible");
+          observador.unobserve(en.target);
+        }
+      });
+    }, { threshold: 0.15 });
+    tarjetas.forEach(function (t) { observador.observe(t); });
+  } else {
+    tarjetas.forEach(function (t) { t.classList.add("visible"); });
+  }
+
+  // El contador de FPS del modo juego se mueve un poco
+  const fps = document.getElementById("fps");
+  if (fps) setInterval(function () { fps.textContent = 138 + Math.floor(Math.random() * 10); }, 900);
+
+  // ---------- Arrancar ----------
+  const sistema = detectarSistema();
+  pintar(RESPALDO, sistema);                                   // primero, algo que funcione al instante
+  obtenerVersiones().then(function (v) { pintar(v, sistema); }); // luego, la versión más nueva
+})();

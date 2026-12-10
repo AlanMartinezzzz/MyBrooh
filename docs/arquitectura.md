@@ -21,7 +21,8 @@ así que no hay importaciones circulares.
 | `herramientas_pdf.py` | Sección 6: `convertir_varios`, `dividir_pdf`, `rotar_pdf`, `pdf_a_imagenes`, `HiloTrabajo`... |
 | `dibujos.py` | Sección 6b: `pintar_icono`, `pintar_ojos` (los usan Brooh y la ventanilla) |
 | `sonidos.py` | `Sonidos`: los clics, hechos con matemáticas |
-| `captura.py` | Captura inteligente: recorte de pantalla y OCR |
+| `captura.py` | Captura inteligente: recorte de pantalla, OCR (`LectorTexto`, guarda cada línea con su caja en `lineas`) y `pintar_traduccion()` (pinta la traducción en el lugar de cada línea) |
+| `traduccion.py` | Traducir una captura: el system prompt (`INSTRUCCIONES_TRADUCTOR`) y los arreglos de antes (`preparar_textos`) y después (`terminar_traducciones`). Funciones puras; las usa `TraductorImagen` |
 | `enfoque.py` | Modo enfoque, distracciones, tareas y metas |
 | `seguridad.py` | Ayudantes de seguridad: escapar AppleScript/PowerShell, enlaces seguros, huellas SHA-256 |
 | `actualizaciones.py` | Aviso de versión nueva (consulta la lista oficial de GitHub; solo avisa) |
@@ -200,6 +201,81 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
   Con el mouse quieto más de 2.5 s, `vistazo` agrega miraditas a los lados. `mirada()` solo lee ese valor.
 - `pintar_vidrio()`: grano (`textura_grano()`, se hace una vez), viñeta, reflejo y luz que respira; lo usan Brooh y la ventanilla.
 
+## Traducir en la captura (`captura.py` + `TraductorImagen`)
+1. `preparar_para_leer()` guarda el recorte listo para el lector (con Pillow): en grises, con
+   `autocontrast` y, si la letra es chica, agrandado con Lanczos hasta que un renglón mida `ALTO_PARA_LEER`
+   (36 px; entre ×1 y ×4, con el lado más largo hasta `LADO_MAXIMO_LECTURA`). `_alto_de_renglon()` mide el
+   renglón típico con las filas que tienen tinta. Devuelve la escala, que se guarda en `escala_lectura`.
+   - No se usa umbral (blanco y negro puro) ni enfoque: en las pruebas empeoraban la lectura.
+   `LectorTexto` lee esa imagen y guarda cada línea con su caja:
+   - en Windows, la caja que abarca las `words[].bounding_rect`;
+   - en Mac, `boundingBox()` (va de 0 a 1 y cuenta desde abajo).
+2. `RecorteDePantalla.traducir_en_imagen()` pasa las cajas a píxeles del recorte (entre `escala_lectura`) y
+   las junta con `agrupar_parrafos()`.
+   - Primero `unir_trozos()` pega los trozos de un mismo renglón: el lector a veces lo parte en dos (por unas
+     comillas o un espacio grande). `_mismo_renglon()`: se enciman más de la mitad a lo alto y el hueco entre
+     ellos es menor a 1.5 renglones (dos columnas de verdad quedan más separadas).
+   - Ordena por posición vertical. Un renglón continúa un `Parrafo` si está pegado abajo (separación menor a
+     0.6 renglones), tiene altura parecida (±30 %) y está alineado a la izquierda o al centro.
+   - Un renglón que empieza con viñeta o número (`MARCA_DE_LISTA`) siempre abre párrafo nuevo.
+   - `Parrafo.texto` une los renglones, y una palabra cortada con guion se vuelve a pegar.
+   Luego carga Brooh IA sin abrir su ventana (`Brooh.cargar_ia()`) y lanza `TraductorImagen` con
+   `nucleo.lanzar()`, con un texto por párrafo.
+3. `TraductorImagen` pide en partes de hasta 12 textos o 1600 letras (`partes()`) y avisa con `avance`.
+   - Si una parte regresa con otra cantidad de traducciones, `traducir_parte()` la parte en dos y vuelve a pedir.
+   - Si Ollama está cerrado, `elegir()` lo abre y espera hasta 20 s.
+   - Traduce con `TEMPERATURA_TRADUCCION` (0.1; el chat usa 0.5): `HiloRespuesta.temperatura` cambia solo la
+     de ese hilo (`opciones()`). Así la misma captura sale igual cada vez.
+   - Las reglas y los arreglos están en **`traduccion.py`** (funciones puras, sin ventanas ni hilos):
+     `textos → preparar_textos() → cerebro → leer_traducciones() → terminar_traducciones()`.
+
+### `traduccion.py`
+- **`INSTRUCCIONES_TRADUCTOR`** (el system prompt), por secciones: idioma, errores del lector, terminología
+  técnica, naturalidad, concordancia, revisión antes de responder y salida (solo una lista JSON). Termina con un
+  ejemplo de entrada y salida. Arma la terminología con `VOCABULARIO_TECNICO` y los giros con
+  `FRASES_NATURALES`, así que para agregar un término basta una línea en esas tablas.
+- **`idioma_destino()`** decide el idioma de toda la captura (palabras comunes y acentos): si casi todo está en
+  español, al inglés; si no, al español. Se le dice al cerebro en el mensaje.
+- **Antes de traducir**, `preparar_textos()` arregla lo que el lector leyó mal y se puede deducir sin dudas:
+  - `reparar_caracteres()`: caracteres estrechos (`PARECIDOS`: 1, l, I). Si el texto habla de caracteres,
+    letras o trazos (`HABLA_DE_CARACTERES`), los repetidos de una lista entre comillas (`LISTA_DE_CARACTERES`)
+    se vuelven distintos. Si la lista tiene coma antes de «or» («"1", or "1"»), eran tres y agrega el que falta.
+  - `reparar_codigos()`: un código HTTP que no existe («HTTP 563») se cambia por el único real que sale
+    cambiando un dígito parecido (`DIGITOS_PARECIDOS`: 6↔0, 8↔3…). Si hay dos posibles, no lo toca.
+- **Después de traducir**, `terminar_traducciones()`:
+  - `limpiar_salida()` quita «Traducción:», notas al final o comillas que envuelven todo;
+  - `copiar_caracteres()` regresa los caracteres entre comillas del original si el cerebro los cambió;
+  - al español, `pulir_espanol()` aplica `CORRECCIONES` (si el original dice X y el cerebro escribió Y, se cambia
+    por Z: «pinchazos de rendimiento» → «cuellos de botella», «los métricos» → «las métricas», «servicios
+    downstream» → «servicios posteriores»…) y pasa a singular lo que va con 1 («1 reintentos» → «1 reintento»,
+    solo si el original decía «1 retry»; `_singular()` no toca palabras dudosas como «mes» o «análisis»);
+  - `abrir_signos()` agrega «¿» y «¡» donde falten.
+- **Regla de diseño:** las instrucciones guían el estilo; lo que tiene que salir bien siempre va en código, porque
+  el cerebro de la PC (7B) no cumple todas las reglas aunque estén escritas.
+
+4. `al_traducir()` llama a `pintar_traduccion(imagen, [(Parrafo, traducción)])`. Por párrafo, `_acomodar()`:
+   - Pinta en píxeles reales: le quita a la imagen su `devicePixelRatio` (125 %, 150 %…) y se lo regresa al
+     final. Si no, QPainter multiplicaría letra y posiciones por esa escala.
+   - Usa una sola caja `FONDO_TRADUCCION` (blanco) para todo el párrafo, escrita en `LETRA_TRADUCCION` (negro).
+   - Elige una sola letra (`_letra_del_parrafo()`): el tamaño del renglón del medio y el grosor de la mayoría.
+     - Por renglón, `_medir_letra()` usa `FUENTE_SISTEMA` (no la del estilo de Brooh). El tamaño sale sobre todo
+       del ancho del original (`tightBoundingRect`), con el alto como límite: nunca más grande, salvo un 30 % si
+       el texto leído tiene letras que cuelgan (el lector lee «9» como «g»).
+     - Es negrita si el original tiene 30 % más tinta (`_Lienzo.tinta()`).
+   - **Varios renglones:** `_renglones()` parte la traducción al ancho del párrafo, con el mismo espacio entre
+     renglones que el original. Si salen más renglones de los que caben, el párrafo entero se achica (`ACHIQUES`,
+     hasta 60 %) y solo al final la caja crece hacia abajo. Si el original estaba centrado, cada renglón va
+     centrado.
+   - `_acomodar()` devuelve un `Acomodo` (caja blanca, radio, fuente, renglones, tamaño y achique). Después,
+     `_igualar_parrafos()` deja del mismo tamaño los párrafos de varios renglones que en el original tenían la
+     misma letra (±12 %): todos toman el achique del que más se achicó (`tope`).
+   - **Un renglón suelto** (título, botón): no se parte. Crece hacia el fondo libre (`_espacio_de_un_renglon()`):
+     a los dos lados si estaba centrado (como en un botón), si no a la derecha. Si no cabe, se achica hasta 75 %
+     y luego se aprieta a lo ancho (`QPainter.scale`).
+5. Paso `traducida`: `acciones` cambia a Copiar imagen / Guardar / Ver original / Explicar en el chat.
+   - Con `fallo`, `avisar_y_volver()` muestra qué falta y regresa la barrita. `mandar_al_chat()` solo corre con
+     «Explicar en el chat».
+
 ## Temas y estilos (`temas.py`)
 - `TEMAS` tiene dos paletas base, `claro` y `oscuro`, con los mismos nombres (`luz`, `texto`, `boton`...).
 - **Estilos** (`ESTILOS`): `estandar`, `relieve`, `analogico`, `abismo`, `ruinas`. `config["estilo"]` guarda el
@@ -349,7 +425,7 @@ El archivo tiene 13 partes:
 | 3. Memoria | `Memoria`: `conversaciones.json` (hasta 100, de 300 mensajes cada una; cada mensaje guarda `rol`, `texto`, `cerebro`, `modelo`, `hora`, `mostrar` y `nota`), `perfil.json` (`nombre`, `estilo`, `idioma`, `sobre_mi`), `recuerdos.json` y `documentos/` (el texto de cada archivo + `lista.json`). `leer_documento()` lee PDF (pypdf), `.docx` (el XML del zip) y texto. `exportar()` y `borrar_todo()`. `instrucciones(memoria, cerebro)` arma el mensaje de sistema con el perfil, los recuerdos y los documentos (6.000 letras para la PC, 300.000 para la nube), y le explica que solo cuando le piden hacer algo en la PC propone una orden de la lista que entiende `brooh_acciones` con `[[HACER: orden]]` (el chat la muestra como botón; nunca se hace sola). `mensajes_para_cerebro(sistema, mensajes, cerebro)` elige la parte de la conversación que cabe (ver «Cómo piensa el cerebro»). `leer_documento_con_ruta()` + `guardar_documento()` leen los archivos en un hilo. |
 | 4. Tu PC y cerebros | `revisar_pc()`: RAM, RAM libre, disco libre (carpeta de `OLLAMA_MODELS` o el usuario) y tarjeta gráfica (Windows: registro `{4d36e968…}` → `DriverDesc` y `HardwareInformation.qwMemorySize`; Mac: `sysctl`, chip M = memoria compartida). `CEREBROS` lista cada modelo con su descarga, `ram_min`, `ram_ideal` y `vram_ideal`. `que_tal_va()` devuelve `bien`/`justa`/`no`; `recomendar()` y `mas_pequeno_que()` eligen el modelo. También hay funciones para Ollama (`modelos_ollama`, `abrir_ollama`, `mantener_modelo`, `borrar_modelo`) y para Gemini (`modelo_nube`, que busca el `gemini-X-flash` más nuevo, y `probar_clave`). |
 | 5. Enrutador | `elegir_cerebro(modo, local_listo, hay_clave, texto, letras_documentos)`. Lo privado (`es_privado`: palabras como contraseña o tarjeta, correos, números largos) va a tu PC. Lo difícil (`es_dificil`: más de 1.500 letras, documentos largos o palabras como «analiza» o «programa») va a la nube si hay clave. Si no, responde tu PC. |
-| 6. Hilos | `Tarea` (corre una función y emite `listo`), `HiloRespuesta` (streaming de Ollama o Gemini con `http.client`; señales `trozo`, `terminado` con las palabras por segundo, `fallo` con un tipo de `ERRORES` y `despertando`; `detener()` corta la conexión en cualquier fase; `cortada` indica que llegó a `LARGO_MAXIMO`), `HiloDescarga` (`/api/pull`). |
+| 6. Hilos | `Tarea` (corre una función y emite `listo`), `HiloRespuesta` (streaming de Ollama o Gemini con `http.client`; señales `trozo`, `terminado` con las palabras por segundo, `fallo` con un tipo de `ERRORES` y `despertando`; `detener()` corta la conexión en cualquier fase; `cortada` indica que llegó a `LARGO_MAXIMO`), `HiloDescarga` (`/api/pull`). `TraductorImagen`: traduce las líneas de una captura sin abrir el chat, por partes. Elige el cerebro: tu PC; la nube solo si ya la aceptaste y `es_privado()` dice que no. Si no hay cerebro, emite `fallo("sin_cerebro")` (o `"apagada"`). Pide una lista JSON, que lee `leer_traducciones()` (acepta también «1. …»). Las reglas y los arreglos vienen de `traduccion.py`. |
 | 7. Núcleo | `NucleoIA(QObject)`: estado compartido y señales `cambio`, `avance`, `avance_voz` y `activacion`. Crea la `Voz` y el `Oido` solo cuando se usan (`voz`, `oido`) y descarga la voz natural o el oído (`descargar_voz`). Guarda los hilos vivos (`lanzar` / `_soltar_hilo`), vigila a Ollama cada 3 s mientras lo instalas, carga el modelo con la primera pregunta (`keep_alive` 2 min, `MANTENER_CARGADO`), lo libera (`keep_alive` 0, solo si `modelo_cargado()` lo ve en `/api/ps`; si no, pedirlo lo cargaría) y avisa si la memoria libre o la velocidad no alcanzan. |
 | 8. Estilo y piezas | `calcular_paleta()` (a partir de los colores de Brooh) y `hoja_de_estilo()`, sin emojis. `pintar_brooh(pintor, rect, estado, t, mirar, apertura, nivel)` dibuja a Brooh en 8 estados (`normal`, `escuchando`, `pensando`, `hablando`, `feliz`, `error`, `curioso`, `dormido`); `cara_brooh()` e `icono_brooh()` lo guardan como imagen. `AvatarBrooh` lo anima (parpadeo, mirada que sigue al cursor; su reloj solo corre mientras se ve). `pintar_icono` dibuja los íconos de línea de los botones (`IconoBoton`). También: `Puntos` (pensando), `OndaVoz` (nivel del micrófono), `aparecer()` y `menu_bonito()`. |
 | 9. Paneles | `PanelCerebro` (tu PC, tabla de requisitos, pasos de Ollama y descarga), `PanelNube` (guía para la clave), `PanelVoz` (cuándo habla, velocidad, voz del sistema y descargas de voz y oído con `FilaDescargaVoz`), `PanelTuPC` (RAM, disco, programas y limpieza; todo lo que borra o cierra pregunta), `PanelPrivacidad` (modo, preguntar antes de la nube, acciones en tu PC, desactivar) y `PanelSobreTi` («Lo que sé de ti», con pestañas). |

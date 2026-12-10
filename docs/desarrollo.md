@@ -141,6 +141,17 @@ GitHub construye Brooh en sus propias computadoras (Windows y Mac) con `.github/
 Para probar la construcción sin publicar: **Actions → Construir Brooh → Run workflow**. Los archivos quedan
 como «Artifacts» al final de esa ejecución.
 
+## Página web (`web/`)
+La página de descarga es HTML, CSS y JavaScript sin dependencias: `web/index.html`, `web/estilos.css` y
+`web/descarga.js`. Las imágenes están en `web/img/` (copias de `docs/brooh.png` y `Brooh/diseño/logo_512.png`).
+- **Publicarla:** `.github/workflows/pagina.yml` la sube a GitHub Pages cada vez que cambia algo en `web/`, cuando
+  «Construir Brooh» termina y cuando se publica, edita o borra una versión.
+  Requiere una vez: **Settings → Pages → Source: GitHub Actions**.
+- **Versión más nueva:** `descarga.js` consulta la lista de versiones de GitHub (incluye las *pre-release*) y, para
+  cada sistema, usa la versión más nueva que ya tenga su `.zip`. Si GitHub no responde, usa `versiones.json`
+  (lo guarda la acción) y, si no, la versión escrita en `RESPALDO` dentro de `descarga.js`.
+- **Probarla en tu PC:** en la carpeta `web`, `python -m http.server 8765` y abre `http://localhost:8765`.
+
 ## Problemas conocidos
 | Problema | Solución |
 |---|---|

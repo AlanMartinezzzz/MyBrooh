@@ -51,6 +51,8 @@ from PySide6.QtWidgets import (QApplication, QWidget, QLineEdit, QPushButton, QL
 import brooh_acciones
 import brooh_voz
 from seguridad import conectar_enlaces_seguros, abrir_enlace_seguro
+from traduccion import (INSTRUCCIONES_TRADUCTOR, TEMPERATURA_TRADUCCION, idioma_destino,
+                        leer_traducciones, preparar_textos, terminar_traducciones)
 
 registro = logging.getLogger("brooh")
 ES_WINDOWS, ES_MAC = sys.platform == "win32", sys.platform == "darwin"
@@ -947,10 +949,14 @@ class HiloRespuesta(QThread):
     fallo = Signal(str)                # el tipo de error (ver ERRORES)
     despertando = Signal()             # el cerebro no estaba en la memoria: se está cargando (tarda unos segundos)
 
+    def opciones(self, base):
+        return base if self.temperatura is None else {**base, "temperature": self.temperatura}
+
     def __init__(self, cerebro, modelo, clave, sistema, mensajes):
         super().__init__()
         self.cerebro, self.modelo, self.clave = cerebro, modelo, clave
         self.sistema, self.mensajes = sistema, mensajes
+        self.temperatura = None                  # None: la de siempre (OPCIONES_LOCAL / OPCIONES_NUBE)
         self.parar = False
         self.velocidad = 0.0
         self.bloqueada = False
@@ -1071,7 +1077,7 @@ class HiloRespuesta(QThread):
         conversacion = [{"role": "system", "content": self.sistema}] + [
             {"role": "user" if m["rol"] == "tu" else "assistant", "content": m["texto"]} for m in self.mensajes]
         datos = {"model": self.modelo, "messages": conversacion, "stream": True, "keep_alive": MANTENER_CARGADO,
-                 "options": OPCIONES_LOCAL}
+                 "options": self.opciones(OPCIONES_LOCAL)}
         with self.conectar(OLLAMA + "/api/chat", datos, ESPERA_PRIMERA_PALABRA) as respuesta:
             for linea in respuesta:
                 if self.parar:
@@ -1097,7 +1103,7 @@ class HiloRespuesta(QThread):
         contenidos = [{"role": "user" if m["rol"] == "tu" else "model", "parts": [{"text": m["texto"]}]}
                       for m in self.mensajes]
         datos = {"contents": contenidos, "systemInstruction": {"parts": [{"text": self.sistema}]},
-                 "generationConfig": OPCIONES_NUBE}
+                 "generationConfig": self.opciones(OPCIONES_NUBE)}
         url = f"{NUBE}/models/{self.modelo}:streamGenerateContent?alt=sse"
         with self.conectar(url, datos, ESPERA_NUBE, cabeceras={"x-goog-api-key": self.clave}) as respuesta:
             self.fase = "escribiendo"
@@ -1116,6 +1122,122 @@ class HiloRespuesta(QThread):
                     for pieza in candidato.get("content", {}).get("parts", []):
                         if not pieza.get("thought"):
                             yield pieza.get("text", "")
+
+
+class TraductorImagen(QThread):
+    """Traduce los textos de una captura (cada uno, un párrafo completo), sin abrir el chat («Traducir» de la
+    captura inteligente).
+    - Usa tu PC (si Ollama está cerrado, lo abre). La nube solo si ya dijiste que sí (modo «Solo la nube» o «no
+      volver a preguntar») y el texto no parece privado.
+    - Muchos textos van por partes (TEXTOS_POR_PARTE / LETRAS_POR_PARTE): así caben en una respuesta.
+      Si una parte regresa mal, se parte a la mitad y se vuelve a pedir; un texto solo nunca falla (se usa
+      lo que conteste, o el original).
+    listo: la lista de traducciones (mismo orden y cantidad que los textos). avance: (hechas, total) o (-1, 0)
+    mientras abre Ollama. fallo: "apagada", "sin_cerebro" o el tipo de error (ver ERRORES)."""
+    listo = Signal(list)
+    avance = Signal(int, int)
+    fallo = Signal(str)
+    TEXTOS_POR_PARTE = 12
+    LETRAS_POR_PARTE = 1600
+
+    def __init__(self, nucleo, lineas):
+        super().__init__()
+        self.nucleo, self.lineas = nucleo, preparar_textos(lineas)
+        self.destino = idioma_destino(self.lineas)
+        self.hilo = None
+        self.parar = False
+
+    def detener(self):
+        self.parar = True
+        if self.hilo is not None:
+            self.hilo.detener()
+
+    def elegir(self):
+        """(cerebro, modelo) para traducir, o (None, None)."""
+        n = self.nucleo
+        modo = n.ajustes.get("modo", "auto")
+        if modo != "nube":
+            instalados = modelos_ollama()
+            if instalados is None and ollama_instalado() and abrir_ollama():
+                self.avance.emit(-1, 0)           # «Abriendo Ollama…»: tarda unos segundos en contestar
+                for _ in range(20):
+                    if self.parar:
+                        return None, None
+                    time.sleep(1)
+                    instalados = modelos_ollama()
+                    if instalados is not None:
+                        break
+            instalados = [m for m in (instalados or []) if "embed" not in m]
+            if instalados:
+                elegido = n.modelo_elegido()
+                modelo = next((m for m in (elegido, elegido + ":latest") if m in instalados), None)
+                modelo = modelo or next((c["id"] for c in reversed(CEREBROS) if c["id"] in instalados), instalados[0])
+                return "local", modelo
+        nube_aceptada = modo == "nube" or not n.ajustes.get("preguntar_nube", True)
+        if n.hay_clave and nube_aceptada and modo != "local" and not es_privado("\n".join(self.lineas)):
+            return "nube", n.ajustes.get("modelo_nube") or MODELO_NUBE_RESPALDO
+        return None, None
+
+    def partes(self):
+        """Las líneas en grupos que caben en una respuesta."""
+        grupo, letras = [], 0
+        for linea in self.lineas:
+            if grupo and (len(grupo) >= self.TEXTOS_POR_PARTE or letras + len(linea) > self.LETRAS_POR_PARTE):
+                yield grupo
+                grupo, letras = [], 0
+            grupo.append(linea)
+            letras += len(linea)
+        if grupo:
+            yield grupo
+
+    def pedir(self, cerebro, modelo, lineas):
+        """Una pregunta al cerebro con estas líneas. Devuelve el texto de la respuesta."""
+        numeradas = "\n".join(f"{i + 1}. {linea}" for i, linea in enumerate(lineas))
+        self.hilo = HiloRespuesta(cerebro, modelo, self.nucleo.clave, INSTRUCCIONES_TRADUCTOR,
+                                  [{"rol": "tu", "texto": f"Traduce al {self.destino} estos {len(lineas)} textos:\n{numeradas}"}])
+        self.hilo.temperatura = TEMPERATURA_TRADUCCION
+        texto = ""
+        for trozo in (self.hilo.desde_ollama() if cerebro == "local" else self.hilo.desde_nube()):
+            if self.parar:
+                break
+            texto += trozo or ""
+        return texto
+
+    def traducir_parte(self, cerebro, modelo, lineas):
+        respuesta = self.pedir(cerebro, modelo, lineas)
+        traducciones = leer_traducciones(respuesta, len(lineas))
+        if traducciones is not None or self.parar:
+            return traducciones or lineas
+        if len(lineas) == 1:                      # una sola línea: lo que haya contestado, sin comillas ni corchetes
+            limpia = respuesta.strip().strip("[]").strip().strip('"').strip()
+            limpia = re.sub(r"^\s*1[.)]\s*", "", limpia)
+            return [limpia or lineas[0]]
+        registro.info("Captura: una parte de %d líneas regresó mal; la parto en dos", len(lineas))
+        mitad = len(lineas) // 2
+        return self.traducir_parte(cerebro, modelo, lineas[:mitad]) + self.traducir_parte(cerebro, modelo, lineas[mitad:])
+
+    def run(self):
+        if not self.nucleo.activada:
+            self.fallo.emit("apagada")
+            return
+        cerebro, modelo = self.elegir()
+        if cerebro is None:
+            self.fallo.emit("sin_cerebro")
+            return
+        registro.info("Captura: traduce %s (%s), %d textos", cerebro, modelo, len(self.lineas))
+        traducciones = []
+        try:
+            for parte in self.partes():
+                if self.parar:
+                    return
+                self.avance.emit(len(traducciones), len(self.lineas))
+                traducciones += self.traducir_parte(cerebro, modelo, parte)
+        except Exception as error:
+            registro.info("Captura: no pude traducir: %s", error)
+            self.fallo.emit(self.hilo.tipo_de_error(error) if self.hilo is not None else "local_error")
+            return
+        if not self.parar:
+            self.listo.emit(terminar_traducciones(self.lineas, traducciones, self.destino))
 
 
 ESTADOS_OLLAMA = {"pulling manifest": "Preparando la descarga…", "verifying sha256 digest": "Revisando que llegó completo…",

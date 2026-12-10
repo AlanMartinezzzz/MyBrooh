@@ -163,11 +163,20 @@ class Demo(QWidget):
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(255, 255, 255, 14))
             p.drawRoundedRect(fila, 8, 8)
-            p.setPen(QColor(229, 72, 77) if bloqueado else QColor(200, 205, 215))
-            p.setFont(QFont(FUENTE_UI, 9, QFont.Bold if bloqueado else QFont.Normal))
-            p.drawText(fila.adjusted(10, 0, -8, 0), Qt.AlignVCenter | Qt.AlignLeft, nombre)
-            if bloqueado:
-                p.drawText(fila.adjusted(10, 0, -10, 0), Qt.AlignVCenter | Qt.AlignRight, "bloqueado")
+            rojo = QColor(229, 72, 77)
+            letra = QFont(FUENTE_UI, 9, QFont.Bold if bloqueado else QFont.Normal)
+            letra.setStrikeOut(bloqueado)                   # bloqueado: tachado (no cabe la palabra junto al nombre)
+            p.setFont(letra)
+            p.setPen(rojo if bloqueado else QColor(200, 205, 215))
+            p.drawText(fila.adjusted(10, 0, -30, 0), Qt.AlignVCenter | Qt.AlignLeft, nombre)
+            if bloqueado:                                   # y un circulito rojo con ✕ a la derecha
+                punto = QPointF(fila.right() - 15, fila.center().y())
+                p.setPen(Qt.NoPen)
+                p.setBrush(rojo)
+                p.drawEllipse(punto, 7, 7)
+                p.setPen(QPen(QColor(255, 255, 255), 1.6, Qt.SolidLine, Qt.RoundCap))
+                p.drawLine(punto + QPointF(-2.6, -2.6), punto + QPointF(2.6, 2.6))
+                p.drawLine(punto + QPointF(-2.6, 2.6), punto + QPointF(2.6, -2.6))
 
     def demo_captura(self, p, c, t):
         p.setPen(Qt.NoPen)

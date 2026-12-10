@@ -5152,6 +5152,14 @@ class Brooh(QWidget):
     def abrir_ia(self, texto=None, escuchar=False, enviar=False):
         """Abre (o cierra) Brooh IA. La primera vez carga brooh_ia.py; si aún no la activaste, sale el asistente.
         escuchar=True: abre y empieza a escuchar el micrófono (el atajo para hablar)."""
+        if not self.cargar_ia():
+            return
+        self.ia.aplicar_colores(self.colores_ia())
+        self.ia.abrir(texto, escuchar, enviar)
+
+    def cargar_ia(self):
+        """Carga Brooh IA sin abrir su ventana (la primera vez lee brooh_ia.py). True si quedó lista.
+        La usa abrir_ia() y también «Traducir» de la captura, que traduce sin abrir el chat."""
         if self.ia is None:
             try:
                 import brooh_ia
@@ -5160,9 +5168,8 @@ class Brooh(QWidget):
             except Exception:
                 registro.exception("No pude abrir Brooh IA")
                 self.avisar("Brooh IA", "No pude abrirla (mira brooh.log)")
-                return
-        self.ia.aplicar_colores(self.colores_ia())
-        self.ia.abrir(texto, escuchar, enviar)
+                return False
+        return True
 
     def herramienta_desde_ia(self, datos):
         """Brooh IA pide usar una herramienta («empieza el modo enfoque de 45 minutos», «toma una captura»)."""

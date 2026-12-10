@@ -187,9 +187,23 @@ Brooh te habla con burbujas cortas; se calla con No molestar y en pantalla compl
 
 ## Captura inteligente (✂️)
 Toca ✂️ y luego la tarjeta grande **Recortar pantalla** (Brooh se hace a un lado). Arrastra sobre lo que quieras y escoge:
-**Copiar texto** (Brooh lee el texto de la imagen; pégalo con Ctrl + V, o ⌘ + V en Mac), **Traducir** (Brooh IA lo
-traduce entre inglés y español y explica las palabras difíciles), **Copiar imagen**, **Guardar**
-(Imágenes › Brooh) o **Llevar a PDF**. **Esc** cancela.
+**Copiar texto** (Brooh lee el texto de la imagen; pégalo con Ctrl + V, o ⌘ + V en Mac), **Traducir**, **Copiar
+imagen**, **Guardar** (Imágenes › Brooh) o **Llevar a PDF**. **Esc** cancela.
+
+**Traducir** cambia el texto del recorte por su traducción (inglés ↔ español) **en la misma imagen**. Brooh junta
+los renglones de cada párrafo y lo traduce completo (así las frases se entienden bien), y lo pone en su lugar en
+una caja blanca con letra negra, del mismo tamaño y grosor que el original. Si el recorte está en español, lo
+traduce al inglés. Si Brooh leyó mal una letra, el traductor la corrige por el contexto. Tarda unos segundos
+(«Traduciendo…»). Con textos grandes va por partes y muestra el avance («Traduciendo… 40 %»). Luego puedes:
+- **Copiar imagen**: la traducida, para pegarla donde quieras. El texto traducido también queda copiado.
+- **Guardar**: en Imágenes › Brooh.
+- **Ver original** / **Ver traducción**: cambia entre las dos.
+- **Explicar en el chat**: Brooh IA lo traduce en el chat y explica las palabras difíciles.
+
+Necesita Brooh IA. Traduce con el cerebro de tu PC, así lo que recortaste no sale de tu computadora (si Ollama
+está cerrado, Brooh lo abre). Si tu PC no tiene cerebro, usa la nube solo si ya la aceptaste antes (y nunca si el
+texto parece privado). Si falta algo, Brooh te lo dice en la misma captura y el recorte sigue ahí para copiarlo o
+guardarlo. En fondos con foto o degradado se puede notar dónde estaba el texto original.
 Si copiaste algo, abajo aparece **Copiado (n) ›**: ábrelo para ver lo último que copiaste y tocar una
 línea para copiarla otra vez (**‹ Volver** regresa, **Borrar** lo limpia). Solo vive mientras Brooh está abierto.
 
