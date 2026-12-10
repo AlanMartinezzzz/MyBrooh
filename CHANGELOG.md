@@ -11,6 +11,26 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - **Página web de Brooh** (`web/`, publicada con GitHub Pages por `.github/workflows/pagina.yml`). Detecta si
   usas Windows o Mac y ofrece tu versión primero; el botón de descarga siempre apunta a la versión más nueva
   publicada en GitHub (incluidas las beta), sin editar la página.
+  - El inicio es **Brooh por dentro**: Brooh despierto, con las proporciones, la franja de cristal y los
+    íconos reales de su barra (PDF, enfoque, captura, IA, ajustes y apagar). Llega dormido y despierta,
+    parpadea solo, sonríe si lo tocas y te sigue con la mirada. Al bajar se ladea y se abre en cinco capas
+    (cristal, ojos, herramientas, islas y cuerpo) y sus herramientas se encienden una por una; al subir se
+    vuelve a armar. El texto cambia en tres capítulos, que también se pueden elegir abajo.
+  - Nueva sección **Así se ve en tu computadora**: capturas reales de Brooh (herramientas PDF, Brooh IA,
+    Ajustes y Apariencia) que cambian solas, con una barrita de tiempo; se pausa con el mouse y se maneja con
+    las flechas del teclado.
+  - **Qué hace** con demostraciones animadas: archivos que se vuelven PDF, una charla de Brooh IA que se
+    escribe sola, islas que se estiran, el reloj del modo enfoque, los medidores del modo juego y una captura
+    que se escanea y se traduce.
+  - Sección **Los estilos** con capturas reales de Brooh despierto y dormido en cada uno de los cinco estilos.
+  - Nueva sección **Descarga** que dice exactamente qué bajas: el tamaño real del .zip (se lee de GitHub), qué
+    trae, y lo opcional que Brooh puede descargar después (voz, oído, cerebro de la IA y Ollama) con barras a
+    escala. Los tres pasos de instalación están unidos por una línea que se dibuja.
+  - Tabla de requisitos de Brooh IA actualizada con los cuatro cerebros reales (Mini, Ligero, Estándar y Pro).
+  - Barra de arriba en tres columnas, títulos con letra Instrument Serif e íconos de línea en lugar de emojis.
+    Sin librerías.
+- **README más profesional:** sin emojis, con capturas reales de la app (`docs/img/`), tabla de instalación,
+  cuánto se descarga y requisitos en tabla.
 - **Brooh IA con charlas recientes** a la izquierda (como un chat normal en pequeño), botón **Nueva charla**.
   El botón de tres rayitas la esconde o muestra.
 - **Recorrido de bienvenida** con demos animadas; se puede saltar y repetir desde el Manual o la bandeja.

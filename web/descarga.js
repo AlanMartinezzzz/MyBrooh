@@ -7,7 +7,8 @@
      y pone ese enlace en los botones. Así, al publicar otra versión, la página se actualiza sola.
   3. Si GitHub no contesta, usa "versiones.json" (lo genera la acción al publicar la página)
      y, si tampoco existe, la versión escrita abajo en RESPALDO.
-  4. Pequeñas animaciones: los ojos de Brooh siguen al mouse y las tarjetas aparecen al bajar.
+  4. Muestra cuánto pesa la descarga (con un contador) y hace aparecer las secciones al bajar.
+     (Brooh por dentro está en capas.js, los estilos en apariencias.js y las capturas en vitrina.js.)
 */
 (function () {
   "use strict";
@@ -25,7 +26,8 @@
                version: "Brooh 1.0 Beta 3", beta: true, notas: BASE + "/tag/v1.0.0-beta.3" }
   };
 
-  const ICONOS = { windows: "🪟", mac: "🍎" };
+  // Íconos de Windows y Mac (están dibujados una sola vez al principio de index.html)
+  const ICONOS = { windows: '<svg><use href="#i-windows"/></svg>', mac: '<svg><use href="#i-mac"/></svg>' };
 
   // ---------- 1. ¿Qué computadora usa el visitante? ----------
   function detectarSistema() {
@@ -109,13 +111,13 @@
 
     const botonPrincipal = $("boton-principal");
     botonPrincipal.href = vp.url;
-    $("icono-principal").textContent = ICONOS[principal];
+    $("icono-principal").innerHTML = ICONOS[principal];
     $("titulo-principal").textContent = principal === "mac" ? "Descargar para Mac" : "Descargar para Windows";
     $("detalle-principal").textContent = vp.version + " · " +
       (principal === "mac" ? "Mac con chip Apple" : "Windows 10/11") + " · " + megas(vp.tamano);
 
     $("boton-secundario").href = vo.url;
-    $("icono-secundario").textContent = ICONOS[otro];
+    $("icono-secundario").innerHTML = ICONOS[otro];
     $("titulo-secundario").textContent = otro === "mac"
       ? "¿Usas Mac con chip Apple? Descarga para Mac"
       : "¿Usas Windows? Descarga para Windows";
@@ -130,6 +132,18 @@
     $("enlace-novedades").href = vp.notas;
     document.querySelectorAll("[data-version]").forEach(function (el) { el.textContent = vp.version; });
     $("tipo-version").textContent = vp.beta ? "versión beta" : "versión estable";
+
+    // Cuánto pesa la descarga: el número grande, la barra de "Brooh" y la tabla de requisitos
+    const mb = vp.tamano ? Math.round(vp.tamano / 1048576) : 0;
+    if (mb) {
+      $("peso-brooh").dataset.hasta = mb;
+      if (!esperandoContador) $("peso-brooh").textContent = mb;   // si el contador aún no corre, él pondrá el número
+      document.querySelectorAll("[data-tamano-principal]").forEach(function (el) { el.textContent = mb + " MB"; });
+    }
+    ["windows", "mac"].forEach(function (so) {
+      const v = versiones[so] || RESPALDO[so];
+      document.querySelectorAll('[data-tamano="' + so + '"]').forEach(function (el) { el.textContent = megas(v.tamano); });
+    });
     document.querySelectorAll(".etiqueta-beta").forEach(function (el) { el.hidden = !vp.beta; });
 
     // En la sección "Cómo instalar", abrir la pestaña del sistema del visitante
@@ -148,18 +162,6 @@
   });
 
   // ---------- 4. Animaciones ----------
-  // Los ojos de Brooh miran hacia el mouse (solo un poquito)
-  const ojos = document.getElementById("ojos");
-  const brooh = document.getElementById("brooh");
-  if (ojos && brooh && window.matchMedia("(pointer: fine)").matches) {
-    window.addEventListener("mousemove", function (e) {
-      const caja = brooh.getBoundingClientRect();
-      const dx = (e.clientX - (caja.left + caja.width / 2)) / window.innerWidth;
-      const dy = (e.clientY - (caja.top + caja.height / 2)) / window.innerHeight;
-      ojos.style.transform = "translate(" + (dx * 16).toFixed(1) + "px," + (dy * 10).toFixed(1) + "px)";
-    });
-  }
-
   // Las tarjetas aparecen al bajar
   const tarjetas = document.querySelectorAll(".aparece");
   if ("IntersectionObserver" in window) {
@@ -175,6 +177,26 @@
     tarjetas.forEach(function (t) { observador.observe(t); });
   } else {
     tarjetas.forEach(function (t) { t.classList.add("visible"); });
+  }
+
+  // El número de megas cuenta desde 0 la primera vez que se ve
+  let esperandoContador = false;
+  const peso = document.getElementById("peso-brooh");
+  const menosMovimiento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (peso && "IntersectionObserver" in window && !menosMovimiento) {
+    peso.textContent = "0";
+    esperandoContador = true;
+    const obs = new IntersectionObserver(function (en) {
+      if (!en[0].isIntersecting) return;
+      obs.disconnect();
+      const hasta = Number(peso.dataset.hasta) || 0, inicio = performance.now(), dura = 1400;
+      (function paso(ms) {
+        const t = Math.min(1, (ms - inicio) / dura);
+        peso.textContent = Math.round(hasta * (1 - Math.pow(1 - t, 3)));   // frena al final
+        if (t < 1) requestAnimationFrame(paso); else { peso.textContent = peso.dataset.hasta; esperandoContador = false; }
+      })(inicio);
+    }, { threshold: 0.6 });
+    obs.observe(peso);
   }
 
   // El contador de FPS del modo juego se mueve un poco

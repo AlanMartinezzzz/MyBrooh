@@ -142,14 +142,35 @@ Para probar la construcción sin publicar: **Actions → Construir Brooh → Run
 como «Artifacts» al final de esa ejecución.
 
 ## Página web (`web/`)
-La página de descarga es HTML, CSS y JavaScript sin dependencias: `web/index.html`, `web/estilos.css` y
-`web/descarga.js`. Las imágenes están en `web/img/` (copias de `docs/brooh.png` y `Brooh/diseño/logo_512.png`).
+La página de descarga es HTML, CSS y JavaScript sin dependencias: `web/index.html`, `web/estilos.css`,
+`web/descarga.js`, `web/capas.js`, `web/apariencias.js` y `web/vitrina.js`. Las imágenes están en `web/img/`:
+el logo (copia de `Brooh/diseño/logo_512.png`) y, en `web/img/app/`, capturas reales de Brooh en `.webp`
+(Brooh despierto y dormido en cada estilo, Ajustes, Apariencia, Brooh IA y la ventana PDF). Las mismas capturas,
+para el README, están en `docs/img/`. Si cambia cómo se ve Brooh, hay que volver a sacarlas.
+- **Íconos:** son de línea y están dibujados una sola vez como `<symbol>` al principio de `index.html`; se usan con
+  `<svg><use href="#i-doc"/></svg>`. La página no usa emojis.
 - **Publicarla:** `.github/workflows/pagina.yml` la sube a GitHub Pages cada vez que cambia algo en `web/`, cuando
   «Construir Brooh» termina y cuando se publica, edita o borra una versión.
   Requiere una vez: **Settings → Pages → Source: GitHub Actions**.
 - **Versión más nueva:** `descarga.js` consulta la lista de versiones de GitHub (incluye las *pre-release*) y, para
   cada sistema, usa la versión más nueva que ya tenga su `.zip`. Si GitHub no responde, usa `versiones.json`
   (lo guarda la acción) y, si no, la versión escrita en `RESPALDO` dentro de `descarga.js`.
+- **El inicio (`capas.js`):** `#inicio` mide `340svh` y dentro tiene `.historia-escena`, fija (`sticky`) a la
+  altura de la pantalla. `meta()` calcula qué tanto has bajado (0 a 1); lo que se ve camina hacia esa meta con un
+  tope de velocidad, así nunca brinca. `pintar(p)` gira la `.pila` y separa cada `.capa` con `translateZ`
+  (tablas `A` y `B`); los nombres de las capas se giran al revés para quedar de frente. Los capítulos (`CAPITULOS`)
+  cambian en 0.28 y 0.70. Con `prefers-reduced-motion` salta directo a cada capítulo. Brooh llega con la clase
+  `dormido`, parpadea con `parpadeo`, sonríe con `feliz` al tocarlo y en el capítulo 3 sus `.boton-h` se encienden
+  uno por uno.
+- **Las capturas (`vitrina.js`):** pestañas accesibles (`role="tab"`) que cambian cada 7 s; el tiempo se pausa con el
+  mouse y se detiene al tocar una. También mueve la luz de las tarjetas de «Qué hace», la charla de Brooh IA y el
+  reloj del modo enfoque.
+- **El tamaño de la descarga:** `descarga.js` lo toma del `.zip` en GitHub y lo pone en `#peso-brooh`,
+  `[data-tamano-principal]` y `[data-tamano="windows|mac"]`. Los tamaños opcionales (voz, oído, cerebros, Ollama)
+  están escritos en `index.html`: si cambian en `Brooh/brooh_ia.py`, hay que cambiarlos ahí.
+- **Los estilos (`apariencias.js`):** muestra `img/app/despierto_<estilo>.webp` y `dormido_<estilo>.webp`; los colores de cada estilo están en `estilos.css` como variables
+  (`[data-estilo="ruinas"] { --c-a: ... }`), copiados de `Brooh/temas.py`. Si se cambia un color allá, hay que
+  cambiarlo aquí también. El estilo nuevo se pone encima del anterior y, al terminar su animación, se quita el viejo.
 - **Probarla en tu PC:** en la carpeta `web`, `python -m http.server 8765` y abre `http://localhost:8765`.
 
 ## Problemas conocidos
