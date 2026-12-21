@@ -48,8 +48,8 @@ from PySide6.QtGui import (
     QBrush, QConicalGradient     # relieve 3D del modo enfoque
 )
 from PySide6.QtWidgets import QApplication, QWidget, QFileDialog, QSystemTrayIcon, QMenu, QLineEdit
-from PySide6.QtWidgets import QMessageBox, QInputDialog   # preguntas (Modo juego, ciudad del clima)
-from PySide6.QtWidgets import QDialog, QCalendarWidget, QVBoxLayout   # Tareas: elegir otra fecha
+from PySide6.QtGui import QTransform                          # dibujos guardados: en qué píxel cae cada pieza
+from PySide6.QtWidgets import QDialog, QVBoxLayout
 from PySide6.QtMultimedia import QSoundEffect
 
 # Cuando es .exe, PyInstaller guarda las imágenes en sys._MEIPASS

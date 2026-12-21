@@ -121,20 +121,64 @@ def quitar_determinantes(texto):
     return texto.strip(" .")
 
 
-def _numero(texto):
-    palabras = {"cero": 0, "diez": 10, "veinte": 20, "treinta": 30, "cuarenta": 40, "cincuenta": 50, "sesenta": 60,
-                "setenta": 70, "ochenta": 80, "noventa": 90, "cien": 100, "una": 1, "un": 1, "uno": 1, "dos": 2,
-                "tres": 3, "cinco": 5, "quince": 15, "veinticinco": 25, "media": 30}
-    encontrado = re.search(r"\d+", texto)
-    if encontrado:
-        return int(encontrado.group())
-    for palabra, valor in palabras.items():
-        if re.search(rf"\b{palabra}\b", texto):
-            return valor
-    return None
+UNIDADES = {"una": 1, "uno": 1, "un": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8,
+            "nueve": 9}
+DECENAS = {"treinta": 30, "cuarenta": 40, "cincuenta": 50, "sesenta": 60, "setenta": 70, "ochenta": 80, "noventa": 90}
+PALABRAS_NUMERO = {**UNIDADES, **DECENAS, "cero": 0, "diez": 10, "quince": 15, "veinte": 20, "veinticinco": 25, "cien": 100}
+# Un número con cifras («1.5») o con palabras («cuarenta y cinco»)
+NUMERO = (rf"(?:\d+(?:[.,]\d+)?|(?:{'|'.join(DECENAS)}) y (?:{'|'.join(UNIDADES)})|(?:{'|'.join(PALABRAS_NUMERO)}))\b")
+MINUTOS = r"(?:m|min|mins|minutos?)\b"
+
+
+def _valor(numero):
+    numero = numero.lower()
+    if numero[0].isdigit():
+        return float(numero.replace(",", "."))
+    return sum(PALABRAS_NUMERO[p] for p in numero.split() if p != "y")
+
+
+def sacar_duracion(texto):
+    """«Física 1 hora y 30 minutos» -> (90, «Física»). Si no dice cuánto tiempo: (None, el mismo texto)."""
+    patrones = [
+        (r"\btres cuartos de hora\b", lambda m: 45), (r"\bmedia\s+hora\b", lambda m: 30),
+        (rf"\b(?:({NUMERO})\s+)?horas?\s+y\s+(media|cuarto)\b",
+         lambda m: _valor(m[1] or "una") * 60 + (30 if m[2].lower() == "media" else 15)),
+        (rf"\b({NUMERO[:-2]})\s*(?:h|hrs?|horas?)\b(?:(?:\s+y)?\s+({NUMERO})\s*{MINUTOS}|\s+y\s+(\d+)$)?",
+         lambda m: _valor(m[1]) * 60 + _valor(m[2] or m[3] or "cero")),
+        (rf"\b({NUMERO[:-2]})\s*{MINUTOS}", lambda m: _valor(m[1]))]
+    for patron, minutos in patrones:
+        encontrado = re.search(patron, texto.strip(), re.IGNORECASE)
+        if encontrado:
+            texto = texto.strip()
+            return round(minutos(encontrado)), (texto[:encontrado.start()] + texto[encontrado.end():]).strip()
+    return None, texto
 
 
 VERBO_ABRIR = r"(abre(me|le|lo|la)?|abrir|abri|inicia(me)?|ejecuta|lanza|entra(me)? a|ve a|vamos a|ir a|llevame a|muestrame|ensename)"
+# Para el volumen y la limpieza, la frase tiene que EMPEZAR como una orden: «¿cómo calculo el volumen de un cubo?» es
+# una pregunta y va a la IA.
+ORDEN_VOLUMEN = (r"((el|la|mas|menos|sin|quiero|necesito) )*(pon|sub|baj|aument|disminu|reduc|silenci|mute|desmute|quit|regres|"
+                 r"dej|cambi|ajust|volumen\b|sonido\b|audio\b|bocinas\b)")
+NIVEL_VOLUMEN = rf"(?<!\w)({NUMERO})\s*(%|por ciento)?( (de|en) (la|mi|el) (pc|compu|computadora|laptop|mac|musica))?$"
+ORDEN_LIMPIEZA = (r"((ayudame a|quiero|necesito|hay que|vamos a) )?(libera|limpia|borra|vacia|optimiza|acelera)(r|me|le)? "
+                  r"((un|poco|algo|mas|de|del|en|el|la|los|las|mi|tu|esta|archivos|memoria|toda|todos) )*"
+                  r"(memoria|ram|cache|temporales|basura|pc|computadora|compu|espacio|disco|almacenamiento|papelera)\b")
+EQUIPO = re.compile(r"\b(pc|computadora|compu|laptop|maquina|windows|mac)\b")
+AJUSTES_DEL_SISTEMA = {    # lo que dices -> (Windows, Mac). Solo estas: nunca una dirección escrita por alguien
+    "wifi": ("network-wifi", "com.apple.wifi-settings-extension"), "internet": ("network", "com.apple.Network-Settings.extension"),
+    "red": ("network", "com.apple.Network-Settings.extension"), "bluetooth": ("bluetooth", "com.apple.BluetoothSettings"),
+    "pantalla": ("display", "com.apple.Displays-Settings.extension"), "sonido": ("sound", "com.apple.Sound-Settings.extension"),
+    "actualizaciones": ("windowsupdate", "com.apple.Software-Update-Settings.extension"),
+    "almacenamiento": ("storagesense", "com.apple.settings.Storage"), "disco": ("storagesense", "com.apple.settings.Storage"),
+    "inicio": ("startupapps", "com.apple.LoginItems-Settings.extension"),
+    "energia": ("powersleep", "com.apple.Battery-Settings.extension"), "bateria": ("batterysaver", "com.apple.Battery-Settings.extension"),
+    "notificaciones": ("notifications", "com.apple.Notifications-Settings.extension"),
+    "privacidad": ("privacy", "com.apple.settings.PrivacySecurity.extension"),
+    "programas": ("appsfeatures", "com.apple.settings.Storage"), "apps": ("appsfeatures", "com.apple.settings.Storage"),
+    "fondo de pantalla": ("personalization-background", "com.apple.Wallpaper-Settings.extension"),
+    "mouse": ("mousetouchpad", "com.apple.Mouse-Settings.extension"), "teclado": ("typing", "com.apple.Keyboard-Settings.extension"),
+    "fecha y hora": ("dateandtime", "com.apple.Date-Time-Settings.extension"),
+}
 VERBO_BUSCAR = r"(busca(me|r)?|googlea|investiga|encuentra(me)?)"
 
 
@@ -164,12 +208,12 @@ def entender(texto):
     # --- volumen ---
     silencio = re.fullmatch(r"(silencio|silencia(lo)?|mute|mutea|desmutea|(pon(la|lo)? )?en silencio|"
                             r"silencia (la |el )?(pc|compu|computadora|laptop|equipo|mac))", t)
-    if re.search(r"\b(volumen|sonido|bocinas|audio)\b", t) or silencio:
-        nivel = _numero(t)
+    if silencio or (re.match(ORDEN_VOLUMEN, t) and re.search(r"\b(volumen|sonido|bocinas|audio)\b", t)):
+        nivel = re.search(NIVEL_VOLUMEN, t)
         if silencio or re.search(r"\b(silencia|mute|mutea|quita el sonido|sin sonido|desmutea|regresa el sonido)\b", t):
             return Accion("volumen", "Silenciar o regresar el sonido", "Listo.", {"cambio": "silencio"})
-        if nivel is not None and re.search(r"\b(al|a|en|pon)\b", t):
-            nivel = max(0, min(100, nivel))
+        if nivel and re.search(r"\b(al|a|en|pon)\b", t):
+            nivel = max(0, min(100, round(_valor(nivel[1]))))
             return Accion("volumen", f"Volumen al {nivel} %", f"Listo, volumen al {nivel} %.", {"nivel": nivel})
         if re.search(r"\b(sube|subele|subir|mas|aumenta|aumentar|alto|fuerte)\b", t):
             return Accion("volumen", "Subir el volumen", "Listo, más fuerte.", {"cambio": "mas"})
@@ -183,20 +227,55 @@ def entender(texto):
     if re.search(r"\b(enfoque|enfocarme|concentrarme|pomodoro)\b", t) and \
             re.search(r"\b(empieza|inicia|activa|pon|modo|quiero|ayudame a|vamos a|comienza|arranca)\b", t) and \
             not re.search(r"\b(musica|cancion|video|youtube|spotify)\b", t):
-        minutos = _numero(t)
-        if minutos and re.search(r"\bhoras?\b", t):
-            minutos *= 60
-        minutos = max(5, min(240, minutos or 25))
+        sueltos = re.search(r"\d+", t)                                      # «enfoque 45», sin decir «minutos»
+        minutos = sacar_duracion(texto)[0] or int(sueltos[0] if sueltos else 25)
+        minutos = max(5, min(240, minutos))
         return Accion("herramienta", f"Modo enfoque {minutos} min", f"Listo: {minutos} minutos de enfoque. ¡Tú puedes!",
                       {"cual": "enfoque", "minutos": minutos})
     if re.search(r"\bpdf\b", t) and re.search(r"\b(abre|herramientas?|convierte|convertir|une|unir|divide|dividir|"
                                               r"rota|protege|comprime|junta)\b", t):
         return Accion("herramienta", "Herramientas PDF", "Aquí están tus herramientas PDF.", {"cual": "pdf"})
 
+    # --- el doctor: qué hace lenta tu PC (ve todo y te propone un arreglo por cosa) ---
+    if (re.search(r"\b(lenta|lento|trabada|trabado|traba|congela|pesada)\b", t) and EQUIPO.search(t)) or \
+            re.fullmatch(r"(revisa|analiza|diagnostica|optimiza|acelera|mejora|arregla)(r|me|le)? (mi |la |el |tu )?"
+                         r"(pc|computadora|compu|laptop|maquina|rendimiento|sistema)( por favor)?", t) or \
+            re.search(r"\b(que|cuales) programas (se abren|arrancan|inician)\b", t) or \
+            (re.search(r"\b(revisa(r|me)?|checa(r|me)?|chequea(r)?|analiza(r)?|diagnostica(r)?|optimiza(r)?|que tiene)\b", t)
+             and re.search(r"\b(mi|la|tu|esta) (pc|computadora|compu|laptop|maquina|equipo)\b", t)
+             and not re.search(r"\b(archivo|documento|codigo|texto|correo|tarea)\b", t)):
+        return Accion("doctor", "Revisar qué hace lenta tu PC", "Revisé tu PC. Esto es lo que la hace lenta:")
+    encontrado = re.fullmatch(r"(cierra|cierrame|cerrar|termina|mata) (el |la |a )?(programa |app |aplicacion )?(?P<que>.+)", t)
+    if encontrado and encontrado.group("que") not in ("sesion", "todo", "esto", "ventana", "brooh", "brooh ia"):
+        que = encontrado.group("que")
+        return Accion("cerrar", f"Cerrar {nombre_bonito(que)}", f"Listo, le pedí a {nombre_bonito(que)} que se cerrara.",
+                      {"nombre": que}, permiso=True)
+    encontrado = re.fullmatch(r"(quita|quitar|quitale|saca|desactiva|deshabilita)(r|le)? (a |el |la )?(?P<que>.+?) "
+                              r"(del|de) (inicio|arranque)", t)
+    if encontrado:
+        que = encontrado.group("que")
+        return Accion("inicio", f"Quitar {nombre_bonito(que)} del inicio", f"Listo, {nombre_bonito(que)} ya no se abrirá solo al prender tu PC.",
+                      {"nombre": que}, permiso=True)
+    if re.search(r"\bbrillo\b", t):
+        nivel = re.search(r"\d+", t)
+        cambio = ("menos" if re.search(r"\b(baja|bajale|bajar|menos|disminuye|oscurece)\b", t) else
+                  "mas" if re.search(r"\b(sube|subele|subir|mas|aumenta)\b", t) else None)
+        if nivel or cambio:
+            return Accion("brillo", "Cambiar el brillo", "Listo, cambié el brillo.",
+                          {"nivel": int(nivel.group()) if nivel else None, "cambio": cambio})
+    encontrado = re.search(r"\b(modo|tema) (oscuro|nocturno|noche|claro)\b", t)
+    if encontrado and re.search(r"\b(pon|ponme|activa|cambia|usa|quiero|quita|desactiva)\b", t):
+        oscuro = (encontrado.group(2) != "claro") != bool(re.search(r"\b(quita|desactiva)\b", t))
+        return Accion("tema", "Poner el modo oscuro" if oscuro else "Poner el modo claro",
+                      "Listo, puse el modo oscuro." if oscuro else "Listo, puse el modo claro.", {"oscuro": oscuro})
+    encontrado = re.fullmatch(VERBO_ABRIR + r"( los| las| la| el)? (ajustes|configuracion|opciones) (de |del )?(la |el |los |las )?"
+                              r"(?P<que>.+)", t)
+    if encontrado and encontrado.group("que") in AJUSTES_DEL_SISTEMA:
+        que = encontrado.group("que")
+        return Accion("ajustes", f"Abrir ajustes de {que}", f"Listo, abrí los ajustes de {que}.", {"que": que})
+
     # --- memoria y limpieza (abre el panel: ahí ves cuánto se libera y decides) ---
-    if re.search(r"\b(libera|liberar|limpia|limpiar|borra|borrar|vacia|vaciar|optimiza|acelera)\b", t) and \
-            re.search(r"\b(memoria|ram|cache|temporales|basura|pc|computadora|compu|espacio|disco|almacenamiento|"
-                      r"papelera)\b", t):
+    if re.match(ORDEN_LIMPIEZA, t):
         return Accion("limpieza", "Revisar memoria y limpieza", "Esto es lo que se puede liberar.")
     if re.fullmatch(r"(mi (pc|computadora|compu) (va|esta|anda) (muy )?(lenta|lento|trabada)|como (va|esta) mi "
                     r"(pc|computadora|compu|memoria|ram)|cuanta (ram|memoria) (tengo|uso|queda)|cuanto espacio (tengo|me queda))", t):
@@ -256,8 +335,8 @@ def accion_abrir(que):
     for clave, (nombre, url) in SITIOS.items():                             # «abre you tube»
         if clave.replace(" ", "") == sin_espacios:
             return Accion("web", f"Abrir {nombre}", f"Listo, abrí {nombre}.", {"url": url})
-    if len(que) > 40 or len(que.split()) > 5:                               # parece una frase, no una app
-        return None
+    if len(que) > 40 or len(que.split()) > 5 or re.search(r"[\\/]|\.(exe|bat|cmd|ps1|vbs|lnk|msi)\b", que):
+        return None                                                         # una frase o una ruta, no el nombre de una app
     return Accion("app", f"Abrir {que.title()}", f"Listo, abrí {que.title()}.", {"nombre": que})
 
 
@@ -278,21 +357,46 @@ def hacer(accion):
         if accion.tipo == "app":
             ok = abrir_app(accion.datos)
             return ok, accion.hecho if ok else (f"No encontré «{accion.datos['nombre']}» en tu PC. "
-                                                "Si es una página, dime «busca …» y la busco en internet.")
+                                                "Si es una página, dime «busca» y su nombre, y la busco en internet.")
         if accion.tipo == "volumen":
             return cambiar_volumen(**accion.datos), accion.hecho
         if accion.tipo == "musica":
             return tecla_musica(accion.datos["tecla"]), accion.hecho
         if accion.tipo == "bloquear":
             return bloquear_pc(), accion.hecho
+        if accion.tipo == "cerrar":
+            procesos = accion.datos.get("procesos") or procesos_de(accion.datos["nombre"])
+            if not procesos:
+                return False, f"No encontré «{accion.datos['nombre']}» abierto."
+            return cerrar_programa(procesos), accion.hecho
+        if accion.tipo == "inicio":
+            clave = accion.datos.get("clave") or next((p["clave"] for p in programas_de_inicio()
+                                                       if parecido(accion.datos["nombre"], p["nombre"], p["clave"])), None)
+            if clave is None:
+                return False, f"«{accion.datos['nombre']}» no está entre los programas que se abren solos."
+            return quitar_del_inicio(clave), accion.hecho + " Si lo extrañas, actívalo en el Administrador de tareas."
+        if accion.tipo == "brillo":
+            return cambiar_brillo(**accion.datos)
+        if accion.tipo == "tema":
+            return poner_modo_oscuro(accion.datos["oscuro"]), accion.hecho
+        if accion.tipo == "ajustes":
+            return abrir_ajustes(accion.datos["que"]), accion.hecho
     except Exception:
         registro.exception("Acción %s", accion.tipo)
     return False, "No pude hacerlo esta vez."
 
 
+EXTENSIONES_PROGRAMAS = (".exe", ".bat", ".cmd", ".com", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh",
+                         ".lnk", ".url", ".msi", ".msp", ".scr", ".hta", ".pif", ".reg", ".cpl", ".jar", ".app", ".command",
+                         ".sh", ".appref-ms", ".library-ms", ".search-ms", ".settingcontent-ms")
+
+
 def abrir_direccion(direccion):
-    if not direccion_segura(direccion) and not os.path.exists(str(direccion)):
-        return False                                   # solo enlaces web o rutas que existen
+    """Abre un enlace web, una carpeta o un documento. Nunca un programa ni un script, aunque exista en tu PC."""
+    if not direccion_segura(direccion):
+        ruta = str(direccion)
+        if not os.path.exists(ruta) or ruta.lower().rstrip(". ").endswith(EXTENSIONES_PROGRAMAS):
+            return False                               # solo enlaces web, carpetas y documentos que existen
     if ES_WINDOWS:
         os.startfile(direccion)                       # el programa que Windows tenga para eso (navegador, Explorador…)
         return True
@@ -429,6 +533,190 @@ def tecla_musica(cual):
     return False
 
 
+# ---------- lo nuevo de «Mi PC»: brillo, modo oscuro, ajustes y el doctor ----------
+def _powershell(orden):
+    return subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", orden], capture_output=True,
+                          text=True, timeout=20, creationflags=SIN_VENTANA)
+
+
+def cambiar_brillo(nivel=None, cambio=None):
+    """Solo pantallas de laptop: los monitores de escritorio se ajustan con sus propios botones."""
+    if not ES_WINDOWS:
+        return False, "Desde aquí no puedo cambiar el brillo en esta computadora. Usa las teclas de brillo."
+    nuevo = (f"{max(0, min(100, int(nivel)))}" if nivel is not None else
+             f"[math]::Max(0,[math]::Min(100,$b{'+' if cambio == 'mas' else '-'}20))")
+    salida = _powershell("$b=(Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightness).CurrentBrightness; "
+                         f"$n={nuevo}; (Get-WmiObject -Namespace root/WMI -Class WmiMonitorBrightnessMethods)"
+                         ".WmiSetBrightness(0,$n) | Out-Null; $n")
+    if salida.returncode != 0 or not salida.stdout.strip().isdigit():
+        return False, "Tu pantalla no deja cambiar el brillo desde aquí. Usa los botones del monitor."
+    return True, f"Listo, el brillo quedó en {salida.stdout.strip()} %."
+
+
+def poner_modo_oscuro(oscuro):
+    """El modo oscuro de todo el sistema (Windows o Mac). Se deshace pidiendo el modo claro."""
+    if ES_MAC:
+        return _applescript('tell application "System Events" to tell appearance preferences to set dark mode to '
+                            + ("true" if oscuro else "false"))
+    if ES_WINDOWS:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                            0, winreg.KEY_SET_VALUE) as llave:
+            for nombre in ("AppsUseLightTheme", "SystemUsesLightTheme"):
+                winreg.SetValueEx(llave, nombre, 0, winreg.REG_DWORD, 0 if oscuro else 1)
+        return True
+    return False
+
+
+def abrir_ajustes(que):
+    windows, mac = AJUSTES_DEL_SISTEMA[que]
+    if ES_WINDOWS:
+        os.startfile(f"ms-settings:{windows}")
+        return True
+    if ES_MAC:
+        return subprocess.run(["open", f"x-apple.systempreferences:{mac}"], timeout=10).returncode == 0
+    return False
+
+
+def parecido(lo_que_dijiste, *nombres):
+    """¿«discord» es Discord? ¿«edge» es MicrosoftEdgeAutoLaunch_…? Compara sin mayúsculas, acentos ni espacios."""
+    dicho = normalizar(lo_que_dijiste).replace(" ", "")
+    return len(dicho) >= 3 and any(dicho in normalizar(n).replace(" ", "") for n in nombres)
+
+
+def procesos_de(nombre):
+    """Los procesos abiertos de un programa por su nombre («cierra discord»). Los del sistema nunca."""
+    import psutil
+    procesos = set()
+    for proceso in psutil.process_iter(["name"]):
+        real = (proceso.info["name"] or "").strip()
+        if real and real.lower() not in SISTEMA and parecido(nombre, real, nombre_bonito(real)):
+            procesos.add(real)
+    return sorted(procesos)
+
+
+LLAVE_INICIO = r"Software\Microsoft\Windows\CurrentVersion\Run"
+LLAVE_APROBADOS = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+SE_PUEDEN_QUITAR = ("steam", "epic", "riot", "discord", "spotify", "onedrive", "edge", "roblox", "wallpaper", "opera",
+                    "teams", "skype", "zoom", "whatsapp", "telegram", "dropbox", "googledrive", "battle.net", "ubisoft",
+                    "eadesktop", "origin", "itunes", "adobe", "ccleaner", "chrome", "brave", "firefox", "notion", "slack")
+
+
+def programas_de_inicio():
+    """Los programas TUYOS que se abren solos al prender (Windows). Los del sistema y de los drivers no se tocan.
+    Cada uno: {"clave", "nombre", "activo", "se_puede"}; se_puede = es de los que no hacen falta al arrancar."""
+    if not ES_WINDOWS:
+        return []
+    import winreg
+    lista = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, LLAVE_INICIO) as llave:
+            i = 0
+            while True:
+                try:
+                    clave = winreg.EnumValue(llave, i)[0]
+                except OSError:
+                    break
+                i += 1
+                if clave.lower() != "brooh":
+                    nombre = nombre_bonito(re.sub(r"^Microsoft|AutoLaunch.*$| Stable$", "", clave))
+                    lista.append({"clave": clave, "nombre": nombre, "activo": _en_el_inicio(clave),
+                                  "se_puede": any(p in clave.lower().replace(" ", "") for p in SE_PUEDEN_QUITAR)})
+    except OSError:
+        pass
+    return lista
+
+
+def _en_el_inicio(clave):
+    """Windows guarda si está activo como un número: par = se abre, impar = desactivado (como en el Administrador de tareas)."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, LLAVE_APROBADOS) as llave:
+            return winreg.QueryValueEx(llave, clave)[0][0] % 2 == 0
+    except (OSError, IndexError, TypeError):
+        return True
+
+
+def quitar_del_inicio(clave):
+    """Igual que «Deshabilitar» en el Administrador de tareas: no borra nada y se puede volver a activar ahí."""
+    import winreg
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, LLAVE_APROBADOS, 0, winreg.KEY_SET_VALUE) as llave:
+        winreg.SetValueEx(llave, clave, 0, winreg.REG_BINARY, bytes([3]) + bytes(11))
+    return not _en_el_inicio(clave)
+
+
+def aviso_de_pc(libre, inicio, conocido):
+    """Lo que Brooh vigila cada 30 minutos además de la memoria: el disco y lo que se abre solo al prender.
+    libre: % libre del disco; inicio: programas_de_inicio(); conocido: las claves de la vez pasada (None = 1.ª vez).
+    Devuelve (lo que dice la burbuja, la orden al tocarla) o None."""
+    if libre < 10:
+        return "Tu disco está casi lleno. Toca aquí y lo libero", "libera espacio del disco"
+    nuevos = [p for p in inicio if p.get("activo", True) and conocido is not None and p["clave"] not in conocido]
+    if nuevos:
+        return f"{nuevos[0]['nombre'][:24]} ahora se abre solo al prender. Toca aquí", "revisa mi pc"
+    return None
+
+
+def doctor_pc():
+    """¿Qué hace lenta tu PC? Mira memoria, procesador, inicio, disco y días sin reiniciar. Devuelve
+    {"pc": estado_pc(), "hallazgos": [...]}, lo más grave primero. Cada hallazgo: titulo, porque, grave y
+    accion (el arreglo, o None si es un consejo). Nada se hace aquí: tú tocas el botón de cada uno."""
+    import psutil
+    pc = estado_pc(4)
+    hallazgos = []
+    procesos = [p for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() not in SISTEMA]
+    for p in procesos:
+        try:
+            p.cpu_percent(None)                        # la primera medida siempre da 0: se mide dos veces
+        except Exception:
+            pass
+    time.sleep(1)
+    uso = {}
+    for p in procesos:
+        try:
+            nombre = nombre_bonito(p.info["name"].split(" Helper")[0])
+            uso.setdefault(nombre, [0, set()])
+            uso[nombre][0] += p.cpu_percent(None) / max(1, psutil.cpu_count())
+            uso[nombre][1].add(p.info["name"])
+        except Exception:
+            pass
+    for nombre, (porcentaje, nombres) in sorted(uso.items(), key=lambda x: -x[1][0])[:2]:
+        if porcentaje >= 25:
+            hallazgos.append({"grave": porcentaje >= 50, "titulo": f"{nombre} usa el {round(porcentaje)} % del procesador",
+                              "porque": "Mientras trabaja así, todo lo demás va más lento. Si no lo estás usando, ciérralo.",
+                              "accion": Accion("cerrar", f"Cerrar {nombre}", f"Listo, le pedí a {nombre} que se cerrara.",
+                                               {"procesos": sorted(nombres)}, permiso=True)})
+    if pc["ram_pct"] >= 75:
+        for programa in [p for p in pc["programas"] if p["bytes"] >= 400 * 1024 ** 2][:3]:
+            if any(programa["nombre"] in h["titulo"] for h in hallazgos):
+                continue
+            hallazgos.append({"grave": pc["ram_pct"] >= 85,
+                              "titulo": f"{programa['nombre']} usa {texto_tamano(programa['bytes'])} de memoria",
+                              "porque": f"La memoria está al {round(pc['ram_pct'])} %. Cerrarlo la libera; si tiene algo "
+                                        "sin guardar, él te pregunta.",
+                              "accion": Accion("cerrar", f"Cerrar {programa['nombre']}",
+                                               f"Listo, le pedí a {programa['nombre']} que se cerrara.",
+                                               {"procesos": programa["procesos"]}, permiso=True)})
+    for programa in [p for p in programas_de_inicio() if p["activo"] and p["se_puede"]][:5]:
+        hallazgos.append({"grave": False, "titulo": f"{programa['nombre']} se abre solo al prender",
+                          "porque": "Hace que tu PC tarde más en arrancar. Lo puedes abrir tú cuando lo uses.",
+                          "accion": Accion("inicio", f"Quitar {programa['nombre']} del inicio",
+                                           f"Listo, {programa['nombre']} ya no se abrirá solo.",
+                                           {"clave": programa["clave"]}, permiso=True)})
+    libre = pc["disco_libre"] / max(1, pc["disco_total"])
+    if libre < 0.15:
+        hallazgos.append({"grave": libre < 0.08, "titulo": f"Al disco le quedan {texto_tamano(pc['disco_libre'])} libres",
+                          "porque": "Con el disco casi lleno, todo va más lento. Libera temporales y la papelera.",
+                          "accion": Accion("limpieza", "Ver qué se puede liberar", "Esto es lo que se puede liberar.")})
+    dias = int((time.time() - psutil.boot_time()) / 86400)
+    if dias >= 7:
+        hallazgos.append({"grave": False, "titulo": f"Tu PC lleva {dias} días sin reiniciarse",
+                          "porque": "Reiniciar limpia la memoria y termina las actualizaciones. Guarda tu trabajo y "
+                                    "reinicia cuando puedas.", "accion": None})
+    hallazgos.sort(key=lambda h: not h["grave"])
+    return {"pc": pc, "hallazgos": hallazgos}
+
+
 def bloquear_pc():
     if ES_WINDOWS:
         return bool(ctypes.windll.user32.LockWorkStation())
@@ -440,7 +728,7 @@ def bloquear_pc():
 # ======================================================================
 #  3. TU PC POR DENTRO (memoria, disco y programas)
 # ======================================================================
-SISTEMA = {"system", "registry", "memory compression", "system idle process", "secure system", "vmmem", "csrss.exe",
+SISTEMA = {"system", "registry", "memory compression", "memcompression", "msedgewebview2.exe", "system idle process", "secure system", "vmmem", "csrss.exe",
            "smss.exe", "wininit.exe", "services.exe", "lsass.exe", "svchost.exe", "dwm.exe", "fontdrvhost.exe",
            "kernel_task", "launchd", "windowserver", "winlogon.exe", "lsaiso.exe", "msmpeng.exe", "searchindexer.exe",
            "audiodg.exe", "spoolsv.exe", "explorer.exe", "finder", "ollama.exe", "ollama", "ollama app.exe",
@@ -454,7 +742,9 @@ def nombre_bonito(proceso):
                  "powerpnt": "PowerPoint", "steam": "Steam", "steamwebhelper": "Steam", "whatsapp": "WhatsApp",
                  "obs64": "OBS", "zoom": "Zoom", "slack": "Slack", "notion": "Notion", "opera": "Opera", "brave": "Brave",
                  "google chrome helper": "Chrome", "google chrome": "Chrome", "safari": "Safari",
-                 "msedgewebview2": "Apps web (WebView2)"}
+                 "msedgewebview2": "Apps web (WebView2)", "wallpaperengine": "Wallpaper Engine",
+                 "epicgameslauncher": "Epic Games", "riotclient": "Riot Client", "onedrive": "OneDrive",
+                 "robloxplayerbeta": "Roblox", "edge": "Edge"}
     return conocidos.get(nombre.lower(), nombre[:1].upper() + nombre[1:])
 
 

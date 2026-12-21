@@ -7,8 +7,13 @@ DESTINO="$HOME/Applications"
 echo "Cerrando Brooh si está abierto..."
 pkill -f "Brooh.app/Contents/MacOS/Brooh" 2>/dev/null
 
-echo "Revisando que PyInstaller esté instalado..."
-python3 -m pip install --quiet pyinstaller PySide6 pypdf cryptography pillow psutil pyobjc-framework-Cocoa
+echo "Revisando lo que Brooh necesita..."
+# La lista es requirements.txt, la misma que usa GitHub (sin el oído, que va aparte)
+mkdir -p "$OBRA"
+grep -v '^faster-whisper' ../requirements.txt > "$OBRA/librerias.txt"
+if ! python3 -m pip install --quiet -r "$OBRA/librerias.txt"; then
+    echo; echo "ERROR: falta algo de lo que Brooh necesita. Revisa tu internet y el mensaje de arriba."; read -p "Presiona Enter..."; exit 1
+fi
 # El oído de Brooh IA (Whisper). Aparte: si no se puede instalar, Brooh se construye igual (sin oído)
 python3 -m pip install --quiet faster-whisper
 # Si falla (Python muy nuevo): sin onnxruntime, que solo sirve para un filtro que Brooh no usa
@@ -22,7 +27,8 @@ python3 -c "import faster_whisper" 2>/dev/null && OIDO="--collect-all faster_whi
 echo "Construyendo la nueva versión..."
 python3 -m PyInstaller --noconfirm --clean --windowed --workpath "$OBRA/build" --distpath "$OBRA/dist" \
     --specpath "$OBRA" --name Brooh --osx-bundle-identifier com.brooh.app \
-    --icon "$PWD/diseño/logo_512.png" --add-data "$PWD/Frames:frames" --add-data "$PWD/fuentes:fuentes" --hidden-import psutil $OIDO main.py
+    --icon "$PWD/diseño/logo_512.png" --add-data "$PWD/Frames:frames" --add-data "$PWD/fuentes:fuentes" --hidden-import psutil \
+    --collect-data pptx --hidden-import mammoth --hidden-import openpyxl --hidden-import Vision --hidden-import Quartz --collect-data certifi $OIDO main.py
 if [ $? -ne 0 ]; then
     echo; echo "ERROR: no se pudo construir. Revisa el mensaje de arriba."; read -p "Presiona Enter..."; exit 1
 fi

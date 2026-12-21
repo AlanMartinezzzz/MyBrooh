@@ -45,14 +45,15 @@ WHISPER_ARCHIVOS = ["config.json", "model.bin", "tokenizer.json", "vocabulary.tx
 WHISPER_URL = "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/"
 # Huellas SHA-256 de los archivos grandes: si lo descargado no coincide, Brooh lo tira y no lo usa.
 HUELLAS = {
+    "piper.zip": "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea",     # si cambias PIPER_PROGRAMA, cambia esta
     "es_MX-claude-high.onnx": "3ef40a71ea63852cd8ab7e6fa7d2ecdcfa67a0b47c9c48e3f10e02ee02083ea0",
     "model.bin": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
 }
 TOPE_PIPER_ZIP = 400 * 1048576           # el programa de voz no debería pesar más que esto
 
 DESCARGAS = {   # qué se descarga, cuánto pesa (aprox.) y para qué
-    "voz": {"nombre": "Voz natural", "peso": "≈ 85 MB", "para": "Brooh habla con una voz humana (español de México)."},
-    "oido": {"nombre": "Oído (Whisper)", "peso": "≈ 145 MB", "para": "Brooh entiende lo que le dices al micrófono."},
+    "voz": {"nombre": "Voz natural", "peso": "≈ 85 MB", "para": "Una voz humana, en español de México."},
+    "oido": {"nombre": "Oído Whisper", "peso": "≈ 145 MB", "para": "Brooh entiende lo que le dices al micrófono."},
 }
 
 
@@ -98,6 +99,23 @@ def limpiar_para_voz(texto, tope=700):
         corte = texto.rfind(". ", 0, tope)
         texto = texto[:corte + 1 if corte > 200 else tope] + " El resto está en la pantalla."
     return texto
+
+
+FIN_DE_FRASE = re.compile(r"[.!?:](?=\s)|\n")
+
+
+def frases_listas(texto, desde=0, minimo=40):
+    """Para hablar mientras el cerebro escribe: las frases completas que llegaron desde «desde».
+    No corta dentro de un bloque de código ni de una orden [[…]] que aún no se cierran.
+    Devuelve (las frases, hasta dónde se leyó); ("", desde) si todavía no hay suficiente."""
+    if texto.count("```") % 2:
+        texto = texto[:texto.rfind("```")]
+    if texto.rfind("[[") > texto.rfind("]]"):
+        texto = texto[:texto.rfind("[[")]
+    finales = [m.end() for m in FIN_DE_FRASE.finditer(texto, desde)]
+    if not finales or finales[-1] - desde < minimo:
+        return "", desde
+    return texto[desde:finales[-1]], finales[-1]
 
 
 # ======================================================================
@@ -167,6 +185,8 @@ class Voz(QObject):
         self.reproductor = None        # QMediaPlayer para los .wav de Piper
         self.salida = None
         self.hilo = None               # el hilo de Piper de la frase actual
+        self.fila = []                 # frases que esperan a Piper (la respuesta mientras se escribe)
+        self.audios = []               # .wav listos que esperan a que termine el que suena
         self.hilos = set()             # TODOS los que siguen vivos: si Python suelta un QThread que corre, Brooh se cae
         self.niveles = []
         self.hablando = False
@@ -207,28 +227,43 @@ class Voz(QObject):
 
     # ---------- hablar ----------
     def decir(self, texto):
+        """Calla lo de antes y dice esto."""
+        self.callar()
+        self.seguir(texto)
+
+    def seguir(self, texto):
+        """Dice esto cuando termine lo que está diciendo: así habla la respuesta frase por frase mientras llega."""
         texto = limpiar_para_voz(texto)
         if not texto:
             return
-        self.callar()
         velocidad = float(self.ajustes.get("voz_velocidad", 1.0))
         if self.usa_voz_natural():
-            hilo = HiloPiper(texto, velocidad)
-            self.hilos.add(hilo)         # el anterior (si sigue trabajando) queda guardado hasta que termine
-            hilo.listo.connect(self._al_tener_audio)
-            hilo.finished.connect(self._soltar_hilo)
-            self.hilo = hilo
-            hilo.start()
-            self._empezar()
+            self.fila.append(texto)
+            if not self.hablando:
+                self._empezar()
+            self._preparar()
             return
         try:
             tts = self._motor_sistema()
-            self._poner_idioma()
-            tts.setRate(max(-1.0, min(1.0, (velocidad - 1.0) * 1.5)))
-            tts.say(texto)
-            self._empezar()
+            if not self.hablando:
+                self._poner_idioma()
+                tts.setRate(max(-1.0, min(1.0, (velocidad - 1.0) * 1.5)))
+            tts.enqueue(texto)
+            if not self.hablando:
+                self._empezar()
         except Exception:
             registro.exception("Voz: no pude usar la voz del sistema")
+
+    def _preparar(self):
+        """Piper convierte la siguiente frase de la fila (una a la vez) mientras suena la anterior."""
+        if self.hilo is not None or not self.fila:
+            return
+        hilo = HiloPiper(self.fila.pop(0), float(self.ajustes.get("voz_velocidad", 1.0)))
+        self.hilos.add(hilo)         # el anterior (si sigue trabajando) queda guardado hasta que termine
+        hilo.listo.connect(self._al_tener_audio)
+        hilo.finished.connect(self._soltar_hilo)
+        self.hilo = hilo
+        hilo.start()
 
     def _empezar(self):
         self.hablando, self.inicio, self.niveles = True, time.monotonic(), []
@@ -241,14 +276,29 @@ class Voz(QObject):
             self.hilos.discard(hilo)
         if hilo is self.hilo:
             self.hilo = None
+            if self.hablando:
+                self._preparar()
+                self._sonar_siguiente()          # si esa frase falló y no queda nada más, termina
 
     def _al_tener_audio(self, ruta):
         if self.sender() is not self.hilo:          # el audio de una frase vieja (ya la callaste): no suena
             return
-        if not ruta or not self.hablando:
-            self._terminar()
+        if not self.hablando:
             return
+        if ruta:
+            self.audios.append(ruta)
+        self._sonar_siguiente()
+
+    def _sonar_siguiente(self):
+        """Pone el siguiente .wav si no suena nada; si ya no queda nada por decir, termina."""
         from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
+        if self.reproductor is not None and self.reproductor.playbackState() == QMediaPlayer.PlayingState:
+            return
+        if not self.audios:
+            if self.hilo is None and not self.fila:
+                self._terminar()
+            return
+        ruta = self.audios.pop(0)
         if self.reproductor is None:
             self.reproductor = QMediaPlayer(self)
             self.salida = QAudioOutput(self)
@@ -261,8 +311,9 @@ class Voz(QObject):
 
     def _al_cambiar_audio(self, estado):
         from PySide6.QtMultimedia import QMediaPlayer
-        if estado in (QMediaPlayer.EndOfMedia, QMediaPlayer.InvalidMedia):
-            self._terminar()
+        if estado in (QMediaPlayer.EndOfMedia, QMediaPlayer.InvalidMedia) and self.hablando:
+            self.reproductor.stop()
+            self._sonar_siguiente()
 
     def _al_cambiar_sistema(self, estado):
         from PySide6.QtTextToSpeech import QTextToSpeech
@@ -275,6 +326,8 @@ class Voz(QObject):
             self.termino.emit()
 
     def callar(self):
+        self.fila.clear()
+        self.audios.clear()
         if self.hilo is not None:
             try:
                 self.hilo.listo.disconnect(self._al_tener_audio)
@@ -502,16 +555,14 @@ class Oido(QObject):
 
 
 ERRORES_VOZ = {
-    "sin_micro": "No encontré un micrófono. Conecta uno (o revisa que no esté apagado) y vuelve a intentarlo.",
-    "sin_permiso": ("No tengo permiso para usar el micrófono. Abre Ajustes del Sistema → Privacidad y seguridad → "
-                    "Micrófono, activa Brooh y vuelve a tocar el micrófono. Si Brooh no está en esa lista, descarga "
-                    "la versión más nueva de Brooh (las anteriores no se lo pedían bien a macOS)." if ES_MAC else
-                    "No tengo permiso para usar el micrófono. Abre Configuración → Privacidad y seguridad → "
-                    "Micrófono y activa «Acceso al micrófono» y «Permitir que las aplicaciones de escritorio "
-                    "accedan al micrófono». Luego vuelve a tocar el micrófono."),
-    "no_te_oi": "No te escuché. Habla un poco más cerca del micrófono e inténtalo otra vez.",
-    "sin_oido": "Para entender tu voz necesito el «oído» (Whisper, ≈ 145 MB, funciona sin internet).",
-    "whisper": "No pude entender el audio esta vez. Inténtalo de nuevo.",
+    "sin_micro": "No encontré un micrófono. Conecta uno e inténtalo otra vez.",
+    "sin_permiso": ("Falta el permiso del micrófono. Activa Brooh en Ajustes del Sistema → Privacidad y seguridad → "
+                    "Micrófono. ¿No aparece en la lista? Descarga la versión más nueva." if ES_MAC else
+                    "Falta el permiso del micrófono. En Configuración → Privacidad y seguridad → Micrófono, activa "
+                    "«Acceso al micrófono» y el de las aplicaciones de escritorio."),
+    "no_te_oi": "No te escuché. Acércate un poco e inténtalo otra vez.",
+    "sin_oido": "Para entenderte necesito descargar el oído: 145 MB. Funciona sin internet.",
+    "whisper": "No te entendí. Inténtalo otra vez.",
 }
 
 
@@ -550,7 +601,7 @@ class HiloDescargaVoz(QThread):
                     raise ValueError("descarga demasiado grande")
                 if total:
                     # los archivos chiquitos (menos de 1 MB) no dicen «0 de 0 MB»: solo «Terminando…»
-                    medida = f"{bajado / 1048576:.0f} de {total / 1048576:.0f} MB" if total >= 1048576 else "terminando…"
+                    medida = f"{bajado / 1048576:.0f} de {total / 1048576:.0f} MB" if total >= 1048576 else "terminando"
                     self.avance.emit(f"{texto} {medida}", desde + (hasta - desde) * bajado / total)
         esperada = HUELLAS.get(destino.name)
         if esperada and not coincide_sha256(temporal, esperada):
@@ -585,13 +636,13 @@ class HiloDescargaVoz(QThread):
                     self._bajar(WHISPER_URL + nombre, CARPETA_WHISPER / nombre, "Oído:", hecho, hecho + parte)
                     hecho += parte
                 listo = oido_listo()
-            self.terminado.emit(listo, "Listo." if listo else "Se descargó, pero algo no quedó bien. Inténtalo otra vez.")
+            self.terminado.emit(listo, "Listo." if listo else "Algo no quedó bien. Inténtalo otra vez.")
         except InterruptedError:
             self.terminado.emit(False, "Descarga cancelada.")
         except Exception as error:
             registro.exception("Voz: descarga de %s", self.que)
             sin_red = isinstance(error, (urllib.error.URLError, TimeoutError, ConnectionError))
-            self.terminado.emit(False, "No hay internet o el servidor no respondió. Inténtalo más tarde." if sin_red
+            self.terminado.emit(False, "No hay internet. Inténtalo más tarde." if sin_red
                                 else "No pude terminar la descarga. Inténtalo otra vez.")
 
 

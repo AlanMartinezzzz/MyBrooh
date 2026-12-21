@@ -1,4 +1,4 @@
-"""Modo enfoque (luz por hora, sesión, distracciones), tareas y metas.
+"""Modo enfoque (luz por hora, sesión, distracciones) y tu progreso.
 (Parte de Brooh: antes vivía en main.py; ver docs/arquitectura.md.)"""
 from comun import *
 from ajustes import *
@@ -10,28 +10,21 @@ from herramientas_pdf import *
 from dibujos import *
 from sonidos import *
 from captura import *
+import getpass
 from seguridad import aps
+from brooh_acciones import sacar_duracion
 registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
 
 
-# ---------- Tareas y entregas ----------
-ARCHIVO_TAREAS = CARPETA_DATOS / "tareas.json"
-FILAS_TAREAS = 3                         # cuántas tareas caben en la pantalla de Brooh (la rueda baja a las demás)
-ARCHIVO_METAS = CARPETA_DATOS / "metas.json"          # tus metas / materias / proyectos (con su color)
 ARCHIVO_PROGRESO = CARPETA_DATOS / "progreso.json"    # minutos de enfoque y tareas hechas por día (racha y nivel)
-COLORES_METAS = [QColor(79, 179, 230), QColor(240, 150, 90), QColor(110, 200, 120), QColor(190, 120, 230),
-                 QColor(240, 200, 80), QColor(240, 110, 140), QColor(90, 205, 195), QColor(165, 165, 180)]
 XP_POR_NIVEL = 300                                    # 1 minuto de enfoque = 1 punto; 1 tarea hecha = 10
 
 
 ARCHIVO_ENFOQUE = CARPETA_DATOS / "enfoque.json"     # memoria del modo enfoque: temas y sesiones
-CHIPS_DURACION = [(5, "5 min"), (30, "30 min"), (60, "1 hora"), (120, "2 horas")]
 MINUTOS_RAPIDOS = [25, 45, 60]                        # los 3 tiempos de un toque en la pantalla de enfoque
 PASOS_MINUTOS = [5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180]
 MINUTOS_ENTRE_PAUSAS = 15                             # cada cuánto Brooh te cuida (respirar, agua, estirarte)
 PAUSAS_CUIDADO = ["Respira hondo 3 veces conmigo", "Toma un poco de agua", "Levántate y estírate un momento"]
-DISTRACCIONES = ("youtube", "tiktok", "instagram", "netflix", "twitch", "facebook", "reddit", "prime video",
-                 "disney+", "twitter")                # si pasas 30 s aquí, Brooh pregunta si sigues con lo tuyo
 
 
 # La luz del modo enfoque según la hora: (clave, nombre, desde hh, mm, símbolo, color de la viñeta,
@@ -73,7 +66,7 @@ class SesionEnfoque:
         self.ms_mirar, self.distraido_desde, self.ultima_distraccion = 0, None, -1e9
         self.hay_completa = False
         self.aviso = None                      # la advertencia activa: {ventana, titulo, programa, sitio, hasta}
-        self.permitidos = set()                # lo que dijiste que es para estudiar (sitio o video)
+        self.permitidos = set()                # lo que dijiste que es para estudiar (el video o el título de esa página)
         self.ultimo_aviso = {}                 # sitio -> cuándo avisé (si regresas pronto, el aviso es corto)
         self.cerradas = 0                      # cuántas distracciones cerró Brooh en esta sesión
         self.luz, self.luz_anterior, self.mezcla = luz, luz, 1.0   # la luz no cambia a media sesión (solo en pausas)
@@ -110,13 +103,12 @@ class SesionEnfoque:
         falta = (self.proxima_pausa - self.hecho()) / 60
         if self.restante() - falta * 60 <= 60:
             return "Ya casi terminas"
-        nombre = PAUSAS_CUIDADO[self.indice_pausa % len(PAUSAS_CUIDADO)]
-        return f"{nombre.split()[0]} {['Respirar', 'Agua', 'Estirarte'][self.indice_pausa % 3]} en {max(1, math.ceil(falta))} min"
+        return f"{['Respirar', 'Agua', 'Estirarte'][self.indice_pausa % 3]} en {max(1, math.ceil(falta))} min"
 
 
 ENTRETENIMIENTO = {"tiktok": "TikTok", "instagram": "Instagram", "netflix": "Netflix", "twitch": "Twitch",
                    "facebook": "Facebook", "reddit": "Reddit", "disney+": "Disney+", "prime video": "Prime Video",
-                   "twitter": "X (Twitter)", " / x": "X (Twitter)", "kick.com": "Kick", "pinterest": "Pinterest",
+                   "twitter": "X", " / x": "X", "kick.com": "Kick", "pinterest": "Pinterest",
                    "9gag": "9GAG", "crunchyroll": "Crunchyroll", "hbo max": "Max", "star+": "Star+", "snapchat": "Snapchat",
                    "roblox": "Roblox", "poki": "Poki", "friv": "Friv", "crazygames": "CrazyGames", "miniclip": "Miniclip",
                    "y8 ": "Y8", "kongregate": "Kongregate", "itch.io": "itch.io", "on steam": "Steam",
@@ -127,6 +119,8 @@ ENTRETENIMIENTO = {"tiktok": "TikTok", "instagram": "Instagram", "netflix": "Net
                    "now.gg": "now.gg", "geforce now": "GeForce NOW", "xbox cloud": "Xbox Cloud", "chess.com": "Chess.com",
                    "lichess": "Lichess", "coolmath": "Coolmath Games", "kizi": "Kizi", "1v1.lol": "1v1.LOL",
                    "krunker": "Krunker", "agar.io": "Agar.io", "slither.io": "Slither.io", "geometry dash": "Geometry Dash",
+                   "paper.io": "Paper.io", "diep.io": "Diep.io", "hole.io": "Hole.io", "surviv.io": "Surviv.io",
+                   "wormate.io": "Wormate.io", "skribbl.io": "Skribbl.io", "gartic": "Gartic", "pelisplushd": "PelisPlus",
                    "subway surfers": "Subway Surfers", "minecraft classic": "Minecraft"}
 SITIOS_DE_VIDEO = ("youtube", "vimeo", "dailymotion")       # aquí se revisa video por video (estricto)
 # Lo que SIEMPRE es entretenimiento, aunque el título diga "tutorial" (ej. "tutorial de Fortnite")
@@ -196,6 +190,16 @@ def tiene_palabra(texto, palabras):
     return any((" " + p.strip() + " ") in texto if not p.startswith(("#", "c+", "c#")) else p in texto for p in palabras)
 
 
+def nombra_sitio(texto, sitio):
+    """¿El título nombra ese sitio como palabra completa? («friv» no salta en «frivolidad»; «cuevana3» sí es Cuevana)."""
+    return re.search(rf"(?<!\w){re.escape(sitio.strip())}(?![^\W\d_])", texto) is not None
+
+
+def titulo_fijo(titulo):
+    """El título sin lo que cambia solo: los avisos nuevos «(2) » y, en Edge, «y 3 páginas más»."""
+    return re.sub(r"^\(\d+\+?\)\s*| (?:y \d+ páginas? más|and \d+ more pages?)\b", "", titulo)
+
+
 def clasificar_ventana(titulo, programa=""):
     """¿Lo que tienes adelante ayuda o distrae? Modo ESTRICTO: solo vemos el TÍTULO de la ventana.
     - Redes, streaming y juegos: siempre distraen.
@@ -209,12 +213,11 @@ def clasificar_ventana(titulo, programa=""):
     texto = titulo.lower()
     if programa in NAVEGADORES or not programa:
         for clave, nombre in ENTRETENIMIENTO.items():
-            if clave in texto:
+            if nombra_sitio(texto, clave):
                 return "distrae", nombre, ""
     sitio = next((v for v in SITIOS_DE_VIDEO if v in texto), None)
     if sitio is None and (programa in NAVEGADORES or not programa) and titulo:   # juegos en la web
-        if (tiene_palabra(titulo, PALABRAS_JUEGO_WEB) or re.search(r"\w\.io\b", texto)) \
-                and not tiene_palabra(titulo, PALABRAS_DE_ESTUDIO):
+        if tiene_palabra(titulo, PALABRAS_JUEGO_WEB) and not tiene_palabra(titulo, PALABRAS_DE_ESTUDIO):
             return "distrae", "un juego en línea", ""
     if sitio is None or (programa and programa not in NAVEGADORES):
         return "ok", "", ""
@@ -317,8 +320,8 @@ class AvisoDistraccion(QWidget):
         caja = self.brooh.geometry()
         self.move(caja.center().x() - self.width() // 2, caja.top() + 58)
 
-    def mostrar(self, titulo, detalle, segundos, con_permiso=False):
-        self.titulo, self.detalle, self.con_permiso = titulo, detalle, con_permiso
+    def mostrar(self, titulo, detalle, segundos):
+        self.titulo, self.detalle = titulo, detalle
         self.desde, self.hasta = time.monotonic(), time.monotonic() + segundos
         self.colocar()
         self.show()
@@ -329,8 +332,6 @@ class AvisoDistraccion(QWidget):
 
     def botones(self):
         t = self.tarjeta()
-        if not getattr(self, "con_permiso", False):         # ocio claro: no hay excusa, solo "Ciérrala ya"
-            return {"cerrar_ya": QRectF(t.right() - 106, t.bottom() - 30, 96, 22)}
         return {"cerrar_ya": QRectF(t.right() - 226, t.bottom() - 30, 96, 22),
                 "permitir": QRectF(t.right() - 124, t.bottom() - 30, 114, 22)}
 
@@ -379,8 +380,6 @@ class AvisoDistraccion(QWidget):
         pintor.drawText(QRectF(t.left() + 66, t.top() + 27, t.width() - 76, 16), Qt.AlignLeft | Qt.AlignVCenter,
                         self.detalle.format(s=segundos))
         for zona, texto in (("cerrar_ya", "Ciérrala ya"), ("permitir", "Sí es de estudio")):
-            if zona not in self.botones():
-                continue
             r = self.botones()[zona]
             encima = self.encima == zona
             pintor.setPen(Qt.NoPen)
@@ -400,10 +399,9 @@ class AvisoDistraccion(QWidget):
 
 
 VISTAS_ISLA = ["poco", "normal", "mucho"]
-NOMBRES_VISTA = {"poco": "Poco", "normal": "Normal", "mucho": "Mucho"}
 ANCHOS_ISLA = {"musica": (110, 196, 286), "hoy": (78, 138, 220), "rend": (58, 100, 212), "enf": (112, 176, 250)}
-ALTOS_ISLA = {"musica": (42, 42, 64), "hoy": (34, 34, 62), "rend": (34, 34, 62), "enf": (34, 34, 62)}   # Mucho: más alta
-NOMBRE_ISLA = {"musica": "Música", "hoy": "Hoy", "rend": "Rendimiento", "enf": "Enfoque"}
+ALTOS_ISLA = {"musica": (38, 38, 64), "hoy": (38, 38, 62), "rend": (38, 38, 62), "enf": (38, 38, 62)}   # 38: lo mismo que
+# Brooh dormido (TRAPECIO_ALTO), así quedan todas en fila. En «Mucho» son más altas
 ZONA_A_ISLA = {"isla_abrir": "musica", "hoy_abrir": "hoy", "rend_abrir": "rend", "enf_abrir": "enf"}
 
 
@@ -419,16 +417,9 @@ def leer_enfoque():
 def entender_enfoque(texto):
     """'Estudiar matemática 1 hora' -> ('Matemática', 60). Saca la duración y el verbo del principio."""
     texto = " ".join(texto.split())
-    minutos = None
-    patrones = [(r"\bmedia\s+hora\b", lambda m: 30), (r"\buna\s+hora\b", lambda m: 60),
-                (r"(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hora|horas)\b", lambda m: round(float(m.group(1).replace(",", ".")) * 60)),
-                (r"(\d+)\s*(?:m|min|mins|minuto|minutos)\b", lambda m: int(m.group(1)))]
-    for patron, valor in patrones:
-        encontrado = re.search(patron, texto, re.IGNORECASE)
-        if encontrado:
-            minutos = int(limitar(valor(encontrado), 1, 240))
-            texto = (texto[:encontrado.start()] + texto[encontrado.end():]).strip()
-            break
+    minutos, texto = sacar_duracion(texto)
+    if minutos is not None:
+        minutos = int(limitar(minutos, 1, 240))
     texto = re.sub(r"\s+(por|durante|unos|unas)$", "", texto, flags=re.IGNORECASE).strip(" ,.-")
     texto = re.sub(r"^(voy a |quiero |necesito )?(estudiar|repasar|hacer|trabajar en|leer|practicar|terminar|avanzar)\s+",
                    "", texto, flags=re.IGNORECASE).strip()
@@ -459,22 +450,6 @@ def hace_cuanto(fecha):
     return "hoy" if dias <= 0 else ("ayer" if dias == 1 else f"hace {dias} días")
 
 
-def titulo_ventana_adelante():
-    """El título de la ventana que estás usando (para notar si te distrajiste)."""
-    if sys.platform != "win32":
-        return ""
-    try:
-        import ctypes
-        user32 = ctypes.windll.user32
-        ventana = user32.GetForegroundWindow()
-        largo = user32.GetWindowTextLengthW(ventana)
-        texto = ctypes.create_unicode_buffer(largo + 1)
-        user32.GetWindowTextW(ventana, texto, largo + 1)
-        return texto.value
-    except Exception:
-        return ""
-
-
 def leer_json(ruta, defecto):
     try:
         return json.loads(ruta.read_text(encoding="utf-8"))
@@ -483,17 +458,6 @@ def leer_json(ruta, defecto):
     except Exception:
         registro.exception("No pude leer %s", ruta)
         return defecto
-
-
-def escribir_json(ruta, datos):
-    """Guarda en un .tmp y luego lo renombra (así nunca queda a medias)."""
-    try:
-        CARPETA_DATOS.mkdir(exist_ok=True)
-        temporal = ruta.with_suffix(".tmp")
-        temporal.write_text(json.dumps(datos, indent=2, ensure_ascii=False), encoding="utf-8")
-        temporal.replace(ruta)
-    except Exception:
-        registro.exception("No pude guardar %s", ruta)
 
 
 def hoy_iso(dias=0):
@@ -511,13 +475,8 @@ def calcular_racha(progreso):
 
 
 FRASES = {                                            # lo que dice Brooh (se escoge una al azar)
-    "hecha": ["¡Una menos!", "¡Eso! Sigue así", "¡Bien hecho!", "¡Tachada! ✓", "¡Me encanta verte avanzar!"],
-    "nueva": ["¡Anotado!", "Listo, yo te la cuido", "Guardada. ¡Tú puedes!"],
-    "todo_hoy": ["¡Terminaste todo lo de hoy!", "¡Día completo! Descansa un poco"],
-    "meta": ["¡Meta cumplida!", "¡Lo lograste! Esa meta es tuya"],
     "animo": ["¿Le damos un rato a {t}?", "Un pasito hoy con {t}", "¿Y si empiezas solo 5 min de {t}?"],
-    "animo_libre": ["¿Qué vas a hacer hoy? Toca el reloj y te acompaño", "¿Y si empiezas solo 5 minutos?"],
-    "manana": ["Mañana entregas «{t}». ¿Avanzamos un poco?"],
+    "animo_libre": ["¿Qué vas a hacer hoy?", "¿Y si empiezas solo 5 minutos?"],
     "nivel": ["¡Subiste a nivel {n}!"],
 }
 
@@ -526,77 +485,32 @@ def frase(tipo, **datos):
     return random.choice(FRASES[tipo]).format(**datos)
 
 
+TRATOS = [("señor", "Señor"), ("señora", "Señora"), ("nombre", "Nombre")]
+ISLAS_VISTA = [("siempre", "Siempre"), ("al_acercar", "Al acercar")]   # cuándo se ven tus islas arriba
+
+
+def nombre_de_usuario():
+    try:
+        usuario = getpass.getuser().split(".")[0].split()[0]
+    except Exception:                                  # sin nombre de usuario: saluda igual
+        return ""
+    return usuario.capitalize() if usuario.isalpha() and len(usuario) <= 14 else ""
+
+
+def trato(config, nombre=None):
+    """Cómo te llama Brooh: «señor Alan», «señora Alan» o «Alan» (lo eliges en la bienvenida y en Ajustes)."""
+    nombre = nombre_de_usuario() if nombre is None else nombre
+    forma = config.get("trato", "nombre")
+    return f"{forma} {nombre}".strip() if forma in ("señor", "señora") else nombre
+
+
 def saludo_del_momento():
     hora = QTime.currentTime().hour()
     return "¡Buenos días!" if hora < 12 else ("¡Buenas tardes!" if hora < 19 else "¡Buenas noches!")
-CHIPS_FECHA = [("hoy", "Hoy", 0), ("manana", "Mañana", 1), ("tres", "3 días", 3), ("semana", "1 semana", 7),
-               ("sin", "Sin fecha", None)]
-DIAS_SEMANA = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
-
-
-def cargar_tareas():
-    try:
-        tareas = json.loads(ARCHIVO_TAREAS.read_text(encoding="utf-8"))
-        return [t for t in tareas if isinstance(t, dict) and t.get("texto")]
-    except FileNotFoundError:
-        return []
-    except Exception:
-        registro.exception("No pude leer las tareas; empiezo con la lista vacía (el archivo queda como .roto)")
-        try:
-            ARCHIVO_TAREAS.replace(ARCHIVO_TAREAS.with_suffix(".roto"))
-        except Exception:
-            pass
-        return []
-
-
-def guardar_tareas(tareas):
-    if not TAREAS_ACTIVAS:                  # en pausa: no tocar tu archivo de tareas
-        return
-    """Se guarda primero en un archivo temporal y luego se cambia de nombre: así nunca queda a medias."""
-    try:
-        CARPETA_DATOS.mkdir(exist_ok=True)
-        temporal = ARCHIVO_TAREAS.with_suffix(".tmp")
-        temporal.write_text(json.dumps(tareas, indent=2, ensure_ascii=False), encoding="utf-8")
-        temporal.replace(ARCHIVO_TAREAS)
-    except Exception:
-        registro.exception("No pude guardar las tareas")
-
-
-def dias_para(tarea):
-    """Cuántos días faltan para la entrega (negativo = atrasada). None si no tiene fecha."""
-    if not tarea.get("fecha"):
-        return None
-    fecha = QDate.fromString(tarea["fecha"], "yyyy-MM-dd")
-    return QDate.currentDate().daysTo(fecha) if fecha.isValid() else None
-
-
-def texto_entrega(tarea):
-    """(texto, nivel): 'Hoy', 'Mañana', 'viernes', '12 dic' o 'Atrasada 2 d'. Nivel: atrasada, hoy, pronto, normal, sin."""
-    dias = dias_para(tarea)
-    if dias is None:
-        return "", "sin"
-    if dias < 0:
-        return f"Atrasada {-dias} d", "atrasada"
-    if dias == 0:
-        return "Hoy", "hoy"
-    if dias == 1:
-        return "Mañana", "pronto"
-    fecha = QDate.currentDate().addDays(dias)
-    if dias < 7:
-        return DIAS_SEMANA[fecha.dayOfWeek() - 1], "pronto" if dias <= 2 else "normal"
-    return QLocale(QLocale.Spanish).toString(fecha, "d MMM").rstrip("."), "normal"
-
-
-COLORES_ENTREGA = {"atrasada": QColor(235, 90, 80), "hoy": QColor(240, 175, 60), "pronto": QColor(230, 200, 110)}
-
-
-def orden_tareas(tarea):
-    dias = dias_para(tarea)
-    return (dias is None, dias if dias is not None else 0, tarea.get("creada", ""))
 
 
 class CampoTarea(QLineEdit):
-    """La cajita para escribir una tarea. Esc = cancelar."""
+    """La cajita para escribir. Esc = cancelar."""
     cancelar = Signal()
 
     def keyPressEvent(self, evento):
@@ -604,24 +518,6 @@ class CampoTarea(QLineEdit):
             self.cancelar.emit()
             return
         super().keyPressEvent(evento)
-
-
-def elegir_fecha(inicial=None):
-    """Un calendario para escoger otra fecha. Devuelve 'AAAA-MM-DD' o None si cancelas."""
-    dialogo = QDialog(None, Qt.WindowStaysOnTopHint)
-    dialogo.setWindowTitle("Fecha de entrega")
-    calendario = QCalendarWidget(dialogo)
-    calendario.setLocale(QLocale(QLocale.Spanish))
-    calendario.setMinimumDate(QDate.currentDate())
-    calendario.setGridVisible(False)
-    if inicial:
-        calendario.setSelectedDate(QDate.fromString(inicial, "yyyy-MM-dd"))
-    calendario.activated.connect(dialogo.accept)                 # doble clic en un día = listo
-    caja = QVBoxLayout(dialogo)
-    caja.addWidget(calendario)
-    if dialogo.exec() == QDialog.Accepted:
-        return calendario.selectedDate().toString("yyyy-MM-dd")
-    return None
 
 
 def applescript(codigo, espera=2.0):

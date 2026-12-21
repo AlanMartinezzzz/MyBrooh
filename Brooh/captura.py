@@ -81,7 +81,7 @@ class LectorTexto(QThread):
     async def leer(self):
         modulos = modulos_ocr()
         if modulos is None:
-            raise RuntimeError("Falta el complemento para leer texto (abre Brooh con probar.bat)")
+            raise RuntimeError("Falta un complemento. Abre Brooh con probar.bat")
         ocr, imagenes, almacen = modulos
         archivo = await almacen.StorageFile.get_file_from_path_async(str(self.ruta))
         flujo = await archivo.open_async(almacen.FileAccessMode.READ)
@@ -539,7 +539,7 @@ class RecorteDePantalla(QWidget):
             self.close()
         elif clave == "imagen":
             portapapeles.setImage(self.imagen_recortada())
-            self.avisar(f"¡Imagen copiada!  Pégala con {TECLA} + V")
+            self.avisar(f"¡Imagen copiada! Pégala con {TECLA} + V")
         elif clave == "guardar":
             carpeta = Path(QStandardPaths.writableLocation(QStandardPaths.PicturesLocation)) / "Brooh"
             ruta = self.guardar_png(carpeta)
@@ -553,21 +553,21 @@ class RecorteDePantalla(QWidget):
             return
         elif clave == "copiar_traduccion":
             portapapeles.setImage(self.imagen_traducida)
-            self.avisar_y_seguir(f"¡Traducción copiada!  Pégala con {TECLA} + V")
+            self.avisar_y_seguir(f"¡Traducción copiada! Pégala con {TECLA} + V")
         elif clave == "guardar_traduccion":
             carpeta = Path(QStandardPaths.writableLocation(QStandardPaths.PicturesLocation)) / "Brooh"
             carpeta.mkdir(parents=True, exist_ok=True)
             ruta = carpeta / f"Traducción {datetime.now():%Y-%m-%d %H-%M-%S}.png"
             self.imagen_traducida.save(str(ruta))
             registro.info("Traducción guardada: %s", ruta)
-            self.avisar_y_seguir("Imagen guardada en Imágenes › Brooh")
+            self.avisar_y_seguir("Guardada en Imágenes › Brooh")
         elif clave == "guardar_texto":
             carpeta = Path(QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)) / "Brooh"
             carpeta.mkdir(parents=True, exist_ok=True)
             ruta = carpeta / f"Traducción {datetime.now():%Y-%m-%d %H-%M-%S}.txt"
             ruta.write_text(self.texto_traducido + "\n", encoding="utf-8")
             registro.info("Texto de la traducción guardado: %s", ruta)
-            self.avisar_y_seguir("Texto guardado en Documentos › Brooh")
+            self.avisar_y_seguir("Guardado en Documentos › Brooh")
         elif clave == "original":
             self.ver_original = not self.ver_original
             self.acciones = [(c, ("Ver traducción" if self.ver_original else "Ver original") if c == "original" else t)
@@ -580,7 +580,7 @@ class RecorteDePantalla(QWidget):
             CARPETA_CAPTURAS.mkdir(parents=True, exist_ok=True)
             ruta = CARPETA_CAPTURAS / "para_leer.png"
             self.escala_lectura = preparar_para_leer(self.imagen_recortada(), ruta)
-            self.avisar("Leyendo el texto…", 0)
+            self.avisar("Leyendo el texto", 0)
             self.lector = LectorTexto(ruta)
             _HILOS_VIVOS.append(self.lector)
             self.lector.listo.connect(self.al_leer)
@@ -612,11 +612,11 @@ class RecorteDePantalla(QWidget):
             self.avisar_y_volver("No encontré texto en ese recorte")
             return
         if not self.brooh.cargar_ia():
-            self.avisar_y_volver("No pude cargar Brooh IA (mira brooh.log)")
+            self.avisar_y_volver("No pude cargar Brooh IA. Mira brooh.log")
             return
         import brooh_ia
         self.parrafos = agrupar_parrafos(lineas)
-        self.avisar("Traduciendo…", 0)
+        self.avisar("Traduciendo", 0)
         self.traductor = brooh_ia.TraductorImagen(self.brooh.ia.nucleo, [p.texto for p in self.parrafos])
         self.traductor.listo.connect(self.al_traducir)
         self.traductor.avance.connect(self.al_avanzar_traduccion)
@@ -637,20 +637,20 @@ class RecorteDePantalla(QWidget):
         if self.paso != "mensaje":
             return
         if hechas < 0:
-            self.mensaje = "Abriendo Ollama…"
+            self.mensaje = "Abriendo Ollama"
         elif total > 12 and hechas:
-            self.mensaje = f"Traduciendo…  {round(100 * hechas / total)} %"
+            self.mensaje = f"Traduciendo  {round(100 * hechas / total)} %"
         self.update()
 
     def al_fallar_traduccion(self, tipo):
         registro.info("Captura: traducir en la imagen falló (%s)", tipo)
         self.avisar_y_volver({
-            "apagada": "Para traducir aquí, activa Brooh IA (toca 💬)",
-            "sin_cerebro": "Para traducir aquí necesito un cerebro: Brooh IA › Ajustes › Cerebro",
-            "ollama_cerrado": "Ollama está cerrado: ábrelo y vuelve a tocar Traducir",
-            "sin_memoria": "Tu PC no tiene memoria libre para el cerebro ahora",
-            "sin_internet": "Sin internet: no pude usar la nube",
-        }.get(tipo, "No pude traducir esta vez. Vuelve a intentarlo"))
+            "apagada": "Para traducir, activa Brooh IA",
+            "sin_cerebro": "Falta un cerebro: Brooh IA › Ajustes › Cerebro",
+            "ollama_cerrado": "Abre Ollama y toca Traducir otra vez",
+            "sin_memoria": "Tu PC no tiene memoria libre ahora",
+            "sin_internet": "No hay internet",
+        }.get(tipo, "No pude traducir. Inténtalo otra vez"))
 
     def avisar_y_volver(self, texto):
         """Un aviso corto y luego regresa la barrita: el recorte sigue ahí para copiarlo o guardarlo."""
@@ -715,7 +715,7 @@ class RecorteDePantalla(QWidget):
             medida = f"{self.seleccion.width()} × {self.seleccion.height()}"
             self.pastilla(pintor, medida, QPointF(self.seleccion.left() + 40, max(14, self.seleccion.top() - 14)), self.fuente_chica)
         if self.paso == "eligiendo" and self.seleccion.isNull():
-            self.pastilla(pintor, "Arrastra para recortar  ·  Esc para salir", QPointF(self.width() / 2, 40), self.fuente)
+            self.pastilla(pintor, "Arrastra para recortar · Esc para salir", QPointF(self.width() / 2, 40), self.fuente)
         elif self.paso in ("acciones", "traducida"):
             rects, fondo = self.rects_acciones()
             pintor.setPen(QPen(QColor(255, 255, 255, 20), 1))

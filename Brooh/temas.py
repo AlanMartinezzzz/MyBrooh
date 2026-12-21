@@ -98,14 +98,16 @@ COLOR_ISLA_ARRIBA = COLOR_ISLA_ABAJO = None
 
 # Estilos (Ajustes → Apariencia). Cada estilo cambia TODO: colores, letras, el material de cada pieza (paneles,
 # botones, islas), Brooh, las ventanas, Brooh IA y el ícono. Brooh siempre es el mismo mando con dos ojos.
-#   estandar  → el Brooh original, oscuro con azul
+#   original  → el de fábrica: negro mate y azul cobalto con una tira de luz, como una cocina moderna
+#   estandar  → el primer Brooh, gris oscuro con azul
 #   relieve   → negro en relieve (neumórfico): lo que tocas sobresale, lo elegido se hunde
 #   analogico → panel de cámara clásica: carbón, latón y ámbar
 #   abismo    → caverna azul: marcos de plata con filigrana y motas de luz
 #   ruinas    → templo en el bosque: piedra tallada, oro, gemas y luciérnagas
-ESTILOS = [("estandar", "Estándar"), ("relieve", "Relieve"), ("analogico", "Analógico"), ("abismo", "Abismo"),
-           ("ruinas", "Ruinas")]
-TEMA_DE_ESTILO = {"estandar": "oscuro", "relieve": "oscuro", "analogico": "oscuro", "abismo": "oscuro", "ruinas": "oscuro"}
+ESTILOS = [("original", "Original"), ("estandar", "Estándar"), ("relieve", "Relieve"), ("analogico", "Analógico"),
+           ("abismo", "Abismo"), ("ruinas", "Ruinas")]
+TEMA_DE_ESTILO = {"original": "oscuro", "estandar": "oscuro", "relieve": "oscuro", "analogico": "oscuro", "abismo": "oscuro",
+                  "ruinas": "oscuro"}
 ESTILOS_VIEJOS = {"formal": "relieve", "pastel": "estandar"}     # se quitaron en Beta v3: se pasan a uno de estos
 
 
@@ -120,6 +122,7 @@ def _mezcla(a, b, cuanto):
 #   mayusculas / espacio → si los títulos van en MAYÚSCULAS y cuánto aire llevan entre letras (en %)
 #   escala   → para que cada letra se lea del mismo tamaño que la del sistema (unas son más chicas o más anchas)
 FUENTE_SISTEMA = FUENTE_UI
+FUENTE_DIN = "DIN Alternate" if ES_MAC else "Bahnschrift"        # ya vienen con Mac y Windows: la letra de hornos y tableros
 _LETRAS_SISTEMA = dict(texto=FUENTE_SISTEMA, titulo=FUENTE_SISTEMA, numero=FUENTE_SISTEMA, etiqueta=FUENTE_SISTEMA,
                        frase=FUENTE_SISTEMA, mayusculas=False, espacio=0, escala=1.0, escala_titulo=1.0, cursiva=False)
 
@@ -129,14 +132,28 @@ _LETRAS_SISTEMA = dict(texto=FUENTE_SISTEMA, titulo=FUENTE_SISTEMA, numero=FUENT
 #   texto    → texto, suave y tenue de esas ventanas (None = los del tema)
 #   papel    → las hojas del Manual
 #   cuerpo   → el cuerpo de Brooh en la ventana de la IA (arriba, abajo)
-#   ambiente → algo que se mueve en sus pantallas: None, "motas" (Abismo) o "luciernagas" (Ruinas)
-#   material → cómo se pintan paneles, botones e islas (materiales.py): vidrio, relieve, camara, abismo o piedra
+#   ambiente → el lugar donde vive: cocina, cristal, taller, visor, caverna o selva (dibujos.py → AMBIENTES)
+#   material → cómo se pintan paneles, botones e islas (materiales.py): laca, vidrio, relieve, camara, abismo o piedra
 #   letras   → sus letras (ver arriba)
 #   sufijo   → el de sus imágenes en frames/ (dormido_base{sufijo}.png...) y su ícono (iconos/icono{sufijo}.png)
 VARIANTES = {
+    "original": dict(
+        colores={"luz": (86, 140, 255), "luz_encima": (126, 168, 255), "sobre_luz": (5, 9, 20),
+                 "ojo": (232, 241, 255), "brillo_ojos": (64, 122, 255), "texto": (240, 245, 255),
+                 "texto_suave": (156, 169, 198), "texto_gris": (110, 122, 150), "rojo": (255, 112, 124),
+                 "boton": (20, 25, 37), "boton_encima": (29, 38, 58), "activo_fondo": (20, 40, 86), "linea": (32, 40, 58),
+                 "barra_fondo": (11, 14, 22), "barra_borde": (150, 185, 255, 18), "etiqueta_fondo": (16, 21, 32),
+                 "etiqueta_borde": (150, 185, 255, 34), "resalte": (150, 185, 255, 14), "soltar_fondo": (150, 185, 255, 7),
+                 "interruptor_apagado": (32, 39, 56), "perilla": (247, 250, 255), "z": (190, 212, 255),
+                 "verde": (84, 222, 168), "ventanilla_fondo": (9, 12, 18), "ventanilla_panel": (17, 21, 32),
+                 "isla_arriba": (15, 18, 27), "isla_abajo": (5, 6, 10)},
+        ventanas=((17, 21, 32), (8, 10, 16)), texto={"texto": (240, 245, 255), "suave": (156, 169, 198),
+                                                     "tenue": (110, 122, 150)},
+        papel=((246, 248, 252), (224, 230, 242)), cuerpo=((26, 36, 62), (8, 11, 19)), ambiente="cocina",
+        material="laca", sufijo="_original", letras=dict(_LETRAS_SISTEMA, titulo=FUENTE_DIN, numero=FUENTE_DIN, escala_titulo=1.06)),
     "estandar": dict(colores={}, ventanas=((36, 38, 48), (20, 21, 27)), texto=None,
                      papel=((250, 247, 240), (226, 220, 208)), cuerpo=((36, 38, 47), (12, 13, 17)),
-                     ambiente=None, material="vidrio", letras=_LETRAS_SISTEMA, sufijo=""),
+                     ambiente="cristal", material="vidrio", letras=_LETRAS_SISTEMA, sufijo=""),
     "relieve": dict(
         colores={"luz": (242, 242, 243), "luz_encima": (255, 255, 255), "sobre_luz": (20, 21, 23),
                  "ojo": (244, 246, 251), "brillo_ojos": (190, 200, 222), "texto": (232, 232, 234),
@@ -149,7 +166,7 @@ VARIANTES = {
                  "isla_arriba": (34, 35, 38), "isla_abajo": (29, 30, 33)},
         ventanas=((33, 34, 38), (28, 29, 32)), texto={"texto": (236, 236, 238), "suave": (150, 153, 160),
                                                       "tenue": (110, 113, 120)},
-        papel=((236, 236, 238), (214, 215, 219)), cuerpo=((46, 47, 51), (28, 29, 32)), ambiente=None,
+        papel=((236, 236, 238), (214, 215, 219)), cuerpo=((46, 47, 51), (28, 29, 32)), ambiente="taller",
         material="relieve", sufijo="_relieve",
         letras=dict(texto="Poppins", titulo="Bebas Neue", numero="Bebas Neue", etiqueta="Poppins", frase="Poppins",
                     mayusculas=True, espacio=8, escala=0.92, escala_titulo=1.55, cursiva=False)),
@@ -165,7 +182,7 @@ VARIANTES = {
                  "isla_arriba": (27, 28, 30), "isla_abajo": (17, 18, 19)},
         ventanas=((27, 28, 30), (18, 19, 20)), texto={"texto": (233, 224, 204), "suave": (172, 162, 142),
                                                       "tenue": (122, 114, 100)},
-        papel=((236, 228, 210), (222, 212, 190)), cuerpo=((44, 44, 46), (22, 22, 23)), ambiente=None,
+        papel=((236, 228, 210), (222, 212, 190)), cuerpo=((44, 44, 46), (22, 22, 23)), ambiente="visor",
         material="camara", sufijo="_analogico",
         letras=dict(texto="Oswald", titulo="Oswald", numero="IBM Plex Mono", etiqueta="Oswald", frase="Libre Baskerville",
                     mayusculas=True, espacio=14, escala=1.0, escala_titulo=1.0, cursiva=True)),
@@ -181,7 +198,7 @@ VARIANTES = {
                  "isla_arriba": (17, 25, 44), "isla_abajo": (8, 12, 22)},
         ventanas=((18, 27, 48), (8, 12, 22)), texto={"texto": (227, 234, 247), "suave": (150, 162, 190),
                                                      "tenue": (100, 112, 140)},
-        papel=((246, 247, 252), (218, 222, 236)), cuerpo=((34, 48, 90), (14, 21, 40)), ambiente="motas",
+        papel=((246, 247, 252), (218, 222, 236)), cuerpo=((34, 48, 90), (14, 21, 40)), ambiente="caverna",
         material="abismo", sufijo="_abismo",
         letras=dict(texto="Alegreya Sans", titulo="Cinzel", numero="Cinzel", etiqueta="Cinzel", frase="Alegreya",
                     mayusculas=True, espacio=8, escala=1.1, escala_titulo=1.0, cursiva=True)),
@@ -197,17 +214,16 @@ VARIANTES = {
                  "isla_arriba": (78, 75, 65), "isla_abajo": (56, 54, 47)},
         ventanas=((79, 76, 66), (51, 49, 43)), texto={"texto": (239, 230, 207), "suave": (192, 180, 150),
                                                       "tenue": (142, 132, 108)},
-        papel=((239, 227, 191), (226, 211, 166)), cuerpo=((98, 94, 81), (58, 56, 48)), ambiente="luciernagas",
+        papel=((239, 227, 191), (226, 211, 166)), cuerpo=((98, 94, 81), (58, 56, 48)), ambiente="selva",
         material="piedra", sufijo="_ruinas",
         letras=dict(texto="Alegreya", titulo="Uncial Antiqua", numero="Alegreya", etiqueta="Alegreya SC", frase="Alegreya",
                     mayusculas=False, espacio=0, escala=1.1, escala_titulo=1.15, cursiva=True)),
 }
-CAMBIOS_DE_ESTILO = {v: d["colores"] for v, d in VARIANTES.items()}   # (nombre de antes, por si algo lo usa)
 TEMA_ACTUAL = "oscuro"
-ESTILO_ACTUAL = "estandar"
+ESTILO_ACTUAL = "original"
 TONO_ACTUAL = "oscuro"              # (Relieve tenía claro y oscuro; desde Beta v3 solo es negro)
-VARIANTE_ACTUAL = "estandar"
-MATERIAL_ACTUAL = "vidrio"
+VARIANTE_ACTUAL = "original"
+MATERIAL_ACTUAL = "laca"
 LETRAS = dict(_LETRAS_SISTEMA)
 FUENTE_TITULO = FUENTE_NUMERO = FUENTE_ETIQUETA = FUENTE_FRASE = FUENTE_SISTEMA
 
@@ -215,7 +231,7 @@ FUENTE_TITULO = FUENTE_NUMERO = FUENTE_ETIQUETA = FUENTE_FRASE = FUENTE_SISTEMA
 def estilo_valido(estilo):
     """El estilo guardado, o su reemplazo si era uno que ya no existe (Formal → Relieve, Pastel → Estándar)."""
     estilo = ESTILOS_VIEJOS.get(estilo, estilo)
-    return estilo if estilo in TEMA_DE_ESTILO else "estandar"
+    return estilo if estilo in TEMA_DE_ESTILO else "original"
 
 
 def tema_de(estilo, tono="oscuro"):
@@ -228,7 +244,7 @@ def variante_de(estilo, tono="oscuro"):
 
 
 def datos_variante(variante=None):
-    return VARIANTES.get(variante or VARIANTE_ACTUAL, VARIANTES["estandar"])
+    return VARIANTES.get(variante or VARIANTE_ACTUAL, VARIANTES["original"])
 
 
 _FUENTES_CARGADAS = set()
@@ -244,7 +260,20 @@ def cargar_fuentes():
             registro.warning("No pude cargar la letra %s", archivo.name)
             continue
         _FUENTES_CARGADAS.update(QFontDatabase.applicationFontFamilies(indice))
+    if QFontDatabase.hasFamily(FUENTE_DIN):
+        _FUENTES_CARGADAS.add(FUENTE_DIN)
     return set(_FUENTES_CARGADAS)
+
+
+def calentar_letras():
+    """Dibuja un símbolo raro donde nadie lo ve. El primero obliga a Windows a abrir todas sus letras para encontrarlo
+    (medio segundo): mejor aquí, al arrancar, que al tocar un botón."""
+    imagen = QImage(8, 8, QImage.Format_ARGB32_Premultiplied)
+    pincel = QPainter(imagen)
+    for familia in {_familia(letra) for letra in LETRAS.values() if isinstance(letra, str)}:
+        pincel.setFont(QFont(familia, 9))
+        pincel.drawText(0, 8, "◎")
+    pincel.end()
 
 
 def _familia(nombre):
@@ -329,9 +358,10 @@ def aplicar_tema(nombre=None, estilo=None, tono=None):
     for nombre_global, papel in (("FUENTE_UI", "texto"), ("FUENTE_TITULO", "titulo"), ("FUENTE_NUMERO", "numero"),
                                  ("FUENTE_ETIQUETA", "etiqueta"), ("FUENTE_FRASE", "frase")):
         publicar_tema(nombre_global, _familia(LETRAS[papel]))
+    olvidar_dibujos()
 
 
-aplicar_tema(estilo="estandar")
+aplicar_tema(estilo="original")
 
 
 def con_transparencia(color, alfa):
@@ -354,3 +384,4 @@ def aplicar_calidez(tema, calidez):
         actual = globals()["COLOR_" + nombre]
         if actual is not None:
             publicar_tema("COLOR_" + nombre, mezclar_color(actual, calido, calidez))
+    olvidar_dibujos()

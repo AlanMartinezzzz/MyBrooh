@@ -18,7 +18,9 @@ echo === Cambios que se van a guardar ===
 git status --short
 echo.
 set /p MENSAJE=Describe en pocas palabras lo que hiciste hoy: 
-if "%MENSAJE%"=="" set MENSAJE=Avances del %date%
+rem Las comillas del mensaje se quitan: cortarian los comandos de abajo
+if defined MENSAJE set "MENSAJE=%MENSAJE:"=%"
+if not defined MENSAJE set "MENSAJE=Avances del %date%"
 
 rem Primero trae lo que haya cambiado en GitHub (por ejemplo, si algo se arreglo alla) para no chocar
 git pull --rebase --autostash
@@ -29,9 +31,12 @@ if errorlevel 1 (
     exit /b 1
 )
 git add -A
+if errorlevel 1 goto :no_guardo
 rem Los scripts de Mac (.command) se marcan como ejecutables para que abran con doble clic en el Mac
 git update-index --chmod=+x Brooh/probar.command Brooh/actualizarBrooh.command Brooh/subirGitHub.command >nul 2>&1
-git commit -m "%MENSAJE%"
+rem Si no hay nada nuevo no hace falta guardar, pero si subir (quiza quedo algo de la vez pasada)
+git diff --cached --quiet || git commit -m "%MENSAJE%"
+if errorlevel 1 goto :no_guardo
 git push
 if errorlevel 1 (
     echo.
@@ -42,3 +47,10 @@ if errorlevel 1 (
 echo.
 echo  Listo: GitHub ya tiene lo de hoy.
 pause
+exit /b 0
+
+:no_guardo
+echo.
+echo  NO SE GUARDO NI SE SUBIO NADA. Copia el mensaje de arriba para pedir ayuda.
+pause
+exit /b 1

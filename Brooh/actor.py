@@ -1,0 +1,524 @@
+"""Brooh en persona: te saluda al abrir, viaja a la ventanilla que abres, regresa a casa y se despide.
+
+La bienvenida y la despedida las da Brooh: su pantallita y sus puñitos (presentador.py). Por las ventanillas pasea el
+personaje que elegiste (personajes.py).
+Sus islas viajan en una maleta: al entrar las pone en su lugar y al salir se las lleva (mudar_islas).
+Solo hay un Brooh: mientras está en una ventanilla (mini_brooh.py), su lugar de arriba se queda sin ojos.
+Cada escena es un generador: cada «yield» es un cuadro, así se lee en orden, como un guion."""
+from comun import *
+from utilidades import *
+from temas import *
+from enfoque import trato
+from bienvenida import colores_de_estilo
+from presentador import Presentador, pintar_maleta, MALETA
+from recorrido import letras_de, medida_dialogo, pintar_dialogo, LETRAS_SEG
+from personajes import pintar_mini, personaje_elegido, transparente, CUADRITO
+from sistema import siempre_visible_en_mac
+registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
+
+GRANDE = 1.15                        # el tamaño de Brooh al saludar
+CHICO = 0.22                         # y al meterse en su lugar de arriba
+EN_CASA = 0.5                        # el del personaje en ese mismo lugar
+DURA_NUBE = 0.6
+DURA_DESTELLO = 0.5
+VUELA, ENTRE_ISLAS = 0.55, 0.36       # lo que tarda una isla entre su lugar y la maleta, y cada cuánto sale otra
+BUSCA = 0.15                         # lo que tarda en meter el puñito por ella
+LETRA = 1.5                          # cuánto se agranda su caja de diálogo
+
+
+def pintar_puff(p, centro, k, tamano, luz):
+    """La nubecita: bolitas de cuadritos que salen, se encogen y se van, con unas chispas del color de tu estilo."""
+    sale = 1 - (1 - k) ** 3
+    q = CUADRITO * tamano
+    p.setRenderHint(QPainter.Antialiasing, False)      # sin rayitas entre un cuadrito y otro
+    for i in range(10):
+        giro = i * 0.628 + (i % 3) * 0.2
+        lejos = (9 + 4 * (i % 3)) * sale * tamano
+        punto = centro + QPointF(math.cos(giro) * lejos * 1.35, math.sin(giro) * lejos * 0.8 - 5 * k * tamano)
+        lado = round((4 - i % 2) * (1 - k ** 2)) * q
+        if lado > 0:
+            color = transparente("#ffffff" if i % 2 else "#dfe5ef", 245 * min(1, 2.4 * (1 - k)))
+            p.fillRect(QRectF(punto.x() - lado / 2 - q / 2, punto.y() - lado / 2, lado + q, lado), color)
+            p.fillRect(QRectF(punto.x() - lado / 2, punto.y() - lado / 2 - q / 2, lado, q / 2), color)
+            p.fillRect(QRectF(punto.x() - lado / 2, punto.y() + lado / 2, lado, q / 2), color)
+    for i in range(7):
+        giro, lejos = i * 0.9 + 0.3, 27 * sale * tamano
+        p.fillRect(QRectF(centro.x() + math.cos(giro) * lejos * 1.2, centro.y() + math.sin(giro) * lejos * 0.85, q * 0.7, q * 0.7),
+                   transparente(luz, 230 * (1 - k)))
+
+
+def rebote(x):
+    """De 0 a 1, se pasa un poquito y regresa (para la tapa de la maleta)."""
+    if x <= 0:
+        return 0.0
+    x = min(1.0, x) - 1
+    return 1 + 2.7 * x ** 3 + 1.7 * x ** 2
+
+
+def pintar_destello(p, lugar, k, luz):
+    """Al poner una isla: un marco de luz que se abre desde ella y cuatro chispitas en sus esquinas."""
+    sale = 1 - (1 - k) ** 3
+    p.save()
+    p.setBrush(Qt.NoBrush)
+    p.setPen(QPen(transparente(luz, 200 * (1 - k)), 2.2 * (1 - k) + 0.6))
+    marco = lugar.adjusted(-14 * sale, -10 * sale, 14 * sale, 10 * sale)
+    radio = min(marco.height() / 2, 22)
+    p.drawRoundedRect(marco, radio, radio)
+    p.setPen(Qt.NoPen)
+    p.setBrush(transparente("#ffffff", 240 * (1 - k)))
+    for esquina in (marco.topLeft(), marco.topRight(), marco.bottomLeft(), marco.bottomRight()):
+        largo, ancho = 7 * (1 - k * 0.6), 1.6
+        p.drawRect(QRectF(esquina.x() - largo / 2, esquina.y() - ancho / 2, largo, ancho))
+        p.drawRect(QRectF(esquina.x() - ancho / 2, esquina.y() - largo / 2, ancho, largo))
+    p.restore()
+
+
+class Actor(QWidget):
+    """Una ventana transparente, del tamaño justo de cada escena. Solo repinta el pedacito donde está el personaje."""
+
+    def __init__(self, brooh):
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.NoDropShadowWindowHint
+                         | Qt.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        siempre_visible_en_mac(self)
+        self.brooh = brooh
+        self.pos, self.tam = QPointF(), 0.0       # en la pantalla, no en la ventana · 0 = no se ve
+        self.pose = {}
+        self.globo, self.escritas, self.k_globo = None, 0, 0.0      # lo que dice, letra por letra, y cuánto abre su caja
+        self.nubes = []                           # [lugar, cuánto lleva (0 a 1), tamaño]
+        self.destellos = []                       # [el lugar de una isla que acaba de poner, cuánto lleva (0 a 1)]
+        self.sombra = None                        # (dónde está el piso, qué tan alto va) mientras brinca
+        self.guardando = False                    # las islas van a la maleta (True) o salen de ella
+        self.escena = None
+        self.t = self.dt = self.antes = 0.0
+        self.prisa = False                        # un clic en él: se salta el saludo
+        self.fuera = False                        # no está en casa: allá arriba no se ven sus ojos
+        self.con = None                           # el MiniBrooh de la ventanilla a la que fue
+        self.ocupado = False                      # es Brooh, que saluda, enseña o se despide: no acepta viajes
+        self.cara, self.visible = Presentador(), 1.0
+        self.maleta = None                        # (cuánto ha salido, cuánto abre la tapa, cómo se mece)
+        self.vuelan = {}                          # isla: [su foto, de su lugar (0) a la maleta (1)]
+        self.enseña = False                       # ya saludó y espera su tarjeta del recorrido
+        self.sucio = QRect()
+        self.reloj = QTimer(self)
+        self.reloj.setTimerType(Qt.PreciseTimer)
+        self.reloj.timeout.connect(self.cuadro)
+
+    # ---------- el motor ----------
+    def empezar(self, escena, *lugares):
+        """Pone una escena (y quita la que estaba). lugares: los puntos por donde va a pasar."""
+        caja = QRectF(lugares[0], QSizeF(1, 1))
+        for lugar in lugares[1:]:
+            caja = caja.united(QRectF(lugar, QSizeF(1, 1)))
+        self.setGeometry(caja.adjusted(-160, -160, 160, 160).toAlignedRect())
+        self.escena, self.antes, self.prisa = escena, time.monotonic(), False
+        self.show()
+        self.raise_()
+        self.reloj.start(8)
+        self.update()
+
+    def cuadro(self):
+        ahora = time.monotonic()
+        self.dt, self.antes = min(0.035, ahora - self.antes), ahora      # si la compu se atora, sigue donde iba: no brinca
+        self.t += self.dt
+        for nube in self.nubes:
+            nube[1] += self.dt / DURA_NUBE
+        self.nubes = [nube for nube in self.nubes if nube[1] < 1]
+        for destello in self.destellos:
+            destello[1] += self.dt / DURA_DESTELLO
+        self.destellos = [destello for destello in self.destellos if destello[1] < 1]
+        escena = self.escena
+        if escena is not None and next(escena, "fin") == "fin" and self.escena is escena:       # al terminar pudo empezar otra
+            self.escena = None
+        self.cara.vivir(self.dt)
+        if self.escena is None and not self.nubes and not self.destellos:
+            self.reloj.stop()
+            self.hide()
+        zona = self.zona()
+        self.update(zona.united(self.sucio))
+        self.sucio = zona
+
+    def durante(self, segundos):
+        pasado = 0.0
+        while pasado < segundos and not self.prisa:
+            yield pasado / segundos
+            pasado += self.dt
+        yield 1.0
+
+    def sonar(self, nombre):
+        if not self.brooh.config.get("no_molestar"):
+            self.brooh.sonar(nombre)
+
+    def puff(self, tamano, sonido):
+        self.nubes.append([QPointF(self.pos), 0.0, tamano])
+        self.sonar(sonido)
+
+    # ---------- las escenas ----------
+    def entrar(self, al_terminar, te_enseña=False):
+        """Al abrir Brooh: llega con su maleta, saluda y se va a su casa. Con te_enseña no se va: sigue el recorrido (ir_a_enseñar)."""
+        self.ocupado = self.fuera = True
+        self.brooh.sonidos.preparar("hola", "puffito", "clic", "tic", "letra")
+        self.cara, self.visible = Presentador(), 0.0
+        casa = self.brooh.punto_ojos()
+        pantalla = (QGuiApplication.screenAt(casa.toPoint()) or QGuiApplication.primaryScreen()).availableGeometry()
+        self.pos, self.tam = QPointF(pantalla.center().x(), pantalla.top() + pantalla.height() * 0.46), 0.0
+        self.empezar(self._entrar(al_terminar, te_enseña), self.pos - QPointF(260, 200), self.pos + QPointF(520, 60), *self.junto_a(casa))
+
+    def _entrar(self, al_terminar, te_enseña):
+        yield from self.durante(0.12)
+        self.tam = GRANDE
+        self.sonar("puffito")
+        yield from self.brincar(True)
+        quien = trato(self.brooh.config)
+        yield from self.saludar(f"¡Hola, {quien}!" if quien else "¡Hola!",
+                                "Te enseño cómo funciono" if te_enseña else "Acomodo todo en un momento", "hola", 2.1)
+        self.prisa = False
+        self.brooh.llevar_islas(self.brooh.ISLAS)          # todavía las trae en la maleta
+        self.brooh.setWindowOpacity(0)                     # su consola también: aparece cuando la saca (mudar_islas)
+        self.brooh.show()
+        yield from self.flotar(lambda: self.brooh.punto_ojos() + QPointF(0, 150), 0.62)
+        yield from self.mudar_islas(False)
+        dia = None if te_enseña else self.brooh.saludo_del_dia()        # el saludo del día, ya con todo en su lugar
+        if dia:
+            self.prisa = False
+            yield from self.saludar(*dia, "tic", 1.6)
+            self.prisa = False
+        self.enseña = te_enseña
+        if not te_enseña:
+            yield from self.volver()
+        al_terminar()
+
+    def junto_a(self, casa):
+        """Los puntos por donde vuelan las islas, para que quepan en la ventana."""
+        return casa - QPointF(420, 0), casa + QPointF(420, 0)
+
+    def mudar_islas(self, guardar):
+        """Saca la maleta y mete sus islas una por una (guardar), o las saca y pone cada una en su lugar."""
+        casa, self.guardando = self.brooh, guardar
+        yield from self.durante(0.15)
+        lejos = lambda isla: casa.lugar_isla(isla).center().x() - self.pos.x()
+        # primero pone las de la orilla, y al guardar empieza por las de junto: ninguna pasa encima de otra
+        nombres = sorted(casa.islas_a_la_vista(), key=lambda isla: abs(lejos(isla)), reverse=not guardar)
+        if guardar:
+            nombres.append("consola")                      # al final, el lugar donde viven sus ojos
+        else:
+            nombres.insert(0, "consola")                   # primero su consola: ahí viven sus ojos
+            casa.llevar_islas(nombres)                     # las que apenas vienen saldrán solas
+        self.sonar("puffito")
+        self.cara.poner("lleva", mirar=(13, 5))
+        traia = self.maleta is not None
+        for k in self.durante(0.45):
+            self.maleta = 1.0 if traia else suave(k * 2), rebote(k * 2 - 1), 0.0       # la tapa se abre de golpe y rebota
+            yield
+        busca = 0 if guardar else BUSCA
+        total = busca + VUELA + ENTRE_ISLAS * (len(nombres) - 1) + 0.1 if nombres else 0
+        for k in self.durante(total):
+            for i, isla in enumerate(nombres):
+                pasado = k * total - i * ENTRE_ISLAS
+                if pasado <= 0:
+                    continue
+                pasado -= busca
+                avance = limitar(pasado / VUELA)
+                if avance < 1:                             # manda la última que empezó
+                    if avance > 0.6 if guardar else pasado < 0:
+                        self.cara.poner("mete", feliz=guardar, mirar=(13, 8), giro=3)
+                    else:
+                        self.cara.poner("levanta", feliz=True, mirar=(limitar(lejos(isla) / 14, -13, 13), -9), giro=limitar(lejos(isla) / 60, -4, 4))
+                if isla not in self.vuelan and pasado < VUELA + 0.07:
+                    self.vuelan[isla] = [casa.foto_isla(isla), 0.0]
+                    if guardar:
+                        casa.llevar_islas(casa.islas_fuera | {isla})
+                        if isla == "consola":
+                            casa.setWindowOpacity(0)
+                        self.sonar("tic")
+                if isla in self.vuelan:
+                    self.vuelan[isla][1] = avance if guardar else 1 - avance
+                if avance == 1 and not guardar and isla in casa.islas_fuera:
+                    casa.llevar_islas(casa.islas_fuera - {isla})
+                    if isla == "consola":
+                        casa.setWindowOpacity(1)
+                    self.destellos.append([casa.lugar_isla(isla), 0.0])
+                    self.sonar("clic")
+                if pasado >= VUELA + (0 if guardar else 0.07):         # al ponerla, espera a que se vea la de verdad
+                    self.vuelan.pop(isla, None)
+            yield
+        self.vuelan = {}
+        casa.setWindowOpacity(0 if guardar else 1)         # también si un clic se saltó la escena
+        self.sonar("clic")
+        self.cara.poner("lleva", feliz=True, mirar=(13, 5))
+        for k in self.durante(0.25):
+            self.maleta = 1.0, 1 - suave(k), 0.0
+            yield
+        if not guardar:
+            for k in self.durante(0.2):
+                self.maleta = 1 - suave(k), 0.0, 0.0
+                yield
+            self.maleta = None
+
+    def volver(self):
+        """Brooh se mete en su lugar de arriba."""
+        yield from self.flotar(self.brooh.punto_ojos, CHICO)
+        self.ocupado = self.fuera = False
+        self.tam = 0.0
+
+    def ir_a_enseñar(self, recorrido):
+        """Va a la tarjeta del recorrido y desde ahí sigue ella. Al cerrarla regresa a casa."""
+        def llega():
+            yield from self.flotar(recorrido.lugar_brooh, recorrido.BROOH)
+            recorrido.recibir(self.cara)
+            yield
+            yield
+            self.tam = 0.0
+
+        def regresa():
+            self.pos, self.tam, self.cara = recorrido.lugar_brooh(), recorrido.BROOH, recorrido.cara
+            self.empezar(self.volver(), self.pos, self.brooh.punto_ojos())
+        if not self.enseña:
+            self.desde_casa()
+        self.enseña = False
+        recorrido.terminado.connect(regresa)
+        self.empezar(llega(), self.pos, recorrido.lugar_brooh())
+
+    def desde_casa(self):
+        """Brooh sale de donde esté: de la ventanilla que visitaba o de su lugar de arriba."""
+        if self.con is not None:
+            self.con.soltar()
+        if not self.fuera:
+            self.pos = self.brooh.punto_ojos()
+        self.con, self.nubes, self.cara, self.tam = None, [], Presentador(), CHICO
+        self.ocupado = self.fuera = True
+
+    def flotar(self, hasta, tam):
+        """Se desliza con calma hasta ahí, con los puñitos guardados o su maleta, y cambia de tamaño en el camino."""
+        desde, tam_0 = QPointF(self.pos), self.tam
+        lejos = hasta() - desde
+        hacia = limitar(lejos.x() / 300, -1, 1), limitar(lejos.y() / 300, -1, 1)
+        self.cara.poner("lleva" if self.maleta else "guardados", mirar=(10 * hacia[0], 9 * hacia[1]), giro=5 * hacia[0])
+        yield from self.durante(0.12)                      # primero mira a dónde va
+        for k in self.durante(limitar(math.hypot(lejos.x(), lejos.y()) / 900, 0.45, 0.75)):
+            s = k * k * k * (k * (6 * k - 15) + 10)        # arranca y frena sin que se note
+            self.pos, self.tam = desde + (hasta() - desde) * s, mezclar(tam_0, tam, s)
+            if self.maleta:                                # la maleta se queda atrás y luego lo alcanza, como un péndulo
+                self.maleta = *self.maleta[:2], -10 * hacia[0] * math.sin(math.pi * k) + 4 * hacia[0] * math.sin(2 * math.pi * k)
+            self.visible = limitar(k / 0.15 if tam_0 == CHICO else (1 - k) / 0.15 if tam == CHICO else 1)      # sale de su casa, o entra
+            yield
+
+    def despedirse(self, al_terminar):
+        """Al apagar Brooh: guarda sus islas y su consola en la maleta, dice adiós y se va con ella."""
+        self.desde_casa()
+        piso = QPointF(self.brooh.punto_ojos().x(), self.brooh.rect_visible().bottom() + 250)
+        self.empezar(self._despedirse(piso, al_terminar), self.pos, piso - QPointF(260, 200), piso + QPointF(520, 60),
+                     *self.junto_a(self.brooh.punto_ojos()))
+
+    def _despedirse(self, piso, al_terminar):
+        yield from self.flotar(lambda: piso, GRANDE * 0.85)
+        yield from self.mudar_islas(True)
+        yield from self.saludar("¡Hasta luego!", "Aquí te espero", "adios", 1.7)
+        self.prisa = False
+        yield from self.brincar(False)
+        al_terminar()
+
+    def brincar(self, entra):
+        """Llega por la derecha brincando con su maleta. Al salir se va por ahí mismo."""
+        hacia, lugar = -1 if entra else 1, QPointF(self.pos)
+        self.cara.poner("lleva", feliz=True, mirar=(14 * hacia, 0), giro=5 * hacia)
+        piso, brinco = lugar.y() + 92 * self.tam, 0
+        for k in self.durante(1.0):
+            lejos = 1 - k if entra else k
+            salto = abs(math.sin(k * 4 * math.pi))
+            self.pos = lugar + QPointF(500 * lejos * lejos * (1.6 - 0.6 * lejos), -26 * salto)
+            self.cara.aplasta = 0.11 * (1 - salto) ** 6 - 0.05 * salto           # se achata al caer y se estira en el aire
+            self.maleta = 1.0, 0.0, 9 * math.sin(k * 8 * math.pi)
+            self.visible = limitar((1 - lejos) / 0.25)
+            self.sombra = piso, salto
+            if int(k * 4) != brinco and k < 1:            # tocó el piso: un poquito de polvo
+                brinco = int(k * 4)
+                self.nubes.append([QPointF(self.pos.x() - 20 * hacia, piso), 0.25, 0.4])
+            yield
+        self.cara.aplasta, self.sombra = 0.0, None
+
+    def ir_con(self, mini):
+        """Lo manda a la ventanilla de ese MiniBrooh, o a casa (None). Se puede llamar en cada cuadro."""
+        if mini is self.con or self.ocupado:
+            return
+        self.con = mini
+        if not self.fuera:
+            self.pos, self.tam, self.fuera = self.brooh.punto_ojos(), EN_CASA, True
+        hasta, tam = (self.brooh.punto_ojos, EN_CASA) if mini is None else (mini.su_casa, mini.tamano())
+        self.empezar(self._viajar(hasta, tam), self.pos, hasta())
+
+    def _viajar(self, hasta, tam):
+        """De donde está a hasta() (se pregunta en cada cuadro: la ventanilla puede moverse mientras va)."""
+        tam_0, desde, mini = self.tam, QPointF(self.pos), self.con
+        for k in self.durante(0.1):                        # toma vuelo
+            self.pose = {"aplasta": 0.22 * math.sin(math.pi * k / 2)}
+            yield
+        if tam_0 <= EN_CASA:
+            self.puff(1.0, "puffito")
+        quien = personaje_elegido(self.brooh.config)
+        d = hasta() - desde
+        for k in self.durante(limitar(math.hypot(d.x(), d.y()) / 900, 0.5, 0.8)):
+            s, fin = k * k * (3 - 2 * k), hasta()
+            arco = QPointF((desde.x() + fin.x()) / 2, min(desde.y(), fin.y()) - 60)
+            aire = math.sin(math.pi * k)
+            self.pos = desde * (1 - s) ** 2 + arco * 2 * s * (1 - s) + fin * s ** 2
+            self.tam = mezclar(tam_0, tam, s) + 0.5 * aire                                        # a medio salto se acerca a ti
+            if quien == "fantasma":
+                self.pos += QPointF(0, 9 * math.sin(k * 4 * math.pi) * aire)
+            self.pose = {"aire": True, "feliz": True, "aplasta": -0.16 * aire, "voltea": limitar(d.x() / 60, -0.9, 0.9) * aire,
+                         "motor": quien == "robot", "deshecho": aire if quien == "pixel" else 0.0,
+                         "vuelta": s if quien in ("brooh", "ninja", "mochi") else 0.0}
+            yield
+        self.pose = {}
+        if tam <= EN_CASA:
+            self.puff(1.0, "puffito")
+            self.fuera = False
+            self.tam = 0.0
+        elif mini is not None and not self.ocupado:
+            mini.llegar_de_viaje()
+            for _ in range(3):                             # la otra ventana tarda un par de cuadros en verse
+                yield
+            self.tam = 0.0                                 # desde aquí lo dibuja mini_brooh.py
+
+    def saludar(self, titulo, detalle, sonido, segundos):
+        """Lo dice en su caja de diálogo, letra por letra; su sonido suena al terminar (antes, las letras lo cortarían)."""
+        self.globo, self.escritas = letras_de(f"*{titulo}*", detalle), 0
+        segundos = max(segundos, 0.2 + len(self.globo) / LETRAS_SEG + 1.2)        # siempre alcanza a leerse completo
+        for k in self.durante(segundos):
+            ya = k * segundos
+            escritas = int(limitar((ya - 0.2) * LETRAS_SEG, 0, len(self.globo)))
+            if escritas != self.escritas:
+                self.escritas = escritas
+                if escritas == len(self.globo):
+                    self.sonar(sonido)
+                elif escritas % 2:
+                    self.sonar("letra")
+            self.k_globo = suave(ya / 0.3) if ya < 0.3 else limitar((segundos - ya) / 0.2)
+            if ya < segundos * 0.75:
+                self.cara.poner("despide", feliz=ya > 0.3, giro=-3)
+            else:
+                self.cara.poner("lleva")
+            yield
+        self.globo, self.k_globo = None, 0.0
+
+    def mousePressEvent(self, evento):
+        self.prisa = True
+
+    # ---------- dibujo ----------
+    def caja_globo(self):
+        medida = medida_dialogo(self.globo) * LETRA        # debajo de él y de su maleta
+        return QRectF(self.pos + QPointF(-medida.width() / 2, 96 * self.tam + 8), medida)
+
+    def zona(self):
+        r = (200 if self.maleta else 160 if self.ocupado else 40) * self.tam + 4
+        zona = QRectF(self.pos.x() - r, self.pos.y() - r, 2 * r, 2 * r) if self.tam > 0 else QRectF()
+        for lugar, _, tamano in self.nubes:
+            r = 40 * tamano
+            zona = zona.united(QRectF(lugar.x() - r, lugar.y() - r, 2 * r, 2 * r))
+        for isla, (foto, k) in self.vuelan.items():
+            for paso in (k, limitar(k + 0.2), limitar(k - 0.2)):        # también su estela
+                centro, escala, _ = self.en_vuelo(isla, foto, paso)
+                r = foto.deviceIndependentSize().width() * escala / 2 + 30
+                zona = zona.united(QRectF(centro.x() - r, centro.y() - r, 2 * r, 2 * r))
+        for lugar, _ in self.destellos:
+            zona = zona.united(lugar.adjusted(-30, -30, 30, 30))
+        if self.sombra:
+            zona = zona.united(QRectF(self.pos.x() - 120 * self.tam, self.sombra[0] - 20, 280 * self.tam, 40))
+        if self.globo:
+            zona = zona.united(self.caja_globo())
+        return zona.translated(-self.x(), -self.y()).toAlignedRect()
+
+    def en_vuelo(self, isla, foto, k):
+        """(centro, tamaño, giro) de una isla entre su lugar (k = 0) y la maleta (k = 1)."""
+        lugar, boca, s = self.brooh.lugar_isla(isla).center(), self.pos + MALETA * self.tam, k * k * (3 - 2 * k)
+        alto = boca.y() - lugar.y()                        # sube derechito de la maleta y llega a su lugar desde abajo
+        return (lugar * (1 - s) ** 3 + QPointF(lugar.x(), lugar.y() + 0.45 * alto) * 3 * s * (1 - s) ** 2
+                + QPointF(boca.x(), boca.y() - 0.75 * alto) * 3 * s * s * (1 - s) + boca * s ** 3,
+                mezclar(1, 66 * self.tam / foto.deviceIndependentSize().width(), s) * (1 + 0.1 * math.sin(math.pi * limitar(s / 0.22))),
+                limitar((boca.x() - lugar.x()) / 12, -14, 14) * math.sin(math.pi * s) + 9 * math.sin(2 * math.pi * s))     # se mece y rebota junto a su lugar
+
+    def pintar_equipaje(self, p):
+        """La maleta y, entre la tapa y el frente, las islas que van o vienen."""
+        sale, abre, mece = self.maleta
+        traga = max((math.sin(math.pi * limitar(4 * k - 3)) for _, k in self.vuelan.values()), default=0)
+        for atras in (True, False):
+            p.save()
+            p.translate(self.pos)
+            p.scale(self.tam, self.tam)
+            p.translate(MALETA - QPointF(0, 44))           # cuelga del asa
+            p.rotate(mece)
+            p.translate(0, 44 + 32 * (1 - sale))
+            p.scale(sale * (1 + 0.06 * traga), sale * (1 - 0.06 * traga))
+            pintar_maleta(p, abre, atras, self.t)
+            p.restore()
+            for isla, (foto, k) in self.vuelan.items() if atras else ():
+                atras_de = -1 if self.guardando else 1                           # la estela va por donde ya pasó
+                for j, opaca in ((2, 0.12), (1, 0.22), (0, 1.0)):                # su estela, y luego ella
+                    paso = limitar(k + atras_de * 0.07 * j)
+                    if j and not 0.06 < k < 0.94:
+                        continue
+                    centro, escala, giro = self.en_vuelo(isla, foto, paso)
+                    p.save()
+                    p.setOpacity(p.opacity() * opaca)
+                    p.setRenderHint(QPainter.SmoothPixmapTransform)
+                    p.translate(centro)
+                    p.rotate(giro)
+                    p.scale(escala, escala)
+                    medida = foto.deviceIndependentSize()
+                    p.drawPixmap(QPointF(-medida.width() / 2, -medida.height() / 2), foto)
+                    p.restore()
+
+    def paintEvent(self, evento):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.translate(-self.x(), -self.y())
+        config = self.brooh.config
+        colores = colores_de_estilo(config.get("estilo", "original"), config.get("tono", "claro"))
+        if self.sombra and self.tam > 0.02:
+            piso, alto = self.sombra
+            ancho = 130 * self.tam * (1 - 0.3 * alto)
+            sombra = QRadialGradient(QPointF(self.pos.x() + 30 * self.tam, piso), ancho / 2)
+            sombra.setColorAt(0, QColor(0, 0, 0, int(70 * (1 - 0.45 * alto) * self.visible)))
+            sombra.setColorAt(1, QColor(0, 0, 0, 0))
+            p.save()
+            p.translate(self.pos.x() + 30 * self.tam, piso)
+            p.scale(1, 0.22)
+            p.translate(-self.pos.x() - 30 * self.tam, -piso)
+            p.setPen(Qt.NoPen)
+            p.setBrush(sombra)
+            p.drawEllipse(QPointF(self.pos.x() + 30 * self.tam, piso), ancho / 2, ancho / 2)
+            p.restore()
+        for lugar, k in self.destellos:
+            pintar_destello(p, lugar, k, colores[2])
+        if self.tam > 0.02 and self.ocupado:
+            p.save()
+            p.setOpacity(self.visible)
+            if self.maleta:
+                self.pintar_equipaje(p)
+            p.translate(self.pos)
+            p.scale(self.tam, self.tam)
+            self.cara.pintar(p)
+            p.restore()
+        elif self.tam > 0.02:
+            p.save()
+            p.translate(self.pos)
+            p.scale(self.tam, self.tam)
+            if personaje_elegido(config) == "fantasma" and self.pose.get("aire"):
+                p.setOpacity(0.7)
+            pintar_mini(p, personaje_elegido(config), colores, t=self.t, piso=not self.pose.get("aire"), **self.pose)
+            p.restore()
+        p.setPen(Qt.NoPen)
+        for lugar, k, tamano in self.nubes:
+            pintar_puff(p, lugar, k, tamano, colores[2])
+        if self.globo and self.k_globo > 0.02:
+            p.setRenderHint(QPainter.Antialiasing)
+            self.pintar_globo(p)
+        p.end()
+
+    def pintar_globo(self, p):
+        caja = self.caja_globo()
+        p.translate(caja.center())
+        p.scale(LETRA, LETRA * self.k_globo)               # se abre como una persiana
+        caja = QRectF(-caja.width() / 2 / LETRA, -caja.height() / 2 / LETRA, caja.width() / LETRA, caja.height() / LETRA)
+        pintar_dialogo(p, caja, self.globo, self.escritas)

@@ -1,5 +1,5 @@
-"""Ayuda de Brooh: demos animadas (como un GIF hecho con dibujo), el «?» de ayuda de cada
-pantalla y el recorrido de bienvenida (se puede saltar y se repite desde el Manual).
+"""Ayuda de Brooh: demos animadas (como un GIF hecho con dibujo) y el «?» de ayuda de cada pantalla.
+Las demos también salen en el recorrido (recorrido.py).
 
 Las demos se dibujan con QPainter: no pesan nada y se ven nítidas en cualquier pantalla.
 """
@@ -8,27 +8,18 @@ from ajustes import *
 from utilidades import *
 from temas import *
 from dibujos import pintar_ojos
-from PySide6.QtWidgets import QLabel, QHBoxLayout, QPushButton
+from PySide6.QtWidgets import QLabel
 
 # Qué explica cada demo: (título, texto). La clave es la pantalla de Brooh.
 TEXTOS_AYUDA = {
-    "despertar": ("Despierta a Brooh", "Pasa el mouse por encima de Brooh (arriba, al centro). Se despierta y te muestra su barra."),
-    "islas": ("Las islas", "A los lados de Brooh: música, Hoy (hora y clima), Rendimiento y Enfoque. Pasa el mouse para "
-                           "cambiar su tamaño."),
-    "pdf": ("Herramientas PDF", "Arrastra archivos sobre Brooh. Word, fotos o Excel se convierten a PDF; si sueltas varios "
-                                "PDF, ahí mismo eliges unirlos."),
-    "enfoque": ("Modo enfoque", "Elige cuántos minutos y empieza. Brooh cuida que no te distraigas y te avisa al terminar."),
-    "captura": ("Captura inteligente", "Recorta cualquier parte de la pantalla: copia el texto, tradúcelo, guárdalo o "
-                                       "llévalo a PDF."),
-    "tareas": ("Tareas", "Anota lo que tienes que hacer y márcalo al terminar. Brooh te recuerda lo de hoy."),
-    "ia": ("Brooh IA", f"Tu asistente: escríbele o háblale ({ATAJO_IA}). Tus charlas recientes quedan a la izquierda."),
-    "ayuda": ("¿Dudas? Toca «?»", "En cada pantalla, junto a la ✕, hay un «?». Deja el mouse encima y ves cómo "
-                                  "funciona; tócalo y se abre el Manual."),
-    "opciones": ("Ajustes", "Todo lo de Brooh en un lugar: estilo, islas, privacidad, versiones nuevas y más."),
-    "islas_ajustes": ("Islas", "Enciende o apaga cada isla y elige cuánto muestra."),
+    "islas": ("Las islas", "Música, hora, clima y más, a los lados de Brooh."),
+    "pdf": ("Herramientas PDF", "Arrastra archivos sobre Brooh y elige qué hacer."),
+    "repisa": ("Repisa", "Deja algo sobre Brooh y úsalo después."),
+    "enfoque": ("Modo enfoque", "Elige los minutos y empieza. Brooh te cuida."),
+    "captura": ("Captura inteligente", "Recorta la pantalla y copia o traduce su texto."),
+    "ayuda": ("¿Dudas? Toca «?»", "Deja el mouse en «?» para ver un ejemplo."),
 }
-PANTALLA_A_DEMO = {"pdf": "pdf", "enfoque": "enfoque", "captura": "captura", "tareas": "tareas",
-                   "islas": "islas", "opciones": "opciones"}
+PANTALLA_A_DEMO = {"pdf": "pdf", "enfoque": "enfoque", "captura": "captura", "islas": "islas", "repisa": "repisa"}
 
 
 def _cursor(p, punto, apretado=False):
@@ -55,26 +46,16 @@ def _fase(t, desde, hasta):
     return limitar((t - desde) / max(0.001, hasta - desde))
 
 
-def _mando(p, centro, ancho, ojos=1.0, feliz=False):
-    """Un Brooh chiquito (cuerpo de mando + ojos) para las demos."""
-    w, h = ancho, ancho * 0.62
-    x, y = centro.x() - w / 2, centro.y() - h / 2
-    cuerpo = QPainterPath()
-    cuerpo.moveTo(x + w * 0.2, y)
-    cuerpo.lineTo(x + w * 0.8, y)
-    cuerpo.quadTo(x + w * 0.93, y, x + w * 0.95, y + h * 0.25)
-    cuerpo.lineTo(x + w, y + h * 0.8)
-    cuerpo.quadTo(x + w, y + h, x + w * 0.85, y + h)
-    cuerpo.quadTo(x + w * 0.74, y + h, x + w * 0.68, y + h * 0.8)
-    cuerpo.lineTo(x + w * 0.32, y + h * 0.8)
-    cuerpo.quadTo(x + w * 0.26, y + h, x + w * 0.15, y + h)
-    cuerpo.quadTo(x, y + h, x, y + h * 0.8)
-    cuerpo.lineTo(x + w * 0.05, y + h * 0.25)
-    cuerpo.quadTo(x + w * 0.07, y, x + w * 0.2, y)
+def _pantallita(p, centro, ancho, ojos=1.0, feliz=False):
+    """Un Brooh chiquito para las demos: su pantallita y sus ojos."""
+    caja = QRectF(centro.x() - ancho / 2, centro.y() - ancho * 0.33, ancho, ancho * 0.66)
     p.setPen(Qt.NoPen)
-    p.setBrush(QColor(46, 48, 57))
-    p.drawPath(cuerpo)
-    pintar_ojos(p, QPointF(centro.x(), centro.y() - h * 0.08), w * 0.13, w * 0.17, ojos, (0, 0), feliz=feliz)
+    p.setBrush(QColor(70, 75, 90))
+    p.drawRoundedRect(caja, ancho * 0.2, ancho * 0.2)
+    orilla = ancho * 0.05
+    p.setBrush(QColor(*datos_variante()["cuerpo"][0]))
+    p.drawRoundedRect(caja.adjusted(orilla, orilla, -orilla, -orilla), ancho * 0.16, ancho * 0.16)
+    pintar_ojos(p, centro, ancho * 0.13, ancho * 0.24, ojos, (0, 0), feliz=feliz)
 
 
 class Demo(QWidget):
@@ -96,7 +77,9 @@ class Demo(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        caja = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        escala = self.width() / 300                        # las demos están pensadas a 300 de ancho
+        p.scale(escala, escala)
+        caja = QRectF(0, 0, 300, self.height() / escala).adjusted(1, 1, -1, -1)
         p.setPen(QPen(QColor(255, 255, 255, 22), 1))
         p.setBrush(QColor(16, 17, 22))
         p.drawRoundedRect(caja, 14, 14)
@@ -119,7 +102,7 @@ class Demo(QWidget):
             for i in range(4):
                 p.setBrush(QColor(60, 64, 78))
                 p.drawEllipse(QPointF(c.center().x() - 45 + i * 30, c.top() + 100 * abierto), 9 * abierto, 9 * abierto)
-        _mando(p, QPointF(c.center().x(), c.top() + 30 + 20 * abierto), 54 + 30 * abierto, ojos=0.1 + 0.9 * abierto)
+        _pantallita(p, QPointF(c.center().x(), c.top() + 30 + 20 * abierto), 54 + 30 * abierto, ojos=0.1 + 0.9 * abierto)
         cursor = _ir(QPointF(c.right() - 40, c.bottom() - 20), QPointF(arriba.x() + 6, arriba.y() + 6), _fase(t, 0.0, 0.35))
         _cursor(p, cursor)
 
@@ -212,31 +195,51 @@ class Demo(QWidget):
             p.setFont(QFont(FUENTE_UI, 9, QFont.Bold))
             p.drawText(QRectF(c.left(), c.bottom() - 30, c.width(), 18), Qt.AlignCenter, "«Hello» → «Hola»")
 
-    def demo_tareas(self, p, c, t):
-        tareas = ["Tarea de redes", "Estudiar inglés", "Proyecto final"]
-        for i, nombre in enumerate(tareas):
-            fila = QRectF(c.left() + 30, c.top() + 26 + i * 40, c.width() - 60, 30)
-            hecha = t > 0.3 + i * 0.22
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(255, 255, 255, 14))
-            p.drawRoundedRect(fila, 9, 9)
-            marca = QRectF(fila.left() + 10, fila.center().y() - 8, 16, 16)
-            p.setPen(QPen(QColor(COLOR_LUZ), 1.6))
-            p.setBrush(QColor(COLOR_LUZ) if hecha else Qt.NoBrush)
-            p.drawRoundedRect(marca, 5, 5)
+    def demo_repisa(self, p, c, t):
+        arriba = QPointF(c.center().x(), c.top() + 40)
+        guarda, saca = _fase(t, 0.08, 0.35), _fase(t, 0.6, 0.85)
+        _pantallita(p, arriba, 76, feliz=0.36 < t < 0.6)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(255, 255, 255, 18))
+        repisa = QRectF(c.center().x() - 90, arriba.y() + 36, 180, 42)
+        p.drawRoundedRect(repisa, 12, 12)
+        lugar = repisa.center() - QPointF(14, 16)
+        for i, color in ((-1, QColor(120, 200, 150)), (1, QColor(240, 180, 90))):                     # lo que ya estaba guardado
+            p.setBrush(color)
+            p.drawRoundedRect(QRectF(lugar.x() + i * 48, lugar.y(), 28, 32), 5, 5)
+        foto = _ir(QPointF(c.left() + 30, c.bottom() - 50), lugar, guarda) if t < 0.6 else _ir(lugar, QPointF(c.right() - 60, c.bottom() - 50), saca)
+        p.setBrush(QColor(90, 150, 255))
+        p.drawRoundedRect(QRectF(foto, QSizeF(28, 32)), 5, 5)
+        _cursor(p, foto + QPointF(18, 22), apretado=0 < guarda < 1 or 0 < saca < 1)
+
+    def demo_libreta(self, p, c, t):
+        hoja = QRectF(c.center().x() - 90, c.top() + 16, 180, c.height() - 32)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(245, 243, 236))
+        p.drawRoundedRect(hoja, 10, 10)
+        p.setPen(QColor(40, 44, 56))
+        p.setFont(QFont(FUENTE_UI, 11, QFont.Bold))
+        titulo = "Biología"
+        p.drawText(QRectF(hoja.left() + 18, hoja.top() + 12, 150, 22), Qt.AlignVCenter, titulo[:int(len(titulo) * _fase(t, 0.05, 0.3) + 0.5)])
+        p.setFont(QFont(FUENTE_UI, 9))
+        for i, (tarea, desde) in enumerate((("Leer el tema 3", 0.5), ("Hacer el mapa", 0.72))):
+            y, hecha = hoja.top() + 48 + i * 30, _fase(t, desde, desde + 0.06)
+            casilla = QRectF(hoja.left() + 18, y, 16, 16)
+            p.setPen(QPen(QColor(COLOR_LUZ) if hecha else QColor(150, 150, 155), 1.6))
+            p.setBrush(QColor(COLOR_LUZ) if hecha else QColor(255, 255, 255))
+            p.drawRoundedRect(casilla, 5, 5)
             if hecha:
-                p.setPen(QPen(QColor(20, 20, 24), 2))
-                p.drawPolyline(QPolygonF([QPointF(marca.left() + 3.5, marca.center().y()), QPointF(marca.left() + 7, marca.bottom() - 4),
-                                          QPointF(marca.right() - 3, marca.top() + 4)]))
-            fuente = QFont(FUENTE_UI, 9)
-            fuente.setStrikeOut(hecha)
-            p.setFont(fuente)
-            p.setPen(QColor(140, 146, 160) if hecha else QColor(230, 234, 242))
-            p.drawText(fila.adjusted(36, 0, 0, 0), Qt.AlignVCenter | Qt.AlignLeft, nombre)
+                p.setPen(QPen(QColor(20, 24, 34), 2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+                p.drawPolyline(QPolygonF([casilla.topLeft() + QPointF(4, 8), casilla.topLeft() + QPointF(7, 11.5), casilla.topLeft() + QPointF(12, 5)]))
+            p.setPen(QColor(40, 44, 56, 120 if hecha else 255))
+            p.drawText(QRectF(casilla.right() + 10, y - 2, 120, 20), Qt.AlignVCenter, tarea)
+        uno, dos = QPointF(hoja.left() + 27, hoja.top() + 58), QPointF(hoja.left() + 27, hoja.top() + 88)
+        cursor = _ir(QPointF(hoja.right() + 20, hoja.bottom()), uno, _fase(t, 0.32, 0.5)) if t < 0.56 else _ir(uno, dos, _fase(t, 0.58, 0.72))
+        _cursor(p, cursor)
 
     def demo_islas(self, p, c, t):
-        _mando(p, QPointF(c.center().x(), c.top() + 34), 52)
-        ancho = 60 + 50 * suave(_fase(t, 0.35, 0.6)) - 50 * suave(_fase(t, 0.8, 0.95))
+        _pantallita(p, QPointF(c.center().x(), c.top() + 34), 52)
+        ancho = 60 + 38 * suave(_fase(t, 0.35, 0.6)) - 38 * suave(_fase(t, 0.8, 0.95))
         for lado, nombre in ((-1, "♪ Música"), (1, "17° Hoy")):
             isla = QRectF(c.center().x() + lado * 44 - (ancho if lado < 0 else 0), c.top() + 22, ancho, 26)
             p.setPen(Qt.NoPen)
@@ -299,24 +302,7 @@ class Demo(QWidget):
                 p.setPen(QColor(230, 234, 242))
                 p.setFont(QFont(FUENTE_UI, 8))
                 p.drawText(ventana.adjusted(10, 6, -10, -6), Qt.AlignLeft | Qt.TextWordWrap,
-                           "Aquí ves una demo de cómo funciona cada cosa.")
-
-    def demo_opciones(self, p, c, t):
-        for i, nombre in enumerate(["Iniciar con tu computadora", "Brooh habla", "Avisos de versiones"]):
-            fila = QRectF(c.left() + 22, c.top() + 24 + i * 40, c.width() - 44, 30)
-            encendido = (i != 1) or t > 0.5
-            p.setPen(QColor(230, 234, 242))
-            p.setFont(QFont(FUENTE_UI, 9))
-            p.drawText(fila, Qt.AlignVCenter | Qt.AlignLeft, nombre)
-            interruptor = QRectF(fila.right() - 40, fila.center().y() - 10, 40, 20)
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(COLOR_LUZ) if encendido else QColor(70, 74, 86))
-            p.drawRoundedRect(interruptor, 10, 10)
-            p.setBrush(QColor(255, 255, 255))
-            p.drawEllipse(QPointF(interruptor.right() - 10 if encendido else interruptor.left() + 10, interruptor.center().y()), 7, 7)
-
-    demo_islas_ajustes = demo_opciones
-
+                           "Un ejemplo de cómo funciona.")
 
 class GloboAyuda(QWidget):
     """Lo que sale al pasar el mouse por el botón rojo: título, demo animada y dos líneas de texto."""
@@ -338,7 +324,7 @@ class GloboAyuda(QWidget):
         self.texto.setFixedWidth(300)
         self.texto.setStyleSheet(f"color: #c3cad8; font: 9pt '{FUENTE_UI}';")
         caja.addWidget(self.texto)
-        pie = QLabel("Clic en el botón: abre el Manual en esta página")
+        pie = QLabel("Tócalo para abrir el Manual")
         pie.setStyleSheet(f"color: #8b93a5; font: 8pt '{FUENTE_UI}';")
         caja.addWidget(pie)
 
@@ -363,97 +349,3 @@ class GloboAyuda(QWidget):
         self.move(x, y)
         self.show()
         self.raise_()
-
-
-# El recorrido: (demo, título y texto salen de TEXTOS_AYUDA)
-PASOS_RECORRIDO = ["despertar", "islas", "pdf", "captura", "enfoque", "ia", "ayuda"]
-
-
-class Recorrido(QWidget):
-    """El recorrido de bienvenida: una tarjeta por función, con su demo animada. Se puede saltar."""
-    terminado = Signal()
-
-    def __init__(self):
-        super().__init__(None, Qt.Window | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setWindowTitle("Recorrido por Brooh")
-        self.indice = 0
-        caja = QVBoxLayout(self)
-        caja.setContentsMargins(26, 22, 26, 22)
-        caja.setSpacing(12)
-        self.paso = QLabel()
-        self.paso.setStyleSheet(f"color: {QColor(COLOR_LUZ).name()}; font: bold 9pt '{FUENTE_UI}';")
-        caja.addWidget(self.paso)
-        self.titulo = QLabel()
-        self.titulo.setStyleSheet(f"color: white; font: bold 17pt '{FUENTE_UI}';")
-        caja.addWidget(self.titulo)
-        self.demo = Demo("despertar", 420, 220)
-        caja.addWidget(self.demo, 0, Qt.AlignHCenter)
-        self.texto = QLabel()
-        self.texto.setWordWrap(True)
-        self.texto.setMinimumHeight(44)
-        self.texto.setStyleSheet(f"color: #c3cad8; font: 11pt '{FUENTE_UI}';")
-        caja.addWidget(self.texto)
-        fila = QHBoxLayout()
-        estilo = (f"QPushButton {{ color: #e8ecf6; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);"
-                  f" border-radius: 12px; padding: 9px 16px; font: 10pt '{FUENTE_UI}'; }}"
-                  f"QPushButton:hover {{ border-color: {QColor(COLOR_LUZ).name()}; }}")
-        self.saltar = QPushButton("Saltar recorrido")
-        self.saltar.setStyleSheet(estilo)
-        self.saltar.clicked.connect(self.cerrar)
-        fila.addWidget(self.saltar)
-        fila.addStretch(1)
-        self.atras = QPushButton("‹ Atrás")
-        self.atras.setStyleSheet(estilo)
-        self.atras.clicked.connect(lambda: self.ir(self.indice - 1))
-        fila.addWidget(self.atras)
-        self.siguiente = QPushButton("Siguiente ›")
-        self.siguiente.setStyleSheet(estilo.replace("rgba(255,255,255,0.06)", QColor(COLOR_LUZ).name()).replace(
-            "color: #e8ecf6", "color: #0b0d12; font-weight: bold"))
-        self.siguiente.clicked.connect(lambda: self.ir(self.indice + 1))
-        fila.addWidget(self.siguiente)
-        caja.addLayout(fila)
-        self.setFixedWidth(500)
-        self.ir(0)
-
-    def ir(self, indice):
-        if indice >= len(PASOS_RECORRIDO):
-            self.cerrar()
-            return
-        self.indice = max(0, indice)
-        tipo = PASOS_RECORRIDO[self.indice]
-        titulo, texto = TEXTOS_AYUDA[tipo]
-        self.paso.setText(f"RECORRIDO · {self.indice + 1} DE {len(PASOS_RECORRIDO)}")
-        self.titulo.setText(titulo)
-        self.texto.setText(texto)
-        self.demo.cambiar(tipo)
-        self.atras.setVisible(self.indice > 0)
-        self.siguiente.setText("¡Listo!" if self.indice == len(PASOS_RECORRIDO) - 1 else "Siguiente ›")
-
-    def mostrar(self):
-        self.adjustSize()
-        area = QGuiApplication.primaryScreen().availableGeometry()
-        self.move(area.center().x() - self.width() // 2, area.center().y() - self.height() // 2)
-        self.show()
-        self.raise_()
-        self.activateWindow()
-
-    def cerrar(self):
-        self.close()
-        self.terminado.emit()
-
-    def keyPressEvent(self, evento):
-        if evento.key() == Qt.Key_Escape:
-            self.cerrar()
-        elif evento.key() in (Qt.Key_Right, Qt.Key_Return, Qt.Key_Enter):
-            self.ir(self.indice + 1)
-        elif evento.key() == Qt.Key_Left:
-            self.ir(self.indice - 1)
-
-    def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(QPen(QColor(255, 255, 255, 30), 1))
-        p.setBrush(QColor(18, 20, 26, 250))
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 22, 22)
-        p.end()

@@ -8,7 +8,7 @@
 - Internet para el clima (Open-Meteo) y para descargar PresentMon la primera vez que se activa el Modo juego
 - Opcional: LibreOffice o Microsoft Word (la conversión de `.docx`, `.xlsx`, `.pptx` y `.txt` ya viene incluida)
 - Opcional, para Brooh IA: [Ollama](https://ollama.com/download). Brooh descarga el modelo la primera vez; para
-  probar a mano, `ollama run qwen2.5:7b`. El cerebro usa `urllib`, `ctypes` (DPAPI y los atajos) y `pypdf`.
+  probar a mano, `ollama run qwen3.5:4b`. El cerebro usa `urllib`, `ctypes` (DPAPI y los atajos) y `pypdf`.
 - Para que Brooh IA escuche: `faster-whisper` (trae `ctranslate2`). Es el único paquete nuevo de la IA. En Python
   3.15 su dependencia `onnxruntime` aún no existe (solo sirve para un filtro que Brooh no usa); en ese caso:
   `pip install --only-binary=:all: av ctranslate2 tokenizers huggingface_hub tqdm numpy` y luego
@@ -30,6 +30,8 @@
 | `Brooh/subirGitHub.bat` | Guarda todos los cambios (commit) y los sube a GitHub | segundos |
 
 `actualizarBrooh.bat` construye en `%LOCALAPPDATA%\Brooh_construccion` e instala en `%LOCALAPPDATA%\Brooh`.
+Los scripts de probar y de construir instalan lo que dice `requirements.txt`, la misma lista que usa GitHub: una librería
+nueva se agrega solo ahí (si PyInstaller no la encuentra, también en `construir.yml` y `actualizarBrooh`).
 Si `faster-whisper` se instaló bien, agrega `--collect-all faster_whisper --collect-all ctranslate2` a PyInstaller
 (si no, avisa y construye sin oído). `actualizarBrooh.command` hace lo mismo en Mac y además agrega
 `NSMicrophoneUsageDescription` al `Info.plist` (sin eso macOS no deja usar el micrófono) y vuelve a firmar la app.
@@ -67,7 +69,7 @@ Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de
 ## Letras (`Brooh/fuentes/`)
 - Los `.ttf` de los estilos viven en `Brooh/fuentes/` y sus licencias (SIL OFL 1.1) en `fuentes/licencias/`.
   Para agregar una, copia el `.ttf` ahí y pon su familia en `letras` de la variante (`temas.py`).
-- `actualizarBrooh.bat`, `construir.bat` y `Brooh.spec` empaquetan la carpeta con `--add-data "fuentes;fuentes"`.
+- `actualizarBrooh.bat` empaqueta la carpeta con `--add-data "fuentes;fuentes"`.
   Si construyes a mano, no la olvides: sin ella Brooh usa la letra del sistema.
 
 ## Cambiar colores
@@ -80,13 +82,13 @@ Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de
 ## Imágenes generadas
 Algunas imágenes de `Brooh/Frames/` se generan con scripts de `Brooh/diseño/` (requieren `pip install pillow numpy`).
 Los colores y detalles de cada estilo (musgo, latón, motas) están en `diseño/estilos_diseño.py`. Cada script crea
-las imágenes de todos los estilos; el sufijo es `""`, `_relieve`, `_analogico`, `_abismo` o `_ruinas`.
+las imágenes de todos los estilos; el sufijo es `""`, `_original`, `_relieve`, `_analogico`, `_abismo` o `_ruinas`.
 
 | Script | Genera |
 |---|---|
-| `diseño/generar_dormido.py` | `dormido_base{sufijo}.png`, `dormido_ojos{sufijo}.png` |
+| `diseño/generar_dormido.py` | `dormido_base{sufijo}.png`, `dormido_ojos{sufijo}.png` y, menos en Estándar, `dormido_vivo{sufijo}.png`. Cada aparato es una función de `APARATOS` |
 | `diseño/generar_despierto.py` | `despierto_base{sufijo}.png`, `despierto_silueta.png` |
-| `diseño/generar_icono.py` | `Frames/iconos/icono{sufijo}.png` (bandeja y ventanas), `Frames/iconos/brooh{sufijo}.ico` (accesos directos de Windows); con Estándar también `brooh.ico` (el `.exe`) y `diseño/logo_512.png` (Mac) |
+| `diseño/generar_icono.py` | `Frames/iconos/icono{sufijo}.png` (bandeja y ventanas), `Frames/iconos/brooh{sufijo}.ico` (accesos directos de Windows); con Original también `brooh.ico` (el `.exe`) y `diseño/logo_512.png` (Mac) |
 
 Ejecútalos desde la carpeta `diseño/`:
 
@@ -103,6 +105,30 @@ Si cambias colores o medidas del diseño, edita el script y vuelve a ejecutarlo.
 2. Para registrar algo tuyo: `registro.debug("Mi valor: %s", valor)` (sale solo en depuración)
    o `registro.info(...)` (siempre queda en `brooh.log`).
 3. Si algo falla en el `.exe`, revisa `C:\Users\<tú>\.brooh\brooh.log`.
+
+## Pruebas automáticas
+Dentro de `Brooh/`, sin abrir ventanas ni tocar tu `~/.brooh`:
+- `python prueba_seguridad.py`: le lanza a Brooh entradas hechas para colarse y ninguna debe pasar: enlaces a programas o
+  con `attach=`, comillas de Word en PowerShell, comillas en AppleScript, archivos comprimidos que escriben afuera, abrir
+  programas o scripts, órdenes escondidas en documentos, ajustes editados a mano con tipos raros y la clave de Gemini.
+- `python prueba_actualizar.py`: «Actualizar con un clic» con una llave de prueba y sin internet. Rechaza firmas de otra
+  llave o de otra versión, `.zip` cambiados después de firmar, archivos que escriben afuera y `.zip` sin Brooh; en
+  Windows y Mac cambia de verdad una carpeta falsa y comprueba que espera a que Brooh se cierre y limpia lo viejo.
+- `python prueba_basica.py`: privacidad de la IA, búsquedas en internet (con páginas de mentira, sin conexión), órdenes y herramientas de «Mi PC», el permiso, los datos tapados para la nube, los botones de la bienvenida, la voz que habla mientras escribe, un solo
+  Brooh, ajustes, Llavero (simulado), PDF, convertidor incluido, órdenes y distracciones.
+- `python prueba_cuadros.py`: los cuadros de preguntas en cada apariencia: que todo quepa, no acepten vacío y Enter no borre.
+- `python prueba_comandos.py`: los avisos de la PC (lenta, disco e inicio), los comandos rápidos, las fichas de la cápsula vacía y sus flechas, el botón de la barra, su tecla y su sección en Ajustes. Con una carpeta al final, guarda fotos.
+- `python prueba_libreta.py`: la Libreta, en una carpeta temporal: guardar, adivinar, tinta, entregas y salir con cambios.
+- `python prueba_herramientas.py`: los útiles de la Libreta (figuras, lazo, rehacer, zoom, listas) y ampliar su ventana.
+- `python prueba_mini_y_repisa.py`: el mini Brooh, sus viajes, el saludo, la despedida y la Repisa.
+- `python prueba_correo.py`: el correo con un Gmail de mentira en tu computadora (sin internet), y que Brooh solo mande
+  órdenes de lectura.
+- `python prueba_ventanas.py`: estirar ventanas, recordar su tamaño y dibujar personajes en los seis estilos, y que
+  ningún texto del Manual se salga de su hoja. Con `mac`
+  al final, Brooh cree que está en una Mac: encuentra errores de ese código, pero no reemplaza una Mac de verdad.
+
+Al subir cambios, `.github/workflows/probar.yml` las corre todas en una Windows y en una Mac de GitHub
+(**Actions → Probar Brooh**).
 
 ## Flujo de trabajo
 1. Antes de un cambio grande, guardar lo que funciona: `git add -A` y `git commit -m "..."`.
@@ -129,14 +155,24 @@ Al publicar una versión: renombrar **[Sin publicar]** en `CHANGELOG.md` a `[X.Y
 y crear una sección **[Sin publicar]** vacía arriba.
 
 ## Publicar una versión (Windows y Mac)
-GitHub construye Brooh en sus propias computadoras (Windows y Mac) con `.github/workflows/construir.yml`
-(copia en `docs/construir-brooh.yml`). Así no hace falta tener un Mac para crear la versión de Mac.
+GitHub construye Brooh en sus propias computadoras (Windows y Mac) con `.github/workflows/construir.yml`.
+Esa es la única receta: si la cambias, hazlo ahí. Así no hace falta tener un Mac para crear la versión de Mac.
 1. Actualiza `CHANGELOG.md` (ver «Versiones») y `VERSION` en `ajustes.py`.
-2. Doble clic en **`Brooh/publicarVersion.bat`**: copia la receta a `.github/workflows/`, sube todo y abre
-   GitHub con la versión ya escrita (para otra versión, cambia `v1.0.0-beta.1` dentro del `.bat`).
+2. Doble clic en **`Brooh/publicarVersion.bat`**: sube todo y abre GitHub con la versión ya escrita (para otra versión, cambia `v1.0.0-beta.4` y el título dentro del `.bat`).
    A mano sería: **Releases → Draft a new release → Choose a tag** (`v1.0.0-beta.1`) → título.
 3. **Publish release**. En la pestaña **Actions** verás «Construir Brooh» trabajando (~10–15 min).
 4. Al terminar, la versión tiene `Brooh-Windows.zip` y `Brooh-Mac.zip` para descargar.
+5. **Firma.** La ventana de `publicarVersion.bat` sigue abierta: espera esos `.zip`, los firma con la llave del autor
+   (`Brooh/firmar.py`) y sube `Brooh-Windows.zip.sig` y `Brooh-Mac.zip.sig`. Sin esa firma, «Actualizar con un clic» no
+   instala la versión y Brooh ofrece **Descargar**. Si vuelves a construir los `.zip` de una versión ya firmada, corre
+   otra vez `python Brooh/firmar.py firmar vX.Y.Z`.
+
+### La llave de firma
+- Se crea una sola vez con `python Brooh/firmar.py crear`. La llave secreta queda en `~/.brooh-firma/llave.dat`,
+  cifrada con DPAPI (solo tu usuario de Windows la abre), y una copia en el Escritorio para guardar en una USB.
+- La llave pública va en `LLAVE_PUBLICA` de `Brooh/actualizaciones.py`. **No la cambies:** los Brooh instalados
+  solo confían en esa.
+- En una computadora nueva: `python Brooh/firmar.py crear <copia.pem>` recupera la llave desde la USB.
 
 Para probar la construcción sin publicar: **Actions → Construir Brooh → Run workflow**. Los archivos quedan
 como «Artifacts» al final de esa ejecución.

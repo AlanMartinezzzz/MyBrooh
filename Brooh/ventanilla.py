@@ -14,6 +14,7 @@ from enfoque import *
 from islas import *
 from ventanas import *
 from bienvenida import *
+from estirar import cursor_para, empezar_a_estirar, pintar_agarradera
 from herramientas_pdf import _HILOS_VIVOS, _VISTAS_PREVIAS
 registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
 
@@ -35,7 +36,6 @@ ZOOM_PASOS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0)   # pasos claros (Ctrl +
 ZOOM_TODA = 0                                   # "Hoja completa" (modo lectura): cada hoja cabe entera en la vista
 ANCHO_HOJA_100 = 190                            # modo hojas: a 100% cada hoja mide esto de ancho
 HUECO_HOJAS, HUECO_LECTURA = 16, 18             # espacio entre hojas
-PAGINAS_PARA_LECTURA = 6                        # con más páginas se abre en modo lectura: una hoja a la vez
 COLORES_FIRMA = {"negro": (20, 22, 30), "azul": (25, 60, 165)}
 MODOS_FIRMA = [("dibujar", "Dibujar"), ("escribir", "Escribir"), ("imagen", "Pegar")]
 MS_DIBUJO_POR_PASO = 12                         # tiempo máximo dibujando páginas nuevas en cada cuadro
@@ -44,20 +44,20 @@ CALIDAD_MAXIMA = 2400                           # px del lado más largo de una 
 MAXIMO_MINIATURAS_GRANDES = 16                  # páginas en alta calidad guardadas en memoria (las viejas se olvidan)
 SEGUNDOS_PARA_SUENO = 25                        # sin mover el mouse, a Brooh le da sueño
 ACCIONES_VENTANILLA = [                         # (zona, ícono, nombre, qué hace) - nombres que todos entiendan
-    ("firma", "firma", "Firmar", "Dibuja, escribe o pega tu firma"),
-    ("dividir", "dividir", "Separar páginas", "Saca las que quieras a otro PDF"),
-    ("quitar", "basura", "Quitar páginas", "Deja fuera las que no necesitas"),
+    ("firma", "firma", "Firmar", "Dibuja, escribe o pega"),
+    ("dividir", "dividir", "Separar páginas", "Saca las que quieras"),
+    ("quitar", "basura", "Quitar páginas", "Borra las que no quieras"),
     ("ordenar", "ordenar", "Ordenar páginas", "Arrástralas para cambiar el orden"),
-    ("rotar", "reset", "Girar páginas", "Endereza las que están de lado"),
-    ("ligero", "ligero", "Hacer más ligero", "Para mandarlo por correo o WhatsApp"),
-    ("imagenes", "imagen", "Convertir en imágenes", "Cada página como foto (PNG)"),
-    ("contrasena", "candado", "Contraseña", "Para que nadie más lo abra"),
+    ("rotar", "reset", "Girar páginas", "Endereza tus páginas"),
+    ("ligero", "ligero", "Hacer más ligero", "Que pese menos"),
+    ("imagenes", "imagen", "Convertir en imágenes", "Cada página en una foto"),
+    ("contrasena", "candado", "Contraseña", "Que nadie más lo abra"),
 ]
 SE_ELIGEN_PAGINAS = ("dividir", "quitar", "rotar")       # en estas acciones se tocan páginas para elegirlas
 NIVELES_TEXTO = {
-    "poco": ("Un poco", "Se ve igual · reduce un poco"),
-    "equilibrado": ("Equilibrado", "Fotos más ligeras · se ve bien"),
-    "maximo": ("Al máximo", "Lo más ligero · fotos con menos detalle"),
+    "poco": ("Un poco", "Se ve igual"),
+    "equilibrado": ("Equilibrado", "Se ve bien"),
+    "maximo": ("Al máximo", "Menos detalle"),
 }
 INSIGNIAS = {                                   # etiqueta de color para cada tipo de archivo
     "word": ("W", (60, 120, 220)),
@@ -100,11 +100,14 @@ class Ventanilla(QWidget):
         self.brooh = brooh
         self.desde = QRectF(desde)            # de dónde sale (la pantalla de Brooh, en el monitor)
         monitor = QGuiApplication.primaryScreen().availableGeometry()
-        ancho = min(VENTANILLA_TAMANO[0], monitor.width() - 40) + 2 * VENTANILLA_SOMBRA
-        alto = min(VENTANILLA_TAMANO[1], monitor.height() - 40) + 2 * VENTANILLA_SOMBRA
+        ancho, alto = (tamano_guardado(brooh.config, "ventanilla") or QSize(*VENTANILLA_TAMANO)).toTuple()
+        ancho = min(ancho, monitor.width() - 40) + 2 * VENTANILLA_SOMBRA
+        alto = min(alto, monitor.height() - 40) + 2 * VENTANILLA_SOMBRA
         self.setGeometry(monitor.center().x() - ancho // 2, monitor.top() + max(0, (monitor.height() - alto) // 4),ancho, alto)
         self.maximizada = False
+        self.estiron = None
         self.geometria_normal = self.geometry()
+        self.tamano_al_abrir = self.size()
 
         # Archivos y lo que se quiere hacer
         self.archivos = []
@@ -428,7 +431,7 @@ class Ventanilla(QWidget):
             return None
         imagen = None
         if tipo == "imagen":
-            foto = QImage(str(ruta))
+            foto = abrir_imagen(ruta)
             if not foto.isNull():
                 imagen = foto.scaled(300, 300, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         elif tipo == "pdf":
@@ -762,7 +765,7 @@ class Ventanilla(QWidget):
             lista.append((tipo, zona if editar else None, rect, datos))
 
         if self.modo == "vacio":
-            poner("grande", None, QRectF(x, y + 30, w, 80), texto="Suelta aquí tus archivos\no elígelos con el botón")
+            poner("grande", None, QRectF(x, y + 30, w, 80), texto="Suelta aquí tus archivos")
             poner("pista", None, QRectF(x, y + 112, w, 40), texto="Word, PowerPoint, Excel, imágenes o PDF")
         elif self.modo == "un_pdf":
             poner("etiqueta", None, QRectF(x + 4, y, w, 14), texto="¿QUÉ QUIERES HACER?")
@@ -779,11 +782,11 @@ class Ventanilla(QWidget):
                 if activa and self.paso != "listo":     # al terminar se esconden (tocar la acción los vuelve a abrir)
                     y = self.controles(poner, x, y + 6, w) + 4
             if self.protegido:
-                poner("pista", None, QRectF(x + 4, y + 4, w, 34), texto="Tiene contraseña: quítasela primero\npara usar lo demás")
+                poner("pista", None, QRectF(x + 4, y + 4, w, 34), texto="Tiene contraseña:\nquítasela primero")
         else:
             unir = self.unir()
             poner("etiqueta", None, QRectF(x + 4, y, w, 14),
-                  texto=f"ARCHIVOS ({len(self.archivos)})" + ("  ·  EN ESTE ORDEN" if unir and len(self.archivos) > 1 else ""))
+                  texto=f"ARCHIVOS  {len(self.archivos)}" + ("  ·  EN ESTE ORDEN" if unir and len(self.archivos) > 1 else ""))
             y += 22
             con_interruptor = self.modo == "convertir" and len(self.archivos) >= 2
             espacio = izquierda.bottom() - 120 - (50 if con_interruptor else 0) - (34 if editar else 0) - y
@@ -802,7 +805,7 @@ class Ventanilla(QWidget):
                     poner("quitar", f"quitar_{i}", QRectF(x + w - 28, y + 6, 24, 24))
                 y += 40
             if len(mostrar) < len(self.archivos):
-                poner("pista", None, QRectF(x + 14, y, w, 18), texto=f"y {len(self.archivos) - len(mostrar)} más…")
+                poner("pista", None, QRectF(x + 14, y, w, 18), texto=f"y {len(self.archivos) - len(mostrar)} más")
                 y += 24
             if editar:
                 poner("enlace", "agregar", QRectF(x + 12, y, 120, 26), texto="+ Agregar más")
@@ -839,7 +842,7 @@ class Ventanilla(QWidget):
         if self.paso == "trabajando":
             total = max(1, len(self.en_trabajo))
             actual = min(total, int(self.avance_visual) + 1)
-            lista.append(("boton", None, boton, dict(texto=f"{self.texto_trabajo} {actual} de {total}…", principal=True,
+            lista.append(("boton", None, boton, dict(texto=f"{self.texto_trabajo} {actual} de {total}", principal=True,
                                                     habilitado=True, progreso=self.avance_visual / total)))
         else:
             texto = "Reintentar" if self.paso == "error" else self.texto_boton()
@@ -865,7 +868,7 @@ class Ventanilla(QWidget):
             if elegidas:
                 poner("pista", None, QRectF(x + 14, y, w - 14, 18), texto=f"Giras solo: {texto_de_paginas(elegidas)}", color=COLOR_LUZ)
             else:
-                poner("pista", None, QRectF(x + 14, y, w - 14, 18), texto="Se giran todas · o toca las que quieras →")
+                poner("pista", None, QRectF(x + 14, y, w - 14, 18), texto="Se giran todas o las que toques →")
             y = self.enlaces_seleccion(poner, x, y + 20, w)
             if self.paginas_giradas():
                 poner("enlace", "restablecer", QRectF(x + 14, y, 120, 20), texto="↺ Restablecer")
@@ -879,7 +882,7 @@ class Ventanilla(QWidget):
             poner("pildora", "cada_una", QRectF(x + 18 + ancho, y, ancho, 30), texto="Todas separadas", activo=self.cada_una)
             y += 36
             if self.cada_una:
-                poner("pista", None, QRectF(x + 14, y, w - 14, 18), texto=f"Cada página en su propio PDF ({self.paginas})")
+                poner("pista", None, QRectF(x + 14, y, w - 14, 18), texto=f"Un PDF por página: {self.paginas} en total")
                 return y + 22
             texto = f"{len(elegidas)} elegidas · {texto_de_paginas(elegidas)}" if elegidas else "Toca las páginas que quieres →"
             poner("pista", None, QRectF(x + 14, y, w - 14, 18), texto=texto, color=COLOR_LUZ if elegidas else None)
@@ -923,7 +926,7 @@ class Ventanilla(QWidget):
             if aviso:
                 poner("pista", None, QRectF(x + 14, y - 2, w - 14, 18), texto=aviso, color=color)
             elif not self.protegido:
-                poner("pista", None, QRectF(x + 14, y - 2, w - 14, 18), texto="Guárdala bien: sin ella no se abre",
+                poner("pista", None, QRectF(x + 14, y - 2, w - 14, 18), texto="Si la olvidas, no se abre",
                       color=COLOR_TEXTO_GRIS)
             return y + 20
         return y
@@ -942,8 +945,8 @@ class Ventanilla(QWidget):
             poner("firma_vista", None, QRectF(cuadro.left(), cuadro.top() + 38, cuadro.width(), 46))
         else:
             mitad = (cuadro.width() - 6) / 2
-            poner("pildora", "firma_pegar", QRectF(cuadro.left(), cuadro.top(), mitad, 28), texto=f"Pegar ({TECLA}+V)", activo=False)
-            poner("pildora", "firma_archivo", QRectF(cuadro.left() + mitad + 6, cuadro.top(), mitad, 28), texto="Elegir imagen…", activo=False)
+            poner("pildora", "firma_pegar", QRectF(cuadro.left(), cuadro.top(), mitad, 28), texto=f"Pegar  {TECLA} + V", activo=False)
+            poner("pildora", "firma_archivo", QRectF(cuadro.left() + mitad + 6, cuadro.top(), mitad, 28), texto="Elegir imagen", activo=False)
             poner("firma_vista", None, QRectF(cuadro.left(), cuadro.top() + 34, cuadro.width(), 50))
         y = cuadro.bottom() + 8
         if self.firma_modo != "imagen":
@@ -953,12 +956,12 @@ class Ventanilla(QWidget):
             poner("enlace", "firma_borrar", QRectF(x + w - 70, y, 58, 22), texto="Borrar", derecha=True)
         y += 28
         if self.firma_imagen() is None:
-            pista = {"dibujar": "Firma con el mouse en el cuadro blanco", "escribir": "Escribe tu nombre arriba",
-                     "imagen": "Copia la foto de tu firma y pégala"}[self.firma_modo]
+            pista = {"dibujar": "Firma en el cuadro blanco", "escribir": "Escribe tu nombre arriba",
+                     "imagen": "Copia una foto de tu firma y pégala"}[self.firma_modo]
         elif self.firma_lugar is None:
             pista = "Ahora toca la página donde va →"
         else:
-            pista = "Arrástrala · la esquina cambia el tamaño"
+            pista = "Arrástrala · la esquina la agranda"
         poner("pista", None, QRectF(x + 14, y, w - 14, 18), texto=pista,
               color=COLOR_LUZ if self.firma_imagen() is not None else None)
         return y + 24
@@ -1015,7 +1018,7 @@ class Ventanilla(QWidget):
     def usar_imagen_de_firma(self, imagen):
         limpia = quitar_fondo_blanco(imagen) if imagen is not None and not imagen.isNull() else None
         if limpia is None:
-            self.aviso, self.ms_aviso = "No encontré una firma en esa imagen", 2500
+            self.aviso, self.ms_aviso = "No vi una firma en esa imagen", 2500
             return
         self.firma_modo, self.firma_pegada = "imagen", limpia
         self.volver_a_editar()
@@ -1023,7 +1026,7 @@ class Ventanilla(QWidget):
     def pegar_firma(self):
         imagen = QGuiApplication.clipboard().image()
         if imagen.isNull():
-            self.aviso, self.ms_aviso = "No hay ninguna imagen copiada: copia la foto de tu firma", 2500
+            self.aviso, self.ms_aviso = "Primero copia la foto de tu firma", 2500
             return
         self.usar_imagen_de_firma(imagen)
 
@@ -1031,14 +1034,14 @@ class Ventanilla(QWidget):
         ruta, _ = QFileDialog.getOpenFileName(self, "Elige la imagen de tu firma", str(Path.home()),
                                               "Imágenes (*.png *.jpg *.jpeg *.bmp *.webp)")
         if ruta:
-            self.usar_imagen_de_firma(QImage(ruta))
+            self.usar_imagen_de_firma(abrir_imagen(ruta))
 
     def colocar_firma(self, pagina, punto):
         """Pone la firma en la página tocada, centrada donde hiciste clic."""
         imagen = self.firma_imagen()
         rect = next((r for p, r in self.paginas_en_vista() if p == pagina), None)
         if imagen is None or rect is None:
-            self.aviso, self.ms_aviso = "Primero haz tu firma a la izquierda", 2000
+            self.aviso, self.ms_aviso = "Primero haz tu firma", 2000
             return
         ancho = 0.3
         alto = ancho * rect.width() * imagen.height() / max(1, imagen.width()) / rect.height()
@@ -1088,7 +1091,7 @@ class Ventanilla(QWidget):
         k = len(self.elegidas())
         if self.accion == "rotar":
             girados = len(self.paginas_giradas())
-            return f"Guardar ({girados} girada{'s' if girados != 1 else ''})" if girados else "Guardar PDF"
+            return f"Guardar {girados} girada{'s' if girados != 1 else ''}" if girados else "Guardar PDF"
         if self.accion == "dividir":
             if self.cada_una:
                 return f"Separar en {self.paginas} PDF"
@@ -1171,8 +1174,8 @@ class Ventanilla(QWidget):
         nombres = {"min": "Minimizar", "max": "Restaurar" if self.maximizada else "Maximizar", "cerrar": "Cerrar",
                     "carpeta_original": "Volver a la carpeta del archivo", "carpeta": "Elegir otra carpeta",
                     "ver_clave": "Ocultar la contraseña" if self.ver_clave else "Mostrar la contraseña",                    
-                    "zoom_menos": f"Alejar  ({TECLA} + rueda)", "zoom_mas": f"Acercar  ({TECLA} + rueda)",
-                    "vista_hojas": "Ver como hojas (todo el documento)", "vista_lectura": "Ver para leer (una debajo de otra)",
+                    "zoom_menos": f"Alejar con {TECLA} + rueda", "zoom_mas": f"Acercar con {TECLA} + rueda",
+                    "vista_hojas": "Ver todas las hojas", "vista_lectura": "Vista para leer",
                     "zoom_menu": "Elegir tamaño", "firma_esquina": "Cambiar el tamaño",
                     "firma_objeto": "Arrastra para moverla", "firma_color_negro": "Tinta negra", "firma_color_azul": "Tinta azul"}
         if zona in nombres:
@@ -1431,7 +1434,7 @@ class Ventanilla(QWidget):
             self.mensaje = creados[0].name if len(creados) == 1 else f"{len(creados)} archivos en «{creados[0].parent.name}»"
             if self.modo == "un_pdf" and self.accion == "ligero":
                 antes, despues = self.peso, creados[0].stat().st_size
-                self.mensaje = f"Pesaba {tamano_legible(antes)} → ahora {tamano_legible(despues)} (−{100 - despues * 100 // max(antes, 1)}%)"
+                self.mensaje = f"Pesaba {tamano_legible(antes)} → ahora {tamano_legible(despues)}, un {100 - despues * 100 // max(antes, 1)}% menos"
             protegido_nuevo = self.modo == "un_pdf" and self.accion == "contrasena" and not self.protegido
             if len(creados) == 1 and creados[0].suffix.lower() == ".pdf" and not protegido_nuevo:
                 self.documento_resultado = self.abrir_pdf(creados[0])
@@ -1485,7 +1488,7 @@ class Ventanilla(QWidget):
 
     def cerrar(self):
         if self.trabajando():
-            self.aviso, self.ms_aviso = "Espera, todavía estoy trabajando…", 2000
+            self.aviso, self.ms_aviso = "Espera, todavía estoy trabajando", 2000
             return
         if self.isMinimized():
             self.showNormal()
@@ -1495,6 +1498,9 @@ class Ventanilla(QWidget):
 
     def terminar_de_cerrar(self):
         self.cerrada = True
+        normal = self.geometria_normal if self.maximizada else self.geometry()           # la próxima vez se abre igual
+        if normal.size() != self.tamano_al_abrir:         # la estiraste tú (no la recortó una pantalla chica)
+            guardar_tamano(self.brooh.config, "ventanilla", normal.size() - QSize(2 * VENTANILLA_SOMBRA, 2 * VENTANILLA_SOMBRA))
         self.reloj.stop()
         registro.info("Ventanilla cerrada")
         self.brooh.al_cerrar_ventanilla()
@@ -1543,14 +1549,6 @@ class Ventanilla(QWidget):
             juntos = juntos | borde
         return juntos
 
-    def cursor_para(self, bordes):
-        izquierda_o_derecha = bool(bordes & (Qt.LeftEdge | Qt.RightEdge))
-        arriba_o_abajo = bool(bordes & (Qt.TopEdge | Qt.BottomEdge))
-        if izquierda_o_derecha and arriba_o_abajo:
-            diagonal = bordes in (Qt.LeftEdge | Qt.TopEdge, Qt.RightEdge | Qt.BottomEdge)
-            return Qt.SizeFDiagCursor if diagonal else Qt.SizeBDiagCursor
-        return Qt.SizeHorCursor if izquierda_o_derecha else Qt.SizeVerCursor
-
     def en_encabezado(self, punto):
         c = self.tarjeta()
         return c.contains(punto) and punto.y() < c.top() + ENCABEZADO_ALTO
@@ -1558,6 +1556,9 @@ class Ventanilla(QWidget):
     def mouseMoveEvent(self, evento):
         punto = evento.position()
         self.ms_quieto = 0
+        if self.estiron is not None:                      # en Mac la ventanilla se estira aquí
+            self.estiron.mover(evento.globalPosition().toPoint())
+            return
         if self.dibujando:                                # firmar: dibujando en el cuadro blanco
             cuadro = next((r for t, _, r, _ in self.elementos() if t == "firma_pad"), None)
             if cuadro is not None and self.firma_trazos:
@@ -1581,7 +1582,7 @@ class Ventanilla(QWidget):
             self.ms_encima = 0
         self.zona_bajo_mouse = zona
         if bordes:
-            self.setCursor(self.cursor_para(bordes))
+            self.setCursor(cursor_para(bordes))
         elif zona == "firma_esquina":
             self.setCursor(Qt.SizeFDiagCursor)
         elif zona == "firma_objeto" or (zona and zona.startswith("pagina_") and self.accion == "ordenar"):
@@ -1620,7 +1621,7 @@ class Ventanilla(QWidget):
         punto = evento.position()
         bordes = self.bordes_en(punto)
         if bordes:
-            self.windowHandle().startSystemResize(bordes)
+            self.estiron = empezar_a_estirar(self, bordes, evento.globalPosition().toPoint())
             return
         self.zona_presionada = self.zona_en(punto)
         if self.zona_presionada == "firma_pad":                 # empezar un trazo de la firma
@@ -1650,6 +1651,9 @@ class Ventanilla(QWidget):
             self.windowHandle().startSystemMove()
 
     def mouseReleaseEvent(self, evento):
+        if self.estiron is not None:
+            self.estiron = None
+            return
         if self.dibujando or self.firma_arrastre is not None:
             self.dibujando, self.firma_arrastre, self.zona_presionada = False, None, None
             return
@@ -1778,7 +1782,7 @@ class Ventanilla(QWidget):
             evento.acceptProposedAction()
             self.agregar(archivos)
         else:
-            self.aviso, self.ms_aviso = "Ese tipo de archivo no lo puedo usar", 2500
+            self.aviso, self.ms_aviso = "No puedo usar ese archivo", 2500
             self.ms_curioso = 0
 
     # ==================================================
@@ -1790,6 +1794,7 @@ class Ventanilla(QWidget):
         segundos = MS_POR_PASO / 1000
         self.tiempo += segundos
         self.dibujadas_en_este_paso = 0
+        self.brooh.animar_ojos()
         if self.paso == "trabajando":
             self.avanzar_vista(segundos)
         if self.cerrando:
@@ -1921,8 +1926,9 @@ class Ventanilla(QWidget):
         # Los ojos de Brooh: empiezan grandes en el centro y se van al encabezado (y bailan con tu música)
         self.brooh.actualizar_golpe()
         centro_ojos += QPointF(0, self.brooh.brinco() * mezclar(1.0, 0.5, k))
-        pintar_ojos(pintor, centro_ojos, mezclar(18, 11, k), mezclar(26, 16, k), self.apertura_ojos(),
-                    self.mirada(), feliz=self.paso == "listo" and self.ms_listo < 2600, expresion=self.expresion())
+        if self.brooh.ojos_k > 0.01:                       # si salió a pasear por el borde, aquí no están
+            pintar_ojos(pintor, centro_ojos, mezclar(18, 11, k), mezclar(26, 16, k), self.apertura_ojos() * self.brooh.ojos_k,
+                        self.mirada(), feliz=self.paso == "listo" and self.ms_listo < 2600, expresion=self.expresion())
 
         contenido = limitar((k - 0.6) / 0.4, 0, 1)
         if contenido > 0:
@@ -1935,6 +1941,8 @@ class Ventanilla(QWidget):
             self.pintar_nombre_de_zona(pintor)
             if self.arrastrando_archivos:
                 self.pintar_soltar(pintor)
+            if not self.maximizada:
+                pintar_agarradera(pintor, tarjeta, con_transparencia(COLOR_TEXTO_GRIS, 130))
         pintor.end()
 
     def pintar_encabezado(self, pintor):
@@ -1942,7 +1950,7 @@ class Ventanilla(QWidget):
         if self.modo == "un_pdf":
             titulo = self.archivos[0].name
             if self.protegido:
-                detalle = "PDF con contraseña  ·  no puedo ver sus páginas"
+                detalle = "PDF con contraseña"
             else:
                 detalle = f"{self.paginas} página{'s' if self.paginas != 1 else ''}  ·  {tamano_legible(self.peso)}"
         elif self.modo == "convertir":
@@ -1950,16 +1958,17 @@ class Ventanilla(QWidget):
         elif self.modo == "unir_pdfs":
             titulo, detalle = "Unir PDF", f"{len(self.archivos)} archivos  ·  usa ↑ ↓ para el orden"
         else:
-            titulo, detalle = "Herramientas PDF", "Dame un archivo y te muestro qué puedo hacer"
+            titulo, detalle = "Herramientas PDF", "Dame un archivo"
         if self.ms_aviso:
             detalle = self.aviso
+        izquierda = c.left() + mezclar(26, 72, suave(self.brooh.ojos_k))            # el título ocupa el lugar de los ojos
         pintor.setFont(self.fuente_titulo)
         pintor.setPen(COLOR_TEXTO)
-        pintor.drawText(QPointF(c.left() + 72, c.top() + 31),
+        pintor.drawText(QPointF(izquierda, c.top() + 31),
                         pintor.fontMetrics().elidedText(titulo, Qt.ElideMiddle, int(c.width() - 230)))
         pintor.setFont(self.fuente_chica)
         pintor.setPen(COLOR_ROJO if self.ms_aviso else COLOR_TEXTO_SUAVE)
-        pintor.drawText(QPointF(c.left() + 72, c.top() + 49), detalle)
+        pintor.drawText(QPointF(izquierda, c.top() + 49), detalle)
         for nombre, centro in self.botones_ventana().items():
             encima = self.zona_bajo_mouse == nombre
             if encima:
@@ -2269,14 +2278,14 @@ class Ventanilla(QWidget):
         if self.paso == "listo":
             return "RESULTADO", self.mensaje, f"Guardado {donde}", COLOR_VERDE
         if self.paso == "error":
-            return "NO SE PUDO", self.mensaje, "Revisa el registro (brooh.log) para más detalle", COLOR_ROJO
+            return "NO SE PUDO", self.mensaje, "Revisa brooh.log para más detalle", COLOR_ROJO
         if self.paso == "trabajando":
             titulo = self.titulo_y_pie_editar(donde)[0]
             if self.modo == "un_pdf" and self.en_trabajo:
                 actual = min(len(self.en_trabajo), int(self.avance_visual) + 1)
                 pagina = self.en_trabajo[actual - 1] + 1
-                return titulo, f"{self.texto_trabajo} la página {pagina}…", f"{actual} de {len(self.en_trabajo)}", COLOR_LUZ
-            return titulo, f"{self.texto_trabajo}…", f"«{self.nombre_actual}»", COLOR_LUZ
+                return titulo, f"{self.texto_trabajo} la página {pagina}", f"{actual} de {len(self.en_trabajo)}", COLOR_LUZ
+            return titulo, f"{self.texto_trabajo}", f"«{self.nombre_actual}»", COLOR_LUZ
         return self.titulo_y_pie_editar(donde)
 
     def titulo_y_pie_editar(self, donde):
@@ -2286,7 +2295,7 @@ class Ventanilla(QWidget):
             n = len(self.archivos)
             preparando = sum(self.estado_vista(a) == "preparando" for a in self.archivos)
             if preparando:
-                donde = f"Preparando la vista previa ({preparando})…  ·  {donde}"
+                donde = f"Preparando la vista previa {preparando}  ·  {donde}"
             if self.unir():
                 return "ASÍ QUEDARÁ  ·  1 PDF", f"{self.archivos[0].stem} (unido).pdf", f"{n} archivos en este orden  ·  {donde}", COLOR_LUZ
             return f"ASÍ QUEDARÁ  ·  {n} PDF", f"{n} PDF nuevo{'s' if n != 1 else ''}", f"Uno por archivo  ·  {donde}", COLOR_LUZ
@@ -2302,23 +2311,23 @@ class Ventanilla(QWidget):
                 return "ASÍ QUEDARÁ", f"{self.paginas} PDF, uno por página", f"en la carpeta «{nombre} (páginas)»", COLOR_LUZ
             if elegidas:
                 return "ELIGE LAS PÁGINAS", f"{nombre} (páginas {texto_de_paginas(elegidas)}).pdf", f"{len(elegidas)} páginas  ·  {donde}", COLOR_LUZ
-            return "ELIGE LAS PÁGINAS", "Toca las páginas que quieres sacar", donde, COLOR_TEXTO_GRIS
+            return "ELIGE LAS PÁGINAS", "Toca las que quieres sacar", donde, COLOR_TEXTO_GRIS
         if self.accion == "quitar":
             if elegidas:
                 quedan = self.paginas - len(elegidas)
                 return "ELIGE LAS QUE SOBRAN", f"{nombre} (sin páginas {texto_de_paginas(elegidas)}).pdf", \
                     f"Quedan {quedan} página{'s' if quedan != 1 else ''}  ·  {donde}", COLOR_LUZ
-            return "ELIGE LAS QUE SOBRAN", "Toca las páginas que quieres quitar", donde, COLOR_TEXTO_GRIS
+            return "ELIGE LAS QUE SOBRAN", "Toca las que quieres quitar", donde, COLOR_TEXTO_GRIS
         if self.accion == "ordenar":
             if self.orden_cambio():
                 return "ARRASTRA PARA ORDENAR", f"{nombre} (ordenado).pdf", f"{self.paginas} páginas en el nuevo orden  ·  {donde}", COLOR_LUZ
-            return "ARRASTRA PARA ORDENAR", "Arrastra una página a su nuevo lugar", donde, COLOR_TEXTO_GRIS
+            return "ARRASTRA PARA ORDENAR", "Arrastra las páginas", donde, COLOR_TEXTO_GRIS
         if self.accion == "firma":
             if self.firma_lugar:
                 return "ASÍ QUEDARÁ", f"{nombre} (firmado).pdf", f"Firma en la página {self.firma_lugar[0] + 1}  ·  {donde}", COLOR_LUZ
             if self.firma_imagen() is not None:
-                return "TOCA DÓNDE VA TU FIRMA", "Toca la página donde quieres la firma", donde, COLOR_TEXTO_GRIS
-            return "ASÍ QUEDARÁ", "Primero haz tu firma a la izquierda", donde, COLOR_TEXTO_GRIS
+                return "TOCA DÓNDE VA TU FIRMA", "Toca dónde va", donde, COLOR_TEXTO_GRIS
+            return "ASÍ QUEDARÁ", "Primero haz tu firma", donde, COLOR_TEXTO_GRIS
         if self.accion == "ligero":
             return "ASÍ QUEDARÁ", f"{nombre} (ligero).pdf", f"{NIVELES_TEXTO[self.nivel][1]}  ·  {donde}", COLOR_LUZ
         if self.accion == "imagenes":
@@ -2326,8 +2335,8 @@ class Ventanilla(QWidget):
         if self.accion == "contrasena":
             if self.protegido:
                 return "ASÍ QUEDARÁ", f"{nombre} (sin contraseña).pdf", f"Se abrirá sin clave  ·  {donde}", COLOR_LUZ
-            return "ASÍ QUEDARÁ", f"{nombre} (protegido).pdf", "Cifrado AES-256  ·  pedirá la clave al abrir", COLOR_LUZ
-        return "VISTA PREVIA", self.archivos[0].name, "Elige a la izquierda qué hacer", COLOR_TEXTO_GRIS
+            return "ASÍ QUEDARÁ", f"{nombre} (protegido).pdf", "Pedirá la clave al abrir", COLOR_LUZ
+        return "VISTA PREVIA", self.archivos[0].name, "Elige qué hacer", COLOR_TEXTO_GRIS
 
     def pintar_vista(self, pintor):
         vista = self.rect_vista()
@@ -2522,7 +2531,7 @@ class Ventanilla(QWidget):
             vista = self.estado_vista(ruta) if rutas is self.archivos else None
             if vista == "preparando":                  # mientras se prepara: la hoja respira
                 opacidad *= 0.55 + 0.25 * math.sin(self.tiempo * 4)
-                etiqueta = "Preparando vista previa…"
+                etiqueta = "Preparando vista previa"
             elif vista == "lista" and self.documento_vista(ruta) is not None:
                 paginas = self.documento_vista(ruta).pageCount()
                 etiqueta = f"{ruta.name}  ·  {paginas} pág{'s' if paginas != 1 else ''}"

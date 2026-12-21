@@ -8,7 +8,7 @@ Uso (solo cuando cambies el logo):
 Crea, para cada estilo (sufijo: "", "_abismo", "_ruinas"... ver estilos_diseño.py):
     Frames/iconos/icono{sufijo}.png  -> ícono de la bandeja y de las ventanas
     Frames/iconos/brooh{sufijo}.ico  -> ícono de los accesos directos (Escritorio e Inicio) en Windows
-Y solo con Estándar (el .exe siempre lleva el mismo):
+Y solo con Original, el de fábrica (el .exe siempre lleva el mismo):
     brooh.ico                -> ícono del programa (.exe)
     diseño/logo_512.png      -> ícono de la app en Mac
 """
@@ -62,6 +62,11 @@ def logo(ojos_grandes=False):
         pintar(img, contorno(aro, 7), LATON, 0.95)
     elif DETALLE == "motas" and not ojos_grandes:                 # Abismo: motas de luz en el fondo
         pintar_motas(img, caja, 26, 9)
+    elif DETALLE == "led":                                        # Original: su tira de luz en la orilla de abajo
+        for y, alto, color, fuerza, borroso in ((T - 40, 190, BRILLO, 0.75, 60), (T - 52, 26, OJO, 1.0, 7)):
+            luz = Image.new("L", (T, T), 0)
+            ImageDraw.Draw(luz).ellipse((T * 0.24, y - alto / 2, T * 0.76, y + alto / 2), fill=255)
+            pintar(img, ImageChops.multiply(luz.filter(ImageFilter.GaussianBlur(borroso)), caja), color, fuerza)
 
     # 2) Brooh en relieve (siempre el mismo mando con dos ojos)
     w = 900 if ojos_grandes else 760
@@ -110,7 +115,7 @@ def generar(variante="estandar"):
     (FRAMES / "iconos").mkdir(exist_ok=True)
     imagenes[0].save(FRAMES / "iconos" / f"brooh{sufijo}.ico", sizes=[(t, t) for t in tamaños], append_images=imagenes[1:])
     chico.resize((64, 64), Image.LANCZOS).save(FRAMES / "iconos" / f"icono{sufijo}.png")
-    if variante == "estandar":                                    # el del programa no cambia con el estilo
+    if variante == "original":                                    # el del programa no cambia con el estilo
         imagenes[0].save(AQUI / "brooh.ico", sizes=[(t, t) for t in tamaños], append_images=imagenes[1:])
         normal.resize((512, 512), Image.LANCZOS).save(AQUI / "diseño" / "logo_512.png")
     print("Listo: ícono", variante)

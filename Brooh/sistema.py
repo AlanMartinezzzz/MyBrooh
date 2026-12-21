@@ -37,6 +37,27 @@ def permiso_de_pantalla_mac():
         return True                                   # sin el complemento: intentamos igual
 
 
+def subir_cuadro_de_windows():
+    """Pone encima de todo el cuadro de elegir archivos que abrió Brooh: no es de Qt y su clase es «#32770».
+    False si todavía no aparece."""
+    import ctypes
+    from ctypes import wintypes
+    u, subidos = ctypes.WinDLL("user32"), []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def revisar(ventana, _):
+        proceso, clase = wintypes.DWORD(), ctypes.create_unicode_buffer(16)
+        u.GetWindowThreadProcessId(wintypes.HWND(ventana), ctypes.byref(proceso))
+        u.GetClassNameW(wintypes.HWND(ventana), clase, 16)
+        if proceso.value == os.getpid() and clase.value == "#32770" and u.IsWindowVisible(wintypes.HWND(ventana)):
+            SIN_MOVER, SIN_TAMANO, ENCIMA_DE_TODO = 2, 1, wintypes.HWND(-1)
+            u.SetWindowPos(wintypes.HWND(ventana), ENCIMA_DE_TODO, 0, 0, 0, 0, SIN_MOVER | SIN_TAMANO)
+            subidos.append(ventana)
+        return True
+    u.EnumWindows(revisar, 0)
+    return bool(subidos)
+
+
 def traer_brooh_al_frente():
     """Mac: Brooh vive sin ícono en el Dock; para que un cuadro (ej. la ciudad del clima) salga al frente
     hay que activar la app primero."""
@@ -79,6 +100,28 @@ NOMBRE_INICIO = "Brooh"          # nombre en el registro de Windows (inicio auto
 NOMBRE_INICIO_VIEJO = "Broo"
 
 
+def tomar_candado(segundos=0):
+    """Un solo Brooh a la vez: dos se borrarían los datos uno al otro. Devuelve el archivo del candado (se suelta solo
+    cuando Brooh se cierra, aunque sea de golpe) o None si ya hay otro Brooh. segundos: cuánto esperar a que termine."""
+    candado = open(CARPETA_DATOS / "brooh.lock", "a")
+    limite = time.monotonic() + segundos
+    while True:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+                msvcrt.locking(candado.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(candado, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return candado
+        except OSError:
+            if time.monotonic() >= limite:
+                candado.close()
+                return None
+            time.sleep(0.2)
+
+
+ARGUMENTO_REINICIO = "--reinicio"                    # Brooh se reinició solo: el nuevo espera a que el viejo termine
 ARGUMENTO_INICIO_WINDOWS = "--al-iniciar-windows"   # así Brooh sabe que lo abrió Windows al encender
 
 
@@ -115,16 +158,33 @@ def esperar_escritorio(segundos_maximos=90):
     registro.info("Escritorio listo después de %.0f s", time.time() - inicio)
 
 
+def en_tu_carpeta_de_usuario():
+    """¿Brooh usa tu carpeta de usuario real? Las pruebas usan una de mentira y no deben tocar tus accesos directos."""
+    import ctypes
+    carpeta = ctypes.create_unicode_buffer(260)
+    ctypes.windll.shell32.SHGetFolderPathW(None, 0x0028, None, 0, carpeta)      # 0x0028 = CSIDL_PROFILE
+    return Path(carpeta.value).resolve() == Path.home().resolve()
+
+
 def actualizar_iconos_de_accesos(config):
-    """Windows (solo el .exe instalado): los accesos directos Brooh.lnk del Escritorio y de Inicio toman el ícono
-    del estilo. El ícono se copia a ~/.brooh/iconos (una carpeta que no cambia al actualizar Brooh). Solo toca los
-    accesos que abren ESTE Brooh.exe; nunca crea ni borra ninguno. Lo hace PowerShell en segundo plano (no traba).
-    actualizarBrooh.bat los deja con el ícono del .exe, por eso Brooh también lo revisa al arrancar."""
-    if sys.platform != "win32" or not getattr(sys, "frozen", False):
-        return
+    """El ícono de Brooh fuera de Brooh toma el del estilo.
+    - Windows: los accesos directos Brooh.lnk del Escritorio y de Inicio que abren un Brooh.exe (también si lo pruebas
+      con probar.bat: el estilo se guarda en la misma carpeta). El ícono se copia a ~/.brooh/iconos (no cambia al
+      actualizar Brooh) y luego se avisa al Explorador para que lo vuelva a dibujar (si no, enseña el viejo).
+      Nunca crea ni borra accesos. Lo hace PowerShell en segundo plano (no traba).
+    - Mac: el ícono de Brooh.app en el Finder, el Launchpad y el Dock (solo la app instalada)."""
     try:
         variante = variante_de(estilo_valido(config.get("estilo")), config.get("tono", "claro"))
-        icono = f"{sys.executable},0"                       # Estándar: el mismo del .exe
+        if ES_MAC:
+            if getattr(sys, "frozen", False):
+                from AppKit import NSImage, NSWorkspace
+                app = Path(sys.executable).parents[2]                      # Brooh.app/Contents/MacOS/Brooh
+                imagen = NSImage.alloc().initWithContentsOfFile_(str(ruta_icono("png", variante)))
+                NSWorkspace.sharedWorkspace().setIcon_forFile_options_(imagen, str(app), 0)
+            return
+        if sys.platform != "win32" or not en_tu_carpeta_de_usuario():
+            return
+        icono = ""                                          # Estándar: el mismo ícono del .exe
         if VARIANTES[variante]["sufijo"]:
             origen = ruta_icono("ico", variante)
             destino = CARPETA_DATOS / "iconos" / origen.name
@@ -136,12 +196,19 @@ def actualizar_iconos_de_accesos(config):
         comando = ("$w = New-Object -ComObject WScript.Shell; "
                    "foreach ($d in @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'))) {"
                    " $r = Join-Path $d 'Brooh.lnk'; if (Test-Path -LiteralPath $r) { $l = $w.CreateShortcut($r);"
-                   " if ($l.TargetPath -eq $env:BROOH_EXE -and $l.IconLocation -ne $env:BROOH_ICONO) {"
-                   " $l.IconLocation = $env:BROOH_ICONO; $l.Save() } } }")
-        entorno = dict(os.environ, BROOH_EXE=sys.executable, BROOH_ICONO=icono)
-        subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", comando], env=entorno,
-                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                   " $i = if ($env:BROOH_ICONO) { $env:BROOH_ICONO } else { $l.TargetPath + ',0' };"
+                   " if ([IO.Path]::GetFileName($l.TargetPath) -eq 'Brooh.exe' -and $l.IconLocation -ne $i) {"
+                   " $l.IconLocation = $i; $l.Save() } } }")
+        entorno = dict(os.environ, BROOH_ICONO=icono)
+        proceso = subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", comando], env=entorno,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        def avisar_al_explorador():
+            proceso.wait()
+            import ctypes
+            ctypes.windll.shell32.SHChangeNotify(0x08000000, 0x0000, None, None)   # SHCNE_ASSOCCHANGED: redibuja íconos
+        threading.Thread(target=avisar_al_explorador, daemon=True).start()
     except Exception:
         registro.exception("No pude cambiar el ícono de los accesos directos")
 

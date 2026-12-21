@@ -2,7 +2,7 @@
 
 ## Resumen
 Brooh es una aplicación de escritorio en **Python** con **PySide6** (Qt 6). El código está en `Brooh/`,
-repartido en módulos por tema. `main.py` solo arranca Brooh (bienvenida, presentación y ventana). La IA vive
+repartido en módulos por tema. `main.py` solo arranca Brooh (bienvenida, saludo y ventana). La IA vive
 aparte, en `brooh_ia.py`, con dos ayudantes: `brooh_acciones.py` (acciones en tu PC) y `brooh_voz.py`
 (voz y oído) (ver «Brooh IA»).
 
@@ -17,20 +17,34 @@ así que no hay importaciones circulares.
 | `utilidades.py` | Secciones 2 y 5: `mezclar`, `limitar`, `suave`, posiciones (`rect_en_pantalla`, `BARRA`), `preparar_registro` |
 | `temas.py` | `TEMAS`, estilos, `aplicar_tema`, `color_ventana`, `aplicar_calidez`, `registrar_tema`, `publicar_tema` |
 | `sistema.py` | Ventanas en Mac y sección 4: iniciar con Windows (`winreg`) o Mac (LaunchAgent) |
-| `config.py` | Sección 3: `cargar_config`, `guardar_config` (migra nombres viejos) |
+| `config.py` | Sección 3: `cargar_config` (ignora valores de otro tipo, ver `tipo_correcto` y `TIPOS_SI_VACIO`), `guardar_config` (migra nombres viejos) y `escribir_json`, con la que se guarda todo: `.tmp`, `fsync` y cambio de nombre. `leer_texto` abre textos en UTF-8, UTF-16 o el formato viejo de Windows |
 | `herramientas_pdf.py` | Sección 6: `convertir_varios`, `dividir_pdf`, `rotar_pdf`, `pdf_a_imagenes`, `HiloTrabajo`... |
 | `dibujos.py` | Sección 6b: `pintar_icono`, `pintar_ojos` (los usan Brooh y la ventanilla) |
 | `sonidos.py` | `Sonidos`: los clics, hechos con matemáticas |
 | `captura.py` | Captura inteligente: recorte de pantalla, OCR (`LectorTexto`, guarda cada línea con su caja en `lineas`) y `pintar_traduccion()` (pinta la traducción en el lugar de cada línea) |
 | `traduccion.py` | Traducir una captura: el system prompt (`INSTRUCCIONES_TRADUCTOR`) y los arreglos de antes (`preparar_textos`) y después (`terminar_traducciones`). Funciones puras; las usa `TraductorImagen` |
-| `enfoque.py` | Modo enfoque, distracciones, tareas y metas |
-| `seguridad.py` | Ayudantes de seguridad: escapar AppleScript/PowerShell, enlaces seguros, huellas SHA-256 |
-| `actualizaciones.py` | Aviso de versión nueva (consulta la lista oficial de GitHub; solo avisa) |
-| `ayuda.py` | `Demo` (animaciones dibujadas), `GloboAyuda` (la demo del «?»; sale tras 500 ms con el mouse encima, `ms_sobre_ayuda`) y `Recorrido` (bienvenida) |
-| `islas.py` | Sección 9: islas (música, clima, rendimiento, modo juego) e isla de estudio (Pomodoro) |
+| `enfoque.py` | Modo enfoque, distracciones y tu progreso |
+| `seguridad.py` | Ayudantes de seguridad: escapar AppleScript/PowerShell (también las comillas de Word ’ ‘), enlaces seguros (sin caracteres de control; `mailto` solo con to, cc, bcc, subject y body), huellas SHA-256 y claves con candado (DPAPI / Llavero). `brooh_acciones.abrir_direccion` nunca abre extensiones de `EXTENSIONES_PROGRAMAS`; `config.tipo_correcto` descarta ajustes de otro tipo |
+| `actualizaciones.py` | Versiones nuevas. `HiloActualizacion` consulta la lista oficial de GitHub una vez al día; el resultado queda en `Brooh.version_nueva` y Ajustes → Acerca de Brooh lo muestra. **Actualizar** usa `HiloInstalar` → `preparar_version`: baja el `.zip` del sistema y su `.sig` a `.brooh-nuevo/` junto a la instalación, comprueba la firma Ed25519 (`firma_valida`, sobre versión + nombre + SHA-256, contra `LLAVE_PUBLICA`), revisa que no escriba fuera de su carpeta y extrae (`ditto` en Mac). `lanzar_cambio` deja un ayudante (PowerShell en Windows, `sh` en Mac) que espera a que Brooh se cierre, renombra la carpeta vieja, pone la nueva, abre Brooh y borra la vieja; si falla, regresa la anterior. Sin firma o sin permiso para escribir (`se_puede_actualizar`), la fila ofrece Descargar, que abre `URL_PAGINA_DESCARGA` |
+| `firmar.py` | Herramienta del autor, no va dentro de Brooh: crea la llave (DPAPI) y firma los `.zip` de cada versión |
+| `ayuda.py` | `Demo` (animaciones dibujadas), `GloboAyuda` (la demo del «?»; sale tras 500 ms con el mouse encima, `ms_sobre_ayuda`) |
+| `islas.py` | Sección 9: islas (música, clima, rendimiento, modo juego) |
 | `ventanas.py` | `VentanaPintada` (base de vidrio), `VentanaManual`, `VentanaAjustes`, `reiniciar_brooh` |
-| `bienvenida.py` | `VentanaPoliticas` (bienvenida por pasos) e `IntroBrooh` (presentación) |
+| `comandos.py` | `COMANDOS` y `Comandos`: la cápsula de comandos rápidos |
+| `cuadros.py` | `Cuadro`: preguntas y avisos con Brooh asomado; `Calendario` |
+| `bienvenida.py` | `VentanaPoliticas` (bienvenida por pasos) |
 | `ventanilla.py` | Sección 8: clase `Ventanilla`, el 3er modo de Brooh (opciones + vista previa) |
+| `estirar.py` | `BordesParaEstirar`, `Estiron`: estirar ventanas sin marco desde sus orillas |
+| `personajes.py` | `pintar_mini()`: los siete personajes, dibujados con cuadritos |
+| `presentador.py` | `Presentador`: la pantallita de Brooh con sus ojos y sus puñitos; saluda, se despide y da el recorrido |
+| `recorrido.py` | `Recorrido`: Brooh enseña cada herramienta como en un juego retro, con caja de diálogo |
+| `actor.py` | `Actor`: Brooh en persona; saluda al entrar, viaja a las ventanillas y se despide |
+| `mini_brooh.py` | `MiniBrooh`: ventana transparente que acompaña a otra y sigue sus movimientos con `eventFilter` |
+| `libreta.py` | `Libreta` y `Hoja`: carpetas, guardado, búsqueda y `adivinar()`. Sin nada de pantalla |
+| `hoja.py` | `Mesa`: la hoja abierta (páginas, texto, tinta y `hacer_pdf()`) |
+| `ventana_libreta.py` | `VentanaLibreta`: materias, hojas, soltar tareas y entregar |
+| `repisa.py` | `Repisa`: lo que sueltas sobre Brooh (guardar, pintar y sacar con `QDrag`) |
+| `correo.py` | `Correo`: lee los importantes de Gmail por IMAP, la lista y el aviso animado |
 | `ventana_brooh.py` | Sección 7: clase `Brooh`, en sub-secciones 7.1 a 7.14 |
 | `main.py` | Índice, lista de módulos y arranque (`if __name__ == "__main__"`) |
 
@@ -61,16 +75,29 @@ En cada `paso_de_animacion()`:
 2. Mueve `self.apertura` (0 = dormido, 1 = despierto) con un resorte: `velocidad_apertura`, atracción `0.32`, freno `0.68`.
 3. Actualiza la **máscara** (`setMask`) para que los clics fuera de la isla pasen a las ventanas de abajo.
 4. Avanza el inventario (`inv_ms`), el brillo y las sacudidas de las casillas, y el parpadeo del mando.
-5. Pide redibujar con `update()`; dormido y quieto redibuja menos para ahorrar batería.
+5. Pide redibujar con `update()`; dormido redibuja menos para ahorrar batería.
+6. `elegir_paso()`: dormido y sin nada que se mueva (`SE_MUEVEN`), el reloj pasa de 12 a 36 ms. Por eso el tiempo se
+   cuenta con `self.ms_paso`, y lo que toca «cada N pasos» se pregunta con `self.cada(N)`, nunca con `%`.
 
 ## Brooh dormido
 Cuando `self.apertura` es casi 0, `paintEvent` llama a `pintar_dormido()`:
-- `dormido_base.png`: trapecio + sombra + Brooh en relieve. Las sombras neumórficas ya vienen
-  dibujadas en la imagen (se generan con `diseño/generar_dormido.py`), porque calcular desenfoques
+- `dormido_base{sufijo}.png`: el aparato de cada estilo, con su sombra (consola, mando, control, cámara, bicho o
+  guardián; tabla `APARATOS`). Las sombras ya vienen dibujadas en la imagen (se generan con `diseño/generar_dormido.py`), porque calcular desenfoques
   en cada cuadro sería lento.
-- `dormido_ojos.png`: ojos cerrados con brillo; su opacidad sube y baja con `sin(t)` para que "respiren".
+- `dormido_vivo{sufijo}.png`: lo que se mueve o alumbra. `pintar_cuerpo_dormido()` separa sus dos mitades en Original y en
+  las demás cambia su opacidad con la respiración y con el golpe de la música. Estándar no tiene.
+  La de Abismo trae cinco piezas, una debajo de otra; `pintar_bicho()` las mueve por separado.
+- El reflejo del material: `luz_del_mouse(pintor, rect)` da la franja diagonal que sigue al mouse (pasado a las medidas
+  del pintor con `worldTransform().inverted()`) y su opacidad: 0.05 lejos y hasta 0.25 cerca; ×0.55 en piedra y ×0.7 en
+  cámara. `pintar_brillo()` la recorta con la silueta de `img_dormido` (dos veces, para que su sombra medio transparente
+  no brille); `pintar_reflejo()` la recorta con la forma de cada isla (`pintar_fondo_isla`) y de la pantalla despierta
+  (×0.6, encima del contenido). Se pega con `CompositionMode_Screen`. Con el mouse cerca, `elegir_paso()` no baja el
+  reloj, para que el reflejo no vaya a saltos.
+- `pintar_ojos_dormidos()`: los ojos cerrados; en Abismo se entreabren al acercar el mouse.
+- `lugares_z()`: por dónde suben las "z" y las notas en cada aparato.
+- `dormido_ojos{sufijo}.png`: ojos cerrados con brillo; su opacidad sube y baja con `sin(t)` para que "respiren".
 - Las "z" se dibujan con texto.
-La variable `sueño = 1 - limitar(apertura * 3)` hace la transición: el trapecio se desvanece y la isla aparece.
+La variable `sueño = 1 - limitar(apertura * 3)` hace la transición: el aparato se desvanece y la isla aparece.
 
 ## Brooh despierto (la pantalla)
 - `despierto_base.png` (pre-generado): la pantalla de vidrio con su sombra, borde y reflejo.
@@ -84,12 +111,171 @@ La variable `sueño = 1 - limitar(apertura * 3)` hace la transición: el trapeci
 |---|---|---|
 | `inicio` | Los ojos grandes | Al despertar, o con ✕ |
 | `pdf` | Convertir a PDF | Botón 📄, o soltando archivos |
-| `opciones` | Interruptores y Vista | Botón ⚙ |
+| `repisa` | Lo que Brooh te cuida | Botón de la carpeta, o soltando algo que no sirve para PDF |
+| `correo` | Los correos importantes, o «Conecta tu Gmail» | Botón del sobre |
 | `pronto` | Herramienta "Próximamente" | Botones bloqueados |
 | `aviso` | Mensaje corto | Vista: Centrar o Tema |
 
 **Clics:** `zonas()` devuelve `{nombre: rectángulo}` de lo que se ve; `zona_en()` busca cuál tocó el mouse
 y `accion(zona)` hace lo que corresponde. En **modo depuración** todas las zonas se dibujan con su nombre.
+
+## Comandos rápidos (`comandos.py`)
+- **Agregar uno:** una fila en `COMANDOS` (clave, ícono, nombre, otras palabras). La clave es una zona de `Brooh.accion()`;
+  con `di:` es una frase de `brooh_acciones.entender()`. Las herramientas de `INVENTARIO` entran solas. Sale en la cápsula y en Ajustes.
+- **Vacía** (`llenar()` sin texto), las primeras filas son `FICHAS` (`fichas` dice cuántas): `como_va(clave)` dice el estado
+  de cada herramienta o su frase de `EN_CORTO` (`utilidades.py`, la misma que la barra muestra al pasar el mouse).
+  Después van hasta dos `sugerencias()` según el tipo de lo copiado (solo mira el formato) y el resto de `COMANDOS`.
+  `caja(i)` dice dónde se ve cada fila; `saltar_renglon()` mueve las flechas como cuadrícula. El botón `todo` de `BARRA` la abre.
+- **`Comandos`** se crea al usarla por primera vez. Su reloj solo corre mientras algo se mueve, y se cierra al perder el foco.
+- **La tecla:** `Brooh.preparar_atajo_ia()` registra `AtajoGlobal`. Su `principal` dice si quedó Ctrl + Shift + Espacio u otro
+  programa la tiene. Con `atajo_comandos` apagado, la tecla abre Brooh IA.
+- Las órdenes corren en un hilo aparte; si fallan, `terminado` avisa en la pantalla de Brooh.
+
+## Cuadros de preguntas (`cuadros.py`)
+- **No uses `QMessageBox` ni `QInputDialog`.** Están `cuadro_texto()`, `cuadro_si_no()` y `cuadro_aviso()`; para algo especial,
+  `Cuadro` con sus botones y los widgets que quieras (así se hacen el calendario y el de Gmail). El tamaño sale del contenido.
+- **`padre`:** pasa siempre la ventana que pregunta. Las ventanas de Brooh van siempre arriba y, sin dueño, el cuadro puede quedar detrás.
+- **`peligro=True`:** para borrar o cerrar algo. Empieza en Cancelar.
+- **`dialogo_abierto`:** ponlo en `True` mientras el cuadro esté abierto, para que Brooh no se duerma. En Windows también sube
+  los de elegir archivos, que son del sistema (`subir_cuadro`).
+- **Sin caracteres raros en los textos:** si la letra no los tiene, Windows abre cientos de letras para buscarlos.
+
+## Libreta (`libreta.py`, `hoja.py`, `ventana_libreta.py`)
+- **Guardado:** las carpetas son el índice: `Documentos/Brooh/Libreta/<Materia>/<Tema>/<Título>.hoja` (JSON). La tarea y el PDF
+  de entrega van junto a su hoja. `libreta.json` solo guarda colores. Una hoja dañada no se muestra ni se sobrescribe.
+- **Rutas:** `nombre_de_archivo()` limpia los nombres, `ruta_libre()` evita pisar otro archivo y `Hoja.junto()` usa solo el nombre:
+  un `.hoja` modificado no puede apuntar fuera de su carpeta. Borrar usa la papelera.
+- **`adivinar()`:** compara las raíces (6 letras) del nombre y del texto de la tarea con los nombres de materias y temas y con lo
+  que ya hay en ellos. No hay modelo ni entrenamiento: aprende porque la tarea corregida ya está en su lugar. Si dos materias
+  empatan, pregunta. `leer_tarea()` corre en un hilo y lee como mucho 6 páginas.
+- **`Mesa`** es un `QGraphicsView`: todo se mide en papel carta de 810 × 1050 y la vista escala, así la tinta no se mueve al estirar
+  la ventana. Los renglones miden 30, múltiplo del alto: ninguno se parte entre páginas. La letra no depende del estilo.
+  En una ventana grande la hoja no pasa de `ANCHO_COMODO` y queda centrada; `escalar()` es el único lugar que cambia el zoom.
+- **Tinta:** `Trazo` guarda «x y grosor» en un solo texto. `viewportEvent` recibe el `QTabletEvent` con su presión; con mouse,
+  `fuerza_del_mouse()` la imita con la velocidad. El marcador va debajo del texto.
+  - `contorno()` convierte la raya en una sola forma rellena, que se calcula una vez. Mientras dibujas solo se repinta el
+    pedacito nuevo: el costo no crece con lo larga que sea la raya.
+  - `figura()` reconoce líneas, elipses, triángulos y cuadros. La llama `enderezar()` cuando la pluma lleva 480 ms quieta.
+  - **Deshacer y rehacer** guardan listas de trazos (`atras`, `adelante`, hasta 60). Un `Trazo` guardado nunca se modifica: mover o
+    pintar lo elegido con el lazo pone copias en su lugar (`cambiar_elegidos()`).
+- **Útiles:** `Mesa.utiles` recuerda la tinta y el grosor de cada uno. La ventana solo pinta la barra y llama a `usar()`,
+  `ajustar()` y `poner_formato()`; `movida` le avisa cuando algo de eso cambió.
+- **Títulos y listas:** un título es el estilo `"t"` del pedazo de texto. Las listas y pendientes son letras normales al inicio del
+  renglón (`VINETA`, `PENDIENTE`, `HECHO`), así las hojas viejas, la búsqueda y el PDF funcionan igual.
+- **Tareas:** PDF (`QPdfDocument` desde memoria, para no bloquear el archivo) y fotos son páginas de fondo. Solo las 5 últimas
+  páginas vistas conservan su imagen.
+- **`hacer_pdf()`** dibuja la misma escena en un `QPdfWriter`, en un `.tmp` que reemplaza al anterior al terminar.
+
+## Repisa (`repisa.py`)
+- **Entrar:** `dragEnterEvent` elige la pantalla: `pdf` partida en dos mitades (`Repisa.mitades()`) si el archivo
+  sirve para PDF, o `repisa` si no. `sobre_repisa()` dice en qué mitad está, según
+  `punto_arrastre` (que se actualiza al entrar, mover y soltar).
+- **Disco:** `existe()` contesta al instante lo último que se supo; `revisar()` mira el archivo y lee la miniatura en un
+  hilo, porque una carpeta de red apagada tarda más de 20 s en contestar.
+- **Salir:** `mouseMoveEvent` llama a `Repisa.arrastrar()`, que abre un `QDrag`. Si la otra app lo acepta, sale de la repisa.
+- Siempre se usa `Qt.CopyAction`, al entrar y al salir: con `MoveAction` la otra app podría borrar el original.
+- Guarda una lista de `{"ruta": …}` o `{"texto": …}` (texto de hasta 100 000 letras).
+
+## Correo (`correo.py`)
+- **Conexión:** `leer_correos()` entra a `imap.gmail.com` con `imaplib` (certificado verificado) y una contraseña de
+  aplicación. OAuth pide que Google verifique la app para leer correos, por eso no se usa.
+- **Solo lectura:** abre la bandeja con `EXAMINE` (`readonly=True`) y pide `BODY.PEEK` de `FROM` y `SUBJECT`.
+- **Filtro:** usa la búsqueda de Gmail (`X-GM-RAW`) con las constantes `IMPORTANTES` y `SIN_LEER`. El spam vive en otra
+  carpeta que no se abre.
+- **Hilos:** `trabajar()` corre aparte y contesta con la señal `llego`. `turno` descarta lo que venía en camino si
+  conectaste otra cuenta o te desconectaste. Si Google rechaza la clave guardada, `detenido` evita insistir.
+- **Aviso:** `avisar()` crea `escena` cuando Brooh duerme y nadie lo estorba; si no, lo intenta cada 15 s.
+  `pintar_aviso()` dibuja todo según los segundos que lleva. `rect_aviso()` entra en la máscara para recibir el clic.
+- **Guía:** son las hojas `GUIA_CORREO` y «Si Gmail no conecta» de `PAGINAS_MANUAL`. `VentanaManual` pone ahí los botones de
+  `BOTONES_GUIA`. La guía debe quedar en hoja izquierda (posición par).
+- **En disco** solo quedan la cuenta, la clave cifrada y los números de los correos ya avisados o quitados.
+
+## Memoria e hilos
+- `Brooh.__init__` apaga la limpieza automática de Python (`gc.disable()`) y `reloj_memoria` llama a `gc.collect()` cada 30 s.
+  Python limpia en el hilo que sea, y destruir un objeto de Qt fuera del hilo principal cierra el programa. No la vuelvas a
+  encender ni llames a `gc.collect()` desde otro hilo.
+
+## Brooh en persona (`actor.py`)
+- `Actor` es una ventana transparente del tamaño justo de cada escena. Cada escena es un generador (`_entrar`, `_viajar`,
+  `_despedirse`) y cada `yield` es un cuadro. Avanza según el tiempo real (`dt`, con tope): si la computadora se atora,
+  sigue donde iba en lugar de brincar. Solo repinta el pedacito donde está.
+- La maleta: `mudar_islas(guardar)` mete o saca las islas. La consola también viaja: al entrar sale primero (la ventana
+  está con opacidad 0 hasta que llega) y al salir se guarda al final. `Brooh.foto_isla()` da una imagen de cada una; mientras vuela,
+  su nombre está en `islas_fuera` y la ventana no la dibuja ni recibe clics ahí. `ISLAS` dice cómo se llama, se mide y se
+  dibuja cada isla: una isla nueva se agrega en esa tabla. Pone primero las islas de la orilla y guarda primero las de
+  junto, para que ninguna pase encima de otra. Al irse guarda al final la `"consola"`: `foto_isla()` la toma dormida o
+  abierta, y la ventana queda con opacidad 0.
+- `brincar(entra)` lo trae o se lo lleva con su maleta; mientras brinca, `Presentador.aplasta` lo achata o estira desde
+  los pies y `sombra` pinta su sombra en el piso. `saludar()` escribe letra por letra y toca su sonido al terminar.
+- Al terminar de poner las islas, `_entrar` pide `Brooh.saludo_del_dia()` (título y detalle, una vez al día) y lo dice.
+  El temporizador de 4.5 s de `Brooh` solo saluda si Brooh no está entrando (`actor.ocupado`).
+- `trato(config)` (`enfoque.py`) da cómo te llama: «señor Alan», «señora Alan» o «Alan», según `config["trato"]`.
+- Cada isla que pone deja un destello (`pintar_destello`, `destellos`). La pantallita y los puñitos se guardan en caché a
+  la escala real de la pantalla (`devicePixelRatioF`), hasta 4×.
+- La caja de diálogo está en `recorrido.py`: `letras_de()`, `medida_dialogo()` y `pintar_dialogo()`. La usan el recorrido,
+  el saludo, la despedida y las burbujas de cada día.
+- El saludo, la despedida y el recorrido los da Brooh (`Presentador`). Por las ventanillas viaja el personaje elegido
+  (`pintar_mini`). `ocupado` dice cuál de los dos se dibuja.
+- `Presentador` no salta de una pose a otra: `poner(pose)` cambia las metas (`POSES`) y `vivir(dt)` acerca cada parte
+  con un resorte (`PARTES`: fuerza y freno). La pantallita y los puñitos usan el material del estilo
+  (`pintar_superficie`), se dibujan una vez y se guardan en `_PIEZAS`.
+- **Primera vez** (`recorrido_visto` en falso): `entrar(…, te_enseña=True)` termina el saludo sin ir a casa. Después
+  `ir_a_enseñar(recorrido)` lo lleva a la escena, `Recorrido.recibir()` toma su lugar y al cerrarla regresa.
+- **Recorrido retro** (`recorrido.py`): las medidas son de una escena de 300 × 220 que se dibuja agrandada y nítida. `u` es
+  cuánto se agranda y siempre da píxeles enteros de la pantalla. La demo (`Demo`) va encima. `letras_de()` acomoda el texto en celdas y `escribir()` lo va mostrando.
+- Para agregar un paso: una línea en `CAPITULOS` y, en `ayuda.py`, un método `demo_…` en `Demo`. El texto debe caber en
+  tres renglones; lo revisa `prueba_mini_y_repisa.py`.
+- Los sonidos `letra` y `objeto` son ondas cuadradas suaves (`retro()` en `sonidos.py`).
+- Hay un solo Brooh. `fuera` dice si salió de casa y `con` a qué `MiniBrooh` fue. `MiniBrooh.revisar()` decide a quién le
+  toca y llama a `ir_con(mini)`, o a `ir_con(None)` para volver a casa. Al llegar, `llegar_de_viaje()` le da el relevo.
+- Sus ojos: `Brooh.animar_ojos()` mueve `ojos_k` (0 = anda fuera, 1 = en casa) y `ojos_titulo` (0 = en el centro, 1 = junto
+  al título). `punto_ojos()` dice de dónde sale y a dónde regresa.
+- Config `intro`: saludo y despedida. No salen al reiniciar por un estilo nuevo ni con algo en pantalla completa.
+  `accion("salir")` espera a que termine, con un límite de 5 segundos.
+- Los sonidos se preparan antes de empezar (`Sonidos.preparar`), para no trabar la animación.
+
+## Mini Brooh (`mini_brooh.py`)
+- `MiniBrooh(ventana, brooh)` sirve para cualquier ventana con `tarjeta()` o `margen()`; esa ventana no cambia.
+- Solo se ve uno: `MiniBrooh.fila` guarda los que podrían verse, en el orden en que se abrieron, y `revisar()` muestra al
+  primero. Al cerrar, minimizar o maximizar su ventana, le toca al siguiente.
+- La ventana y su personaje se apuntan uno al otro. Por eso `Brooh.estrenar_ventana()` destruye la ventana anterior con
+  `shiboken6.delete`: si lo hacía el recolector de Python, a veces cerraba Brooh de golpe.
+- Camina sobre un `QPainterPath` con la forma del borde; `lugar` son los píxeles recorridos y el ángulo del camino
+  lo gira. Estados: `casa`, `camina`, `pausa`, `cuelga`, `viaja` y `agarrado`. Colgado es un péndulo (resorte con freno).
+- **Por toda la pantalla:** su ventana solo mide la anfitriona más `MARGEN`. Cuando lo agarras o se sale de ahí, `repintar()`
+  crea un `Lienzo`: una ventana transparente del tamaño de la pantalla que no recibe clics (`WindowTransparentForInput`).
+  Los dos dibujan con `pintar()` durante un par de cuadros, para que no parpadee, y al volver el lienzo se borra.
+  `dentro()` evita que se salga de la pantalla. El reloj va a `MS_FLUIDO` en movimiento y a `MS_CUADRO` quieto.
+- Se esconde si la ventana está maximizada, minimizada o cerrándose. Si el borde queda pegado a la orilla del
+  monitor, camina un poco más adentro. Solo repinta el pedacito donde está (30 cuadros por segundo).
+- `pintar_mini(p, personaje, colores, …)` dibuja a cualquiera de `PERSONAJES_MINI` (`utilidades.py`); la usan el que
+  pasea y el selector de Ajustes (fila `personajes`). Está en `personajes.py`: una función por personaje (`DIBUJOS`)
+  que pone rectángulos en una `Hoja` de 32 × 24 píxeles, donde un píxel es un cuadrito. La hoja se agranda sin suavizar y
+  cada cuadrito mide píxeles enteros de la pantalla, así se ve nítido. `piel_de()` da el color de cada uno. `voltea` gira la cara y `vuelta` da
+  el giro completo. Config `mini_personaje`; un valor desconocido dibuja a Brooh. Lo que se pone en cada estilo
+  (`ESTILO_ACTUAL`) está en `VESTIR` y se dibuja sobre el personaje ya terminado.
+  Para agregar uno: una línea en `PERSONAJES_MINI` y `HABILIDADES_MINI`, y una función en `DIBUJOS`.
+- **Gestos:** `animar(dt)` elige uno de `GESTOS` cuando está parado, voltea la cara y resuelve el rebote (`aplasta`, un
+  resorte). `aterrizar()` suelta las nubecitas. `tamano()` lee `mini_tamano` (`TAMANOS_MINI`).
+- **Movimiento por personaje:** `ritmo()` da su velocidad al caminar y `habilidad()` elige entre colgarse
+  (`SE_CUELGAN`) o `viajar()` a otro punto del borde. `viajar_un_paso()` calcula la ruta de cada uno con `k_viaje`
+  (0 a 1). `linea()` da las puntas del hilo y `pintar_linea()` lo dibuja (luz, seda, chicle o cuerda).
+
+## Estirar ventanas (`estirar.py`)
+- Primero se pide `startSystemResize()` al sistema. En Mac no existe para ventanas sin marco: ahí `Estiron` cambia la
+  geometría con el mouse y respeta el tamaño mínimo.
+- `BordesParaEstirar(ventana, caja)` pone ocho orillas invisibles (`VentanaPintada` y el chat). `Ventanilla` detecta
+  sus bordes por su cuenta y usa el mismo `empezar_a_estirar()`.
+- `VentanaPintada` dibuja siempre en sus medidas de siempre y escala todo con `escala_ventana()`; los clics se dividen
+  entre esa escala. `tarjeta()` está en medidas de dibujo y `tarjeta_real()` en píxeles.
+- **Ampliar:** `ampliar()` va a `lugar_amplio()` y regresa. Con `ZOOM_MAXIMO`, la escala no pasa de ese número y el resto es
+  espacio para trabajar (Libreta); sin él, la ventana crece sin deformarse. Deja libre la franja de arriba, donde vive Brooh.
+  - `volar()` toma una foto de antes y otra de después, y anima solo las fotos: no importa cuánto tenga la ventana. La de antes
+    se desvanece al principio, porque estirar dos fotos grandes en cada cuadro cuesta el triple que una. Mientras,
+    la ventana cubre los dos lugares y `medida()` dice el tamaño final, que es con el que se acomoda todo.
+  - Los widgets hijos se acomodan y se esconden en `repartir()`. Una subclase con widgets debe definirlo.
+- El tamaño se guarda en `tamanos_ventanas` (`config.py`: `tamano_guardado()` y `guardar_tamano()`).
+- `animando()` dice si hay algo moviéndose: si no, la ventana se redibuja una de cada cuatro veces.
 
 ## Estados del trabajo (`self.estado_pdf`)
 ```
@@ -112,7 +298,7 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 ## Los 3 modos de Brooh
 | Modo | Qué es | Dónde |
 |---|---|---|
-| Dormido | Trapecio pegado arriba | `Brooh` (apertura ≈ 0) |
+| Dormido | El aparato de su estilo, arriba | `Brooh` (apertura ≈ 0) |
 | Despierto | Pantalla de vidrio con barra de botones | `Brooh` (apertura ≈ 1) |
 | Ventanilla | Ventana normal para trabajar con archivos | `Ventanilla` (sección 8) |
 
@@ -154,16 +340,11 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 - Al convertir, `convertir_varios(..., ya_convertidos=...)` solo copia lo que ya estaba listo.
 - Los hilos de vista previa se guardan en `_HILOS_VIVOS` para que no se borren si cierras la ventanilla.
 
-## Isla de estudio (sección 9)
-- `IslaPomodoro(QWidget)`: ventana pegada arriba (como Brooh). Brooh la abre con `abrir_isla()` y se esconde;
-  `al_cerrar_isla()` lo regresa. Tamaños: `ISLA_ELEGIR`, `ISLA_ANCHO[diseño]` × `ISLA_ALTO`, `ISLA_PERSIANA`;
-  `ancho_visto`/`alto_visto` se acercan suave al tamaño meta y la máscara (`setMask`) sigue a la forma.
-- Pomodoro: `paso` (`elegir`/`corriendo`), `fase` (`enfoque`/`descanso`/`largo`), `fin` con `time.monotonic()`,
-  `pausa` guarda lo que faltaba. `siguiente_fase()` → `avisar()` (sonido, bandeja, se abre y luego se re-enrolla).
+## Lector de música (sección 9)
 - Música: `LectorMusica(QThread)` corre un bucle `asyncio` que pregunta al control de medios de Windows
   (`GlobalSystemMediaTransportControlsSessionManager`) cada segundo y manda un `dict` con la señal `cambio`.
   Las órdenes ⏮ ⏯ ⏭ van por una `queue.Queue`. `posicion_musica()` calcula el avance entre lecturas.
-- Ajustes guardados en `QSettings("Brooh", "Pomodoro")`: ritmo, minutos a tu gusto y diseño.
+- La alarma elegida en versiones anteriores se sigue leyendo de `QSettings("Brooh", "Pomodoro")`.
 
 ## Firmar (secciones 6 y 8)
 - `firmar_pdf(ruta, png, pagina, (x, y, ancho, alto), carpeta)`: dibuja la firma en una hoja transparente del
@@ -281,15 +462,15 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 - **Estilos** (`ESTILOS`): `estandar`, `relieve`, `analogico`, `abismo`, `ruinas`. `config["estilo"]` guarda el
   estilo y `config["tema"]` se deduce de él (todos los estilos son oscuros). Desde Beta v3 Relieve es solo negro:
   `config["tono"]` se sigue guardando por compatibilidad, pero ya no cambia nada.
-- **Variantes** (`VARIANTES`): un tema completo por estilo (`estandar`, `relieve`, `analogico`, `abismo`,
+- **Variantes** (`VARIANTES`): un tema completo por estilo (`original`, el predeterminado, `estandar`, `relieve`, `analogico`, `abismo`,
   `ruinas`). Cada una guarda:
   - `colores`: los que cambian sobre `TEMAS[claro|oscuro]`;
   - `ventanas` y `texto`: el fondo y el texto de Ajustes, el Manual y la bienvenida;
   - `papel`: las hojas del Manual;
   - `cuerpo`: el cuerpo de Brooh en Brooh IA;
-  - `ambiente`: `None`, `"motas"` o `"luciernagas"`;
+  - `ambiente`: el lugar donde vive, una clave de `AMBIENTES` (`cocina`, `cristal`, `taller`, `visor`, `caverna` o `selva`);
   - `sufijo`: el de sus imágenes y su ícono;
-  - `material`: `vidrio` (Estándar), `relieve`, `camara`, `abismo` o `piedra` (ver `materiales.py`);
+  - `material`: `laca` (Original), `vidrio` (Estándar), `relieve`, `camara`, `abismo` o `piedra` (ver `materiales.py`);
   - `letras`: la familia de cada papel (`texto`, `titulo`, `numero`, `etiqueta`, `frase`) y `mayusculas`,
     `espacio`, `escala`, `escala_titulo` y `cursiva`.
 - **Letras:** `cargar_fuentes()` (la llama `main.py` después de crear la `QApplication`) carga los `.ttf` de
@@ -306,9 +487,9 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
   - `color_ventana()` y `fondo_ventanas()` colorean las ventanas;
   - `ruta_icono("png"|"ico")` e `icono_del_estilo()` dan el ícono del estilo.
 - `Brooh.usar_tema()` aplica el estilo de la config. `imagenes_del_estilo()` carga (una vez) las imágenes de
-  la variante: `frames/dormido_base{sufijo}.png`, `dormido_ojos{sufijo}.png` y `despierto_base{sufijo}.png`.
-  Si falta alguna, usa la de Estándar.
-- `pintar_ambiente()` (`dibujos.py`) dibuja las motas de Abismo o las luciérnagas de Ruinas:
+  la variante: `frames/dormido_base{sufijo}.png`, `dormido_ojos{sufijo}.png`, `dormido_vivo{sufijo}.png` y
+  `despierto_base{sufijo}.png`. Si falta alguna, usa la de Estándar (menos la viva, que es opcional).
+- `pintar_ambiente()` (`dibujos.py`) dibuja el lugar de cada estilo con su función de `AMBIENTES`, detrás del texto:
   - lo llaman `pintar_vidrio()` (Brooh despierto, ventanilla, isla de enfoque) y `VentanaPintada.paintEvent()`;
   - cada partícula sale de `_azar_fijo(i)` y del tiempo, sin guardar listas.
 - **Cambiar de estilo reinicia Brooh.** `aplicar_ajuste("estilo" | "tono")` guarda y llama a
@@ -321,13 +502,17 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
   3. a los 900 ms, `reiniciar_brooh([ARGUMENTO_APARIENCIA])`.
 
   Con `--abrir-apariencia`, `main.py` no muestra la intro y abre `abrir_apariencia()`. `reiniciar_brooh()` no
-  pasa al proceso nuevo `--abrir-apariencia` ni `--al-iniciar-windows`.
+  pasa al proceso nuevo `--abrir-apariencia` ni `--al-iniciar-windows`, y le agrega `--reinicio`.
 - **Íconos:**
   - `main.py` llama a `QApplication.setWindowIcon(icono_del_estilo())`; la bandeja y la ventanilla lo usan también.
-  - En Windows, con el `.exe`, `actualizar_iconos_de_accesos()` (`sistema.py`):
+  - En Windows, `actualizar_iconos_de_accesos()` (`sistema.py`), también desde `probar.bat`:
     1. copia `frames/iconos/brooh{sufijo}.ico` a `~/.brooh/iconos/`;
-    2. cambia `IconLocation` de los `Brooh.lnk` del Escritorio y de Inicio que apuntan a este `Brooh.exe`.
+    2. cambia `IconLocation` de los `Brooh.lnk` del Escritorio y de Inicio que apuntan a un `Brooh.exe`
+       (Estándar: el ícono del propio `.exe`);
+    3. al terminar, `SHChangeNotify(SHCNE_ASSOCCHANGED)` para que el Explorador redibuje el ícono.
 
+    No hace nada si `en_tu_carpeta_de_usuario()` es falso (las pruebas usan una carpeta de mentira).
+    En Mac, con la app instalada, pone `icono{sufijo}.png` a `Brooh.app` con `NSWorkspace.setIcon_forFile_options_`.
     Usa PowerShell en segundo plano y pasa las rutas en variables de entorno. Corre al arrancar, porque
     `actualizarBrooh.bat` recrea los accesos con el ícono del `.exe`, y al elegir el estilo.
 - `config.py` (versión 5) migra `estilo: formal` → `relieve` y `pastel` → `estandar`.
@@ -335,7 +520,7 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 ## Materiales (`materiales.py`)
 Pinta las piezas con el material del estilo. Cada función devuelve `None` o `False` en Estándar (`vidrio`), y
 quien la llama dibuja lo de siempre; así Estándar no cambia.
-- `pintar_superficie(pintor, rect, radio, tipo, arriba_recto)`: el cuerpo de una ventana, isla, tarjeta o barra
+- `pintar_superficie(pintor, rect, radio, tipo)`: el cuerpo de una ventana, isla, tarjeta o barra
   (relieve con sombras, cámara con tornillos y filete de latón, abismo con filo de plata y adornos en las esquinas,
   piedra con grano, remaches, filo de oro y musgo). Devuelve la forma.
 - `pintar_capa_pantalla(...)`: el acabado de la pantalla de Brooh, la ventanilla y la isla de enfoque (en lugar de
@@ -344,6 +529,7 @@ quien la llama dibuja lo de siempre; así Estándar no cambia.
   del texto.
 - `pintar_interruptor_material`, `pintar_pozo` + `pintar_opcion_elegida` (selector de segmentos),
   `pintar_eleccion_menu`, `pintar_fila_material` y `pintar_separador_material`.
+- `radio_isla(rect)`: compactas son una pastilla; extendidas, una tarjeta con `RADIO_ISLA`. `tira_de_luz(...)`: la luz de Original.
 - Tablas: `RADIO_VENTANA`, `RADIO_ISLA` y `RADIO_BOTON_MATERIAL` (qué tan redondas son las esquinas).
 - Brooh IA: `colores_ia()` le pasa `material` y `letras`; `_hoja_del_material()` (`brooh_ia.py`) ajusta las
   esquinas, el botón principal (latón, oro, plata o blanco) y las letras de títulos y números.
@@ -362,6 +548,8 @@ quien la llama dibuja lo de siempre; así Estándar no cambia.
   compacta 0 → extendida 1, resorte suave en `paso_de_animacion`), un rectángulo que se interpola entre los dos tamaños
   (`rect_isla_dormido`, `rect_isla_hoy`, `rect_isla_rend`) y sus zonas de clic (`zonas_isla_*`). Solo una se extiende a la vez
   y se encoge sola a los 2.5 s sin mouse. `actualizar_mascara()` une el mando + las islas visibles.
+- **Tamaño de las islas:** `ESCALA_ISLAS` (`ajustes.py`). Todo se mide en grande; `encoger_islas()` encoge al pintor y
+  `@a_escala_de_islas` da al mouse y a la máscara el lugar real. Una función nueva que mida islas lleva ese decorador.
 - `pintar_fondo_isla()` dibuja el material común (mismo que el mando). Los contenidos compacto y extendido se cruzan
   con opacidad durante la animación.
 - **Música:** `LectorMusica` filtra por app (`APPS_DE_MUSICA`, `es_app_de_musica`); `VolumenMusica` usa pycaw
@@ -372,31 +560,23 @@ quien la llama dibuja lo de siempre; así Estándar no cambia.
   (`\GPU Engine(*)\Utilization Percentage`, motores 3D). `pintar_icono_hw()` dibuja los iconos.
 - **Modo juego:** `LectorFPS(QThread)` detecta un juego en pantalla completa (`juego_en_pantalla()`), corre PresentMon
   (`--output_stdout`) solo mientras hay juego y calcula FPS con `MsBetweenPresents`. `BarraJuego(QWidget)` es una ventana
-  aparte, siempre encima y transparente a los clics. `DescargaPresentMon`, `tengo_permiso_fps()`, `pedir_permiso_fps()`
+  aparte, siempre encima y transparente a los clics, con las letras y colores del estilo. `DescargaPresentMon`, `tengo_permiso_fps()`, `pedir_permiso_fps()`
   (grupo S-1-5-32-559) resuelven lo necesario.
 - **Botones rápidos:** `RAPIDOS`, `zonas_rapidos()`, `pintar_rapidos()` (salen con `rapidos` 0→1 al acercar el mouse).
-  Enrollado: `config["enrollado"]` + `enrollado_k` (todo lo dormido se escala hacia arriba) y `pintar_ceja()` con los ojos;
+  Enrollado: `config["enrollado"]` + `enrollado_k` (todo lo dormido se escala hacia arriba) y `pintar_ceja()` con los ojos (la cejita flota a `arriba_islas()` de la orilla);
   la máscara queda en `rect_ceja()`. `islas_guardadas` fuerza las rayitas; `no_molestar` = despertar con clic + sin avisos.
 - **Música:** `LectorMusica.ordenes` acepta `("posicion", segundos)` → `try_change_playback_position_async` (ticks de 100 ns).
   `abrir_app_de_musica()`: `spotify:` / `shell:AppsFolder\\<AUMID>` / traer su ventana al frente. Zonas `mus_progreso`, `mus_app*`.
-- **Isla de estudio:** `esconder_para_brooh()` oculta la isla (sigue el reloj); `reaparecer()` solo se detiene si la isla se ve.
 - **Resortes:** `resorte(valor, velocidad, meta)` (sección 2) da el rebote de `enrollado_k` y `guardado`; las islas guardadas
   se escalan en vertical desde arriba (`plegado(orden)`, `enrollar_isla()`), en cascada, en vez de encogerse de lado.
 - **Islas discretas:** `ventana_ocupa_zona(zona_islas)` (cada ~0.5 s, borde real con DWM) → `islas_guardadas()` según
-  `islas_arriba` (`discretas` / `siempre` / `escondidas`); en discretas el mouse en la orilla de arriba las revela
+  `islas_arriba` (`discretas` / `siempre` / `escondidas`). `islas_vista: al_acercar` (o el botón rápido
+  `islas_guardadas`) las trata como discretas aunque no haya ventanas arriba. En discretas el mouse en la orilla de arriba las revela
   (`revelar_hasta`). Guardadas = visibilidad 0 + `rayitas` 0→1 (`rects_rayitas`, `pintar_rayitas`), que entran en la máscara.
 - **Pantalla completa:** `ventana_en_pantalla_completa()` (cada ~0.5 s) → `oculto` 0→1 con `setWindowOpacity`; la máscara
   queda en 1 px y no se dibuja. `saliendo` (primera conexión a `aboutToQuit`) evita encender lectores al cerrar.
 - Configuración: `musica`, `estilo_musica`, `hoy`, `ciudad_clima`, `rendimiento`, `modo_juego`; `version_config` permite
   migrar configuraciones viejas en `cargar_config()`.
-
-## Tareas y entregas (secciones 7 y 9)
-- Datos: `cargar_tareas()` / `guardar_tareas()` → `~/.brooh/tareas.json` (lista de `{id, texto, fecha, hecha, creada, minutos}`);
-  se guarda en un `.tmp` y se renombra para no dejarlo a medias. `dias_para()`, `texto_entrega()`, `orden_tareas()`.
-- Pantalla `tareas`: `zonas_tareas()`, `pintar_pantalla_tareas()`, `accion_tarea()`; escribir con `CampoTarea(QLineEdit)`
-  (Esc = cancelar) dentro de Brooh; `modo_tarea == "nueva"` mantiene a Brooh despierto. Otra fecha: `elegir_fecha()` (QCalendarWidget).
-- Conexiones: expresión `preocupado` y `ms_feliz`; `pintar_aviso_entregas()` (dormido); puntitos en la isla Hoy;
-  `IslaPomodoro.tarea_id` → `sumar_minutos_tarea()` al terminar un enfoque; `avisar_entregas_del_dia()` (config `aviso_tareas`).
 
 ## Captura inteligente (secciones 7 y 9)
 - `iniciar_recorte()` esconde a Brooh y `tomar_foto()` (`screen.grabWindow(0)`) abre `RecorteDePantalla(QWidget)`:
@@ -420,19 +600,36 @@ El archivo tiene 13 partes:
 
 | Parte | Qué hay |
 |---|---|
-| 1. Datos y ajustes | `~/.brooh/ia/ajustes.json`: `activada` (`None` = aún no se preguntó), `modo` (`auto`/`local`/`nube`), `modelo_local`, `modelo_nube`, `clave_guardada`, `preguntar_nube`, `acciones`, `voz_habla` (`siempre`/`cuando_hablo`/`nunca`), `voz_tipo`, `voz_sistema`, `voz_velocidad`, `ventana_chat` (posición y tamaño) y `fijar_encima`. `guardar_json()` escribe a un `.tmp` y lo reemplaza (en Mac/Linux con permisos `600`). `cargar_ajustes()` detecta la clave en texto plano de la versión anterior para cifrarla. |
-| 2. Clave con candado | `guardar_clave_segura()` / `leer_clave_segura()`. En Windows usa DPAPI (`CryptProtectData` con `ctypes`; se guarda `"dpapi:" + base64`). En Mac usa el Llavero (`security add/find/delete-generic-password`, servicio «Brooh IA»; se guarda `"llavero"`). Si no hay dónde cifrarla, la clave solo vive en memoria. |
-| 3. Memoria | `Memoria`: `conversaciones.json` (hasta 100, de 300 mensajes cada una; cada mensaje guarda `rol`, `texto`, `cerebro`, `modelo`, `hora`, `mostrar` y `nota`), `perfil.json` (`nombre`, `estilo`, `idioma`, `sobre_mi`), `recuerdos.json` y `documentos/` (el texto de cada archivo + `lista.json`). `leer_documento()` lee PDF (pypdf), `.docx` (el XML del zip) y texto. `exportar()` y `borrar_todo()`. `instrucciones(memoria, cerebro)` arma el mensaje de sistema con el perfil, los recuerdos y los documentos (6.000 letras para la PC, 300.000 para la nube), y le explica que solo cuando le piden hacer algo en la PC propone una orden de la lista que entiende `brooh_acciones` con `[[HACER: orden]]` (el chat la muestra como botón; nunca se hace sola). `mensajes_para_cerebro(sistema, mensajes, cerebro)` elige la parte de la conversación que cabe (ver «Cómo piensa el cerebro»). `leer_documento_con_ruta()` + `guardar_documento()` leen los archivos en un hilo. |
-| 4. Tu PC y cerebros | `revisar_pc()`: RAM, RAM libre, disco libre (carpeta de `OLLAMA_MODELS` o el usuario) y tarjeta gráfica (Windows: registro `{4d36e968…}` → `DriverDesc` y `HardwareInformation.qwMemorySize`; Mac: `sysctl`, chip M = memoria compartida). `CEREBROS` lista cada modelo con su descarga, `ram_min`, `ram_ideal` y `vram_ideal`. `que_tal_va()` devuelve `bien`/`justa`/`no`; `recomendar()` y `mas_pequeno_que()` eligen el modelo. También hay funciones para Ollama (`modelos_ollama`, `abrir_ollama`, `mantener_modelo`, `borrar_modelo`) y para Gemini (`modelo_nube`, que busca el `gemini-X-flash` más nuevo, y `probar_clave`). |
-| 5. Enrutador | `elegir_cerebro(modo, local_listo, hay_clave, texto, letras_documentos)`. Lo privado (`es_privado`: palabras como contraseña o tarjeta, correos, números largos) va a tu PC. Lo difícil (`es_dificil`: más de 1.500 letras, documentos largos o palabras como «analiza» o «programa») va a la nube si hay clave. Si no, responde tu PC. |
+| 1. Datos y ajustes | `~/.brooh/ia/ajustes.json`: `activada` (`None` = aún no se preguntó), `modo` (`auto`/`local`/`nube`), `modo_investigar`, `permiso_acciones` (`siempre`/`cambios`/`nunca`), `bienvenida_vista`, `modelo_local`, `modelo_nube`, `clave_guardada`, `preguntar_nube`, `acciones`, `voz_habla` (`siempre`/`cuando_hablo`/`nunca`), `voz_tipo`, `voz_sistema`, `voz_velocidad`, `ventana_chat` (posición y tamaño) y `fijar_encima`. `guardar_json()` usa `escribir_json()` de `config.py` (en Mac/Linux, además, con permisos `600`). `cargar_ajustes()` detecta la clave en texto plano de la versión anterior para cifrarla. |
+| 2. Clave con candado | `guardar_clave_segura()` / `leer_clave_segura()`. En Windows usa DPAPI (`CryptProtectData` con `ctypes`; se guarda `"dpapi:" + base64`). En Mac usa el Llavero (`security add/find/delete-generic-password`, servicio «Brooh IA»; se guarda `"llavero"`; la clave entra por `security -i`, no como argumento, y se comprueba leyéndola). Si no hay dónde cifrarla, la clave solo vive en memoria. |
+| 3. Memoria | `Memoria`: `conversaciones.json` (hasta 100, de 300 mensajes cada una; cada mensaje guarda `rol`, `texto`, `cerebro`, `modelo`, `hora`, `mostrar` y `nota`), `perfil.json` (`nombre`, `estilo`, `idioma`, `sobre_mi`), `recuerdos.json` y `documentos/` (el texto de cada archivo + `lista.json`). `leer_documento()` lee PDF (pypdf), `.docx` (el XML del zip) y texto. `exportar()` y `borrar_todo()`. `instrucciones(memoria, cerebro)` arma el mensaje de sistema con el perfil, los recuerdos y los documentos (6.000 letras para la PC, 300.000 para la nube), y, en **Mi PC**, le explica que use sus herramientas cuando le piden hacer algo en la PC (el chat lo muestra como botón; nunca se hace solo); en **Investigar**, que no toca la PC. `mensajes_para_cerebro(sistema, mensajes, cerebro)` elige la parte de la conversación que cabe (ver «Cómo piensa el cerebro»). `leer_documento_con_ruta()` + `guardar_documento()` leen los archivos en un hilo. |
+| 4. Tu PC y cerebros | `revisar_pc()`: RAM, RAM libre, disco libre (carpeta de `OLLAMA_MODELS` o el usuario) y tarjeta gráfica (Windows: registro `{4d36e968…}` → `DriverDesc` y `HardwareInformation.qwMemorySize`; Mac: `sysctl`, chip M = memoria compartida). `CEREBROS` lista cada modelo con su descarga, `ram_min`, `ram_ideal`, `vram_ideal` y, si sabe pensar antes de responder, `piensa`. `que_tal_va()` devuelve `bien`/`justa`/`no`; `recomendar()` y `mas_pequeno_que()` eligen el modelo. También hay funciones para Ollama (`modelos_ollama`, `abrir_ollama`, `mantener_modelo`, `borrar_modelo`) y para Gemini (`modelo_nube`, que busca el `gemini-X-flash-lite` más nuevo (los «flash» normales tardan de 15 a 45 s con la clave gratis), y `probar_clave`). |
+| 5. Enrutador | `elegir_cerebro(modo, local_listo, hay_clave, texto, letras_documentos)`. Lo privado (`es_privado`: palabras como contraseña o tarjeta, correos, números largos) va a tu PC. `preguntar()` revisa también los documentos: si uno parece privado e iría a la nube, el motivo es `documento_privado` y siempre pide permiso (`SIEMPRE_PREGUNTAR`); los aceptados quedan en `documentos_permitidos`. Lo difícil (`es_dificil`: más de 1.500 letras, documentos largos o palabras como «analiza» o «programa») va a la nube si hay clave. Si no, responde tu PC. |
 | 6. Hilos | `Tarea` (corre una función y emite `listo`), `HiloRespuesta` (streaming de Ollama o Gemini con `http.client`; señales `trozo`, `terminado` con las palabras por segundo, `fallo` con un tipo de `ERRORES` y `despertando`; `detener()` corta la conexión en cualquier fase; `cortada` indica que llegó a `LARGO_MAXIMO`), `HiloDescarga` (`/api/pull`). `TraductorImagen`: traduce las líneas de una captura sin abrir el chat, por partes. Elige el cerebro: tu PC; la nube solo si ya la aceptaste y `es_privado()` dice que no. Si no hay cerebro, emite `fallo("sin_cerebro")` (o `"apagada"`). Pide una lista JSON, que lee `leer_traducciones()` (acepta también «1. …»). Las reglas y los arreglos vienen de `traduccion.py`. |
 | 7. Núcleo | `NucleoIA(QObject)`: estado compartido y señales `cambio`, `avance`, `avance_voz` y `activacion`. Crea la `Voz` y el `Oido` solo cuando se usan (`voz`, `oido`) y descarga la voz natural o el oído (`descargar_voz`). Guarda los hilos vivos (`lanzar` / `_soltar_hilo`), vigila a Ollama cada 3 s mientras lo instalas, carga el modelo con la primera pregunta (`keep_alive` 2 min, `MANTENER_CARGADO`), lo libera (`keep_alive` 0, solo si `modelo_cargado()` lo ve en `/api/ps`; si no, pedirlo lo cargaría) y avisa si la memoria libre o la velocidad no alcanzan. |
 | 8. Estilo y piezas | `calcular_paleta()` (a partir de los colores de Brooh) y `hoja_de_estilo()`, sin emojis. `pintar_brooh(pintor, rect, estado, t, mirar, apertura, nivel)` dibuja a Brooh en 8 estados (`normal`, `escuchando`, `pensando`, `hablando`, `feliz`, `error`, `curioso`, `dormido`); `cara_brooh()` e `icono_brooh()` lo guardan como imagen. `AvatarBrooh` lo anima (parpadeo, mirada que sigue al cursor; su reloj solo corre mientras se ve). `pintar_icono` dibuja los íconos de línea de los botones (`IconoBoton`). También: `Puntos` (pensando), `OndaVoz` (nivel del micrófono), `aparecer()` y `menu_bonito()`. |
 | 9. Paneles | `PanelCerebro` (tu PC, tabla de requisitos, pasos de Ollama y descarga), `PanelNube` (guía para la clave), `PanelVoz` (cuándo habla, velocidad, voz del sistema y descargas de voz y oído con `FilaDescargaVoz`), `PanelTuPC` (RAM, disco, programas y limpieza; todo lo que borra o cierra pregunta), `PanelPrivacidad` (modo, preguntar antes de la nube, acciones en tu PC, desactivar) y `PanelSobreTi` («Lo que sé de ti», con pestañas). |
 | 10. Asistente y Centro | `Asistente`: 3 pasos; «No, gracias» llama a `activar(False)` y no hace nada más. `CentroIA`: los ajustes en una ventana aparte (queda de respaldo); `ir_a(seccion)` acepta la clave (`cerebro`, `nube`, `voz`, `pc`, `privacidad`, `sobre_ti`). `AjustesIA`: los mismos paneles **dentro del chat**; con menos de 760 px las secciones pasan de la columna a una fila que se desliza (`acomodar()`), y los paneles se deslizan a lo ancho si no caben. |
-| 11. Chat | `ChatIA`: ventana propia sin bordes (se arrastra por la `Cabecera`, `QSizeGrip` para el tamaño, alfiler para fijarla encima). Botones de ventana: `showMinimized`, `alternar_maximizar()` y `esconder()`; `changeEvent` quita el margen de la sombra al maximizar (`margen()`) y cambia el ícono. `vistas` (pila): 0 = la conversación, 1 = `AjustesIA` (se crea la primera vez); `mostrar_ajustes(seccion)` / `mostrar_chat()`, y `BroohIA.abrir_ajustes()` abre ahí. `acomodar_chat()` (en cada `resizeEvent`): con menos de 600 px «Recientes» se turna con la conversación (`cajon_abierto`), la cabecera esconde sus letras y el alfiler y `PildoraCerebro.compactar()` deja solo el punto; con menos de 430 px las sugerencias van en una columna. Arriba: `AvatarBrooh`, nombre, estado, `PildoraCerebro`, Ajustes y el menú ⋯. En medio, una pila: la pantalla de inicio (saludo y `SUGERENCIAS`) o la conversación (`MensajeBrooh`, `MensajeTu`, `TarjetaAccion`, `TarjetaMemoria`, `TarjetaDescargaVoz`). Abajo: avisos, acciones rápidas y `CampoChat` (crece hasta 5 líneas) con adjuntar, micrófono y enviar. `enviar_texto()` prueba primero `brooh_acciones.entender()`: si es una acción la hace al instante (o pide permiso), si no, pregunta al cerebro. Si la nube falla con `cuota`, `sin_internet` o `nube_caida`, repite la pregunta con tu PC. `reloj_liberar` suelta el modelo 30 s después de ocultarse. Si el cerebro no estaba cargado, `al_despertar()` muestra «Despertando mi cerebro…» al instante; si la respuesta tarda más de 2.5 s en empezar, `avisar_espera()` muestra «Pensando…» (o «Esperando a la nube…»). Si no hay `modelo_nube` guardado, usa `MODELO_NUBE_RESPALDO` y `NucleoIA.buscar_modelo_nube()` busca el más nuevo en un hilo. `Voz` y `Oido` guardan sus hilos en `hilos` hasta que terminan (un `QThread` borrado mientras corre tumba el programa); `HiloPiper` se puede parar con `parar`. |
-| 12. Atajos | `AtajoGlobal(al_presionar, al_hablar)`: escribir (Ctrl + Shift + Espacio) y hablar (Ctrl + Alt + Espacio; en Mac, Option + Shift + Espacio). En Windows: `RegisterHotKey` y `WM_HOTKEY` en `nativeEventFilter`. En Mac: Carbon `RegisterEventHotKey` + `InstallEventHandler` y el id de cada atajo con `GetEventParameter` (con `ctypes`; sin permisos de accesibilidad). |
+| 11. Chat | `ChatIA`: ventana propia sin bordes (se arrastra por la `Cabecera`, `BordesParaEstirar` para el tamaño, alfiler para fijarla encima). Botones de ventana: `showMinimized`, `alternar_maximizar()` y `esconder()`; `changeEvent` quita el margen de la sombra al maximizar (`margen()`) y cambia el ícono. `vistas` (pila): 0 = la conversación, 1 = `AjustesIA` (se crea la primera vez); `mostrar_ajustes(seccion)` / `mostrar_chat()`, y `BroohIA.abrir_ajustes()` abre ahí. `acomodar_chat()` (en cada `resizeEvent`): con menos de 600 px «Recientes» se turna con la conversación (`cajon_abierto`), la cabecera esconde sus letras y el alfiler y `PildoraCerebro.compactar()` deja solo el punto; con menos de 430 px las sugerencias van en una columna. Arriba: `AvatarBrooh`, nombre, estado, `PildoraCerebro`, Ajustes y el menú ⋯. En medio, una pila: la pantalla de inicio (saludo y `SUGERENCIAS`) o la conversación (`MensajeBrooh`, `MensajeTu`, `TarjetaAccion`, `TarjetaMemoria`, `TarjetaDescargaVoz`). Abajo: avisos, acciones rápidas y `CampoChat` (crece hasta 5 líneas) con adjuntar, micrófono y enviar. `enviar_texto()` prueba primero `brooh_acciones.entender()`: si es una acción la hace al instante (o pide permiso), si no, pregunta al cerebro. Si la nube falla, muestra el error y **Reintentar**; nunca repite la pregunta con tu PC por su cuenta. Con Gemini 3 o más nuevo, `desde_nube()` pide `thinkingLevel` («medium» en los lite, «low» en los demás) para que la primera palabra llegue antes de `ESPERA_NUBE`. `elegir_cerebro()` en modo `auto` (Investigar) manda a la nube todo lo que no sea privado (motivo `investigar`). Si el modelo guardado no es lite, usa `MODELO_NUBE_RESPALDO` (`gemini-flash-lite-latest`). `modelo_nube()` devuelve `(lite, flash)` y se guardan en `modelo_nube` y `modelo_potente`. Con motivo `dificil`, `HiloRespuesta.potente` = el flash: `desde_nube()` lo intenta con `ESPERA_POTENTE` (20 s) y, si falla antes de escribir, responde el lite (`respaldo` = True; la burbuja lo dice). Si detienes una respuesta sin texto, `al_terminar()` pone «Lo detuviste.». `reloj_liberar` suelta el modelo 30 s después de ocultarse. Si el cerebro no estaba cargado, `al_despertar()` muestra «Despertando mi cerebro…» al instante; si la respuesta tarda más de 2.5 s en empezar, `avisar_espera()` muestra «Pensando…» (o «Esperando a la nube…»). Si no hay `modelo_nube` guardado, usa `MODELO_NUBE_RESPALDO` y `NucleoIA.buscar_modelo_nube()` busca el más nuevo en un hilo. `Voz` y `Oido` guardan sus hilos en `hilos` hasta que terminan (un `QThread` borrado mientras corre tumba el programa); `HiloPiper` se puede parar con `parar`. |
+| 12. Atajos | `AtajoGlobal(al_presionar, al_hablar)`: comandos (Ctrl + Shift + Espacio) y hablar (Ctrl + Alt + Espacio; en Mac, Option + Shift + Espacio). En Windows: `RegisterHotKey` y `WM_HOTKEY` en `nativeEventFilter`. En Mac: Carbon `RegisterEventHotKey` + `InstallEventHandler` y el id de cada atajo con `GetEventParameter` (con `ctypes`; sin permisos de accesibilidad). |
 | 13. BroohIA | La puerta para `ventana_brooh.py`: `abrir(texto, escuchar)`, `hablar`, `abrir_asistente`, `abrir_ajustes(seccion)`, `aplicar_colores`, `usar_herramienta` y `cerrar`. |
+
+### Buscar en internet (`internet.py`)
+- `hace_falta(pregunta, cerebro)`: busca **antes** de responder si la pregunta es de hoy (`ACTUAL`), pide buscar
+  (`PEDIDA`) o, con el cerebro de tu PC, pide un dato exacto (`DATO`). Nunca si habla de ti (`TUYO`) o es muy larga.
+- **Después**, `HiloRespuesta` busca si el cerebro pidió `[[BUSCAR: palabras]]` (`PATRON_BUSCAR`) o si `no_supo()`, y
+  responde otra vez con lo encontrado. La señal `investigando` muestra «Buscando en internet».
+- `buscar()` pregunta a la vez, en hilos, a `_cambio` (open.er-api.com), `_noticias` (RSS de Google Noticias) y `_wikipedia`
+  (búsqueda en español; de la primera página, los párrafos que tocan la pregunta y, si dice poco, su principio en inglés,
+  en `_mas_de`, que si falla deja lo que ya había). `_bajar` espera una vez si el sitio pide calma (429).
+- `para_el_cerebro()` recorta lo encontrado (2.800 letras para tu PC, 12.000 para la nube) con la orden de no inventar datos;
+  `fuentes()` arma los enlaces que `MensajeBrooh.poner_fuentes()` muestra y la memoria guarda en `fuentes`.
+- `NucleoIA.puede_buscar()`: falso con `modo` `local` o con `internet` apagado. `ChatIA` tampoco busca con texto privado,
+  texto copiado, documentos adjuntos o cuando eliges el cerebro. Sin cerebro, `responder_sin_cerebro()` enseña lo encontrado.
+- **Pensar:** con un cerebro que tiene `piensa` y una pregunta de cuentas o lógica (`es_de_razonar`), `desde_ollama()`
+  manda `think: true` y `PARA_PENSAR` tokens de más. Si se le acaba el espacio pensando y no escribió nada, contesta otra vez
+  sin pensar. Con los demás manda `think: false` (los cerebros nuevos piensan solos si no se les dice).
+- `formulas_legibles()` pasa el LaTeX a texto (`\frac{V}{R}` → `V / R`) fuera de los bloques de código.
 
 ### Cómo piensa el cerebro y tiempos límite
 - **Opciones de Ollama** (`OPCIONES_LOCAL`, se mandan siempre para que no dependan de la versión de Ollama):
@@ -443,7 +640,8 @@ El archivo tiene 13 partes:
   − instrucciones`, contado con `tokens_aprox()` (`LETRAS_POR_TOKEN` = 3, una cuenta de más a propósito). Entra
   siempre el último mensaje (si no cabe, solo su principio, y el chat lo avisa); luego los anteriores, del más nuevo
   al más viejo, hasta `MENSAJES_AL_CEREBRO` (12). De lo que no cupo, las últimas 6 preguntas se agregan como resumen
-  a las instrucciones. La nube recibe los últimos `MENSAJES_A_LA_NUBE` (30).
+  a las instrucciones. La nube recibe los últimos `MENSAJES_A_LA_NUBE` (30), sin las preguntas privadas que respondió
+  tu PC (`sin_privados()`). `reintentar()` repite con el mismo cerebro.
 - **Fases y tiempos límite** de `HiloRespuesta` (`fase`):
 
   | Fase | Qué pasa | Límite | Error |
@@ -470,6 +668,52 @@ El archivo tiene 13 partes:
 - `estado_pc()` agrupa los procesos por programa (`psutil`); `cerrar_programa` pide cerrar sin forzar.
   `medir_limpieza()`, `borrar_temporales()` (más de 24 h), `vaciar_papelera()` y `borrar_archivos_de_brooh()`.
 - Regla: abrir y buscar se hace al instante; cerrar o borrar lleva `permiso=True` y el chat pregunta antes.
+- Tipos nuevos: `doctor`, `cerrar` (`procesos_de(nombre)` busca los procesos sin tocar `SISTEMA`), `inicio`,
+  `brillo` (`cambiar_brillo`, WMI por PowerShell; solo pantallas de laptop), `tema` (`poner_modo_oscuro`: registro
+  `Personalize` en Windows, AppleScript en Mac) y `ajustes` (`abrir_ajustes`: solo las secciones de
+  `AJUSTES_DEL_SISTEMA`, como `ms-settings:` o `x-apple.systempreferences:`; nunca una dirección escrita por alguien).
+- `programas_de_inicio()` lee `HKCU\…\Run` y su estado en `StartupApproved\Run` (par = activo, impar = desactivado).
+  `quitar_del_inicio(clave)` escribe `03` ahí, igual que el Administrador de tareas. Solo se ofrecen los de
+  `SE_PUEDEN_QUITAR` (lanzadores de juegos, chat, música, nube, navegadores); los del sistema y drivers no se tocan.
+- `doctor_pc()` → `{"pc", "hallazgos"}`: procesador (dos medidas de `cpu_percent` a 1 s), memoria (si pasa del 75 %),
+  inicio, disco (menos del 15 % libre) y días sin reiniciar. Cada hallazgo trae `titulo`, `porque`, `grave` y
+  `accion`. `TarjetaDoctor` y `FilaDoctor` lo muestran; el botón de cada fila es el permiso de esa sola acción.
+
+- Avisos de la PC (`ventana_brooh.py`): `reloj_pc` llama a `vigilar_pc()` cada minuto con `virtual_memory().percent`
+  y `cpu_percent(None)` (el promedio desde la medida anterior). Con 3 medidas seguidas de 90 % o más avisa «Tu PC va
+  lenta». Cada 30 llamadas mide además el disco (`shutil.disk_usage`) y `programas_de_inicio()`, y
+  `brooh_acciones.aviso_de_pc(libre, inicio, conocido)` decide: menos del 10 % libre, o una clave nueva frente a
+  `inicio_conocido` de la config (la primera vez solo se guarda la lista). Si pasaron `AVISO_LENTA_CADA` segundos
+  (30 min) y no estás ocupado, dice una burbuja con `al_tocar`; si estabas ocupado, la lista no se actualiza y el
+  aviso se repite. `zona_en` devuelve `"burbuja"` y `accion` la ejecuta con `abrir_ia(orden, enviar=True)`.
+  Config: `avisar_pc_lenta` («Avisarme de mi PC»).
+
+### «Mi PC» e «Investigar»
+- `InterruptorModo` (junto al cuadro de escribir) cambia `modo`: **Mi PC** = `local`; **Investigar** vuelve al modo de
+  internet que usabas (`modo_investigar`: `auto` o `nube`).
+- En **Mi PC** el cerebro local recibe `HERRAMIENTAS_PC` (tool calling de Ollama). `orden_de(llamada)` convierte cada
+  llamada con `COMO_ORDEN` en una frase de `entender()` y la añade como `[[HACER: …]]`; si la herramienta o sus datos
+  no son válidos, se descarta. `ofrecer_acciones` solo actúa con `modo == "local"`.
+- Permiso: `hay_que_preguntar(accion, modo, del_cerebro, con_documentos)` decide si `hacer_accion` y
+  `ofrecer_acciones` muestran la tarjeta «¿Lo hago?». `cambios` pregunta con `accion.permiso` o si lo propuso el
+  cerebro; `siempre`, todo menos `SOLO_MUESTRA` (hora, doctor, limpieza); `nunca`, solo si lo propuso el cerebro y la
+  conversación tiene documentos. Vaciar la papelera y borrar viven en sus propias tarjetas con botón.
+- Nube: `HiloRespuesta.desde_nube()` es el único lugar por donde sale texto a Gemini y aplica `tapar_datos()` a las
+  instrucciones y a cada mensaje (`CORREO`, `CONTRASENA`, `NUMERO`: 10 dígitos o más; 13 o más sin «+» = tarjeta).
+  `pedir_permiso_nube` enseña el mensaje tapado.
+- Bienvenida: la página vacía del chat usa `TarjetaLoQuePuedo` (seis `SUGERENCIAS`, distintas con `ES_MAC`; cada una
+  es una orden de `entender()`, `resumir` o `investigar`). Mientras `bienvenida_vista` es falso enseña el permiso y la
+  privacidad y esconde el Brooh grande; `enviar_texto` lo marca. `QUE_PUEDES` («¿qué puedes hacer?») muestra la misma
+  tarjeta en la conversación, sin cerebro. La página va dentro de `con_desplazamiento`.
+- Voz mientras escribe: `al_llegar_trozo` llama a `hablar_mientras_escribe()`, que con `brooh_voz.frases_listas()`
+  manda a `Voz.seguir()` las frases completas (40 letras o más, sin cortar código ni `[[…]]` abiertos) hasta
+  `TOPE_VOZ` (700). `Voz` guarda una `fila` de frases y una de `audios`: Piper convierte una a la vez mientras suena la
+  anterior; la voz del sistema usa `enqueue`. `callar()` vacía las dos.
+- `es_de_tu_pc(texto)` (`MI_EQUIPO`: «mi compu», brillo, modo oscuro, programas del inicio): si llega en
+  Investigar y el cerebro local está listo, `preguntar()` pasa a **Mi PC** antes de responder y lo avisa.
+  `LO_QUE_PUEDE` va en las instrucciones de los dos modos, para que el cerebro sepa qué puede hacer Brooh.
+- En **Investigar** `instrucciones(…, con_acciones=False)` usa `SIN_ORDENES` y `internet.hace_falta(…, a_fondo=True)`
+  busca cualquier pregunta de verdad, no solo lo de hoy, salvo las que son para Brooh (`A_BROOH`).
 
 ### Voz y oído (`brooh_voz.py`)
 - `Voz(QObject)`: `decir`, `callar`, `nivel()`. Con la voz natural corre Piper (`HiloPiper`: `piper.exe` con el
@@ -481,17 +725,15 @@ El archivo tiene 13 partes:
 - `HiloDescargaVoz(que)`: descarga la voz (`voz`: Piper + `es_MX-claude-high`, ~85 MB, solo Windows) o el oído
   (`oido`: `Systran/faster-whisper-base`, ~145 MB) a `~/.brooh/voz/`, escribe a `.parcial`, renombra al
   terminar y revisa que el zip no escriba fuera de su carpeta.
-## Metas, progreso y Brooh vivo (secciones 7 y 9)
-- `~/.brooh/metas.json`: lista de metas (`id`, `nombre`, `color`). Cada tarea guarda `meta` (id o `None`).
-- `~/.brooh/progreso.json`: `enfoque` {día: minutos}, `hechas` {día: n}, `xp`. `calcular_racha` cuenta días
+## Progreso y Brooh vivo (secciones 7 y 9)
+- `~/.brooh/progreso.json`: `enfoque` {día: minutos}, `hechas` {día: n, de versiones anteriores}, `xp`. `calcular_racha` cuenta días
   seguidos con enfoque o tareas hechas; `nivel = xp // XP_POR_NIVEL + 1`.
 - `Brooh.registrar(tipo, cantidad)` suma progreso y XP y lanza burbujas/confeti al subir de nivel o de racha.
-- `filtro_tareas`: `"midia"`, `"todas"` o el id de una meta (`tareas_pendientes`).
-- Burbujas: `decir(texto, segundos, importante)` con límite de 25 s; `pintar_burbuja` con resorte.
+- Burbujas: `decir(texto, segundos, importante)` con límite de 25 s; `pintar_burbuja` usa la caja de diálogo del recorrido.
+  El tiempo de escritura se suma a `segundos`.
 - Confeti: partículas con gravedad (`lanzar_confeti`, `mover_confeti`, `pintar_confeti`).
 - Tablero: `zonas_tablero` / `pintar_tablero` en la pantalla de inicio cuando no hay música.
 - Pantalla `respirar`: `CICLO_RESPIRAR` (4/2/6 s, 5 ciclos) y `fase_respirar`.
-- Ritmo `"cinco"` (5 min, 1 sesión) en `RITMOS` para «Solo 5 minutos»; no se guarda en la configuración.
 ## Modo enfoque (secciones 7 y 9)
 - `~/.brooh/enfoque.json`: `temas` {clave: nombre, minutos, plan, ultima, ultimos_min, quedaste} y `sesiones`
   [{clave, fecha, min}] (últimas 500). `clave_tema` quita tildes y símbolos; `entender_enfoque` saca la duración
@@ -506,7 +748,8 @@ El archivo tiene 13 partes:
   `tema_borrado` (6 s).
 - **v33:** `clasificar_ventana(titulo, programa)` es estricta y ya no usa el tema: `PALABRAS_DE_OCIO`
   (gana siempre), `PALABRAS_DE_ESTUDIO`, `SITIOS_DE_VIDEO`, `JUEGOS_PROGRAMAS` y `juego_en_pantalla()`.
-  `tiene_palabra` busca palabras completas («mario» no salta en «mariposa»). Permiso solo para `duda`.
+  `tiene_palabra` busca palabras completas («mario» no salta en «mariposa»);
+  `nombra_sitio` hace lo mismo con `ENTRETENIMIENTO`. El permiso vale para ese video o ese título de página.
 - **v32 (escudo):** `clasificar_ventana(titulo, tema)` → `ok` | `distrae` | `duda` con `ENTRETENIMIENTO`
   y `PALABRAS_DE_ESTUDIO`; `ventana_adelante()` (hwnd, título, programa); `cerrar_distraccion` envía Ctrl+W
   solo si la ventana sigue al frente con el mismo título y es un navegador (`NAVEGADORES`), si no la minimiza.
@@ -515,13 +758,8 @@ El archivo tiene 13 partes:
 - Luz: `FRANJAS`, `franja()`, `INTENSIDADES`, `VentanaFoco.poner_luz`; config `luz_enfoque`,
   `intensidad_enfoque`, `brooh_calido`. `aplicar_calidez` y `preparar_imagenes` (imágenes al tamaño exacto
   según `devicePixelRatioF`, con los ojos teñidos de noche).
-- (Antes) `IslaPomodoro.empezar_sesion(tema, clave, minutos)`: una sola sesión; `revisar_enfoque` en cada paso lanza las
-  pausas (`PAUSAS_CUIDADO` cada `MINUTOS_ENTRE_PAUSAS`), revisa distracciones (`titulo_ventana_adelante` +
-  `DISTRACCIONES`) y la pantalla completa, y anima los bordes.
 - `VentanaFoco`: una ventana por monitor, `WindowTransparentForInput`, degradado radial azul y
   `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` para no salir en capturas. Lista global `_FOCOS`.
-- Al cerrar la isla, `Brooh.al_terminar_enfoque` guarda la sesión y `al_cerrar_isla` abre `enfoque_fin`.
-- `TAREAS_ACTIVAS = False`: Tareas y entregas en pausa (no se cargan ni se guardan tareas).
 
 ## Pulido v34
 - Isla «Abrir música»: `isla_iniciar_visible`, `rect_isla_iniciar`, `pintar_isla_iniciar`, `iniciar_musica`,
@@ -535,8 +773,7 @@ El archivo tiene 13 partes:
 - Rendimiento: medidores con `pintar_anillo_3d(..., aura=False)`.
 
 ## v35: presentación, vistas y Mac
-- `IntroBrooh`: ventana sin bordes del tamaño de la pantalla; dibuja la presentación según el tiempo
-  (`DURACION` 3.4 s) y llama a `al_terminar` (muestra Brooh y saluda). Se omite si hay algo en pantalla completa.
+- La presentación (`IntroBrooh`) se reemplazó en la Beta 4 por el saludo del personaje (`actor.py`).
 - Vistas: `VISTAS_ISLA`, `ANCHOS_ISLA`, config `vista_islas`; `ancho_isla()` animado (`animar_vistas`);
   barrita `pintar_barra_vista` / `zonas_barra_vista` (zonas `vis_menos_*` y `vis_mas_*`).
 - Mac: `ES_MAC`, `applescript()`, `LectorMusicaMac` (reemplaza a `LectorMusica`), `ventana_adelante_mac`,
@@ -547,10 +784,23 @@ El archivo tiene 13 partes:
   `convertir_con_apps_apple` (AppleScript `open` + `export … as PDF`). En `convertir_varios`, en Mac se usa
   después de LibreOffice.
 
+## Dibujos guardados (`utilidades.py`)
+- `dibujo_guardado(pintor, clave, rect, aire, dibujar, cuadro=0)` pinta una pieza y, si sale dos veces igual, la guarda como
+  imagen y desde ahí solo la pega. La usan los materiales (decorador `guardada` de `materiales.py`), los íconos y los fondos.
+  - `clave` debe tener **todo** lo que cambia su aspecto; si falta algo, se verá un dibujo viejo. `aire` es lo que mide su sombra.
+  - Si la pieza crece, estira la última imagen y al quedarse quieta vuelve la nítida.
+  - Mientras se guarda una pieza, las que lleva adentro se dibujan directo, para que no quede guardada una estirada.
+  - Lo que se mueve despacio pasa un número en `cuadro` (por ejemplo 6 por segundo) en vez de dibujarse en cada paso.
+  - La función que dibuja no debe contar con que el lápiz o el relleno del pintor queden cambiados al terminar.
+- Guarda como mucho `MEGAS_DE_DIBUJOS` y olvida lo que hace más tiempo no se usa. `aplicar_tema()` llama a `olvidar_dibujos()`.
+- `calentar_letras()` (`temas.py`) busca al arrancar un símbolo que la letra no tiene: la primera búsqueda tarda cerca de medio
+  segundo en Windows, y así no ocurre al abrir una ventana.
+
 ## Ventanas de Ajustes y Políticas (1.0 Beta 2)
-- `VentanaPintada`: base de las ventanas propias (tarjeta de vidrio con sombra, arrastre por el título, ✕ y
+- `VentanaPintada`: base de las ventanas propias (tarjeta de vidrio con sombra, arrastre por el título, ampliar, ✕ y
   `Esc`, botones con relieve que se hunden y hacen "pop"). Cada subclase define `zonas()`, `al_tocar()` y
-  `pintar_contenido()`.
+  `pintar_contenido()`; `al_tocar()` debe pasar a la base lo que no conoce. `hacia(control, meta)` da la posición de una marca
+  que se desliza con resorte, como la de `segmentos()`.
 - `VentanaAjustes`: secciones (`SECCIONES`) y filas por sección (`filas()`): `interruptor`, `segmentos`,
   `boton` o `texto`. Cada cambio llama a `Brooh.aplicar_ajuste(clave, valor)`, que guarda la configuración y
   enciende/apaga lo que haga falta.
@@ -559,11 +809,13 @@ El archivo tiene 13 partes:
   `PASOS_ACTUALIZACION`: novedades, politicas si ya había aceptado una versión anterior). `ir()` cambia de paso
   con `k_paso` (entra deslizándose) y `pintar_<paso>()` dibuja cada uno. En «aspecto», `cambiar_estilo()`
   aplica el tema al instante; `colores_de_estilo()` y `pintar_ojos_con()` dibujan la vista previa de cada estilo.
-  `quiere_ia` se lee en `__main__` (`ofrecer_ia`) para abrir Brooh IA después de la intro.
+  `quiere_ia` se lee en `__main__` (`ofrecer_ia`) para abrir Brooh IA después del saludo.
 - **Escala:** `config["escala"]` → `QT_SCALE_FACTOR` (0.85 / 1.0 / 1.25 / 1.5), fijado en `__main__` antes de
   crear `QApplication`; `reiniciar_brooh()` relanza el programa.
-- **Arranque:** `IntroBrooh(al_terminar, preparar)` se muestra primero y construye `Brooh()` 80 ms después; el
-  tiempo de construcción no cuenta para la animación y la salida espera a que termine.
+- **Un solo Brooh:** `main.py` pide `tomar_candado()` (`sistema.py`) sobre `~/.brooh/brooh.lock` antes de cargar nada.
+  Es un candado del sistema (`msvcrt` o `fcntl`): se suelta solo aunque Brooh se cierre de golpe. Si está tomado, avisa
+  y sale; con `--reinicio` espera hasta 30 s a que el anterior termine.
+- **Arranque:** se construye `Brooh()` y después saluda `actor.entrar(al_terminar)`, así la carga no traba la animación.
 
 ## Manual, estilos y vistas (1.0 Beta 2)
 - `PAGINAS_MANUAL`: lista de páginas `(título, [párrafos])` («• » viñeta, «» » subtítulo). `VentanaManual`
@@ -591,6 +843,9 @@ El archivo tiene 13 partes:
 | Archivo | Uso |
 |---|---|
 | `~/.brooh/config.json` | Configuración (`CONFIG_BASE` define los valores por defecto) |
+| `Documentos/Brooh/Libreta/` | La Libreta: hojas `.hoja`, tareas, PDF de entrega y `libreta.json` (colores) |
+| `~/.brooh/repisa.json` | La Repisa: rutas de archivos y textos guardados |
+| `~/.brooh/correo.json` | Correo: cuenta, clave cifrada (o `llavero`), `avisados` y `quitados` |
 | `~/.brooh/brooh.log` | Registro: acciones, conversiones y errores |
 | `~/.brooh/ia/` | Brooh IA: `ajustes.json` (la clave va cifrada o en el Llavero), `conversaciones.json`, `perfil.json`, `recuerdos.json` y `documentos/` |
 | `~/.brooh/voz/` | Descargas opcionales de voz: `piper/` (programa y voz natural), `whisper-base/` (el oído) y `audios/` (los `.wav` que se generan al hablar) |
@@ -616,4 +871,4 @@ El archivo tiene 13 partes:
 | faster-whisper (+ ctranslate2) | El oído de Brooh IA: voz a texto en tu PC (modelo `base`, MIT) |
 | PySide6 QtMultimedia / QtTextToSpeech | Micrófono, reproducir la voz natural y voz del sistema |
 | Piper (programa externo, opcional, Windows) | Voz natural de Brooh IA; se descarga desde Brooh. Voz `es_MX-claude-high` |
-| Ollama (programa externo, opcional) | Cerebro local de Brooh IA; el modelo se descarga desde Brooh. Modelos: `qwen2.5` 1.5b/7b/14b (Apache 2.0) y `llama3.2:3b` (Llama 3.2 Community License) |
+| Ollama (programa externo, opcional) | Cerebro local de Brooh IA; el modelo se descarga desde Brooh. Modelos: `qwen2.5` 1.5b/14b y `qwen3.5:4b` (Apache 2.0) y `llama3.2:3b` (Llama 3.2 Community License) |

@@ -10,9 +10,17 @@ echo Cerrando Brooh si esta abierto...
 taskkill /IM Brooh.exe /F >nul 2>&1
 taskkill /IM Broo.exe /F >nul 2>&1
 
-echo Revisando que PyInstaller este instalado...
-python -m pip install --quiet pyinstaller PySide6 pypdf cryptography pillow
-python -m pip install --quiet winrt-runtime winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation pycaw comtypes psutil pywin32 winrt-Windows.Media.Ocr winrt-Windows.Graphics.Imaging winrt-Windows.Storage winrt-Windows.Foundation.Collections
+echo Revisando lo que Brooh necesita...
+rem La lista es requirements.txt, la misma que usa GitHub (sin el oido, que va aparte)
+if not exist "%OBRA%" mkdir "%OBRA%"
+findstr /v /b "faster-whisper" "..\requirements.txt" > "%OBRA%\librerias.txt"
+python -m pip install --quiet -r "%OBRA%\librerias.txt"
+if errorlevel 1 (
+    echo.
+    echo ERROR: falta algo de lo que Brooh necesita. Revisa tu internet y el mensaje de arriba.
+    pause
+    exit /b 1
+)
 
 rem El oido de Brooh IA (Whisper). Va aparte: si tu Python es muy nuevo y aun no existe para el, Brooh se construye igual (sin oido)
 rem --only-binary: usa solo paquetes ya hechos; asi nunca intenta compilar "av" (fallaba con un error largo en Python 3.15)
@@ -28,7 +36,7 @@ if not defined OIDO echo Aviso: el oido de Brooh IA (faster-whisper) aun no exis
 
 echo Construyendo la nueva version...
 rem "python -m PyInstaller" funciona aunque "pyinstaller" no este en el PATH
-python -m PyInstaller --noconfirm --clean --windowed --workpath "%OBRA%\build" --distpath "%OBRA%\dist" --specpath "%OBRA%" --name Brooh --collect-submodules winrt --collect-submodules comtypes --hidden-import win32pdh --hidden-import psutil %OIDO% --icon "%~dp0brooh.ico" --add-data "%~dp0Frames;frames" --add-data "%~dp0fuentes;fuentes" main.py
+python -m PyInstaller --noconfirm --clean --windowed --workpath "%OBRA%\build" --distpath "%OBRA%\dist" --specpath "%OBRA%" --name Brooh --collect-submodules winrt --collect-submodules comtypes --hidden-import win32pdh --hidden-import psutil --collect-data pptx --hidden-import mammoth --hidden-import openpyxl %OIDO% --icon "%~dp0brooh.ico" --add-data "%~dp0Frames;frames" --add-data "%~dp0fuentes;fuentes" main.py
 if errorlevel 1 (
     echo.
     echo ERROR: no se pudo construir. Revisa el mensaje de arriba.

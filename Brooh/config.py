@@ -26,16 +26,18 @@ CONFIG_POR_DEFECTO = {
     "modo_juego": False,         # barra de FPS al jugar (usa PresentMon; pide un permiso una vez)
     "islas_arriba": "siempre",   # si una ventana usa la parte de arriba (Chrome, Word...): "siempre", "discretas" o "escondidas"
     "enrollado": False,          # botón rápido ▴: Brooh enrollado, solo se asoman sus ojitos
+    "islas_vista": "siempre",    # cuándo se ven tus islas: "siempre" o "al_acercar" (salen al llevar el mouse arriba)
     "islas_guardadas": False,    # botón rápido: islas guardadas en rayitas (aunque no haya ventanas arriba)
     "no_molestar": False,        # botón rápido 🌙: no despierta al pasar el mouse ni manda avisos
-    "aviso_tareas": None,        # el día en que ya avisó las entregas (para avisar solo una vez al día)
     "tablero": False,            # (quitado en 1.0 Beta 2) el tablero de racha/nivel al despertar
     "habla": True,               # Brooh dice cositas con burbujitas (ánimo, recordatorios)
+    "avisar_pc_lenta": True,     # si tu PC va lenta varios minutos, Brooh te avisa y ofrece revisarla
     "sonidos": True,             # sonidito al tocar botones e interruptores
-    "estilo": "estandar",        # estandar / relieve / analogico / abismo / ruinas (ver ESTILOS en temas.py)
+    "estilo": "original",        # original / estandar / relieve / analogico / abismo / ruinas (ver ESTILOS en temas.py)
     "tono": "claro",             # el estilo Relieve: claro u oscuro
     "sonido_estilo": "suave",    # el paquete de sonidos (ver PAQUETES_SONIDO)
     "volumen_sonidos": "medio",  # bajo / medio / alto
+    "trato": "nombre",           # cómo te llama Brooh al saludarte: señor / señora / nombre
     "vista_islas": {},           # cuánto muestra cada isla: "poco", "normal" o "mucho"
     "ultima_app_musica": None,   # tu app de música (para la isla "Abrir Spotify" cuando la cierras)
     "luz_enfoque": "auto",       # luz del modo enfoque: "auto" (según la hora) o una franja fija
@@ -44,15 +46,33 @@ CONFIG_POR_DEFECTO = {
     "cerrar_distracciones": True,    # el escudo cierra TikTok, Shorts... (si no, solo avisa)
     "lado_enfoque": "izquierda", # la isla de enfoque: junto a la música o junto a Hoy
     "brooh_calido": True,        # de noche los ojos de Brooh se vuelven cálidos
-    "intro": True,               # la pantalla de inicio al abrir Brooh
+    "mini_brooh": True,          # el mini Brooh que pasea por el borde de las ventanillas
+    "mini_personaje": "brooh",   # quién pasea: uno de PERSONAJES_MINI (utilidades.py)
+    "mini_tamano": "normal",     # "chico", "normal" o "grande" (TAMANOS_MINI)
+    "tamanos_ventanas": {},      # el tamaño que le diste a cada ventana: {"VentanaAjustes": [ancho, alto]}
+    "intro": True,               # Brooh saluda al abrir y se despide al salir
     "escala": "estandar",        # tamaño de Brooh: "pequeno", "estandar", "grande" o "ultra"
     "recorrido_visto": False,     # el recorrido de bienvenida (se repite desde el Manual)
+    "atajo_comandos": True,      # Ctrl + Shift + Espacio abre los comandos rápidos
     "avisar_actualizaciones": True,   # mirar de vez en cuando si hay una versión nueva (solo avisa, nunca instala)
     "ultima_revision": "",       # el día de la última vez que miró
     "politicas": None,           # la versión de las políticas que aceptaste (se pregunta una sola vez)
     "version_config": 5,         # sube cuando un cambio necesita arreglar configuraciones viejas (ver cargar_config)
 }
+TIPOS_SI_VACIO = {"posicion": list, "carpeta_pdf": str, "ciudad_clima": str, "ultima_app_musica": str, "politicas": str}
 NOMBRES_VIEJOS_CONFIG = {"libre": "mover_libre", "pos": "posicion"}   # versiones anteriores de Brooh
+
+
+def tipo_correcto(clave, valor):
+    """¿El valor guardado es del tipo que Brooh espera? Si alguien editó el archivo a mano (o se dañó), Brooh no truena."""
+    esperado = CONFIG_POR_DEFECTO[clave]
+    if esperado is None:
+        if valor is None:
+            return True
+        tipo = TIPOS_SI_VACIO.get(clave)
+        return tipo is not None and isinstance(valor, tipo) and (tipo is not list or
+                                                                   (len(valor) == 2 and all(type(n) in (int, float) for n in valor)))
+    return type(valor) is type(esperado)                                   # True no cuela como número, ni 1 como interruptor
 
 
 def cargar_config():
@@ -64,7 +84,7 @@ def cargar_config():
         for viejo, nuevo in NOMBRES_VIEJOS_CONFIG.items():
             if viejo in guardada and nuevo not in guardada:
                 guardada[nuevo] = guardada.pop(viejo)
-        config.update({k: v for k, v in guardada.items() if k in CONFIG_POR_DEFECTO})
+        config.update({k: v for k, v in guardada.items() if k in CONFIG_POR_DEFECTO and tipo_correcto(k, v)})
         if guardada.get("version_config", 1) < 2:
             # v2 (2026-12-01): llegan las islas. Las configuraciones viejas guardaron "clasica" sin que nadie
             # la escogiera (se guarda todo junto), así que una sola vez pasamos a "ritmo".
@@ -93,14 +113,46 @@ def cargar_config():
     return config
 
 
-def guardar_config(config):
+def leer_texto(ruta):
+    """El texto de un archivo. Si no está en UTF-8, es del formato viejo de Windows (así guarda Excel los .csv)."""
     try:
-        CARPETA_DATOS.mkdir(exist_ok=True)
-        datos = {k: v for k, v in config.items() if k in CONFIG_POR_DEFECTO}
-        ARCHIVO_CONFIG.write_text(json.dumps(datos, indent=2, ensure_ascii=False), encoding="utf-8")
-        registro.debug("Configuración guardada: %s", datos)
+        return ruta.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        with open(ruta, "rb") as archivo:
+            utf16 = archivo.read(2) in (b"\xff\xfe", b"\xfe\xff")        # «Texto Unicode» de Excel
+        return ruta.read_text(encoding="utf-16" if utf16 else "cp1252", errors="replace")
+
+
+def escribir_json(ruta, datos):
+    """Así se guarda todo lo de Brooh: primero en otro archivo. Si se va la luz, el bueno sigue entero."""
+    try:
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        temporal = ruta.with_suffix(".tmp")
+        with open(temporal, "w", encoding="utf-8") as archivo:
+            archivo.write(json.dumps(datos, indent=2, ensure_ascii=False))    # de una vez: json.dump escribe en pedacitos y tarda el cuádruple
+            archivo.flush()
+            os.fsync(archivo.fileno())                    # que ya esté en el disco antes de cambiarlo por el bueno
+        temporal.replace(ruta)
+        return True
     except Exception:
-        registro.exception("No pude guardar la configuración")
+        registro.exception("No pude guardar %s", ruta.name)
+        return False
+
+
+def guardar_config(config):
+    escribir_json(ARCHIVO_CONFIG, {k: v for k, v in config.items() if k in CONFIG_POR_DEFECTO})
 
 
 # ------------------------------------------------------------------
+
+
+def tamano_guardado(config, ventana):
+    """El tamaño que le diste a esa ventana (QSize), o None."""
+    tamano = (config.get("tamanos_ventanas") or {}).get(ventana)
+    return QSize(*tamano) if isinstance(tamano, list) and [type(n) for n in tamano] == [int, int] else None
+
+
+def guardar_tamano(config, ventana, tamano):
+    if tamano_guardado(config, ventana) != tamano:
+        config["tamanos_ventanas"] = {**(config.get("tamanos_ventanas") or {}), ventana: [tamano.width(), tamano.height()]}
+        guardar_config(config)

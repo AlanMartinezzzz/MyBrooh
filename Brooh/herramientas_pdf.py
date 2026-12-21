@@ -7,6 +7,7 @@ from temas import *
 from sistema import *
 from config import *
 from seguridad import aps
+from PySide6.QtGui import QImageReader
 registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
 
 
@@ -46,9 +47,16 @@ def buscar_libreoffice():
     return None
 
 
+def abrir_imagen(ruta):
+    """Abre una foto ya derecha: el celular la guarda acostada con una nota (EXIF) que dice cómo girarla."""
+    lector = QImageReader(str(ruta))
+    lector.setAutoTransform(True)
+    return lector.read()
+
+
 def imagen_a_pdf(origen: Path, destino: Path):
     """Pone una imagen en una hoja tamaño carta/A4, centrada y sin deformarla."""
-    imagen = QImage(str(origen))
+    imagen = abrir_imagen(origen)
     if imagen.isNull():
         raise RuntimeError("no pude abrir la imagen")
     pdf = QPdfWriter(str(destino))
@@ -70,7 +78,7 @@ def unir_pdfs(pdfs, destino: Path):
     try:
         from pypdf import PdfWriter
     except ImportError:
-        raise RuntimeError("para unir PDF falta instalar pypdf (pip install pypdf)")
+        raise RuntimeError("para unir PDF falta instalar pypdf: pip install pypdf")
     unido = PdfWriter()
     for pdf in pdfs:
         unido.append(str(pdf))
@@ -79,14 +87,15 @@ def unir_pdfs(pdfs, destino: Path):
     registro.info("PDF unido: %s (%d archivos)", destino, len(pdfs))
 
 
-def nombre_libre(ruta: Path) -> Path:
-    """Si ya existe un archivo con ese nombre, agrega (2), (3)... para no borrar nada."""
-    if not ruta.exists():
+def nombre_libre(ruta: Path, apartados=()) -> Path:
+    """Si ya existe un archivo con ese nombre, agrega (2), (3)... para no borrar nada.
+    apartados: nombres que ya repartimos aunque el archivo todavía no exista."""
+    if not ruta.exists() and ruta not in apartados:
         return ruta
     numero = 2
     while True:
         nueva = ruta.with_name(f"{ruta.stem} ({numero}){ruta.suffix}")
-        if not nueva.exists():
+        if not nueva.exists() and nueva not in apartados:
             return nueva
         numero += 1
 
@@ -97,7 +106,7 @@ def leer_pdf(ruta, contrasena=""):
     try:
         from pypdf import PdfReader
     except ImportError:
-        raise RuntimeError("falta instalar pypdf (pip install pypdf)")
+        raise RuntimeError("falta instalar pypdf: pip install pypdf")
     lector = PdfReader(str(ruta))
     if lector.is_encrypted and not lector.decrypt(contrasena):
         raise RuntimeError("la contraseña no es correcta" if contrasena else "este PDF tiene contraseña")
@@ -196,7 +205,7 @@ def pdf_a_imagenes(ruta, carpeta, avanzar, puntos_por_pulgada=150):
     documento = QPdfDocument()
     documento.load(str(ruta))
     if documento.status() != QPdfDocument.Status.Ready or documento.pageCount() == 0:
-        raise RuntimeError("no pude abrir el PDF (¿tiene contraseña?)")
+        raise RuntimeError("no pude abrir el PDF. ¿Tiene contraseña?")
     carpeta_imagenes = nombre_libre(carpeta / f"{ruta.stem} (imágenes)")
     carpeta_imagenes.mkdir()
     creados = []
@@ -331,7 +340,9 @@ def ejecutar_leyendo(comando, al_leer, segundos, variables=None):
 
 def convertir_con_office(tipo, grupo, carpeta_para, al_convertir, errores):
     """Todos los archivos de un tipo con UNA sola apertura de Office. Devuelve los que salieron bien."""
-    destinos = [nombre_libre(carpeta_para(a) / f"{a.stem}.pdf") for a in grupo]
+    destinos = []
+    for a in grupo:                             # dos «informe.docx» de carpetas distintas: informe.pdf e informe (2).pdf
+        destinos.append(nombre_libre(carpeta_para(a) / f"{a.stem}.pdf", destinos))
     preparar, convertir = PASOS_OFFICE[tipo]
     script = (PLANTILLA_LOTE_OFFICE.replace("__PROGRAMA__", PROGRAMAS_OFFICE[tipo])
               .replace("__PREPARAR__", preparar).replace("__CONVERTIR__", convertir))
@@ -361,6 +372,7 @@ def convertir_con_office(tipo, grupo, carpeta_para, al_convertir, errores):
 # PowerPoint (.pptx) y texto (.txt). Se ve más sencillo que con Office, pero siempre funciona.
 CONVERTIBLES_INCLUIDOS = {".docx", ".txt", ".xlsx", ".csv", ".pptx"}
 MARGEN_HOJA_MM = 18
+FILAS_MAXIMAS = 3000                            # por hoja de Excel: con 12,000 filas tardaría más de un minuto
 
 
 def _escribir_pdf_html(html, destino, base=None, horizontal=False):
@@ -387,37 +399,30 @@ def _html_seguro(texto):
     return _html.escape(str(texto))
 
 
+def separador_csv(texto):
+    """Lo que separa las columnas: Excel usa «;» en español y «,» en inglés. Se ve en la primera línea que tenga alguno."""
+    for linea in re.sub(r'"[^"]*"', "", texto[:5000]).splitlines():     # lo que va entre comillas no separa
+        separador = max(";\t,", key=linea.count)
+        if separador in linea:
+            return separador
+    return ","
+
+
 def convertir_incluido(archivo, destino):
     """Convierte con lo que trae Brooh. Lanza un error con un mensaje claro si no se puede."""
     extension = archivo.suffix.lower()
     if extension == ".txt":
-        texto = archivo.read_text(encoding="utf-8", errors="replace")
+        texto = leer_texto(archivo)
         _escribir_pdf_html(f"<pre style='font-family:{FUENTE_UI};white-space:pre-wrap'>{_html_seguro(texto)}</pre>", destino)
     elif extension == ".docx":
-        import mammoth
-        carpeta = Path(tempfile.mkdtemp(prefix="brooh_docx_"))
-        contador = [0]
-
-        def guardar_imagen(imagen):                      # las imágenes del Word van a archivos al lado
-            contador[0] += 1
-            nombre = f"imagen{contador[0]}.{(imagen.content_type or 'image/png').split('/')[-1]}"
-            with imagen.open() as datos:
-                (carpeta / nombre).write_bytes(datos.read())
-            return {"src": nombre}
-        with open(archivo, "rb") as datos:
-            resultado = mammoth.convert_to_html(
-                datos, convert_image=mammoth.images.img_element(guardar_imagen),
-                style_map="p[style-name='Title'] => h1.titulo:fresh\np[style-name='Subtitle'] => h2:fresh\n"
-                          "p[style-name='Título'] => h1.titulo:fresh\np[style-name='Subtítulo'] => h2:fresh")
-        estilo = ("<style>body{font-size:11pt;line-height:1.35} h1.titulo{font-size:26pt} h1{font-size:20pt} h2{font-size:16pt} h3{font-size:13pt}"
-                  "table{border-collapse:collapse} td,th{border:1px solid #999;padding:4px} img{max-width:100%}</style>")
-        _escribir_pdf_html(estilo + resultado.value, destino, base=carpeta)
+        _docx_a_pdf(archivo, destino)
     elif extension in (".xlsx", ".csv"):
         hojas = []
         if extension == ".csv":
             import csv
-            with open(archivo, encoding="utf-8", errors="replace", newline="") as datos:
-                hojas.append((archivo.stem, list(csv.reader(datos))))
+            import io
+            texto = leer_texto(archivo)
+            hojas.append((archivo.stem, list(csv.reader(io.StringIO(texto), delimiter=separador_csv(texto)))))
         else:
             import openpyxl
             libro = openpyxl.load_workbook(archivo, data_only=True, read_only=True)
@@ -425,7 +430,10 @@ def convertir_incluido(archivo, destino):
                 filas = [["" if v is None else v for v in fila] for fila in hoja.iter_rows(values_only=True)]
                 while filas and not any(str(v).strip() for v in filas[-1]):
                     filas.pop()
-                hojas.append((hoja.title, filas[:3000]))
+                titulo = hoja.title
+                if len(filas) > FILAS_MAXIMAS:
+                    titulo += f": solo las primeras {FILAS_MAXIMAS:,} filas de {len(filas):,}"
+                hojas.append((titulo, filas[:FILAS_MAXIMAS]))
         columnas = max((len(f) for _, filas in hojas for f in filas), default=0)
         partes = ["<style>table{border-collapse:collapse;font-size:9pt} td{border:1px solid #bbb;padding:3px 5px}"
                   "h2{font-size:13pt}</style>"]
@@ -440,6 +448,27 @@ def convertir_incluido(archivo, destino):
     else:
         raise RuntimeError(f"Brooh no puede abrir {extension} solo: guárdalo como "
                            f"{ {'.doc': '.docx', '.ppt': '.pptx', '.xls': '.xlsx'}.get(extension, '.docx') } o instala LibreOffice")
+
+
+def _docx_a_pdf(archivo, destino):
+    import mammoth
+    with tempfile.TemporaryDirectory(prefix="brooh_docx_", ignore_cleanup_errors=True) as carpeta:    # se borra sola
+        contador = [0]
+
+        def guardar_imagen(imagen):                      # las imágenes del Word van a archivos al lado
+            contador[0] += 1
+            nombre = f"imagen{contador[0]}.{(imagen.content_type or 'image/png').split('/')[-1]}"
+            with imagen.open() as datos:
+                Path(carpeta, nombre).write_bytes(datos.read())
+            return {"src": nombre}
+        with open(archivo, "rb") as datos:
+            resultado = mammoth.convert_to_html(
+                datos, convert_image=mammoth.images.img_element(guardar_imagen),
+                style_map="p[style-name='Title'] => h1.titulo:fresh\np[style-name='Subtitle'] => h2:fresh\n"
+                          "p[style-name='Título'] => h1.titulo:fresh\np[style-name='Subtítulo'] => h2:fresh")
+        estilo = ("<style>body{font-size:11pt;line-height:1.35} h1.titulo{font-size:26pt} h1{font-size:20pt} h2{font-size:16pt} h3{font-size:13pt}"
+                  "table{border-collapse:collapse} td,th{border:1px solid #999;padding:4px} img{max-width:100%}</style>")
+        _escribir_pdf_html(estilo + resultado.value, destino, base=carpeta)
 
 
 def _pptx_a_pdf(archivo, destino):
@@ -542,6 +571,8 @@ def convertir_con_apps_apple(tipo, grupo, carpeta_para, al_convertir, errores):
         except Exception as error:
             errores[archivo] = f"{app} no pudo convertirlo"
             registro.exception("Error con %s al convertir %s: %s", app, archivo, error)
+        finally:
+            shutil.rmtree(temporal.parent, ignore_errors=True)
     return listos
 
 
@@ -670,7 +701,7 @@ def convertir_varios(archivos, carpeta_destino, unir, ya_convertidos=None, mapa=
                 al_convertir(archivo, destino)
             except Exception as error:
                 registro.exception("Convertidor incluido: %s", archivo)
-                problemas[archivo] = f"no pude convertirlo ({error})"
+                problemas[archivo] = f"no pude convertirlo: {error}"
         for archivo in pendientes:
             extension = archivo.suffix.lower()
             nuevo = {".doc": ".docx", ".ppt": ".pptx", ".xls": ".xlsx"}.get(extension)
@@ -881,7 +912,7 @@ def aligerar_pdf(ruta, nivel, carpeta, avanzar):
     registro.info("Más ligero: %s -> %s", tamano_legible(antes), tamano_legible(despues))
     if despues >= antes * 0.97:
         destino.unlink()                              # es nuestro archivo nuevo, no el tuyo
-        return [], [f"ya estaba ligero ({tamano_legible(antes)}); no se pudo reducir más"]
+        return [], [f"ya estaba ligero, {tamano_legible(antes)}: no se pudo reducir más"]
     return [destino], []
 
 

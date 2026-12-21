@@ -1,4 +1,4 @@
-"""La bienvenida (primera vez y políticas) y la presentación al abrir Brooh.
+"""La bienvenida (primera vez y políticas).
 (Parte de Brooh: antes vivía en main.py; ver docs/arquitectura.md.)"""
 from comun import *
 from ajustes import *
@@ -45,7 +45,9 @@ class VentanaPoliticas(VentanaPintada):
     entender qué hace con tus datos, qué permisos pedirá, si quieres Brooh IA, y aceptar las políticas.
     Si solo cambiaron las políticas (una versión nueva), muestra únicamente lo nuevo y el último paso."""
     ANCHO, ALTO, TITULO = 640, 500, ""
-    PASOS_PRIMERA_VEZ = ["hola", "aspecto", "privacidad", "permisos", "ia", "politicas"]
+    PASOS_PRIMERA_VEZ = ["hola", "aspecto", "trato", "islas", "privacidad", "permisos", "ia", "google", "politicas"]
+    GOOGLE = [("gmail", "sobre", "Correo de Gmail", "Te aviso de lo importante. Solo lee."),
+              ("gemini", "mundo", "Nube de Brooh IA", "Respuestas más listas con Gemini, gratis.")]
     PASOS_ACTUALIZACION = ["novedades", "politicas"]
 
     def __init__(self, brooh, al_aceptar):
@@ -53,6 +55,7 @@ class VentanaPoliticas(VentanaPintada):
         self.al_aceptar = al_aceptar
         self.acepta = False
         self.quiere_ia = None                       # None = no eligió · True / False
+        self.google = set()                         # lo de Google que conecta al terminar («gmail», «gemini»)
         primera_vez = not brooh.config.get("politicas")
         self.pasos = self.PASOS_PRIMERA_VEZ if primera_vez else self.PASOS_ACTUALIZACION
         self.indice = 0
@@ -79,9 +82,12 @@ class VentanaPoliticas(VentanaPintada):
         self.t += MS_POR_PASO / 1000
         self.k_paso += (1.0 - self.k_paso) * 0.16
         cursor = self.mapFromGlobal(QCursor.pos())
-        centro = self.tarjeta().center()
+        centro = self.tarjeta_real().center()
         meta = QPointF(limitar((cursor.x() - centro.x()) / 60, -4, 4), limitar((cursor.y() - centro.y()) / 80, -3, 3))
         self.mirada += (meta - self.mirada) * 0.15
+
+    def animando(self):
+        return True                                    # aquí siempre se mueve algo
 
     def config(self):
         return self.brooh.config
@@ -94,14 +100,14 @@ class VentanaPoliticas(VentanaPintada):
             config["estilo"] = estilo
         if tono:
             config["tono"] = tono
-        aplicar_tema(estilo=config.get("estilo", "estandar"), tono=config.get("tono", "claro"))
+        aplicar_tema(estilo=config.get("estilo", "original"), tono=config.get("tono", "claro"))
         config["tema"] = TEMA_ACTUAL
         QApplication.setWindowIcon(icono_del_estilo())
 
     # ---------- zonas (dónde se puede tocar) ----------
     def zonas(self):
         t = self.tarjeta()
-        z = {"cerrar": QRectF(t.right() - 42, t.top() + 14, 26, 26)}
+        z = super().zonas()
         abajo = t.bottom() - 54
         if self.indice > 0:
             z["atras"] = QRectF(t.left() + 24, abajo, 100, 36)
@@ -110,23 +116,46 @@ class VentanaPoliticas(VentanaPintada):
         if paso == "aspecto":
             for i, (estilo, _) in enumerate(ESTILOS):
                 z[f"estilo={estilo}"] = self.rect_estilo(i)
+        elif paso == "trato":
+            for i, (forma, _) in enumerate(TRATOS):
+                z[f"trato={forma}"] = self.rect_trato(i)
         elif paso == "ia":
             z["ia=si"] = QRectF(t.left() + 60, t.top() + 316, (t.width() - 136) / 2, 56)
             z["ia=no"] = QRectF(t.center().x() + 8, t.top() + 316, (t.width() - 136) / 2, 56)
+        elif paso == "islas":
+            for i, (forma, _) in enumerate(ISLAS_VISTA):
+                z[f"islas={forma}"] = self.rect_google(i)
+        elif paso == "google":
+            for i, (nombre, *_) in enumerate(self.GOOGLE):
+                z[f"google={nombre}"] = self.rect_google(i)
         elif paso == "politicas":
             z["leer"] = QRectF(t.left() + 60, t.top() + 300, 260, 24)
             z["casilla"] = QRectF(t.left() + 60, t.top() + 336, 360, 30)
         return z
 
     def rect_estilo(self, i):
+        """Dos filas de tres."""
         t = self.tarjeta()
-        n = len(ESTILOS)
-        ancho = (t.width() - 48 - (n - 1) * 10) / n
-        return QRectF(t.left() + 24 + i * (ancho + 10), t.top() + 120, ancho, 196)
+        ancho = (t.width() - 48 - 24) / 3
+        return QRectF(t.left() + 24 + i % 3 * (ancho + 12), t.top() + 118 + i // 3 * 156, ancho, 146)
+
+    def rect_trato(self, i):
+        """Tres en fila."""
+        t = self.tarjeta()
+        ancho = (t.width() - 48 - 24) / 3
+        return QRectF(t.left() + 24 + i * (ancho + 12), t.top() + 150, ancho, 150)
+
+    def rect_google(self, i):
+        """Dos en fila."""
+        t = self.tarjeta()
+        ancho = (t.width() - 48 - 16) / 2
+        return QRectF(t.left() + 24 + i * (ancho + 16), t.top() + 140, ancho, 180)
 
     def al_tocar(self, zona, punto):
         if zona == "cerrar":
             QApplication.quit()
+        elif zona == "ampliar":
+            self.ampliar()
         elif zona == "atras":
             self.ir(-1)
         elif zona == "siguiente":
@@ -139,6 +168,14 @@ class VentanaPoliticas(VentanaPintada):
             self.cambiar_estilo(estilo=zona.split("=")[1])
         elif zona.startswith("tono="):
             self.cambiar_estilo(tono=zona.split("=")[1])
+        elif zona.startswith("trato="):
+            self.config()["trato"] = zona.split("=")[1]
+        elif zona.startswith("islas="):
+            self.config()["islas_vista"] = zona.split("=")[1]
+        elif zona.startswith("google="):
+            self.google ^= {zona.split("=")[1]}
+            if "gemini" in self.google:
+                self.quiere_ia = True                   # la nube es parte de Brooh IA
         elif zona.startswith("ia="):
             self.quiere_ia = zona == "ia=si"
             QTimer.singleShot(260, lambda: self.ir(1))
@@ -168,6 +205,8 @@ class VentanaPoliticas(VentanaPintada):
     def texto_boton(self):
         if self.actual == "ia" and self.quiere_ia is None:
             return "Elige una opción"
+        if self.actual == "google" and not self.google:
+            return "Ahora no"
         return {"hola": "Empezar", "politicas": "Aceptar y empezar"}.get(self.actual, "Siguiente")
 
     def pintar_contenido(self, pintor):
@@ -293,6 +332,10 @@ class VentanaPoliticas(VentanaPintada):
                 a = math.pi / 4 * k
                 pintor.drawLine(c + QPointF(math.cos(a) * s * 0.45, math.sin(a) * s * 0.45),
                                 c + QPointF(math.cos(a) * s * 0.68, math.sin(a) * s * 0.68))
+        elif nombre == "sobre":
+            pintor.drawRoundedRect(QRectF(c.x() - s * 0.7, c.y() - s * 0.48, s * 1.4, s * 0.96), 3, 3)
+            pintor.drawPolyline(QPolygonF([c + QPointF(-s * 0.62, -s * 0.38), c + QPointF(0, s * 0.08),
+                                           c + QPointF(s * 0.62, -s * 0.38)]))
         elif nombre == "escudo":
             forma = QPainterPath(c + QPointF(0, -s * 0.7))
             forma.lineTo(c + QPointF(s * 0.6, -s * 0.45))
@@ -316,9 +359,8 @@ class VentanaPoliticas(VentanaPintada):
     def pintar_hola(self, pintor, t):
         brinco = math.sin(self.t * 2.2) * 3
         self.brooh_mini(pintor, QPointF(t.center().x(), t.top() + 150 + brinco), 210, 112)
-        self.titulo(pintor, t, t.top() + 232, "Hola, soy Brooh", "Vivo arriba de tu pantalla y te ayudo a enfocarte, "
-                                                                 "organizarte y hacer más en menos tiempo.")
-        chips = ["Modo enfoque", "Tareas", "PDF", "Captura", "Brooh IA"]
+        self.titulo(pintor, t, t.top() + 232, "Hola, soy Brooh", "Vivo arriba de tu pantalla y te ayudo en tu día.")
+        chips = ["Modo enfoque", "Correo", "PDF", "Captura", "Brooh IA"]
         pintor.setFont(self.fuente_chica)
         anchos = [pintor.fontMetrics().horizontalAdvance(c) + 26 for c in chips]
         x = t.center().x() - (sum(anchos) + 8 * (len(chips) - 1)) / 2
@@ -336,33 +378,52 @@ class VentanaPoliticas(VentanaPintada):
         self.titulo(pintor, t, t.top() + 50, "¿Cómo quieres verme?")
         pintor.setFont(self.fuente_chica)
         pintor.setPen(color_ventana("suave"))
-        pintor.drawText(QRectF(t.left(), t.top() + 88, t.width(), 20), Qt.AlignCenter, "Lo cambias cuando quieras en Ajustes → Apariencia")
+        pintor.drawText(QRectF(t.left(), t.top() + 88, t.width(), 20), Qt.AlignCenter, "Lo puedes cambiar después")
         config = self.config()
-        descripciones = {"estandar": "El original, oscuro con azul", "relieve": "Negro mate en relieve, sobrio",
+        descripciones = {"original": "Negro y azul, como una cocina moderna", "estandar": "Gris oscuro y cristal, el primero",
+                         "relieve": "Negro mate en relieve, sobrio",
                          "analogico": "Carbón y latón, como una cámara", "abismo": "Azul noche, plata y motas de luz",
                          "ruinas": "Piedra, oro viejo y luciérnagas"}
-        elegido_ahora = estilo_valido(config.get("estilo", "estandar"))
+        elegido_ahora = estilo_valido(config.get("estilo", "original"))
         for i, (estilo, nombre) in enumerate(ESTILOS):
             caja = self.rect_estilo(i)
             elegido = elegido_ahora == estilo
             self.tarjetita(pintor, caja, self.encima == f"estilo={estilo}", elegido)
             colores = colores_de_estilo(estilo, config.get("tono", "claro"))
             alza = -4 if elegido else 0
-            self.brooh_mini(pintor, QPointF(caja.center().x(), caja.top() + 60 + alza), 88, 48, colores,
+            self.brooh_mini(pintor, QPointF(caja.center().x(), caja.top() + 44 + alza), 96, 50, colores,
                             feliz=elegido and (self.t % 5) < 0.8)
             pintor.setFont(self.fuente_negrita)
             pintor.setPen(color_ventana("texto"))
-            pintor.drawText(QRectF(caja.left(), caja.top() + 104, caja.width(), 22), Qt.AlignCenter, nombre)
+            pintor.drawText(QRectF(caja.left(), caja.top() + 80, caja.width(), 22), Qt.AlignCenter, nombre)
             pintor.setFont(self.fuente_chica)
             pintor.setPen(color_ventana("suave"))
-            pintor.drawText(QRectF(caja.left() + 6, caja.top() + 128, caja.width() - 12, 60), Qt.AlignHCenter | Qt.TextWordWrap,
+            pintor.drawText(QRectF(caja.left() + 10, caja.top() + 102, caja.width() - 20, 40), Qt.AlignHCenter | Qt.TextWordWrap,
                             descripciones[estilo])
+
+    def pintar_trato(self, pintor, t):
+        self.titulo(pintor, t, t.top() + 50, "¿Cómo te llamo?", "Así te saludo cada día. Lo puedes cambiar en Ajustes.")
+        nombre, elegido = nombre_de_usuario(), self.config().get("trato", "nombre")
+        for i, (forma, etiqueta) in enumerate(TRATOS):
+            caja = self.rect_trato(i)
+            aparece = suave(limitar((self.k_paso - 0.3 - i * 0.1) / 0.4)) if self.k_paso < 1 else 1
+            caja.translate(0, 10 * (1 - aparece))
+            self.tarjetita(pintor, caja, self.encima == f"trato={forma}", elegido == forma)
+            self.brooh_mini(pintor, QPointF(caja.center().x(), caja.top() + 44), 80, 42, feliz=elegido == forma and (self.t % 5) < 0.8)
+            pintor.setFont(self.fuente_negrita)
+            pintor.setPen(color_ventana("texto"))
+            pintor.drawText(QRectF(caja.left(), caja.top() + 78, caja.width(), 22), Qt.AlignCenter, etiqueta)
+            pintor.setFont(self.fuente_chica)
+            pintor.setPen(color_ventana("suave"))
+            ejemplo = trato({"trato": forma}, nombre)
+            pintor.drawText(QRectF(caja.left() + 10, caja.top() + 102, caja.width() - 20, 40), Qt.AlignHCenter | Qt.TextWordWrap,
+                            f"Buenos días, {ejemplo}" if ejemplo else "Buenos días")
 
     def pintar_privacidad(self, pintor, t):
         self.titulo(pintor, t, t.top() + 50, "Tu privacidad, primero", "Lo importante, en corto:")
-        tarjetas = [("casa", "Todo en tu PC", "Tus temas, tareas y ajustes no salen de tu computadora."),
-                    ("mundo", "Internet, lo mínimo", "Solo para el clima y, si tú quieres, la nube de la IA."),
-                    ("mano", "Tú decides", "Lo opcional viene apagado. Lo que borra algo te pregunta.")]
+        tarjetas = [("casa", "Todo en tu PC", "Tus cosas no salen de tu computadora."),
+                    ("mundo", "Internet, lo mínimo", "Para el clima, versiones nuevas y lo que conectes."),
+                    ("mano", "Tú decides", "Antes de borrar algo, te pregunto.")]
         ancho = (t.width() - 48 - 2 * 14) / 3
         for i, (icono, titulo, texto) in enumerate(tarjetas):
             aparece = suave(limitar((self.k_paso - i * 0.12) / 0.6))
@@ -378,16 +439,15 @@ class VentanaPoliticas(VentanaPintada):
                             Qt.AlignHCenter | Qt.TextWordWrap, texto)
 
     def pintar_permisos(self, pintor, t):
-        self.titulo(pintor, t, t.top() + 50, "Lo que te pedirá", "Solo cuando haga falta, y siempre lo puedes negar.")
+        self.titulo(pintor, t, t.top() + 50, "Lo que te pedirá", "Puedes decir que no.")
         if ES_MAC:
-            filas = [("engrane", "Automatización", "Para leer tu música y cuidar el modo enfoque."),
+            filas = [("engrane", "Automatización", "Para tu música y el modo enfoque."),
                      ("pantalla", "Grabación de pantalla", "Solo para la captura inteligente."),
-                     ("micro", "Micrófono", "Solo si le hablas a Brooh IA. Tu voz no sale de tu Mac.")]
+                     ("micro", "Micrófono", "Solo si le hablas a Brooh IA.")]
         else:
-            filas = [("candado", "Nada especial en Windows", "Brooh no pide permisos de administrador."),
-                     ("micro", "Micrófono", "Solo si le hablas a Brooh IA. Tu voz no sale de tu PC.")]
-        filas.append(("escudo", "El escudo del modo enfoque", "Mira la ventana de adelante y cierra distracciones "
-                                                             "(TikTok, juegos). Lo puedes apagar."))
+            filas = [("candado", "Nada especial en Windows", "No pido permisos de administrador."),
+                     ("micro", "Micrófono", "Solo si le hablas a Brooh IA.")]
+        filas.append(("escudo", "El escudo del modo enfoque", "Cierra distracciones como TikTok. Lo puedes apagar."))
         y = t.top() + 138
         for i, (icono, titulo, texto) in enumerate(filas):
             aparece = suave(limitar((self.k_paso - i * 0.1) / 0.6))
@@ -396,8 +456,8 @@ class VentanaPoliticas(VentanaPintada):
 
     def pintar_ia(self, pintor, t):
         self.brooh_mini(pintor, QPointF(t.center().x(), t.top() + 108), 150, 80, feliz=self.quiere_ia is True)
-        self.titulo(pintor, t, t.top() + 160, "Brooh IA (opcional)")
-        puntos = ["Le hablas y te contesta con voz", "«Ábreme YouTube»: lo hace al instante",
+        self.titulo(pintor, t, t.top() + 160, "Brooh IA, si quieres")
+        puntos = ["Le hablas y te contesta con voz", "Abre apps y páginas por ti",
                   "Piensa en tu PC: gratis y privado"]
         pintor.setFont(self.fuente)
         for i, texto in enumerate(puntos):
@@ -420,12 +480,85 @@ class VentanaPoliticas(VentanaPintada):
             pintor.setPen(color_ventana("suave"))
             pintor.drawText(QRectF(rect.left(), rect.top() + 28, rect.width(), 18), Qt.AlignCenter, texto)
 
+    def pintar_islas(self, pintor, t):
+        self.titulo(pintor, t, t.top() + 50, "¿Cuándo ves tus islas?", "Hora, clima, música y tu PC, arriba de tu pantalla.")
+        textos = {"siempre": ("Siempre a la vista", "Un vistazo y ya sabes todo."),
+                  "al_acercar": ("Al acercar el mouse", "Se esconden y salen al llevarlo arriba.")}
+        elegida_ya = self.config().get("islas_vista", "siempre")
+        for i, (forma, _) in enumerate(ISLAS_VISTA):
+            aparece = suave(limitar((self.k_paso - i * 0.12) / 0.6))
+            caja = self.rect_google(i).translated(0, 14 * (1 - aparece))
+            elegida = forma == elegida_ya
+            self.tarjetita(pintor, caja, self.encima == f"islas={forma}", elegida)
+            self.mini_islas(pintor, QPointF(caja.center().x(), caja.top() + 40), forma)
+            titulo, texto = textos[forma]
+            pintor.setFont(self.fuente_negrita)
+            pintor.setPen(color_ventana("texto"))
+            pintor.drawText(QRectF(caja.left(), caja.top() + 92, caja.width(), 22), Qt.AlignCenter, titulo)
+            pintor.setFont(self.fuente_chica)
+            pintor.setPen(color_ventana("suave"))
+            pintor.drawText(QRectF(caja.left() + 16, caja.top() + 118, caja.width() - 32, 40),
+                            Qt.AlignHCenter | Qt.TextWordWrap, texto)
+        pintor.setFont(self.fuente_chica)
+        pintor.setPen(color_ventana("tenue"))
+        pintor.drawText(QRectF(t.left() + 40, t.top() + 336, t.width() - 80, 40), Qt.AlignHCenter | Qt.TextWordWrap,
+                        "Lo cambias cuando quieras en Ajustes, Islas.")
+
+    def mini_islas(self, pintor, centro, forma):
+        """El dibujito de cada tarjeta: la consola con sus islas, o sus rayitas y el mouse que las hace salir."""
+        sale = 1.0 if forma == "siempre" else suave(limitar(math.sin(self.t * 1.6) * 1.4 + 0.4))   # salen y se esconden
+        pintor.save()
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(color_ventana("vidrio", 26))
+        pintor.drawRoundedRect(QRectF(centro.x() - 22, centro.y() - 12, 44, 20), 7, 7)          # la consola
+        for dx, ancho in ((-62, 34), (46, 30), (82, 22)):
+            x = centro.x() + dx - (ancho / 2 if dx < 0 else 0) + (6 if dx < 0 else -6)
+            alto = mezclar(3, 16, sale)
+            pintor.setBrush(con_transparencia(COLOR_LUZ, int(mezclar(110, 60, sale))))
+            pintor.drawRoundedRect(QRectF(x, centro.y() - 12, ancho, alto), min(5, alto / 2), min(5, alto / 2))
+        if forma == "al_acercar":                                     # el mouse que sube a la orilla
+            punta = QPointF(centro.x() + 30, centro.y() + 26 - 22 * sale)
+            flecha = QPolygonF([punta, punta + QPointF(0, 13), punta + QPointF(3.5, 9.5), punta + QPointF(6.5, 14),
+                                punta + QPointF(8.5, 13), punta + QPointF(5.5, 8.5), punta + QPointF(10, 8.5)])
+            pintor.setPen(QPen(QColor(0, 0, 0, 120), 1))
+            pintor.setBrush(QColor(255, 255, 255))
+            pintor.drawPolygon(flecha)
+        pintor.restore()
+
+    def pintar_google(self, pintor, t):
+        self.titulo(pintor, t, t.top() + 50, "Tus cosas de Google", "Elige y al terminar te guío para conectarlas.")
+        for i, (nombre, icono, titulo, texto) in enumerate(self.GOOGLE):
+            aparece = suave(limitar((self.k_paso - i * 0.12) / 0.6))
+            caja = self.rect_google(i).translated(0, 14 * (1 - aparece))
+            elegida = nombre in self.google
+            self.tarjetita(pintor, caja, self.encima == f"google={nombre}", elegida)
+            self.icono(pintor, icono, QPointF(caja.center().x(), caja.top() + 50), 30)
+            pintor.setFont(self.fuente_negrita)
+            pintor.setPen(color_ventana("texto"))
+            pintor.drawText(QRectF(caja.left(), caja.top() + 92, caja.width(), 22), Qt.AlignCenter, titulo)
+            pintor.setFont(self.fuente_chica)
+            pintor.setPen(color_ventana("suave"))
+            pintor.drawText(QRectF(caja.left() + 16, caja.top() + 118, caja.width() - 32, 40),
+                            Qt.AlignHCenter | Qt.TextWordWrap, texto)
+            marca = QPointF(caja.right() - 22, caja.top() + 22)           # la palomita de elegido
+            pintor.setPen(QPen(COLOR_LUZ, 1.6))
+            pintor.setBrush(COLOR_LUZ if elegida else Qt.NoBrush)
+            pintor.drawEllipse(marca, 9, 9)
+            if elegida:
+                lapiz = QPen(QColor(255, 255, 255), 2)
+                lapiz.setCapStyle(Qt.RoundCap)
+                pintor.setPen(lapiz)
+                pintor.drawPolyline(QPolygonF([marca + QPointF(-4, 0), marca + QPointF(-1, 3), marca + QPointF(4, -3)]))
+        pintor.setFont(self.fuente_chica)
+        pintor.setPen(color_ventana("tenue"))
+        pintor.drawText(QRectF(t.left() + 40, t.top() + 336, t.width() - 80, 40), Qt.AlignHCenter | Qt.TextWordWrap,
+                        "Google pide que tú crees la clave. Yo nunca veo tu contraseña.")
+
     def pintar_novedades(self, pintor, t):
         self.brooh_mini(pintor, QPointF(t.center().x(), t.top() + 120), 170, 90)
-        self.titulo(pintor, t, t.top() + 184, "Brooh se actualizó", "Ahora trae Brooh IA: te escucha, te habla y hace "
-                                                                    "cosas en tu PC. Es opcional y viene apagada.")
-        for i, (icono, titulo) in enumerate((("micro", "Tu voz no sale de tu PC"), ("mano", "Pregunta antes de borrar"),
-                                             ("mundo", "La nube, solo si tú quieres"))):
+        self.titulo(pintor, t, t.top() + 184, "Brooh se actualizó", "Elige tu personaje, guarda cosas y recibe tus correos importantes.")
+        for i, (icono, titulo) in enumerate((("candado", "Tu clave, con candado"), ("mano", "El correo viene apagado"),
+                                             ("mundo", "Solo lee: no borra nada"))):
             centro = QPointF(t.center().x() + (i - 1) * 190, t.top() + 330)
             self.icono(pintor, icono, centro, 22)
             pintor.setFont(self.fuente_chica)
@@ -433,12 +566,10 @@ class VentanaPoliticas(VentanaPintada):
             pintor.drawText(QRectF(centro.x() - 90, centro.y() + 30, 180, 20), Qt.AlignCenter, titulo)
 
     def pintar_politicas(self, pintor, t):
-        self.titulo(pintor, t, t.top() + 50, "Último paso", "Brooh es una beta: puede tener errores. Si encuentras "
-                                                            "uno, cuéntanos en GitHub.")
+        self.titulo(pintor, t, t.top() + 50, "Último paso", "Es una beta: si algo falla, cuéntanos.")
         self.fila_con_icono(pintor, QRectF(t.left() + 40, t.top() + 168, t.width() - 80, 92), "candado",
                             "Nuestras políticas, en una frase",
-                            "Tus datos se quedan en tu computadora, no vendemos nada ni mostramos anuncios, y todo lo "
-                            "opcional (clima, nube, voz) lo decides tú.")
+                            "Tus datos se quedan en tu computadora. Sin anuncios ni ventas. Lo opcional lo decides tú.")
         zonas = self.zonas()
         pintor.setFont(self.fuente)
         pintor.setPen(COLOR_LUZ.lighter(115) if self.encima == "leer" else COLOR_LUZ)
@@ -458,153 +589,3 @@ class VentanaPoliticas(VentanaPintada):
         pintor.setPen(color_ventana("texto"))
         pintor.drawText(QRectF(casilla.left() + 32, casilla.top(), casilla.width() - 32, casilla.height()),
                         Qt.AlignLeft | Qt.AlignVCenter, "Leí y acepto las políticas de Brooh")
-
-
-class IntroBrooh(QWidget):
-    """La presentación al abrir Brooh (~3 s): una tarjeta de vidrio aparece, los ojos de Brooh despiertan,
-    se escribe su nombre, te saluda según la hora y la tarjeta vuela arriba, a donde vive Brooh.
-    Un clic la salta. Al terminar llama a 'al_terminar'."""
-    DURACION = 3.4
-    ANCHO, ALTO = 460, 230
-
-    def __init__(self, al_terminar, preparar=None):
-        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        siempre_visible_en_mac(self)
-        self.al_terminar = al_terminar
-        self.preparar = preparar                      # arranque rápido: Brooh se construye MIENTRAS se ve la intro
-        pantalla = QGuiApplication.primaryScreen().availableGeometry()
-        self.setGeometry(pantalla)
-        self.inicio = time.monotonic()
-        self.salto = None
-        self.acento = QColor(franja()[8])
-        ahora = QTime.currentTime().hour()
-        saludo = "Buenos días" if ahora < 12 else ("Buenas tardes" if ahora < 19 else "Buenas noches")
-        nombre = ""
-        try:
-            import getpass
-            usuario = getpass.getuser().split(".")[0].split()[0]
-            nombre = usuario.capitalize() if usuario.isalpha() and len(usuario) <= 14 else ""
-        except Exception:
-            pass
-        self.saludo = f"{saludo}{', ' + nombre if nombre else ''}"
-        self.fecha = QLocale(QLocale.Spanish).toString(QDate.currentDate(), "dddd d 'de' MMMM").capitalize()
-        self.reloj = QTimer(self)
-        self.reloj.timeout.connect(self.update)
-        self.reloj.start(MS_POR_PASO)
-        if preparar is not None:
-            QTimer.singleShot(80, self.cargar)        # primero se ve la tarjeta; luego carga lo pesado
-
-    def cargar(self):
-        """Construye Brooh. En una compu lenta tarda más: ese tiempo NO cuenta para la animación
-        (el reloj de la intro se "pausa"), así la presentación nunca se corta ni se salta."""
-        antes = time.monotonic()
-        try:
-            self.preparar()
-        finally:
-            self.preparar = None
-            self.inicio += time.monotonic() - antes
-
-    def t(self):
-        return time.monotonic() - self.inicio
-
-    def mousePressEvent(self, evento):
-        if self.salto is None and self.t() < self.DURACION - 0.8:
-            self.salto = self.t()                     # salta directo a la salida
-
-    def paintEvent(self, evento):
-        t = self.t()
-        if self.salto is not None:                    # al saltar: la salida empieza ya
-            t = self.DURACION - 0.8 + (t - self.salto)
-        if self.preparar is not None:                 # todavía cargando: espera antes de la salida
-            t = min(t, self.DURACION - 0.81)
-        if t >= self.DURACION:
-            self.reloj.stop()
-            self.hide()
-            QTimer.singleShot(0, self.al_terminar)
-            self.deleteLater()
-            return
-        pintor = QPainter(self)
-        pintor.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
-        entra = suave(limitar(t / 0.5))
-        sale = suave(limitar((t - (self.DURACION - 0.8)) / 0.8))
-        # la tarjeta: aparece creciendo un poquito y al final vuela arriba (a donde vive Brooh) encogiéndose
-        centro = QPointF(self.width() / 2, self.height() * 0.42)
-        destino = QPointF(self.width() / 2, 30)
-        c = QPointF(mezclar(centro.x(), destino.x(), sale), mezclar(centro.y(), destino.y(), sale))
-        escala = mezclar(0.94, 1.0, entra) * mezclar(1.0, 0.18, sale)
-        pintor.translate(c)
-        pintor.scale(escala, escala)
-        pintor.setOpacity(entra * (1 - sale * 0.85))
-        tarjeta = QRectF(-self.ANCHO / 2, -self.ALTO / 2, self.ANCHO, self.ALTO)
-        pintor.setPen(Qt.NoPen)
-        for i in range(10, 0, -1):                    # sombra suave
-            pintor.setBrush(QColor(0, 0, 0, 9))
-            pintor.drawRoundedRect(tarjeta.adjusted(-i * 1.5, -i + 8, i * 1.5, i * 1.6 + 8), 30 + i, 30 + i)
-        cuerpo = QLinearGradient(tarjeta.topLeft(), tarjeta.bottomLeft())
-        cuerpo.setColorAt(0, QColor(34, 36, 45))
-        cuerpo.setColorAt(1, QColor(16, 17, 22))
-        pintor.setBrush(cuerpo)
-        pintor.setPen(QPen(QColor(255, 255, 255, 20), 1))
-        pintor.drawRoundedRect(tarjeta, 30, 30)
-        pintor.setPen(QPen(QColor(255, 255, 255, 34), 1))
-        pintor.drawLine(QPointF(tarjeta.left() + 34, tarjeta.top() + 1), QPointF(tarjeta.right() - 34, tarjeta.top() + 1))
-        # la luz del color de la hora detrás de los ojos
-        ojos = QPointF(0, -42)
-        luz = QRadialGradient(ojos, 110)
-        brillo = limitar((t - 0.3) / 0.6)
-        luz.setColorAt(0, con_transparencia(self.acento, int(70 * brillo)))
-        luz.setColorAt(1, con_transparencia(self.acento, 0))
-        pintor.setPen(Qt.NoPen)
-        pintor.setBrush(luz)
-        pintor.drawEllipse(ojos, 110, 110)
-        # los ojos despiertan (rayita -> abiertos), parpadean una vez y miran hacia el nombre
-        apertura = suave(limitar((t - 0.35) / 0.45))
-        if 1.75 < t < 1.92:
-            apertura = 0.12
-        mirar = (0, 2.5 * suave(limitar((t - 1.0) / 0.4)))
-        pintar_ojos(pintor, ojos, 22, 30, max(0.08, apertura), mirar)
-        # "Brooh": letra por letra, subiendo
-        fuente = QFont(FUENTE_UI, 30, QFont.Bold)
-        fuente.setLetterSpacing(QFont.AbsoluteSpacing, 1.5)
-        pintor.setFont(fuente)
-        metricas = QFontMetricsF(fuente)
-        palabra = "Brooh"
-        x = -metricas.horizontalAdvance(palabra) / 2
-        for i, letra in enumerate(palabra):
-            k = suave(limitar((t - 0.75 - i * 0.07) / 0.35))
-            pintor.setOpacity(entra * (1 - sale * 0.85) * k)
-            pintor.setPen(QColor(236, 238, 244))
-            pintor.drawText(QPointF(x, 36 + 10 * (1 - k)), letra)
-            x += metricas.horizontalAdvance(letra) + 1.5
-        k = suave(limitar((t - 1.15) / 0.4))            # la pastillita de la versión
-        pintor.setOpacity(entra * (1 - sale * 0.85) * k)
-        pintor.setFont(QFont(FUENTE_UI, 7, QFont.Bold))
-        etiqueta = QRectF(x + 8, 14, QFontMetricsF(QFont(FUENTE_UI, 7, QFont.Bold)).horizontalAdvance(NOMBRE_VERSION.upper()) + 12, 15)
-        pintor.setPen(Qt.NoPen)
-        pintor.setBrush(con_transparencia(self.acento, 60))
-        pintor.drawRoundedRect(etiqueta, 7.5, 7.5)
-        pintor.setPen(self.acento.lighter(130))
-        pintor.drawText(etiqueta, Qt.AlignCenter, NOMBRE_VERSION.upper())
-        # saludo y fecha
-        k = suave(limitar((t - 1.25) / 0.45))
-        pintor.setOpacity(entra * (1 - sale * 0.85) * k)
-        pintor.setFont(QFont(FUENTE_UI, 11))
-        pintor.setPen(QColor(200, 204, 214))
-        pintor.drawText(QRectF(-self.ANCHO / 2, 50, self.ANCHO, 22), Qt.AlignCenter, self.saludo)
-        pintor.setFont(QFont(FUENTE_UI, 9))
-        pintor.setPen(QColor(140, 146, 160))
-        pintor.drawText(QRectF(-self.ANCHO / 2, 70, self.ANCHO, 18), Qt.AlignCenter, self.fecha)
-        # la línea de carga: tus islas se preparan
-        avance = suave(limitar((t - 0.9) / 1.6))
-        riel = QRectF(-70, 96, 140, 3)
-        pintor.setOpacity(entra * (1 - sale))
-        pintor.setPen(Qt.NoPen)
-        pintor.setBrush(QColor(255, 255, 255, 22))
-        pintor.drawRoundedRect(riel, 1.5, 1.5)
-        degradado = QLinearGradient(riel.topLeft(), riel.topRight())
-        degradado.setColorAt(0, self.acento.darker(130))
-        degradado.setColorAt(1, self.acento.lighter(120))
-        pintor.setBrush(degradado)
-        pintor.drawRoundedRect(QRectF(riel.left(), riel.top(), riel.width() * avance, 3), 1.5, 1.5)
-        pintor.end()

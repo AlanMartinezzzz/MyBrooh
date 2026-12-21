@@ -1,9 +1,10 @@
 """
 Los colores y detalles de cada estilo para los scripts de diseño (dormido, despierto e ícono).
 
-Brooh es SIEMPRE el mismo mando con dos ojos (la silueta sale de Frames/mando_01.png). Cada estilo solo cambia
-su material, su luz y algún detalle:
-    estandar        → el original: oscuro con ojos azules
+Brooh SIEMPRE tiene sus dos ojos. Dormido, cada estilo tiene su propio aparato (generar_dormido.py); en el ícono sigue
+siendo el mando (la silueta sale de Frames/mando_01.png):
+    original        → el de fábrica: negro mate y azul, con una tira de luz. Una consola portátil que flota
+    estandar        → el primer Brooh: oscuro con ojos azules
     relieve         → negro mate en relieve (desde Beta v3 ya no hay versión clara)
     analogico       → carbón con un filete de latón, como una cámara de rollo
     abismo          → azul noche, filo de plata, ojos pálidos y motas de luz
@@ -22,6 +23,16 @@ MUSGO_OSCURO, MUSGO, MUSGO_CLARO = (52, 84, 40), (88, 128, 58), (140, 182, 92)
 HOJA, HOJA_CLARA = (104, 162, 72), (164, 210, 112)
 
 VARIANTES = {
+    "original": dict(
+        sufijo="_original",
+        dormido=dict(CUERPO=(17, 21, 32), CUERPO_ABAJO=(5, 6, 10), LADO=(74, 128, 255), LADO_ABAJO=(26, 58, 184),
+                     SOMBRA=(0, 1, 5), LUZ=(96, 120, 184), FILO=(206, 224, 255), OJO=(232, 241, 255), BRILLO=(64, 122, 255),
+                     SOMBRA_PISO=0.5),
+        despierto=dict(FONDO=(8, 10, 16), FONDO_ARRIBA=(17, 21, 32), SOMBRA=0.6, BORDE=0.16, REFLEJO=0.02,
+                       COLOR_BORDE=(206, 224, 255)),
+        icono=dict(FONDO_ARRIBA=(26, 40, 88), FONDO_ABAJO=(6, 8, 16), CUERPO=(22, 30, 54), CUERPO_CHICO=(44, 62, 116),
+                   SOMBRA=(0, 0, 4), LUZ=(96, 128, 216), OJO=(236, 244, 255), BRILLO=(64, 122, 255)),
+        detalle="led"),
     "estandar": dict(
         sufijo="",
         dormido=dict(CUERPO=(33, 34, 40), SOMBRA=(6, 6, 9), LUZ=(74, 77, 88), OJO=(220, 235, 255),

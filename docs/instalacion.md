@@ -13,7 +13,7 @@ Salta a tu sistema: **[🪟 Windows](#-windows)** · **[🍎 Mac](#-mac)**
 
 ### 1. Descarga
 1. Entra a **[la última versión de Brooh](https://github.com/AlanMartinezzzz/MyBrooh/releases/latest)**.
-   Si no aparece, usa **[Brooh 1.0 Beta 3](https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.3)**.
+   Si no aparece, usa **[Brooh 1.0 Beta 4](https://github.com/AlanMartinezzzz/MyBrooh/releases)**.
 2. Baja hasta **Assets** y toca **`Brooh-Windows.zip`**. Se guarda en tu carpeta **Descargas**.
 
 ### 2. Descomprime
@@ -29,7 +29,7 @@ Mira [cómo verificar el archivo](seguridad.md#comprueba-que-tu-descarga-no-fue-
 1. Dentro de la carpeta **Brooh**, haz doble clic en **`Brooh.exe`** (el que tiene el ícono de Brooh).
 2. Si aparece **«Windows protegió su PC»**: toca **Más información** → **Ejecutar de todas formas**.
    Solo pasa la primera vez.
-3. Verás una presentación corta y luego Brooh se acomoda arriba, al centro de tu pantalla.
+3. Brooh te saluda y luego se acomoda arriba, al centro de tu pantalla.
 
 **Para tenerlo siempre a mano:** en Brooh, **⚙ Ajustes → General → Iniciar con Windows**.
 
@@ -43,6 +43,10 @@ Mira [cómo verificar el archivo](seguridad.md#comprueba-que-tu-descarga-no-fue-
 | La descarga se cortó | Borra el archivo a medias (termina en `.crdownload`) y vuelve a tocar el `.zip` en la página. |
 
 ### Actualizar Brooh (Windows)
+**Con un clic:** cuando Brooh te avise, abre **⚙ Ajustes → Acerca de Brooh** y toca **Actualizar**. Brooh se
+descarga, se cierra un momento y vuelve ya actualizado.
+
+**A mano** (si tienes la Beta 3 o anterior, o si el botón dice **Descargar**):
 1. Cierra Brooh: despiértalo → **⏻**.
 2. Descarga el `Brooh-Windows.zip` nuevo y extráelo.
 3. Borra la carpeta **Brooh** vieja y pon la nueva en el mismo lugar.
@@ -64,7 +68,7 @@ debe decir **Chip Apple M…**.
 
 ### 1. Descarga
 1. Entra a **[la última versión de Brooh](https://github.com/AlanMartinezzzz/MyBrooh/releases/latest)**.
-   Si no aparece, usa **[Brooh 1.0 Beta 3](https://github.com/AlanMartinezzzz/MyBrooh/releases/tag/v1.0.0-beta.3)**.
+   Si no aparece, usa **[Brooh 1.0 Beta 4](https://github.com/AlanMartinezzzz/MyBrooh/releases)**.
 2. Baja hasta **Assets** y toca **`Brooh-Mac.zip`**. Se guarda en tu carpeta **Descargas**.
 
 ### 2. Descomprime y mueve a Aplicaciones
@@ -80,7 +84,7 @@ debe decir **Chip Apple M…**.
    2. Abre **Ajustes del Sistema → Privacidad y seguridad** y baja hasta el final.
    3. Junto a «Se bloqueó Brooh…», toca **Abrir igualmente** y confirma con tu contraseña o Touch ID.
    Solo pasa la primera vez.
-3. Verás una presentación corta y luego Brooh se acomoda arriba, al centro de tu pantalla. En Mac, Brooh **no
+3. Brooh te saluda y luego se acomoda arriba, al centro de tu pantalla. En Mac, Brooh **no
    aparece en el Dock**: su ícono está en la **barra de menús**, arriba a la derecha.
 
 **Para tenerlo siempre a mano:** en Brooh, **⚙ Ajustes → General → Iniciar con tu Mac**.
@@ -108,6 +112,9 @@ Si dijiste que no por error: **Ajustes del Sistema → Privacidad y seguridad �
 | «Safari no puede reanudar la descarga» | Borra `Brooh-Mac.zip.download` de Descargas y vuelve a tocar el `.zip` en la página. No uses «reanudar». |
 
 ### Actualizar Brooh (Mac)
+**Con un clic:** **Ajustes → Acerca de Brooh → Actualizar**, igual que en Windows.
+
+**A mano** (Beta 3 o anterior, o si el botón dice **Descargar**):
 1. Cierra Brooh: despiértalo → **⏻**.
 2. Descarga y descomprime el `Brooh-Mac.zip` nuevo.
 3. Arrastra el **Brooh** nuevo a **Aplicaciones** y toca **Reemplazar**.
@@ -131,7 +138,8 @@ Tus ajustes, tu memoria y tus conversaciones **no se pierden** (viven en la carp
 | Concentrarme | ⏱ **Modo enfoque**: elijo el tiempo y toco **Empezar** | Igual |
 | Convertir o unir PDF | 📄 Arrastro mis archivos encima de Brooh | Igual |
 | Copiar el texto de la pantalla | ✂️ **Captura → Recortar pantalla** | Igual (pide Grabación de pantalla) |
-| Abrir Brooh IA | 💬 o **Ctrl + Shift + Espacio** | 💬 o **Control + Shift + Espacio** |
+| Abrir los comandos rápidos | **Ctrl + Shift + Espacio** | **Control + Shift + Espacio** |
+| Abrir Brooh IA | 💬, o escribo mi pregunta en los comandos | Igual |
 | Hablarle a Brooh IA | **Ctrl + Alt + Espacio** | **Option + Shift + Espacio** |
 | Pegar lo que copió Brooh | **Ctrl + V** | **⌘ + V** |
 | Ver los FPS al jugar | ⚙ Ajustes → Islas → **Modo juego** | No disponible en Mac |
@@ -143,8 +151,8 @@ Guía completa: **[Cómo usar Brooh](guia-de-uso.md)**.
 
 ## Tus datos
 Ajustes, progreso, memoria y conversaciones se guardan en la carpeta `.brooh` de tu usuario y Brooh no los sube a
-ningún lado. Solo usa internet para el clima (el nombre de tu ciudad) y, si pones una clave en Brooh IA, para la
-nube (siempre te avisa antes). Más detalle: [Políticas](politicas.md).
+ningún lado. Solo usa internet para el clima (el nombre de tu ciudad) si conectas tu Gmail, para
+leer quién te escribe y, si pones una clave en Brooh IA, para la nube (siempre te avisa antes). Más detalle: [Políticas](politicas.md).
 
 ## ¿Algo falló?
 Es una beta, así que tu ayuda vale mucho. Abre un **[reporte (Issue)](https://github.com/AlanMartinezzzz/MyBrooh/issues/new)**

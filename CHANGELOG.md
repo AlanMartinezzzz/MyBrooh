@@ -7,7 +7,141 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.0.0-beta.4] - 2026-12-15
+
 ### Agregado
+- **Actualizar con un clic.** Cuando hay una versión nueva, **Ajustes → Acerca de Brooh → Actualizar** la descarga,
+  comprueba que traiga la firma oficial de Brooh, cambia la carpeta y vuelve a abrir Brooh. Si algo falla, la versión
+  anterior se queda como estaba. Un `.zip` sin firma, con la firma de otra versión o que intente escribir fuera de su
+  carpeta no se instala. Quien tenga la Beta 3 o anterior descarga a mano una última vez.
+- **Cuándo ves tus islas.** En la bienvenida y en Ajustes → Islas: **Siempre** a la vista o **Al acercar el mouse**,
+  guardadas en rayitas que salen al llevar el mouse a la parte de arriba.
+- **Prueba de ataque** (`prueba_seguridad.py`): enlaces, PowerShell, AppleScript, archivos comprimidos, programas,
+  órdenes escondidas, ajustes dañados y la clave de Gemini.
+- **Tus cosas de Google en la bienvenida.** Un paso nuevo para elegir **Correo de Gmail** y **Nube de Brooh IA**. Al
+  terminar el recorrido, Brooh abre la conexión de cada una con su guía, sin tener que buscarlas después.
+- **Brooh te llama como prefieras.** En la bienvenida hay un paso nuevo, «¿Cómo te llamo?»: señor, señora o solo tu
+  nombre. Se cambia en **Ajustes → General → Cómo te llamo**.
+- **«Mi PC» e «Investigar» en Brooh IA.** Un interruptor junto al cuadro de escribir. **Mi PC** usa solo el cerebro de
+  tu computadora, no sale a internet y puede hacer cosas en ella. **Investigar** busca en internet cualquier pregunta y
+  usa la nube si tienes clave, pero nunca toca tu PC. Si en Investigar le hablas de tu computadora («¿por qué se
+  calienta mi compu?», «baja el brillo»), cambia solo a Mi PC y te avisa.
+- **Doctor de tu PC.** «¿Por qué va lenta mi compu?» revisa el procesador, la memoria, los programas que se abren solos,
+  el disco y los días sin reiniciar. Explica cada cosa en una línea y pone un botón para arreglarla: cerrar el
+  programa, quitarlo del inicio (como en el Administrador de tareas, se puede volver a activar) o ver qué liberar.
+- **Brooh te avisa de tu PC.** Cada minuto mide la memoria y el procesador. Si pasan del 90 % durante 3 minutos
+  seguidos, dice «Tu PC va lenta. Toca aquí y la reviso» y, al tocarlo, abre el doctor. Cada 30 minutos mira además
+  el disco (avisa con menos del 10 % libre y ofrece liberar espacio) y, en Windows, los programas que se abren solos
+  (avisa cuando aparece uno nuevo). Un aviso cada 30 minutos como mucho y nunca con No molestar, en un enfoque o con
+  algo en pantalla completa. Se apaga en **Ajustes → Islas → Avisarme de mi PC**.
+- **Bienvenida de Brooh IA que se toca.** La primera vez que abres el chat dice «Esto puedo hacer en tu Windows» (o
+  «en tu Mac») con seis botones que lo hacen de verdad: revisar la PC, lo que se abre solo (en Mac, los ajustes del
+  wifi), modo oscuro, resumir lo copiado, investigar y enfoque de 25 minutos. Debajo eliges cuándo te pregunta y ves
+  en una línea qué sale de tu PC. «¿Qué puedes hacer?» muestra los mismos botones en la conversación, al instante.
+- **Tú eliges cuándo te pregunta.** En **Ajustes de Brooh IA → Privacidad → Antes de hacer algo en tu PC**: Preguntar
+  siempre, Solo lo que cierra o cambia (recomendado) o No preguntar. Aun sin preguntar, lo que propone el cerebro
+  pregunta si la conversación tiene documentos, y vaciar la papelera o borrar algo siempre lo confirmas tú.
+- **Tus datos van tapados a la nube.** Antes de mandar algo a Gemini, Brooh cambia correos, teléfonos, tarjetas y
+  contraseñas por «[correo]», «[teléfono]», «[tarjeta]» y «[contraseña]». El aviso de la nube enseña cómo va tu mensaje
+  y explica que, con la clave gratis, Google puede guardarlo y una persona podría leerlo.
+- **Brooh habla mientras escribe.** Cuando responde con voz, dice cada frase en cuanto la escribe, sin esperar al final.
+  Con la voz natural, Piper prepara la siguiente frase mientras suena la anterior.
+- **Más cosas en tu PC:** cerrar un programa, quitarlo del inicio, subir o bajar el brillo, modo oscuro o claro y abrir
+  los ajustes del sistema (wifi, bluetooth, pantalla, sonido, almacenamiento, actualizaciones y más).
+- **El cerebro de tu PC usa herramientas.** En **Mi PC** entiende lo que pides con tus palabras («la pantalla me
+  lastima los ojos», «ya no quiero que Discord se abra solo») y propone la acción con un botón. Nada se hace sin tu toque.
+- **Brooh IA busca en internet lo que no sabe.** Las noticias y los datos de hoy los busca por su cuenta en Google Noticias
+  y Wikipedia (el tipo de cambio, en ExchangeRate-API), responde con eso y deja los enlaces debajo, en «De internet».
+  También busca si su cerebro dice que no sabe o si él mismo lo pide. Nunca busca con «Solo mi PC», con lo que parece
+  privado ni con tus documentos. Se apaga en **Ajustes → Privacidad → Buscar en internet lo que no sé**.
+- **Sin cerebro también ayuda:** si aún no preparas uno, Brooh IA te enseña lo que encuentra en internet.
+- **Botón de todas las herramientas** (cuatro cuadritos) al inicio de la barra: abre los comandos rápidos con el mouse.
+- **Comandos rápidos con fichas.** Vacíos, enseñan las herramientas en grande y cómo va cada una: el tiempo que le falta
+  al enfoque, lo que hay en la Repisa o si falta conectar Gmail. Debajo, lo que te sirve **ahora** según lo que copiaste:
+  abrir en PDF, resumirlo o guardarlo en la Repisa. Las flechas se mueven como en una cuadrícula.
+- `Brooh/internet.py`: las búsquedas de Brooh IA, con sus pruebas en `prueba_basica.py`.
+- **Cada apariencia tiene su propio aparato.** Brooh dormido ya no es el mismo mando en otro color:
+  - **Original:** una consola portátil. Sus lados azules se separan al acercarte, al despertar y con tu música.
+  - **Estándar:** el mando clásico.
+  - **Relieve:** un control esculpido, con su perilla y sus teclas.
+  - **Analógico:** una cámara de rollo. Cada ojo duerme en un lente y su foco respira.
+  - **Abismo:** un bicho bolita agarrado de la orilla. Duerme dentro de su caparazón; al acercarte sube la visera y
+    entreabre los ojos. Con tu música mueve las placas, las antenas y las patas.
+  - **Ruinas:** un guardián de piedra con glifos de oro que se encienden.
+- **Apariencia Original, la predeterminada.** Negro mate y azul, como una cocina moderna: muebles lisos y una tira de luz
+  debajo de cada pieza. Despierto es una tarjeta que flota. Los personajes llevan audífonos. Quien ya usa Brooh conserva su apariencia.
+- **Comandos rápidos.** Ctrl + Shift + Espacio abre una cápsula desde cualquier app: escribe un par de letras y Enter. También
+  entiende órdenes como «abre YouTube»; lo demás se lo pregunta a Brooh IA. Se quita con Esc o un clic afuera y cerrada no
+  gasta procesador. La lista completa está en **Ajustes → Comandos**, y las teclas en el Manual.
+- `Brooh/prueba_comandos.py`: los comandos, su tecla y su sección en Ajustes.
+- **Cuadros de Brooh.** Las preguntas y los avisos ya no son ventanas de Windows: tienen el estilo de tu apariencia y Brooh
+  se asoma por arriba. Mira lo que escribes, cierra los ojos con tu contraseña, se preocupa si vas a borrar algo y sonríe al
+  aceptar. Se adaptan a su contenido. Al borrar, Enter ya no acepta: empieza en Cancelar.
+- **Libreta.** Tus apuntes y tareas, ordenados por materia y tema. Escribe con el teclado o a mano con pluma, marcador y
+  goma, con la presión de tu lápiz. Suelta una tarea y Brooh propone dónde guardarla; si lo corriges, aprende. Si es un PDF
+  o una foto, escribes encima. **Preparar entrega** hace el PDF y marca la tarea como entregada. Todo queda en carpetas
+  normales dentro de `Documentos/Brooh/Libreta`. Botón nuevo en la barra.
+- **Herramientas de la Libreta:**
+  - Barra nueva con dibujos: el útil en uso se abre, dice su nombre y debajo aparecen solo sus opciones.
+  - La pluma, el marcador y la goma recuerdan cada uno su grosor, y los dos primeros también su tinta. Hay 6 tintas para cada uno.
+  - **Figuras perfectas:** dibuja una línea, un círculo, un triángulo o un cuadro y deja quieta la pluma un momento.
+  - **Lazo:** encierra trazos para moverlos, cambiarles el color o borrarlos.
+  - Rehacer, zoom con Ctrl y la rueda, y arrastrar la hoja con la rueda presionada.
+  - Títulos, listas y pendientes que se marcan al tocarlos. También salen al escribir `# `, `- ` o `[] `.
+  - Las listas de la izquierda se esconden para ver solo la hoja.
+- **Ampliar ventanas.** Ajustes, Manual, Libreta y la bienvenida tienen un botón junto a la ✕ que las lleva a toda la
+  pantalla, sin tapar a Brooh. También con F11 o doble clic arriba. En la Libreta, el espacio extra es para la hoja.
+- **Brooh en persona.** Al abrir la app, Brooh llega brincando con su maleta y te saluda por tu nombre: su pantallita,
+  sus ojos y dos puñitos redondos, con los colores de tu apariencia. Luego se va a su lugar. Al apagarlo con ⏻ sale y se despide. Un clic sobre él se
+  salta el saludo. Se apaga en **Ajustes → General → Saludo de Brooh**.
+- **La maleta de Brooh.** Al entrar la abre, mete el puñito y pone sus islas una por una en su lugar. Al salir las guarda
+  junto con la consola donde viven sus ojos, te dice adiós y se va brincando con ella. Es del color de tu apariencia.
+- **Brooh habla como en un juego retro.** El saludo, la despedida y sus mensajes de cada día salen en una caja de diálogo
+  que se escribe letra por letra, debajo de él. Los mensajes largos usan hasta tres renglones en lugar de cortarse.
+- **Brooh te enseña como en un juego retro.** La primera vez, después de saludar, consigue cada herramienta, la levanta
+  con sus puñitos y la guarda en su mochila. Te la explica en una caja de diálogo que se escribe letra por letra, con
+  su demo al lado y sonidos de consola. Se suman la Repisa y la Libreta.
+- **Sus ojos viajan contigo.** Cuando abres una ventanilla, Brooh salta hasta ella y arriba se queda sin ojos; al cerrarla
+  regresa a su lugar y los abre. En su propia pantalla, los ojos van del centro al título de la opción que eliges.
+- **Tu personaje se estira por toda la pantalla.** Agárralo y llévalo a donde quieras: su hilo lo sigue y al soltarlo
+  regresa a su ventanilla. Se mueve con más cuadros por segundo.
+- **Cada apariencia es un lugar.** Detrás del texto, Estándar tiene un reflejo de cristal; Relieve, una lámpara que se pasea;
+  Analógico, el visor de una cámara con su aguja de luz; Abismo, una caverna con rayos y rocas; Ruinas, sol, lianas y
+  hojas que caen.
+- **Los personajes se visten para cada apariencia:** tallados en Relieve, con cámara en Analógico, con capa y una lucecita en
+  Abismo, y con musgo y un brote en Ruinas. Conservan su forma y sus movimientos.
+- **Los FPS al jugar ocupan menos:** una línea delgada y traslúcida, con las letras y colores de tu apariencia. Solo se
+  destaca lo que va mal.
+- Cuatro sonidos nuevos: entrar, viajar, saludar y despedirse. Respetan Sonidos y No molestar.
+- **Correo (opcional).** Conecta tu Gmail y Brooh te enseña solo lo importante sin leer; el spam, las promociones y lo
+  demás no se muestran. Cuando llega algo, tu personaje sale con un sobre, lo abre y te dice quién escribe: tócalo y se
+  abre en Gmail. Botón nuevo (sobre) en la barra y 3 pasos en **Ajustes → Correo**, con una
+  guía paso a paso dentro del Manual de Brooh, sin salir a una página. Solo lee: no marca, mueve,
+  borra ni responde nada. La contraseña de aplicación se guarda cifrada (DPAPI o Llavero).
+- `Brooh/prueba_correo.py`: comprueba el correo con un servidor de mentira y que solo se manden órdenes de lectura.
+- **Repisa.** Arrastra archivos, fotos, texto o enlaces sobre Brooh y él los cuida; después los arrastras desde su
+  pantalla a otra app. Botón nuevo (carpeta) en la barra. Si el archivo también sirve para PDF, al arrastrarlo
+  eliges la mitad: **Guardar** o **Herramientas PDF**. Solo recuerda dónde está cada archivo: no lo mueve, copia ni borra.
+- **Mini Brooh en las ventanillas** (Herramientas PDF, Brooh IA, Ajustes y Manual). Pasea por todo el borde, se
+  cuelga de un hilo de luz, se puede agarrar con el mouse y siempre vuelve a su lugar. Sale uno solo a la vez: en la
+  primera ventanilla que abriste; si la cierras, pasa a la siguiente. Toma los colores de tu
+  estilo y se apaga en **Ajustes → Apariencia → Mini Brooh**.
+- **Siete personajes para pasear por las ventanillas:** Brooh, Araña, Píxel, Fantasma, Mochi, Ninja y Robotito. Se
+  eligen en **Ajustes → Apariencia**, debajo de Mini Brooh, y cambian al momento. Cada uno trepa a su manera y tiene su
+  habilidad: hilo de luz, seda, teletransporte, atravesar la ventanilla, estirarse, gancho con cuerda y volar.
+- **Personajes en píxeles:** cuadritos planos, nítidos a cualquier tamaño, con un color propio para cada uno (Brooh y el
+  Fantasma toman el de tu estilo). Voltean hacia donde caminan y hacia el mouse, se ven de espaldas al girar, rebotan al
+  caer y levantan polvo. Cuando están parados saltan, giran, miran alrededor, saludan o se duermen.
+- **Tamaño del mini Brooh** (Chico, Normal o Grande) en **Ajustes → Apariencia**, y un selector más grande con el
+  nombre de cada personaje.
+- **Ventanas que se ajustan:** Ajustes, Manual, Herramientas PDF, Brooh IA y la bienvenida se estiran desde cualquier
+  orilla o esquina, en Windows y en Mac. En Ajustes, Manual y la bienvenida el contenido crece con la ventana, y un
+  doble clic arriba la agranda o la regresa a su tamaño. Cada una recuerda el tamaño que le diste.
+- `Brooh/prueba_herramientas.py`: los útiles de la Libreta y ampliar su ventana.
+- `Brooh/prueba_mini_y_repisa.py`: comprobación automática de las dos funciones.
+- `Brooh/prueba_ventanas.py` (ventanas, personajes y los seis estilos) y `.github/workflows/probar.yml`, que corre
+  las pruebas en Windows y en Mac al subir cambios.
+- `Brooh/prueba_basica.py`: comprobación automática de privacidad, ajustes, PDF, órdenes y distracciones.
 - **Página web de Brooh** (`web/`, publicada con GitHub Pages por `.github/workflows/pagina.yml`). Detecta si
   usas Windows o Mac y ofrece tu versión primero; el botón de descarga siempre apunta a la versión más nueva
   publicada en GitHub (incluidas las beta), sin editar la página.
@@ -74,6 +208,52 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   - Nunca te manda al chat sola: si falta algo, lo dice en la misma captura y puedes elegir otra acción.
 
 ### Cambiado
+- **Brooh enrollado flota.** La cejita con los ojos ya no se pega a la orilla de arriba: queda separada y redonda,
+  como las islas.
+- **Aviso de versión nueva en Ajustes.** Al darle a Buscar en Acerca de Brooh, la fila muestra «Buscando» y, si hay
+  una versión nueva, se vuelve «Hay una versión nueva» con su nombre y el botón Actualizar; si ahí no se puede actualizar, Descargar abre la página de descarga de Brooh.
+  «Ver versiones y novedades» ahora es «Página de Brooh» y también lleva ahí, no a GitHub. Antes solo quedaba un
+  aviso de unos segundos.
+- **La luz sobre el material.** Un reflejo suave corre por Brooh dormido, sus islas y su pantalla despierta siguiendo
+  tu mouse; se aviva al acercarte. Brilla más en laca y vidrio, menos en piedra y en tela.
+- **La consola sale de la maleta.** Al entrar, Brooh saca primero su consola, que vuela a su lugar con un destello, y
+  después sus islas. Antes aparecía de golpe.
+- **Saludo del día más formal.** «¡Buenos días! ¿Qué logramos hoy?» ahora es «Buenos días, señor Alan. Todo listo para
+  empezar», con el trato que elegiste.
+- **Entrada más cuidada.** Brooh se aplasta al caer de cada brinco, se estira en el aire y deja sombra y un poco de
+  polvo. Las islas dejan estela, rebotan al llegar a su lugar y destellan. La tapa de la maleta rebota al abrirse, la
+  maleta se mece al viajar y sus hebillas brillan. En pantallas con zoom se dibuja más nítido.
+- Ajustes es un poco más alto, para que quepa la opción nueva.
+- Las órdenes que propone el cerebro ya no dependen de que escriba `[[HACER: …]]`: llegan como herramientas de Ollama
+  y Brooh las convierte en las mismas órdenes de siempre.
+- Brooh IA sabe lo que puede hacer: ya no dice que «no tiene acceso a tu equipo» y, si le preguntas qué puede hacer,
+  lo cuenta. Las preguntas para Brooh («¿qué puedes hacer?») no se buscan en internet.
+- Brooh nunca ofrece cerrar la compresión de memoria de Windows ni WebView2, que usan otras apps.
+- La bienvenida del chat de Brooh IA tiene seis sugerencias distintas en Windows y en Mac, y se desliza si no cabe.
+- **Cerebro Estándar nuevo: `qwen3.5:4b`** en lugar de `qwen2.5:7b`. Es más chico (3.3 GB en vez de 4.7) y más rápido,
+  y en las preguntas de cuentas o lógica piensa antes de responder: acertó las cuatro de prueba, donde el anterior falló una.
+  Quien ya tiene el anterior lo conserva hasta que cambie de cerebro.
+- **Brooh IA explica como profesor e ingeniero:** paso a paso, con ejemplos, y las fórmulas en texto normal (ya no se ve
+  código LaTeX). Revisa una vez por sesión cuál es el modelo más nuevo de la nube.
+- **Sonidos más limpios y suaves.** Todas las notas son de la misma escala, entran sin chasquido, no tienen agudos ásperos
+  y ningún paquete suena más fuerte que otro. El «puff» suena unas tres veces más bajito y el volumen Bajo es más bajo.
+  Los sonidos de la versión anterior se borran solos al crearse los nuevos.
+- **La barra dice qué hace cada botón** al pasar el mouse. Dentro de una herramienta, el título dice a dónde vas.
+- **Las islas flotan y son ovaladas** en todas las apariencias, cada una con su material. Al extenderse son tarjetas muy redondas.
+- **Islas más chicas:** ocupan 15 % menos de ancho y de alto, cerradas y abiertas, y siguen igual de nítidas.
+- **Ctrl + Shift + Espacio ahora abre los comandos**, no el chat de Brooh IA. Si los apagas en Ajustes, vuelve a abrir el chat.
+- El ícono del programa es el de la apariencia Original.
+- **Textos más cortos y claros** en toda la app: globitos, Ajustes, bienvenida, Brooh IA y herramientas. El Manual quedó
+  a cerca de la mitad, y en Ajustes ya no hay explicaciones que repiten el nombre.
+- El saludo del personaje reemplaza a la presentación con la tarjeta de vidrio.
+- **Brooh se mueve con más fluidez.** Lo que no cambia se dibuja una vez y se reutiliza: despierto, cada cuadro tarda
+  menos de la mitad y el procesador trabaja cerca de la mitad. Escribir en una hoja con mucha tinta ya no se traba.
+- **Animaciones de las herramientas:** una rayita de luz corre hasta la herramienta abierta, su pantalla entra desde ese
+  lado y los botones se levantan al pasar el mouse. En Ajustes, la luz se desliza de una opción a otra.
+- **Ajustes y Manual se abren con fluidez:** mientras crecen se dibujan una sola vez, no en cada cuadro.
+- Las políticas explican el correo, así que Brooh las pide otra vez. La pantalla de novedades cuenta lo de Beta 4.
+- **Ajustes y Manual gastan cerca de la mitad de procesador** cuando nada se mueve en ellos.
+- **Brooh dormido gasta cerca de un tercio menos de procesador** cuando nada se mueve; al acercar el mouse vuelve a su paso normal.
 - **Ojos estilo pantallita OLED:** formas lisas de un solo color, sin brillos; nuevas expresiones con la parte de
   arriba inclinada (concentrado y preocupado). Mismo tamaño que antes.
   - Forma de mochi (entre cuadrado y círculo, un poco más ancha abajo), lisa y de un solo color.
@@ -96,7 +276,83 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   la huella publicada por GitHub; el programa de voz tiene tope de tamaño y revisión del zip.
 - El workflow de construcción recibe la etiqueta de versión por variable de entorno (no dentro del comando).
 
+### Quitado
+- **Brooh IA ya no pasa a tu PC si la nube falla.** En Investigar, si la nube tarda o no responde, avisa y muestra
+  **Reintentar**; tu PC solo responde si tú lo eliges.
+- El letrero «Mostrar a Brooh» que salía al pasar el mouse por Brooh enrollado. Ahora solo se ven sus ojitos; un
+  clic lo muestra igual que antes.
+- La herramienta **Tareas y entregas**, que estaba en pausa desde la Beta 1, y la isla de estudio anterior al modo
+  enfoque. Ya no se podían abrir. Tus archivos `tareas.json` y `metas.json` no se tocan.
+- `Brooh/construir.bat` (lo reemplaza `actualizarBrooh.bat`) y la copia `docs/construir-brooh.yml`.
+
 ### Corregido
+- **Seguridad.** Los enlaces de correo ya no pueden pedir adjuntar archivos (`attach=`); un salto de línea escondido ya
+  no cuela otra dirección; las comillas de Word (’ ‘) ya no rompen los textos en PowerShell; Brooh nunca abre programas
+  ni scripts (`.exe`, `.bat`, `.ps1`, `.lnk`…), solo carpetas, documentos y enlaces web; «abre» con una ruta ya no se
+  toma como una app; un ajuste editado a mano con un tipo raro se ignora en vez de romper a Brooh.
+- **El ícono del Escritorio no cambiaba con el estilo.** Solo se actualizaba al abrir el Brooh instalado, y Windows
+  seguía enseñando el ícono viejo. Ahora se cambia también al probar Brooh y le avisa al Explorador que lo vuelva a
+  dibujar. En Mac, el ícono de Brooh también cambia con el estilo.
+- **La nube respondía muy lento o no respondía.** Brooh usaba el Gemini «flash» más nuevo, que con la clave gratis
+  tarda de 15 a 45 segundos o dice que está ocupado. Ahora usa el «flash-lite» más nuevo, que responde en 1 o 2
+  segundos y acierta igual. Lo difícil lo intenta primero el «flash» más nuevo; si en 20 segundos no empieza o está
+  ocupado, responde el lite y lo dice en una nota. El modelo de respaldo, `gemini-2.5-flash`, ya no existía y se cambió por
+  `gemini-flash-lite-latest`.
+- **En Investigar contestaba tu PC.** Las preguntas cortas iban a tu PC aunque tuvieras clave. Ahora en Investigar
+  responde la nube; tu PC solo responde lo privado o si no tienes clave.
+- **Brooh IA ya no se queda en «Despertando».** Si detenías una respuesta antes de que llegara la primera palabra, el
+  mensaje seguía esperando para siempre. Ahora dice «Lo detuviste.» y muestra **Reintentar**.
+- **El saludo del día salía antes de tiempo.** Aparecía a los 4.5 segundos, mientras Brooh todavía sacaba sus islas.
+  Ahora lo dice él mismo cuando ya está todo en su lugar.
+- **Cierres repentinos.** Brooh podía cerrarse de golpe si Python limpiaba la memoria mientras trabajaba en segundo plano,
+  por ejemplo al buscar una versión nueva. Ahora esa limpieza solo ocurre en el hilo principal.
+- **La línea de los FPS ya no se mueve** al cambiar los números con letras de cifras desiguales, como la de Abismo.
+- **Libreta:** borrar una materia o una hoja ya funciona.
+- **La primera vez que abrías Ajustes** Brooh se congelaba cerca de medio segundo. Ahora eso se prepara al arrancar.
+- **Los cuadros de preguntas ya no se abren detrás** de las ventanas de Brooh, como la ciudad del clima o la carpeta de los PDF.
+- **El índice del Manual** ya no se sale de la hoja.
+- **Guardar es rápido otra vez:** las conversaciones largas se escriben de una sola vez.
+- **Voz natural:** el programa de voz también se verifica con SHA-256 antes de instalarse; antes solo se revisaban la voz y el oído.
+- **Modo juego:** el permiso para medir FPS se revisa una vez por partida, no dos veces por segundo.
+- **Convertidor incluido:** ya no deja carpetas temporales después de convertir documentos de Word o de Pages, Keynote y Numbers.
+- **`publicarVersion.bat`** ya no reemplaza la receta de GitHub con una copia que podía ser más vieja.
+- La bienvenida ya no anuncia Tareas, que no se podía usar.
+- **Un solo Brooh a la vez.** Abrirlo dos veces ya no deja dos Broohs que se borran los datos uno al otro: el segundo
+  avisa y se cierra.
+- **Privacidad de la IA:** si un documento adjunto parece tener datos privados, Brooh pregunta antes de mandarlo a la
+  nube aunque hayas marcado «No volver a preguntar». Antes solo revisaba la pregunta.
+- **Convertidor incluido:** los `.txt` y `.csv` de Excel en español salen con sus acentos y sus columnas, también en
+  Brooh IA. Si una hoja de Excel pasa de 3,000 filas, el PDF dice que está cortada.
+- **Construir Brooh en tu computadora** instala lo mismo que la versión publicada (faltaba el convertidor de Word, Excel
+  y PowerPoint). Si algo no se puede instalar, avisa y se detiene.
+- **`subirGitHub`** ya no dice «Listo» si no pudo guardar, y en Windows acepta mensajes con comillas.
+- **Salir:** con la ventana de Brooh IA abierta, el botón ⏻, **Reiniciar Brooh** y **Salir** del ícono junto al reloj ya
+  cierran Brooh (antes solo se escondía el chat).
+- **Salir** ya no corta un PDF a medias: Brooh enseña la ventanilla y pide esperar a que termine.
+- **Modo enfoque:** **Sí es de estudio** se olvidaba cuando cambiaba el número del título («(1) Instagram» → «(2) Instagram»,
+  o «y 2 páginas más» en Edge) y la página se podía cerrar.
+- **Datos a salvo si se va la luz:** la repisa, las metas, el progreso, el correo y lo de Brooh IA se guardan con el mismo
+  cuidado que los ajustes.
+- **Correo:** quitar muchos correos de la lista ya no esconde los que seguían.
+- **Ventanas:** abrir una ventana en una pantalla chica ya no la deja chica para siempre.
+- **Mac:** las claves ya no pasan como parte de un comando al guardarse en el Llavero, donde otro programa podía verlas.
+- **Manual:** varias hojas tenían más texto del que cabía en el estilo Relieve y chocaba con el número de página.
+- **Mac:** si el Llavero fallaba al guardar la clave de Brooh IA, la clave podía quedar escrita en `brooh.log`.
+- **Herramientas PDF en Mac:** la ventana ya se puede estirar (macOS no ofrece esa función a las ventanas sin marco).
+- **Modo enfoque:** el reloj ya no se encima con el título ni con la barra de botones; los botones y los tiempos
+  quedaron parejos en los cinco estilos.
+- **Modo enfoque:** el aviso de la próxima pausa ya no repite palabras («Respirar en 15 min»).
+- **Privacidad de Brooh IA:** **Reintentar** usa el mismo cerebro de antes; si elegiste tu PC, ya no puede mandar la
+  pregunta a la nube sin pedir permiso. Además, los mensajes privados que respondió tu PC (y los recuerdos privados)
+  ya no se incluyen cuando una pregunta posterior va a la nube.
+- **PDF:** dos documentos de Office con el mismo nombre en carpetas distintas ya no se pisan (`informe.pdf` e
+  `informe (2).pdf`), tampoco al unirlos.
+- **PDF:** las fotos de celular salen derechas, también en la vista previa y en la firma.
+- **Ajustes:** un apagón mientras se guardan ya no borra la configuración.
+- **Órdenes:** preguntas como «¿cómo calculo el volumen de un cubo?» ya no cambian el sonido, y el modo enfoque
+  entiende «media hora», «hora y media» y «1 hora y 30 minutos».
+- **Modo enfoque:** los sitios se reconocen por palabra completa («Frivolidad» ya no cuenta como Friv, ni «Socket.IO»
+  como un juego) y el aviso siempre ofrece **Sí es de estudio**, que permite solo esa página.
 - **Copiar texto y Traducir leen mejor la letra chica:** antes de leer, el recorte se pasa a grises, se le sube
   el contraste y, si la letra es chica, se agranda con buena calidad. En nuestras pruebas con letra de 10 a 13 px
   las palabras mal leídas bajaron de 17 a 3 (ya no confunde l, i, t y 1 tan seguido).
@@ -723,7 +979,8 @@ Primera versión (con el nombre Broo).
   ocultar, centrar y salir.
 - Ícono en la bandeja del sistema.
 
-[Sin publicar]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v1.0.0-beta.3...HEAD
+[Sin publicar]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v1.0.0-beta.4...HEAD
+[1.0.0-beta.4]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v1.0.0-beta.3...v1.0.0-beta.4
 [1.0.0-beta.3]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v1.0.0-beta.2...v1.0.0-beta.3
 [1.0.0-beta.2]: https://github.com/AlanMartinezzzz/MyBrooh/compare/v1.0.0-beta.1...v1.0.0-beta.2
 [1.0.0-beta.1]: https://github.com/AlanMartinezzzz/MyBrooh/compare/605378c...v1.0.0-beta.1

@@ -53,6 +53,14 @@ def dibujar_simbolo(pintor, nombre, centro, radio, color):
 
 def pintar_icono(pintor, tipo, centro, tamano, color):
     """Íconos de línea simples. 'tamano' = 1 es el tamaño normal de la barra."""
+    rect = QRectF(centro.x() - 10 * tamano, centro.y() - 10 * tamano, 20 * tamano, 20 * tamano)
+    pintor.save()                                     # algunos íconos dejan el pincel sin color: lo de después no se veía
+    dibujo_guardado(pintor, ("icono", tipo, round(tamano, 3), QColor(color).rgba()), rect, 4,
+                    lambda p: _pintar_icono(p, tipo, centro, tamano, color))
+    pintor.restore()
+
+
+def _pintar_icono(pintor, tipo, centro, tamano, color):
     lapiz = QPen(color, 1.6)
     lapiz.setCapStyle(Qt.RoundCap)
     lapiz.setJoinStyle(Qt.RoundJoin)
@@ -111,6 +119,13 @@ def pintar_icono(pintor, tipo, centro, tamano, color):
         pintor.setPen(Qt.NoPen)
         pintor.setBrush(color)
         pintor.drawEllipse(centro, 1.6 * tamano, 1.6 * tamano)
+    elif tipo == "cuadricula":                              # cuatro cuadritos: todas las herramientas
+        for x, y in ((-3.6, -3.6), (3.6, -3.6), (-3.6, 3.6), (3.6, 3.6)):
+            pintor.drawRoundedRect(QRectF(P(x - 2.6, y - 2.6), P(x + 2.6, y + 2.6)), 1.3 * tamano, 1.3 * tamano)
+    elif tipo == "micro":                                   # un micrófono: hablarle
+        pintor.drawRoundedRect(QRectF(P(-2.8, -7), P(2.8, 2)), 2.8 * tamano, 2.8 * tamano)
+        pintor.drawArc(QRectF(P(-5.5, -4), P(5.5, 5)), 200 * 16, 140 * 16)
+        pintor.drawLine(P(0, 5), P(0, 7.5))
     elif tipo == "power":
         pintor.drawArc(QRectF(P(-6, -6), P(6, 6)), 120 * 16, 300 * 16)   # círculo abierto arriba
         pintor.drawLine(P(0, -8), P(0, -1))
@@ -123,6 +138,50 @@ def pintar_icono(pintor, tipo, centro, tamano, color):
         ruta.lineTo(P(-6, 4.5))
         ruta.closeSubpath()
         pintor.drawPath(ruta)
+    elif tipo == "libreta":                                 # un cuaderno con su lomo y dos renglones
+        pintor.drawRoundedRect(QRectF(P(-5.5, -7), P(6, 7)), 1.8 * tamano, 1.8 * tamano)
+        pintor.drawLine(P(-2.2, -7), P(-2.2, 7))
+        for y in (-3, 0.5):
+            pintor.drawLine(P(0.8, y), P(3.4, y))
+    elif tipo == "sobre":
+        pintor.drawRoundedRect(QRectF(P(-6.5, -4.8), P(6.5, 4.8)), 1.5, 1.5)
+        pintor.drawPolyline([P(-6, -3.8), P(0, 1), P(6, -3.8)])
+    elif tipo == "letra":                                   # una T: escribir
+        pintor.drawPolyline(QPolygonF([P(-5.5, -3.5), P(-5.5, -6), P(5.5, -6), P(5.5, -3.5)]))
+        pintor.drawLine(P(0, -6), P(0, 6.5))
+        pintor.drawLine(P(-2.5, 6.5), P(2.5, 6.5))
+    elif tipo == "pluma":                                   # la punta de una pluma fuente
+        pintor.drawPolygon(QPolygonF([P(-7, 7), P(-4.5, -1.5), P(1, -5), P(5, -1), P(1.5, 4.5)]))
+        pintor.drawLine(P(-7, 7), P(-1.5, 1.5))
+        pintor.drawPolyline(QPolygonF([P(1, -5), P(3.5, -7.5), P(7.5, -3.5), P(5, -1)]))
+    elif tipo == "marcador":                                # la punta cortada y la raya que deja
+        pintor.drawPolygon(QPolygonF([P(-3.5, 1), P(3.5, -7), P(7, -3.5), P(0, 4)]))
+        pintor.drawPolyline(QPolygonF([P(-3.5, 1), P(-4.5, 4.5), P(-3.5, 5), P(0, 4)]))
+        pintor.drawLine(P(-7, 8), P(6, 8))
+    elif tipo == "goma":
+        pintor.drawPolygon(QPolygonF([P(-7, 1.5), P(1.5, -7), P(7, -1.5), P(-0.5, 6), P(-3, 6)]))
+        pintor.drawLine(P(-2.8, -2.7), P(2.8, 2.8))
+        pintor.drawLine(P(-0.5, 6), P(7, 6))
+    elif tipo == "lazo":
+        puntos = QPen(pintor.pen())
+        puntos.setDashPattern([1.6, 2.2])
+        pintor.setPen(puntos)
+        pintor.drawEllipse(P(0, -1.8), 7 * tamano, 4.6 * tamano)
+        pintor.setPen(lapiz)
+        cuerda = QPainterPath(P(-3.5, 2.5))
+        cuerda.cubicTo(P(-6, 4), P(-3, 5.5), P(-5, 8))
+        pintor.drawPath(cuerda)
+    elif tipo in ("deshacer", "rehacer"):                   # la flecha que regresa, y su espejo
+        d = 1 if tipo == "deshacer" else -1
+        pintor.drawPolyline(QPolygonF([P(-2.5 * d, -6.5), P(-6 * d, -3), P(-2.5 * d, 0.5)]))
+        vuelta = QPainterPath(P(-6 * d, -3))
+        vuelta.lineTo(P(2 * d, -3))
+        vuelta.cubicTo(P(8 * d, -3), P(8 * d, 5.5), P(2 * d, 5.5))
+        vuelta.lineTo(P(-2 * d, 5.5))
+        pintor.drawPath(vuelta)
+    elif tipo == "panel":                                   # una ventana con su lista a un lado
+        pintor.drawRoundedRect(QRectF(P(-7, -6), P(7, 6)), 2.5 * tamano, 2.5 * tamano)
+        pintor.drawLine(P(-2.2, -6), P(-2.2, 6))
     elif tipo == "dividir":
         pintor.drawRoundedRect(QRectF(P(-6.5, -5.5), P(-1, 5.5)), 1, 1)
         pintor.drawRoundedRect(QRectF(P(1, -5.5), P(6.5, 5.5)), 1, 1)
@@ -176,6 +235,25 @@ def pintar_icono(pintor, tipo, centro, tamano, color):
     elif tipo in ("arriba", "abajo"):
         lado = -1 if tipo == "arriba" else 1
         pintor.drawPolyline([P(-4.5, -2.2 * lado), P(0, 2.2 * lado), P(4.5, -2.2 * lado)])
+    elif tipo == "nota":
+        pintor.drawEllipse(P(-3, 5), 2.6 * tamano, 2.2 * tamano)
+        pintor.drawPolyline([P(-0.4, 5), P(-0.4, -7), P(5, -4.5)])
+    elif tipo == "luna":
+        luna = QPainterPath(P(2, -7))
+        luna.cubicTo(P(-11, -6), P(-8, 11), P(6.5, 4))
+        luna.cubicTo(P(-1, 5), P(-3, -2), P(2, -7))
+        pintor.drawPath(luna)
+    elif tipo == "sol":
+        pintor.drawEllipse(P(0, 0), 3.2 * tamano, 3.2 * tamano)
+        for i in range(8):
+            a = i * math.pi / 4
+            pintor.drawLine(P(5.6 * math.cos(a), 5.6 * math.sin(a)), P(7.6 * math.cos(a), 7.6 * math.sin(a)))
+    elif tipo == "pulso":
+        pintor.drawPolyline([P(-8, 0), P(-4, 0), P(-1.5, -6), P(2, 6), P(4, 0), P(8, 0)])
+    elif tipo == "altavoz":
+        pintor.drawPolygon(QPolygonF([P(-7, -2.5), P(-4, -2.5), P(0, -6), P(0, 6), P(-4, 2.5), P(-7, 2.5)]))
+        pintor.drawLine(P(3, -2.5), P(7.5, 2.5))
+        pintor.drawLine(P(3, 2.5), P(7.5, -2.5))
     elif tipo == "close":
         pintor.drawLine(P(-3, -3), P(3, 3))
         pintor.drawLine(P(-3, 3), P(3, -3))
@@ -334,6 +412,13 @@ def textura_grano(tamano=128):
 def pintar_vidrio(pintor, forma, rect, tiempo, centro_luz=None):
     """La 'textura' de Brooh encima de su pantalla: grano fino, reflejo en diagonal, orillas más oscuras
     y una luz azul que respira detrás de los ojos. forma = el QPainterPath de la pantalla."""
+    luz = centro_luz and (round(centro_luz.x() - rect.x(), 1), round(centro_luz.y() - rect.y(), 1))
+    dibujo_guardado(pintor, ("vidrio", luz), rect, 0, lambda p: _pintar_vidrio(p, forma, rect, tiempo, centro_luz),
+                    int(tiempo * 10) if luz else 0)          # solo respira la luz, y despacio
+    pintar_ambiente(pintor, rect, tiempo, forma)
+
+
+def _pintar_vidrio(pintor, forma, rect, tiempo, centro_luz):
     pintor.save()
     pintor.setClipPath(forma, Qt.IntersectClip)
     pintor.setPen(Qt.NoPen)
@@ -361,7 +446,6 @@ def pintar_vidrio(pintor, forma, rect, tiempo, centro_luz=None):
         luz.setColorAt(1, con_transparencia(COLOR_BRILLO_OJOS, 0))
         pintor.setBrush(luz)
         pintor.drawRect(rect)
-    pintar_ambiente(pintor, rect, tiempo)
     pintor.restore()
 
 
@@ -372,41 +456,274 @@ def _azar_fijo(i, sal):
     return x - math.floor(x)
 
 
-def pintar_ambiente(pintor, rect, tiempo, forma=None):
-    """Lo que se mueve en las pantallas de algunos estilos (Brooh despierto, la ventanilla, Ajustes, el Manual...):
-       Abismo → motas de luz pálida que suben despacio y se apagan
-       Ruinas → luciérnagas que flotan y se encienden y apagan
-    Todo se calcula con el tiempo, así que no guarda nada y cuesta muy poco."""
-    tipo = datos_variante()["ambiente"]
-    if tipo is None or rect.width() < 20 or rect.height() < 20:
-        return
+def hoja(pintor, centro, largo, giro, color):
+    """Una hojita de musgo (Ruinas)."""
     pintor.save()
-    if forma is not None:
-        pintor.setClipPath(forma, Qt.IntersectClip)
+    pintor.translate(centro)
+    pintor.rotate(giro)
+    camino = QPainterPath()
+    camino.moveTo(-largo / 2, 0)
+    camino.cubicTo(-largo * 0.25, -largo * 0.3, largo * 0.25, -largo * 0.3, largo / 2, 0)
+    camino.cubicTo(largo * 0.25, largo * 0.3, -largo * 0.25, largo * 0.3, -largo / 2, 0)
     pintor.setPen(Qt.NoPen)
-    cuantas = int(min(28, max(7, rect.width() * rect.height() / 5200)))
-    for i in range(cuantas):
+    pintor.setBrush(color)
+    pintor.drawPath(camino)
+    pintor.setPen(QPen(QColor(20, 40, 10, 110), 0.8))
+    pintor.drawLine(QPointF(-largo * 0.4, 0), QPointF(largo * 0.38, 0))
+    pintor.restore()
+
+
+_RAYO = {}
+
+
+def _rayo(color):
+    """Un rayo de luz con las orillas desvanecidas. Se hace una vez por color y se estira."""
+    clave = color.rgb()
+    if clave not in _RAYO:
+        imagen = QImage(64, 64, QImage.Format_ARGB32_Premultiplied)
+        imagen.fill(Qt.transparent)
+        baja, cruza = QLinearGradient(0, 0, 0, 64), QLinearGradient(0, 0, 64, 0)
+        for donde, alfa in ((0, 255), (0.5, 120), (1, 0)):
+            baja.setColorAt(donde, con_transparencia(color, alfa))
+        for donde, alfa in ((0, 0), (0.35, 255), (0.65, 255), (1, 0)):
+            cruza.setColorAt(donde, QColor(0, 0, 0, alfa))
+        pincel = QPainter(imagen)
+        pincel.fillRect(imagen.rect(), baja)
+        pincel.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+        pincel.fillRect(imagen.rect(), cruza)
+        pincel.end()
+        _RAYO[clave] = imagen
+    return _RAYO[clave]
+
+
+def _rayos(pintor, rect, tiempo, color, fuerza):
+    """Rayos de luz que entran por arriba, de lado, y respiran cada uno a su ritmo. Van tan despacio que 6 dibujos por
+    segundo bastan: son lo más caro de una ventana grande."""
+    dibujo_guardado(pintor, ("rayos", color.rgb(), fuerza), rect, 0, lambda p: _pintar_rayos(p, rect, tiempo, color, fuerza),
+                    int(tiempo * 6))
+
+
+def _pintar_rayos(pintor, rect, tiempo, color, fuerza):
+    pintor.save()
+    pintor.setClipRect(rect, Qt.IntersectClip)
+    pintor.setRenderHint(QPainter.SmoothPixmapTransform)
+    pintor.translate(rect.topLeft())
+    pintor.shear(0.3, 0)                                       # entran inclinados
+    antes = pintor.opacity()
+    for i in range(3):
+        x = rect.width() * (0.1 + 0.3 * i + 0.02 * math.sin(tiempo * 0.11 + i * 2))
+        pintor.setOpacity(antes * fuerza * (0.55 + 0.45 * math.sin(tiempo * 0.3 + i * 1.7)))
+        pintor.drawImage(QRectF(x, 0, rect.width() * (0.13 + 0.08 * _azar_fijo(i, 5)), rect.height() * 0.9), _rayo(color))
+    pintor.restore()
+
+
+_MOTA = {}
+
+
+def _mota(halo, centro):
+    """Una motita de luz ya dibujada: su centro mide 1 y su halo 5. Pegarla cuesta mucho menos que pintarla."""
+    clave = halo.rgb()
+    if clave not in _MOTA:
+        imagen = QImage(80, 80, QImage.Format_ARGB32_Premultiplied)
+        imagen.fill(Qt.transparent)
+        pincel = QPainter(imagen)
+        pincel.setRenderHint(QPainter.Antialiasing)
+        pincel.setPen(Qt.NoPen)
+        luz = QRadialGradient(QPointF(40, 40), 40)
+        luz.setColorAt(0, con_transparencia(halo, 90))
+        luz.setColorAt(1, con_transparencia(halo, 0))
+        pincel.setBrush(luz)
+        pincel.drawRect(imagen.rect())
+        pincel.setBrush(con_transparencia(centro, 235))
+        pincel.drawEllipse(QPointF(40, 40), 8, 8)
+        pincel.end()
+        _MOTA[clave] = imagen
+    return _MOTA[clave]
+
+
+def _lucecitas(pintor, rect, tiempo, suben):
+    """Motas de luz pálida que suben y se apagan (suben=True), o luciérnagas que flotan y parpadean."""
+    mota = _mota(QColor(150, 190, 255), QColor(226, 238, 255)) if suben else _mota(QColor(190, 226, 96), QColor(244, 252, 190))
+    antes = pintor.opacity()
+    pintor.setRenderHint(QPainter.SmoothPixmapTransform)
+    for i in range(int(min(28, max(7, rect.width() * rect.height() / 5200)))):
         a, b, c = _azar_fijo(i, 1), _azar_fijo(i, 2), _azar_fijo(i, 3)
-        if tipo == "motas":
+        if suben:
             vuelta = (tiempo / (14 + 10 * c) + b) % 1.0          # 0 = abajo, 1 = arriba
             x = rect.left() + rect.width() * a + 7 * math.sin(tiempo * 0.35 + i * 1.9)
             y = rect.bottom() + 6 - vuelta * (rect.height() + 12)
             alfa = math.sin(math.pi * vuelta) * (0.45 + 0.55 * c)
             radio = 0.7 + 1.2 * c
-            color_halo, color_centro = QColor(150, 190, 255), QColor(226, 238, 255)
         else:
             x = rect.left() + rect.width() * (0.04 + 0.92 * a) + 10 * math.sin(tiempo * 0.45 + i * 2.1)
             y = rect.top() + rect.height() * (0.12 + 0.8 * b) + 7 * math.sin(tiempo * 0.37 + i * 1.3)
             alfa = max(0.0, math.sin(tiempo * (0.9 + 0.5 * c) + i * 2.4)) ** 2
             radio = 1.0 + 0.9 * c
-            color_halo, color_centro = QColor(190, 226, 96), QColor(244, 252, 190)
         if alfa < 0.03:
             continue
-        halo = QRadialGradient(QPointF(x, y), radio * 5)
-        halo.setColorAt(0, con_transparencia(color_halo, int(90 * alfa)))
-        halo.setColorAt(1, con_transparencia(color_halo, 0))
-        pintor.setBrush(halo)
-        pintor.drawEllipse(QPointF(x, y), radio * 5, radio * 5)
-        pintor.setBrush(con_transparencia(color_centro, int(235 * alfa)))
-        pintor.drawEllipse(QPointF(x, y), radio, radio)
+        pintor.setOpacity(antes * alfa)
+        pintor.drawImage(QRectF(x - radio * 5, y - radio * 5, radio * 10, radio * 10), mota)
+    pintor.setOpacity(antes)
+
+
+def ambiente_cocina(pintor, rect, tiempo):
+    """Original: una cocina moderna de noche. Puertas negras sin jaladeras, la tira de luz de arriba que lo baña todo de
+    azul, un destello que la recorre y un reflejo que pasa de puerta en puerta."""
+    puertas = max(3, round(rect.width() / 190))
+    ancho = rect.width() / puertas
+    dibujo_guardado(pintor, "cocina", rect, 0, lambda p: _puertas_y_luz(p, rect, puertas))
+    k = (tiempo % 13) / 4
+    if k < 1:                                                  # cada puerta lo refleja un poquito corrido: no son un solo vidrio
+        x, banda = rect.left() - rect.width() * 0.4 + suave(k) * rect.width() * 1.6, rect.width() * 0.16
+        for i in range(puertas):
+            puerta = QRectF(rect.left() + i * ancho, rect.top(), ancho, rect.height())
+            desde = x + (14 if i % 2 else -6)
+            if desde + banda < puerta.left() or desde > puerta.right():
+                continue
+            reflejo = QLinearGradient(desde, 0, desde + banda, 0)
+            for donde, alfa in ((0, 0), (0.5, 13), (1, 0)):
+                reflejo.setColorAt(donde, QColor(170, 200, 255, alfa))
+            pintor.fillRect(puerta, reflejo)
+    k = (tiempo % 6.5) / 2.6
+    if k < 1:
+        largo = rect.width() * 0.13
+        x = rect.left() - largo + suave(k) * (rect.width() + 2 * largo)
+        destello = QLinearGradient(x - largo, 0, x + largo, 0)
+        for donde, alfa in ((0, 0), (0.5, 200), (1, 0)):
+            destello.setColorAt(donde, QColor(226, 238, 255, alfa))
+        pintor.fillRect(QRectF(rect.left(), rect.top(), rect.width(), 1.6), destello)
+
+
+def _puertas_y_luz(pintor, rect, puertas):
+    for i in range(1, puertas):                                # la junta: una ranura oscura con su filo de luz
+        x = rect.left() + i * rect.width() / puertas
+        for corre, color in ((0, QColor(0, 0, 0, 60)), (1, QColor(170, 200, 255, 9))):
+            pintor.fillRect(QRectF(x + corre, rect.top(), 1, rect.height()), color)
+    azul, alto = QColor(58, 112, 255), min(230.0, rect.height() * 0.6)
+    bano = QLinearGradient(0, rect.top(), 0, rect.top() + alto)
+    for donde, alfa in ((0, 46), (0.25, 24), (1, 0)):
+        bano.setColorAt(donde, con_transparencia(azul, alfa))
+    pintor.fillRect(QRectF(rect.left(), rect.top(), rect.width(), alto), bano)
+    tira = QLinearGradient(rect.left(), 0, rect.right(), 0)
+    for donde, alfa in ((0, 0), (0.5, 150), (1, 0)):
+        tira.setColorAt(donde, QColor(140, 180, 255, alfa))
+    pintor.fillRect(QRectF(rect.left(), rect.top(), rect.width(), 1.4), tira)
+
+
+def ambiente_cristal(pintor, rect, tiempo):
+    """Estándar, la pantalla de una consola: cada tanto un reflejo cruza el cristal."""
+    k = (tiempo % 12) / 2.4
+    if k >= 1:
+        return
+    ancho = rect.width() * 0.22
+    x = rect.left() - 2 * ancho + suave(k) * (rect.width() + 4 * ancho)
+    reflejo = QLinearGradient(QPointF(x, rect.top()), QPointF(x + ancho, rect.top() + ancho * 0.4))
+    for donde, alfa in ((0, 0), (0.5, 16), (1, 0)):
+        reflejo.setColorAt(donde, QColor(190, 215, 255, alfa))
+    pintor.fillRect(rect, reflejo)
+
+
+def ambiente_taller(pintor, rect, tiempo):
+    """Relieve: la lámpara que alumbra las piezas se pasea despacio por arriba; del otro lado cae la sombra."""
+    lado = math.sin(tiempo * 0.18)
+    largo = max(rect.width(), rect.height()) * 0.8
+    for x, y, color, alfa in ((0.5 + 0.45 * lado, rect.top(), 255, 20), (0.5 - 0.45 * lado, rect.bottom(), 0, 60)):
+        luz = QRadialGradient(QPointF(rect.left() + rect.width() * x, y), largo)
+        luz.setColorAt(0, QColor(color, color, color, alfa))
+        luz.setColorAt(1, QColor(color, color, color, 0))
+        pintor.fillRect(rect, luz)
+
+
+def ambiente_visor(pintor, rect, tiempo):
+    """Analógico: miras por el visor. El marco de la foto, el parche que busca el foco y la aguja de la luz."""
+    crema = QColor(233, 224, 204)
+    ventana = rect.height() > 300                                  # ahí hay texto: el marco se va a las orillas
+    dx, dy = (13, 13) if ventana else (rect.width() * 0.1, rect.height() * 0.13)
+    marco = rect.adjusted(dx, dy, -dx, -dy)
+    lado = min(34.0, rect.height() * 0.12)
+    pintor.setPen(QPen(con_transparencia(crema, 60 if ventana else 34), 1.4))
+    for x, dx in ((marco.left(), 1), (marco.right(), -1)):
+        for y, dy in ((marco.top(), 1), (marco.bottom(), -1)):
+            pintor.drawPolyline(QPolygonF([QPointF(x + dx * lado, y), QPointF(x, y), QPointF(x, y + dy * lado)]))
+    parche = QRectF(0, 0, lado * 0.9, lado * 0.55)                # dos imágenes que se juntan: ahí está enfocado
+    pintor.setPen(Qt.NoPen)
+    for signo in () if ventana else (-1, 1):
+        parche.moveCenter(rect.center() + QPointF(signo * lado * 0.5 * max(0.0, math.sin(tiempo * 0.35)) ** 3, 0))
+        pintor.fillRect(parche, con_transparencia(QColor(255, 214, 140), 9))
+    x, alto = rect.right() - 11, min(54.0, rect.height() * 0.2)    # la escala, en la orilla derecha
+    for i in range(-4, 5):
+        pintor.fillRect(QRectF(x - (5 if i % 2 == 0 else 3), rect.center().y() + i * alto / 4, 5 if i % 2 == 0 else 3, 1),
+                        con_transparencia(crema, 110 if i else 200))
+    luz = 0.5 * math.sin(tiempo * 0.5) + 0.22 * math.sin(tiempo * 1.7) + 0.06 * math.sin(tiempo * 7)
+    punta = QPointF(x + 1, rect.center().y() + 0.5 + luz * alto)
+    pintor.setBrush(QColor(226, 167, 64, 220))
+    pintor.drawPolygon(QPolygonF([punta, punta + QPointF(6, -3), punta + QPointF(6, 3)]))
+
+
+def ambiente_caverna(pintor, rect, tiempo):
+    """Abismo: estás en el fondo. Luz que se cuela de arriba, puntas de roca y motas que suben."""
+    _rayos(pintor, rect, tiempo, QColor(150, 190, 255), 0.13)
+    dibujo_guardado(pintor, "rocas", QRectF(rect.x(), rect.y(), rect.width(), min(50.0, rect.height())), 0, lambda p: _rocas(p, rect))
+    _lucecitas(pintor, rect, tiempo, True)
+
+
+def _rocas(pintor, rect):
+    alto = min(46.0, rect.height() * 0.13)
+    for capa, (cuanto, alfa) in enumerate(((1.0, 34), (0.6, 62))):  # las de atrás son más largas y más claras
+        rocas, x, i = QPainterPath(rect.topLeft()), rect.left(), 0
+        while x < rect.right():
+            ancho = alto * (0.5 + 0.9 * _azar_fijo(i, 7 + capa))
+            rocas.lineTo(x + ancho * 0.5, rect.top() + alto * cuanto * (0.25 + 0.75 * _azar_fijo(i, 9 + capa)))
+            x, i = x + ancho, i + 1
+            rocas.lineTo(x, rect.top() + alto * cuanto * 0.12)
+        rocas.lineTo(rect.right() + alto, rect.top())
+        pintor.fillPath(rocas, QColor(2, 4, 10, alfa))
+
+
+def ambiente_selva(pintor, rect, tiempo):
+    """Ruinas: la selva se comió el templo. Sol entre las hojas, lianas que se mecen en las orillas, hojas que caen
+    y luciérnagas."""
+    _rayos(pintor, rect, tiempo, QColor(255, 226, 140), 0.13)
+    for i in range(4):                                         # dos lianas por lado
+        lado, dentro = 1 if i % 2 == 0 else -1, i // 2
+        x0 = (rect.left() if lado > 0 else rect.right()) + lado * (5 + 8 * dentro)
+        largo = min(230.0, rect.height() * (0.42 - 0.2 * dentro + 0.08 * _azar_fijo(i, 4)))
+        liana, cuantas = QPainterPath(QPointF(x0, rect.top())), max(3, int(largo / 11))
+        verde = QColor(110, 154, 68) if dentro else QColor(84, 124, 52)
+        hojas = []
+        for j in range(1, cuantas + 1):
+            k = j / cuantas
+            punto = QPointF(x0 + lado * 2.5 * math.sin(j * 1.1 + i) + 5 * k * k * math.sin(tiempo * 0.7 + i * 1.6 + k), rect.top() + largo * k)
+            liana.lineTo(punto)
+            hojas.append((punto, 9 - 3 * k, (35 if j % 2 else 145) + 8 * math.sin(tiempo * 0.9 + j)))
+        pintor.setBrush(Qt.NoBrush)
+        pintor.setPen(QPen(con_transparencia(verde.darker(130), 190), 1.3))
+        pintor.drawPath(liana)
+        for punto, tam, giro in hojas:
+            hoja(pintor, punto + QPointF(math.cos(math.radians(giro)), math.sin(math.radians(giro))) * tam * 0.5, tam, giro,
+                 con_transparencia(verde, 200))
+    for i in range(3):                                         # las que se sueltan
+        a, c = _azar_fijo(i, 11), _azar_fijo(i, 12)
+        k = (tiempo / (15 + 8 * c) + a) % 1.0
+        lugar = QPointF(rect.left() + rect.width() * (0.1 + 0.8 * ((a * 7 + i * 0.37) % 1)) + 22 * math.sin(tiempo * 0.8 + i * 2),
+                        rect.top() + rect.height() * k)
+        hoja(pintor, lugar, 9, 60 * math.sin(tiempo * 1.1 + i), con_transparencia(QColor(170, 176, 80), int(120 * math.sin(math.pi * k))))
+    pintor.setPen(Qt.NoPen)
+    _lucecitas(pintor, rect, tiempo, False)
+
+
+AMBIENTES = {"cocina": ambiente_cocina, "cristal": ambiente_cristal, "taller": ambiente_taller, "visor": ambiente_visor,
+             "caverna": ambiente_caverna, "selva": ambiente_selva}
+
+
+def pintar_ambiente(pintor, rect, tiempo, forma=None):
+    """El lugar donde vive cada estilo, detrás del texto: Brooh despierto, la ventanilla, Ajustes, el Manual...
+    Todo se calcula con el tiempo; lo que casi no cambia se guarda dibujado."""
+    if rect.width() < 20 or rect.height() < 20:
+        return
+    pintor.save()
+    if forma is not None:
+        pintor.setClipPath(forma, Qt.IntersectClip)
+    pintor.setPen(Qt.NoPen)
+    AMBIENTES[datos_variante()["ambiente"]](pintor, rect, tiempo)
     pintor.restore()

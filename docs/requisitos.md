@@ -61,7 +61,7 @@ sola vez.
 |---|---|---|---|---|---|---|
 | **Básico** | Mini (`qwen2.5:1.5b`) | 4 GB | 6 GB | 2 GB | 1 GB | 3 GB |
 | **Recomendado** | Ligero (`llama3.2:3b`) | 6 GB | 8 GB | 4 GB | 2 GB | 4 GB |
-| **Alto** | Estándar (`qwen2.5:7b`) | 10 GB | 16 GB | 6 GB | 4.7 GB | 6.7 GB |
+| **Alto** | Estándar (`qwen3.5:4b`) | 8 GB | 12 GB | 4 GB | 3.3 GB | 5.3 GB |
 | **Máximo** | Pro (`qwen2.5:14b`) + voz + oído | 18 GB | 32 GB | 12 GB | 9 GB + 0.23 GB | ≈ 11.2 GB |
 
 \* Descarga del cerebro **más 2 GB de margen** que Brooh pide libres. En **Windows**, Ollama también ocupa unos
