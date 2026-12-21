@@ -10,6 +10,13 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ## [1.0.0-beta.4] - 2026-12-15
 
 ### Agregado
+- **Islas con Brooh enrollado.** En Ajustes → Personalizar islas eliges qué islas se quedan a la vista aunque Brooh
+  esté enrollado; por ejemplo, solo la música.
+- **Volumen en la isla grande de música.** El tamaño Mucho trae bocinita y barrita de volumen a la vista.
+- **Brooh platica.** De vez en cuando dice una frase corta según la hora o la música, y a veces te saluda al
+  despertar. Se apaga con «Brooh habla» y nunca sale con No molestar ni en pantalla completa.
+- **Dónde vive Brooh.** Al terminar el recorrido, Brooh se queda unos segundos y te dice dónde vive. Dormido, una
+  flechita debajo de él dice «Acerca el mouse aquí» hasta que lo despiertas por primera vez; entonces te felicita.
 - **Del celular.** En lugar de la Repisa: escanea el código de la ventana con la cámara de tu celular y elige
   fotos o archivos; llegan al instante a `Documentos/Brooh/Del celular`. Desde ahí los arrastras a otra app, los unes en
   un PDF, los mandas a la Libreta o, si te equivocaste, la ✕ los manda a la papelera. Las fotos del iPhone, que
@@ -233,6 +240,7 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   - Nunca te manda al chat sola: si falta algo, lo dice en la misma captura y puedes elegir otra acción.
 
 ### Cambiado
+- **Se duerme más rápido.** Al quitar el mouse, Brooh se esconde en unos 0.35 s (antes 0.6 s), sin rebote.
 - **Correo de escuela.** El cuadro para conectar dice que también sirve el correo de tu escuela si usa Gmail, y si
   Google lo rechaza Brooh pregunta si tu escuela lo permite. La guía explica qué hacer.
 - **Islas con el toque de su apariencia.** Musgo en Ruinas, costura de cuero en Analógico, plancton que brilla en
@@ -325,6 +333,7 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - `Brooh/construir.bat` (lo reemplaza `actualizarBrooh.bat`) y la copia `docs/construir-brooh.yml`.
 
 ### Corregido
+- **Modo juego:** la barra de FPS vuelve a subir encima del juego cada segundo, y el registro anota qué juego detectó.
 - Tocar un correo de una cuenta de escuela abría Gmail con «Temporary Error (404)». Ahora Gmail se abre con la cuenta
   correcta.
 - El personaje no bailaba si estaba paseando, y Brooh dejaba de oír los bajos al cambiar de bocinas a audífonos.

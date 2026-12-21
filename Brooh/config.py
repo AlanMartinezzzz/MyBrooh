@@ -39,6 +39,7 @@ CONFIG_POR_DEFECTO = {
     "volumen_sonidos": "medio",  # bajo / medio / alto
     "trato": "nombre",           # cómo te llama Brooh al saludarte: señor / señora / nombre
     "vista_islas": {},           # cuánto muestra cada isla: "poco", "normal" o "mucho"
+    "islas_sueltas": [],         # las islas que se quedan a la vista aunque Brooh esté enrollado
     "ultima_app_musica": None,   # tu app de música (para la isla "Abrir Spotify" cuando la cierras)
     "luz_enfoque": "auto",       # luz del modo enfoque: "auto" (según la hora) o una franja fija
     "intensidad_enfoque": "media",   # "suave", "media" o "fuerte"
@@ -54,6 +55,7 @@ CONFIG_POR_DEFECTO = {
     "intro": True,               # Brooh saluda al abrir y se despide al salir
     "escala": "estandar",        # tamaño de Brooh: "pequeno", "estandar", "grande" o "ultra"
     "recorrido_visto": False,     # el recorrido de bienvenida (se repite desde el Manual)
+    "pista_despertar": False,     # tras el recorrido: la flechita de «acerca el mouse aquí», hasta que lo despiertes
     "atajo_comandos": True,      # Ctrl + Shift + Espacio abre los comandos rápidos
     "avisar_actualizaciones": True,   # mirar de vez en cuando si hay una versión nueva (solo avisa, nunca instala)
     "ultima_revision": "",       # el día de la última vez que miró

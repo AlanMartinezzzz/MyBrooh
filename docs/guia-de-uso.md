@@ -22,7 +22,9 @@ Solo se pide una vez. Si las políticas cambian, Brooh muestra únicamente lo nu
 Después Brooh llega brincando con su maleta y te saluda en una caja de diálogo que se escribe letra por letra. Primero saca
 su consola, el lugar donde viven sus ojos, y después sus islas una por una, cada una en su lugar. Con todo listo, te da el saludo del día y sube al suyo. Tócalo para ir más rápido.
 En la bienvenida eliges cómo te llama: señor, señora o solo tu nombre. Se cambia en **Ajustes → General → Cómo te llamo**.
-La primera vez, antes de irse te da un recorrido rápido de cómo se usa todo.
+La primera vez, antes de irse te da un recorrido rápido de cómo se usa todo. Al terminar se queda unos segundos y te dice
+dónde vive. Cuando se duerme, una flechita debajo de él dice **Acerca el mouse aquí** (o **Toca mis ojitos** si está
+enrollado). Se queda hasta que lo despiertas por primera vez.
 Al salir con ⏻ guarda sus islas y su consola en la maleta, y se despide. Toca a Brooh para ir más rápido; si alcanzas a
 tocar ⏻ otra vez, se cierra en ese momento. El saludo y la despedida se apagan en
 **Ajustes → General → Saludo de Brooh**.
@@ -51,7 +53,7 @@ clásico, un control esculpido, una cámara, un bicho bolita o un guardián de p
 Acerca el mouse a Brooh dormido y salen 3 botoncitos:
 | Botón | Qué hace |
 |---|---|
-| ▴ Enrollar | Brooh se enrolla y solo se asoman sus ojitos. Tócalos para mostrarlo |
+| ▴ Enrollar | Brooh se enrolla y solo se asoman sus ojitos. Tócalos para mostrarlo. En **Ajustes → Personalizar islas** eliges qué islas se quedan a la vista |
 | Islas | Guarda las islas en rayitas (o las vuelve a mostrar) |
 | 🌙 No molestar | Brooh solo despierta con clic y no manda avisos |
 
@@ -83,7 +85,8 @@ solas cuando quitas el mouse. Usarlas no despierta a Brooh. Se encienden o apaga
 - **Pantalla completa:** mientras ves un video, juegas o presentas en pantalla completa, Brooh y sus islas se
   hacen a un lado y regresan al salir.
 - **Modo juego:** al jugar en pantalla completa aparece una línea delgada en la esquina de arriba con **FPS**, CPU, GPU y RAM.
-  Se pone en rojo lo que va mal.
+  Se pone en rojo lo que va mal. Si no la ves, pon el juego en **pantalla completa sin bordes**: la pantalla completa
+  exclusiva de algunos juegos tapa todo lo demás.
   Los clics la atraviesan. La primera vez Brooh ofrece descargar **PresentMon** (gratis, de Intel) y pedir a Windows
   el permiso de "registro de rendimiento" (una sola vez; luego hay que cerrar sesión y volver a entrar).
 
@@ -629,7 +632,7 @@ El botón ⚙ abre la ventana de **Ajustes**. A la izquierda eliges la sección;
 | Comandos | Todo lo que hace Brooh, tocable; encender o apagar su tecla, y la lista de teclas |
 | Apariencia | **Estilo** (Original, Estándar, Relieve, Analógico, Abismo, Ruinas), **Tamaño de Brooh** (Pequeño, Estándar, Grande, Ultra), luz cálida de noche, Mini Brooh, su tamaño y su personaje |
 | Islas | Estilo de música (al ritmo o clásica), encender Música, Hoy y Rendimiento, avisarme de mi PC, qué pasa con ventanas arriba, ciudad del clima y Modo juego (Windows) |
-| Vista de islas | Poco / Normal / Mucho para Música, Hoy, Rendimiento y Enfoque |
+| Personalizar islas | Poco / Normal / Mucho para Música, Hoy, Rendimiento y Enfoque, y cuáles se quedan a la vista con Brooh enrollado. La isla de música en Mucho trae su volumen |
 | Modo enfoque | Luz de la pantalla, intensidad, bordes de luz, cerrar distracciones y lado de la isla |
 | PDF | Dónde guardarlos (unir varios se elige al arrastrarlos a Brooh) |
 | Correo | Conectar tu Gmail, revisar ahora, cambiar de cuenta y desconectar |

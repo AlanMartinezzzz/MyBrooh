@@ -103,6 +103,50 @@ del b.abrir_libreta, b.agregar_archivos
 b.ventana_libreta = None
 print("Soltar: bien", flush=True)
 
+# ---------- la pista de la primera vez: hasta que lo despiertas tú ----------
+b.pantalla, b.apertura, b.burbuja, b.abierto, b.ms_mantener_abierto, b.ms_para_dormir = "inicio", 0.0, None, False, 0, 0
+b.config["pista_despertar"] = True
+assert b.rect_pista() is not None and b.texto_pista() == "Acerca el mouse aquí"
+b.actualizar_mascara()
+assert b.mask().contains(b.rect_pista().center().toPoint())          # se ve: la máscara no la recorta
+foto("pista")
+b.config["enrollado"] = True
+assert b.texto_pista() == "Toca mis ojitos"
+b.config["enrollado"] = False
+for _ in range(5):                                                   # sin el mouse: sigue ahí, no se va sola
+    b.paso_de_animacion()
+assert b.config["pista_despertar"] and not b.abierto
+b.mouse_sobre_trapecio = lambda mouse: True                          # lo despiertas
+b.paso_de_animacion()
+assert b.abierto and not b.config["pista_despertar"] and "Así se hace" in b.burbuja["texto"]
+assert cargar_config()["pista_despertar"] is False
+del b.mouse_sobre_trapecio
+b.burbuja, b.apertura = None, 0.0
+assert b.rect_pista() is None                                         # ya no vuelve
+print("Pista: bien", flush=True)
+
+# ---------- islas que se quedan aunque Brooh esté enrollado ----------
+b.config.update(enrollado=True, islas_sueltas=[])
+assert not b.suelta("hoy") and not b.suelta("musica")
+b.config["islas_sueltas"] = ["musica"]
+assert b.suelta("musica") and b.suelta("iniciar") and not b.suelta("hoy")
+b.config.update(enrollado=False)
+assert not b.suelta("musica")                                          # sin enrollar, todas son normales
+b.config.update(enrollado=False, islas_sueltas=[])
+print("Islas sueltas: bien", flush=True)
+
+# ---------- charla: Brooh dice algo de vez en cuando, nunca con No molestar ----------
+assert frase_de_charla(8) and frase_de_charla(2, musica=True)
+b.burbuja, b.ultima_burbuja, b.ms_charla = None, -1000, 0
+b.config["no_molestar"] = True
+b.paso_de_animacion()
+assert b.burbuja is None and b.ms_charla > 5 * 60 * 1000                # con No molestar se calla (y espera otra vez)
+b.config["no_molestar"], b.ms_charla = False, 0
+b.paso_de_animacion()
+assert b.burbuja is not None
+b.burbuja = None
+print("Charla: bien", flush=True)
+
 # ---------- el mini Brooh ----------
 b.abrir_ajustes()
 QTest.qWait(1000)

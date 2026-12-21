@@ -219,6 +219,7 @@ class Brooh(QWidget):
         self.confeti = []                      # papelitos de colores (cuando terminas algo)
         self.respirar_desde = 0.0              # pantalla "Respira conmigo"
         self.ms_animo = 90 * 60 * 1000         # cada hora y media, si hay pendientes, Brooh te anima un poquito
+        self.ms_charla = random.randint(6, 12) * 60 * 1000     # de vez en cuando dice algo, para sentirse vivo
         QTimer.singleShot(4500, lambda: self.actor.ocupado or self.saludar())     # si entra con su maleta, lo dice él al terminar
         QTimer.singleShot(15000, lambda: self.buscar_actualizacion(manual=False))
         self.oculto = 0.0                      # 0 = se ve; 1 = escondido (por la pantalla completa)
@@ -479,6 +480,9 @@ class Brooh(QWidget):
         if self.apertura < 0.02 and self.enrollado_k > 0.5:  # enrollado: solo la cejita
             m = 8 if self.musica_sonando() else 0        # con música: lugar para su onda
             piezas.append(self.rect_ceja().adjusted(-3 - m, -self.arriba_islas(), 3 + m, 4 + m).toAlignedRect())   # con su sombra
+            if self.rect_pista() is not None:
+                piezas.append(self.rect_pista().adjusted(-6, -4, 6, 6).toAlignedRect())
+            piezas += self.piezas_islas()                  # las que se quedan aunque esté enrollado
             if self.rect_burbuja() is not None:
                 piezas.append(self.rect_burbuja().adjusted(-4, -8, 4, 4).toAlignedRect())
             if self.correo.rect_aviso() is not None:
@@ -499,6 +503,8 @@ class Brooh(QWidget):
                 piezas.append(nombre.toAlignedRect())
             if self.barra_vista_visible():
                 piezas.append(self.rect_barra_vista().adjusted(-2, -6, 2, 4).toAlignedRect())
+            if self.rect_pista() is not None:              # la primera vez: dónde vive y cómo despertarlo
+                piezas.append(self.rect_pista().adjusted(-6, -4, 6, 6).toAlignedRect())
             burbuja = self.rect_burbuja()
             if burbuja is not None:                        # lo que Brooh está diciendo
                 piezas.append(burbuja.adjusted(-4, -8, 4, 4).toAlignedRect())
@@ -538,12 +544,19 @@ class Brooh(QWidget):
         """Lo que ocupa una isla con la sombra (o la luz) que la hace flotar."""
         return isla.adjusted(-7, -7, 7, 11).toAlignedRect()
 
+    def suelta(self, nombre):
+        """¿Esta isla se queda a la vista aunque Brooh esté enrollado? (Ajustes → Personalizar islas)"""
+        return bool(self.config.get("enrollado")) and \
+            ("musica" if nombre == "iniciar" else nombre) in self.config.get("islas_sueltas", [])
+
     def piezas_islas(self):
         """Los rectángulos de las islas que se ven, para la máscara."""
-        if self.enrollado_k > 0.5 or self.guardado > 0.6:
+        if self.guardado > 0.6:
             return []
         piezas = []
         for nombre, (_, visible, rect, _) in self.ISLAS.items():
+            if self.enrollado_k > 0.5 and not self.suelta(nombre):
+                continue
             if getattr(self, visible) > 0.02 and nombre not in self.islas_fuera:
                 piezas.append(self.con_su_sombra(getattr(self, rect)()))
         return piezas
@@ -593,7 +606,7 @@ class Brooh(QWidget):
         mouse = QCursor.pos()
         if self.apertura > 0.5:
             margen_arriba = 6 if self.config["mover_libre"] else 14
-            mouse_encima = self.rect_visible().adjusted(-16, -margen_arriba, 16, 20).contains(mouse)
+            mouse_encima = self.rect_visible().adjusted(-12, -margen_arriba, 12, 10).contains(mouse)
         else:
             mouse_encima = self.mouse_sobre_trapecio(mouse) or self.mouse_sobre_alas(mouse)   # dormido: trapecio o alitas
 
@@ -698,13 +711,21 @@ class Brooh(QWidget):
         self.abierto = quiere_abrir or ocupado or self.ms_para_dormir > 0 or self.ms_mantener_abierto > 0
         if self.abierto != estaba_abierto:
             registro.debug("Brooh %s", "despierta" if self.abierto else "se duerme")
+            if self.abierto and quiere_abrir and self.config.get("pista_despertar"):
+                self.config["pista_despertar"] = False
+                guardar_config(self.config)
+                self.decir("¡Así se hace! Elige una herramienta", segundos=4, importante=True)
+                self.lanzar_confeti(cantidad=18)
+            elif self.abierto and quiere_abrir and random.random() < 0.2:
+                self.decir(frase("hola"), segundos=2)    # a veces te saluda al despertar
         if not self.abierto:
             self.abierto_por_clic = False
 
         # 3) Efecto resorte: la apertura persigue su objetivo y rebota un poquito
         objetivo = 1.0 if self.abierto else 0.0
-        self.velocidad_apertura += (objetivo - self.apertura) * 0.32   # qué tan fuerte jala el resorte
-        self.velocidad_apertura *= 0.68                                  # freno (si es muy alto, rebota más)
+        jalon, freno = (0.32, 0.68) if self.abierto else (0.42, 0.56)  # al dormirse: más rápido y sin rebote
+        self.velocidad_apertura += (objetivo - self.apertura) * jalon   # qué tan fuerte jala el resorte
+        self.velocidad_apertura *= freno                                 # freno (si es muy alto, rebota más)
         self.apertura += self.velocidad_apertura
         animando = abs(self.velocidad_apertura) > 0.002 or abs(objetivo - self.apertura) > 0.002
         self.actualizar_mascara()
@@ -804,6 +825,10 @@ class Brooh(QWidget):
                     self.decir(frase("animo", t=ultimo[0]["nombre"]), segundos=6)
                 else:
                     self.decir(frase("animo_libre"), segundos=6)
+        self.ms_charla -= self.ms_paso
+        if self.ms_charla <= 0:                           # platica un poquito (decir() respeta No molestar y «Brooh habla»)
+            self.ms_charla = random.randint(6, 12) * 60 * 1000
+            self.decir(frase_de_charla(QTime.currentTime().hour(), self.musica_sonando()), segundos=4)
         if self.apertura > 0.9 and self.panel_musica > 0.5:
             self.ms_leer_volumen -= self.ms_paso
             if self.ms_leer_volumen <= 0 and not (self.mouse_presionado and self.zona_presionada == "mus_vol"):
@@ -917,6 +942,8 @@ class Brooh(QWidget):
                 self.pintar_barra_vista(pintor, sueño)
                 pintor.restore()
                 pintor.setOpacity(1)
+            if self.config.get("enrollado"):             # las que eliges que se queden, sin enrollarse
+                self.pintar_islas(pintor, sueltas=True)
             if 0.02 < e < 0.98:
                 self.pintar_rodillo(pintor, sueño, e)
             self.pintar_rapidos(pintor, sueño * (1 - e))
@@ -926,6 +953,7 @@ class Brooh(QWidget):
             pintor.setOpacity(1)
             if not self.correo.pintar_aviso(pintor):
                 self.pintar_burbuja(pintor)             # lo que dice Brooh (dormido o despierto)
+            self.pintar_pista(pintor)
             self.pintar_confeti(pintor)                 # ¡celebración!
         if MOSTRAR_ZONAS:
             self.pintar_depuracion(pintor)
@@ -936,7 +964,7 @@ class Brooh(QWidget):
         if self.img_dormido.isNull():
             return
         self.pintar_rayitas(pintor, sueño)             # islas guardadas (si una ventana usa la parte de arriba)
-        self.pintar_islas(pintor)
+        self.pintar_islas(pintor, sueltas=False)
         self.pintar_alas(pintor, sueño)                # tu música: las alitas van detrás del trapecio
         if self.mini > 0.01:
             self.pintar_dormido_al_ritmo(pintor, sueño)
@@ -1108,10 +1136,13 @@ class Brooh(QWidget):
         self.actualizar_mascara()
         self.update()
 
-    def pintar_islas(self, pintor):
-        """Todas las islas (siempre visibles: dormido o despierto; solo se van si las enrollas o guardas)."""
+    def pintar_islas(self, pintor, sueltas=None):
+        """Todas las islas (siempre visibles: dormido o despierto; solo se van si las enrollas o guardas).
+        sueltas=False: sin las que no se enrollan (esas se pintan aparte, fuera del enrollado); True: solo esas."""
         self.midiendo_islas = True
         for nombre, (orden, visible, _, pintar) in self.ISLAS.items():
+            if sueltas is not None and self.suelta(nombre) != sueltas:
+                continue
             if getattr(self, visible) > 0.01 and nombre not in self.islas_fuera:
                 pintor.save()
                 self.enrollar_isla(pintor, orden)
@@ -1771,7 +1802,10 @@ class Brooh(QWidget):
         if duracion > 0:
             pintor.setBrush(COLOR_TEXTO)
             pintor.drawRoundedRect(QRectF(barra.left(), barra.top(), barra.width() * self.posicion_musica() / duracion, 3), 1.5, 1.5)
-        # Volumen: 🔈 y la barrita (o − / + si no se puede leer el volumen de la app)
+        self.pintar_volumen(pintor, zonas, tenue)
+
+    def pintar_volumen(self, pintor, zonas, tenue):
+        """Volumen: 🔈 y la barrita (o − / + si no se puede leer el volumen de la app)."""
         mute = zonas["mus_mute"]
         color = COLOR_TEXTO if self.zona_bajo_mouse == "mus_mute" else COLOR_TEXTO_SUAVE
         self.pintar_bocina(pintor, mute.center(), color, self.silenciado or self.nivel_volumen == 0)
@@ -2415,33 +2449,38 @@ class Brooh(QWidget):
             aviso = self.correo.rect_aviso()
             if aviso is not None and aviso.contains(QPointF(punto)):     # el sobre que trae tu personaje
                 return "co_aviso"
-            if self.apertura < 0.05 and self.enrollado_k > 0.5:    # enrollado: solo la cejita con sus ojos
-                return "r_mostrar" if self.rect_ceja().adjusted(0, -self.arriba_islas(), 0, 0).contains(QPointF(punto)) else None
+            enrollado = self.apertura < 0.05 and self.enrollado_k > 0.5
+            if enrollado:                                           # enrollado: la cejita con sus ojos
+                if self.rect_ceja().adjusted(0, -self.arriba_islas(), 0, 0).contains(QPointF(punto)):
+                    return "r_mostrar"
+                if not self.config.get("islas_sueltas"):
+                    return None
+            ve = lambda isla: not enrollado or self.suelta(isla)    # enrollado: solo las islas que se quedan
             if self.apertura < 0.05 and self.rapidos > 0.6:         # los botones rápidos junto al mando
                 for zona, caja in self.zonas_rapidos().items():
                     if caja.contains(QPointF(punto)):
                         return zona
             if self.guardado > 0.3:                                 # islas enrolladas: no reciben clics
                 return None
-            if self.apertura < 0.05 and self.barra_vista_visible():     # − / + bajo la isla
+            if self.apertura < 0.05 and self.barra_vista_visible() and not enrollado:     # − / + bajo la isla
                 for zona, caja in self.zonas_barra_vista().items():
                     if caja.contains(QPointF(punto)):
                         return zona
-            if self.apertura < 0.05 and self.vis_iniciar > 0.9 and self.rect_isla_iniciar().contains(QPointF(punto)):
+            if self.apertura < 0.05 and self.vis_iniciar > 0.9 and ve("iniciar") and self.rect_isla_iniciar().contains(QPointF(punto)):
                 return "mus_iniciar"                                 # "Abrir Spotify"
-            if self.apertura < 0.05 and self.mini > 0.9:            # dormido con su isla de música
+            if self.apertura < 0.05 and self.mini > 0.9 and ve("musica"):   # dormido con su isla de música
                 for zona, caja in self.zonas_isla_dormido().items():
                     if caja.contains(QPointF(punto)):
                         return zona
-            if self.apertura < 0.05 and self.vis_hoy > 0.9:         # dormido con su isla Hoy
+            if self.apertura < 0.05 and self.vis_hoy > 0.9 and ve("hoy"):   # dormido con su isla Hoy
                 for zona, caja in self.zonas_isla_hoy().items():
                     if caja.contains(QPointF(punto)):
                         return zona
-            if self.apertura < 0.05 and self.vis_rend > 0.9:        # dormido con su isla Rendimiento
+            if self.apertura < 0.05 and self.vis_rend > 0.9 and ve("rend"):     # dormido con su isla Rendimiento
                 for zona, caja in self.zonas_isla_rend().items():
                     if caja.contains(QPointF(punto)):
                         return zona
-            if self.apertura < 0.05 and self.vis_enf > 0.9:         # dormido con tu sesión de enfoque
+            if self.apertura < 0.05 and self.vis_enf > 0.9 and ve("enf"):   # dormido con tu sesión de enfoque
                 for zona, caja in self.zonas_isla_enf().items():
                     if caja.contains(QPointF(punto)):
                         return zona
@@ -3404,6 +3443,39 @@ class Brooh(QWidget):
             return QRectF(QPointF(x, max(3, CONTENIDO_Y + 32 - medida.height())), medida)      # crece hacia arriba: no le tapa los ojos
         return None
 
+    # ---------- la pista de la primera vez ----------
+    def texto_pista(self):
+        if self.config.get("enrollado"):
+            return "Toca mis ojitos"
+        if self.config["abrir_al_pasar"] and not self.config.get("no_molestar"):
+            return "Acerca el mouse aquí"
+        return "Haz clic aquí"
+
+    def rect_pista(self):
+        """Al terminar el recorrido, debajo de Brooh dormido: una flechita y cómo despertarlo. Se queda hasta la primera
+        vez que lo despiertas tú (para alguien nuevo, Brooh dormido parece que desapareció)."""
+        if not self.config.get("pista_despertar") or self.apertura > 0.05 or self.burbuja is not None or self.oculto > 0.5 \
+                or self.correo.escena is not None:
+            return None
+        medida = medida_dialogo(letras_de(self.texto_pista()))
+        arriba = self.rect_ceja().bottom() + 4 if self.enrollado_k > 0.5 else TAMANO_DORMIDO[1] + 4
+        return QRectF(VENTANA_ANCHO / 2 - medida.width() / 2, arriba, medida.width(), medida.height() + 22)
+
+    def pintar_pista(self, pintor):
+        caja = self.rect_pista()
+        if caja is None:
+            return
+        late = 0.5 + 0.5 * math.sin(self.tiempo * 3.4)
+        luz, x, y = self.luz_musica(), caja.center().x(), caja.top() + 4 + 4 * late      # la flecha sube y baja
+        pintor.save()
+        for ancho, alfa in ((9, 50 + 50 * late), (2.6, 255)):         # un halo y la flecha
+            lapiz = QPen(con_transparencia(luz, int(alfa)), ancho, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin)
+            pintor.setPen(lapiz)
+            pintor.drawPolyline(QPolygonF([QPointF(x - 9, y + 9), QPointF(x, y), QPointF(x + 9, y + 9)]))
+        letras = letras_de(self.texto_pista())
+        pintar_dialogo(pintor, QRectF(caja.left(), caja.top() + 22, caja.width(), caja.height() - 22), letras, len(letras))
+        pintor.restore()
+
     def pintar_burbuja(self, pintor):
         caja = self.rect_burbuja()
         if caja is None or self.rapidos > 0.3:
@@ -4249,7 +4321,10 @@ class Brooh(QWidget):
 
         def listo():
             self.config["recorrido_visto"] = True
+            self.config["pista_despertar"] = True              # la pista se queda hasta que lo despiertes tú
             guardar_config(self.config)
+            self.ms_mantener_abierto = max(self.ms_mantener_abierto, 6000)
+            self.decir("Aquí vivo. Cuando me necesites, " + self.texto_pista().lower(), segundos=5, importante=True)
             if al_terminar is not None:
                 QTimer.singleShot(400, al_terminar)
         self.recorrido.terminado.connect(listo)
@@ -4377,6 +4452,9 @@ class Brooh(QWidget):
             c["carpeta_pdf"] = carpeta or None
         elif clave.startswith("vista_"):
             c.setdefault("vista_islas", {})[clave[6:]] = valor
+        elif clave.startswith("suelta_"):
+            sueltas = [i for i in c.get("islas_sueltas", []) if i != clave[7:]]
+            c["islas_sueltas"] = sueltas + [clave[7:]] if valor == "queda" else sueltas
         else:
             c[clave] = valor
         guardar_config(c)
@@ -4540,6 +4618,18 @@ class Brooh(QWidget):
 
     # ---------- Vista "Mucho" de cada isla (más alta: se ve todo) ----------
 
+    def zonas_volumen_mucho(self, isla):
+        """La isla grande de música trae su volumen a la vista, abajo a la derecha (antes solo con la rueda o abriéndola)."""
+        y = isla.bottom() - 14
+        zonas = {"mus_mute": QRectF(isla.right() - 94, y - 9, 18, 18)}
+        riel = QRectF(isla.right() - 72, y - 8, 58, 16)
+        if self.volumen.disponible:
+            zonas["mus_vol"] = riel
+        else:
+            zonas["mus_vol_menos"] = QRectF(riel.left(), riel.top(), riel.width() / 2 - 2, riel.height())
+            zonas["mus_vol_mas"] = QRectF(riel.center().x() + 2, riel.top(), riel.width() / 2 - 2, riel.height())
+        return zonas
+
     def botones_mucho_musica(self, isla):
         y = isla.top() + 22
         return [("mus_ant", QRectF(isla.right() - 84, y - 9, 18, 18)), ("mus_pausa", QRectF(isla.right() - 60, y - 12, 24, 24)),
@@ -4563,7 +4653,7 @@ class Brooh(QWidget):
             texto = {"mus_ant": "prev", "mus_sig": "next", "mus_pausa": "pause" if sonando else "play"}[zona]
             self.pintar_boton_redondo(pintor, rect, texto, zona, acento, principal=zona == "mus_pausa")
         duracion = self.musica.get("duracion", 0.0)
-        riel = QRectF(x0 + 30, isla.bottom() - 15, isla.right() - 48 - x0 - 30, 3)    # lejos de las esquinas redondas
+        riel = QRectF(x0 + 30, isla.bottom() - 15, isla.right() - 134 - x0 - 30, 3)   # a la derecha va el volumen
         pintor.setPen(Qt.NoPen)
         pintor.setBrush(tenue(28))
         pintor.drawRoundedRect(riel, 1.5, 1.5)
@@ -4580,6 +4670,7 @@ class Brooh(QWidget):
             pintor.drawText(QRectF(riel.right() + 4, riel.center().y() - 6, 30, 12), Qt.AlignLeft | Qt.AlignVCenter, minuto(duracion))
         else:
             self.pintar_ecualizador(pintor, QPointF(riel.left() + 18, riel.top() - 2), acento, 0.8)
+        self.pintar_volumen(pintor, self.zonas_volumen_mucho(isla), tenue)
 
     def pintar_mucho_hoy(self, pintor, isla, hora_texto, sufijo, tipo, temp, claro):
         pintor.setFont(QFont(FUENTE_UI, 17, QFont.Bold))
@@ -5534,7 +5625,8 @@ class Brooh(QWidget):
         isla = self.rect_isla_dormido()
         if self.extension < 0.05 and self.vista("musica") == "mucho" and self.alto_isla("musica") > 58:
             zonas = dict(self.botones_mucho_musica(isla))
-            zonas["isla_abrir"] = isla
+            zonas.update(self.zonas_volumen_mucho(isla))
+            zonas["isla_abrir"] = isla                              # al final: lo de adentro gana
             return zonas
         if self.extension < 0.95:
             return {"isla_abrir": isla} if self.extension < 0.05 else {}

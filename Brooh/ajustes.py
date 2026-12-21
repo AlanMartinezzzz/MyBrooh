@@ -37,7 +37,7 @@ ESCALA_ISLAS = 0.85              # las islas junto a Brooh: 1 es igual de altas 
 # --- Tiempos ---
 MS_POR_PASO = 12                                # cada cuántos milisegundos se mueve la animación (~80 veces por segundo)
 AVISO_LENTA_CADA = 30 * 60                      # «Tu PC va lenta»: como mucho una vez cada 30 minutos (segundos)
-MS_ANTES_DE_DORMIR = 300                        # cuánto espera Brooh antes de dormirse al quitar el mouse
+MS_ANTES_DE_DORMIR = 140                        # cuánto espera Brooh antes de dormirse al quitar el mouse
 MS_ENTRE_PARPADEOS = (3000, 6000)               # parpadea cada 3 a 6 segundos (al azar)
 MS_POR_CUADRO_PARPADEO = 70
 APERTURA_OJOS_AL_PARPADEAR = [1.0, 0.55, 0.12, 0.55]   # abierto -> medio -> cerrado -> medio

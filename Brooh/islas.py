@@ -768,6 +768,8 @@ class BarraJuego(QWidget):
 
     def al_llegar(self, datos):
         """Los números nuevos (dos veces por segundo). Solo se destaca lo que va mal: pocos FPS o algo casi al tope."""
+        if datos.get("juego") != self.datos.get("juego"):
+            registro.info("Modo juego: %s (%s)", datos.get("juego") or "sin juego", datos.get("estado"))
         self.datos = datos
         fps, falta = datos.get("fps"), {"sin_permiso": "Falta permiso", "sin_presentmon": "Falta PresentMon"}
         color = COLOR_TEXTO if fps is None else COLOR_VERDE if fps >= 60 else QColor(240, 190, 70) if fps >= 30 else COLOR_ROJO
@@ -790,6 +792,9 @@ class BarraJuego(QWidget):
 
     def paso(self):
         meta = 1.0 if self.datos.get("juego") else 0.0
+        self.pasos = getattr(self, "pasos", 0) + 1
+        if meta and self.pasos % 30 == 0:
+            self.raise_()                       # el juego también se pone encima de todo: cada segundo vuelve a subir
         if abs(meta - self.visible) < 0.01:
             return
         self.visible += (meta - self.visible) * 0.15

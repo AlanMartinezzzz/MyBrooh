@@ -263,6 +263,12 @@ y `accion(zona)` hace lo que corresponde. En **modo depuración** todas las zona
   (`pintar_superficie`), se dibujan una vez y se guardan en `_PIEZAS`.
 - **Primera vez** (`recorrido_visto` en falso): `entrar(…, te_enseña=True)` termina el saludo sin ir a casa. Después
   `ir_a_enseñar(recorrido)` lo lleva a la escena, `Recorrido.recibir()` toma su lugar y al cerrarla regresa.
+- **La pista** (`pista_despertar`): al terminar el recorrido se enciende, Brooh se queda abierto 6 s (`ms_mantener_abierto`)
+  y lo dice en su burbuja. Dormido, `rect_pista()` / `pintar_pista()` ponen una flecha y `texto_pista()` (según enrollado y
+  `abrir_al_pasar`) en un diálogo retro; la máscara la incluye. El primer despertar tuyo (`quiere_abrir`) la apaga y felicita.
+- **Islas sueltas** (`islas_sueltas` en la configuración): `suelta(nombre)` dice si una isla se queda con Brooh enrollado.
+  `pintar_islas(sueltas=False/True)` las pinta fuera del enrollado; `piezas_islas()` y `zona_en()` las incluyen en la máscara y los clics.
+- **Charla:** `ms_charla` (6 a 12 min al azar) llama a `decir(frase_de_charla(hora, música))`; las frases están en `FRASES` (`enfoque.py`).
 - **Recorrido retro** (`recorrido.py`): las medidas son de una escena de 300 × 220 que se dibuja agrandada y nítida. `u` es
   cuánto se agranda y siempre da píxeles enteros de la pantalla. La demo (`Demo`) va encima. `letras_de()` acomoda el texto en celdas y `escribir()` lo va mostrando.
 - Para agregar un paso: una línea en `CAPITULOS` y, en `ayuda.py`, un método `demo_…` en `Demo`. El texto debe caber en

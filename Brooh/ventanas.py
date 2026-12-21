@@ -960,7 +960,7 @@ class VentanaAjustes(VentanaPintada):
     """Todos los ajustes de Brooh en un solo lugar, ordenados por secciones."""
     ANCHO, ALTO, TITULO = 720, 608, "Ajustes"
     SECCIONES = [("general", "◎", "General"), ("comandos", "chat", "Comandos"), ("apariencia", "◐", "Apariencia"), ("islas", "▭", "Islas"),
-                 ("vistas", "▤", "Vista de islas"), ("enfoque", "◷", "Modo enfoque"), ("pdf", "▣", "PDF"), ("correo", "sobre", "Correo"),
+                 ("vistas", "▤", "Personalizar islas"), ("enfoque", "◷", "Modo enfoque"), ("pdf", "▣", "PDF"), ("correo", "sobre", "Correo"),
                  ("privacidad", "◈", "Privacidad"), ("acerca", "ℹ", "Acerca de Brooh")]
 
     def __init__(self, brooh):
@@ -989,7 +989,7 @@ class VentanaAjustes(VentanaPintada):
                     ("interruptor", "mover_libre", "Mover a Brooh libremente", "Arrástralo a donde quieras",
                      c["mover_libre"]),
                     ("interruptor", "no_molestar", "No molestar", "Sin avisos", c.get("no_molestar")),
-                    ("interruptor", "habla", "Brooh habla", "Te anima y te recuerda cosas", c.get("habla", True)),
+                    ("interruptor", "habla", "Brooh habla", "Platica, te anima y te recuerda cosas", c.get("habla", True)),
                     ("interruptor", "sonidos", "Sonidos", "Al tocar botones", c.get("sonidos", True)),
                     ("segmentos", "sonido_estilo", "Tipo de sonido", "Tócalos para oírlos", c.get("sonido_estilo", "suave"),
                      PAQUETES_SONIDO),
@@ -1044,11 +1044,13 @@ class VentanaAjustes(VentanaPintada):
                 filas.append(("interruptor", "modo_juego", "Modo juego", "Cuadros por segundo al jugar", c["modo_juego"]))
             return filas
         if self.seccion == "vistas":
-            return [("segmentos", f"vista_{isla}", nombre, desc, vista(isla), tres)
-                    for isla, nombre, desc in (("musica", "Música", "Portada · canción · progreso"),
-                                               ("hoy", "Hoy", "Hora · clima · día"),
-                                               ("rend", "Rendimiento", "CPU · CPU, GPU y RAM"),
-                                               ("enf", "Enfoque", "Tiempo · tema · próxima pausa"))]
+            islas = (("musica", "Música", "Portada · canción · progreso"), ("hoy", "Hoy", "Hora · clima · día"),
+                     ("rend", "Rendimiento", "CPU · CPU, GPU y RAM"), ("enf", "Enfoque", "Tiempo · tema · próxima pausa"))
+            sueltas = c.get("islas_sueltas", [])
+            return ([("segmentos", f"vista_{isla}", nombre, desc, vista(isla), tres) for isla, nombre, desc in islas] +
+                    [("texto", "", "Con Brooh enrollado", "Elige cuáles se quedan a la vista")] +
+                    [("segmentos", f"suelta_{isla}", nombre, "", "queda" if isla in sueltas else "enrolla",
+                      [("enrolla", "Se enrolla"), ("queda", "Se queda")]) for isla, nombre, _ in islas])
         if self.seccion == "enfoque":
             luces = [("auto", "Auto")] + [(f[0], f[1][:4] + ".") if len(f[1]) > 6 else (f[0], f[1]) for f in FRANJAS[1:]] + [("madrugada", "Madr.")]
             return [("segmentos", "luz_enfoque", "Luz de la pantalla", "Auto o la que prefieras",

@@ -399,7 +399,7 @@ class AvisoDistraccion(QWidget):
 
 
 VISTAS_ISLA = ["poco", "normal", "mucho"]
-ANCHOS_ISLA = {"musica": (110, 196, 286), "hoy": (78, 138, 220), "rend": (58, 100, 212), "enf": (112, 176, 250)}
+ANCHOS_ISLA = {"musica": (110, 196, 370), "hoy": (78, 138, 220), "rend": (58, 100, 212), "enf": (112, 176, 250)}
 ALTOS_ISLA = {"musica": (38, 38, 64), "hoy": (38, 38, 62), "rend": (38, 38, 62), "enf": (38, 38, 62)}   # 38: lo mismo que
 # Brooh dormido (TRAPECIO_ALTO), así quedan todas en fila. En «Mucho» son más altas
 ZONA_A_ISLA = {"isla_abrir": "musica", "hoy_abrir": "hoy", "rend_abrir": "rend", "enf_abrir": "enf"}
@@ -478,7 +478,22 @@ FRASES = {                                            # lo que dice Brooh (se es
     "animo": ["¿Le damos un rato a {t}?", "Un pasito hoy con {t}", "¿Y si empiezas solo 5 min de {t}?"],
     "animo_libre": ["¿Qué vas a hacer hoy?", "¿Y si empiezas solo 5 minutos?"],
     "nivel": ["¡Subiste a nivel {n}!"],
+    # charla: de vez en cuando, solo para sentirse acompañado (Ajustes → Brooh habla)
+    "charla": ["Aquí ando, por si me ocupas", "¿Tomaste agua hoy?", "Estira la espalda un ratito", "Me gusta este escritorio",
+               "Parpadea, tus ojos lo agradecen", "Si algo se atora, aquí estoy", "Ordena una cosita y listo",
+               "Respira hondo. Ya", "Vas bien, en serio"],
+    "charla_mañana": ["¿Ya desayunaste?", "Buen día para empezar algo", "Un café y a darle"],
+    "charla_noche": ["Ya es tarde. No te desveles", "¿Último pendiente y a dormir?", "La noche está tranquila"],
+    "charla_musica": ["Buena canción esta", "Esta me hace bailar", "Súbele tantito", "Ese ritmo me gusta"],
+    "hola": ["¡Hola!", "¿Qué hacemos?", "Aquí estoy", "¡Ey! ¿Qué ocupas?"],
 }
+
+
+def frase_de_charla(hora, musica=False):
+    """Una frase para platicar: según la hora y si suena música."""
+    tipos = ["charla"] + (["charla_musica"] * 2 if musica else [])
+    tipos += ["charla_mañana"] if 6 <= hora < 11 else ["charla_noche"] if hora >= 23 or hora < 4 else []
+    return frase(random.choice(tipos))
 
 
 def frase(tipo, **datos):
