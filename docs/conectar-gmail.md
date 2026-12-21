@@ -4,6 +4,8 @@ Esta guía también está dentro de Brooh: **Ajustes → Correo → Ver la guía
 
 Tarda unos 5 minutos y se hace una sola vez. Al terminar, Brooh te enseña solo tus correos importantes.
 
+También sirve con el correo de tu escuela o trabajo si usa Gmail (entras por `mail.google.com`). Los de Outlook todavía no.
+
 **Antes de empezar:** necesitas saber la contraseña de tu cuenta de Google y tener tu teléfono cerca.
 
 ## ¿Por qué no basta con mi contraseña normal?
@@ -37,6 +39,7 @@ No le mandes esas letras a nadie, ni por chat ni por correo: con ellas se puede 
 |---|---|
 | Google dice que la opción no está disponible | Falta la verificación en dos pasos, o tu cuenta no lo permite: las de escuela o trabajo, las que tienen Protección Avanzada y las que solo usan llaves de seguridad |
 | «La contraseña de aplicación tiene 16 letras» | Pegaste tu contraseña normal, o faltan letras |
+| «Google no aceptó. ¿Tu escuela lo permite?» | Tu correo de escuela o trabajo usa Gmail, pero quien lo administra apagó las contraseñas de aplicación o el acceso IMAP. Solo la escuela puede activarlo |
 | «Google no aceptó esa contraseña de aplicación» | Revisa que el correo sea el mismo donde la creaste. Si sigue igual, crea otra |
 | «No pude entrar a Gmail» | Revisa tu internet. Brooh lo intenta solo cada 5 minutos |
 | Funcionaba y dejó de funcionar | Al cambiar la contraseña de tu cuenta, Google anula las de aplicación. Crea otra y pégala en **Cambiar de cuenta** |

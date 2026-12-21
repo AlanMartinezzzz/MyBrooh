@@ -270,5 +270,10 @@ foto("lista_vacia", ZONA)
 despierto("inicio")
 foto("barra", ZONA)
 assert CLAVE not in (ARCHIVO_REGISTRO.read_text(encoding="utf-8") if ARCHIVO_REGISTRO.exists() else "")
+escuela = correo.Correo(b)                                   # Gmail de escuela: el rechazo dice por qué puede ser
+escuela.al_llegar(escuela.turno, {"error": "clave", "nueva": ("alumno@uni.edu.mx", "a" * 16)})
+assert "escuela" in escuela.estado
+escuela.al_llegar(escuela.turno, {"error": "clave", "nueva": ("yo@gmail.com", "a" * 16)})
+assert escuela.estado == correo.ERRORES["clave"]
 print("Correo: bien", flush=True)
 os._exit(0)

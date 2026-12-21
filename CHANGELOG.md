@@ -233,6 +233,8 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   - Nunca te manda al chat sola: si falta algo, lo dice en la misma captura y puedes elegir otra acción.
 
 ### Cambiado
+- **Correo de escuela.** El cuadro para conectar dice que también sirve el correo de tu escuela si usa Gmail, y si
+  Google lo rechaza Brooh pregunta si tu escuela lo permite. La guía explica qué hacer.
 - **Islas con el toque de su apariencia.** Musgo en Ruinas, costura de cuero en Analógico, plancton que brilla en
   Abismo, ranura maquinada en Relieve, brillo de laca en Original y filo esmerilado en Estándar. Con música, todo el
   borde de cada isla late con los bajos.

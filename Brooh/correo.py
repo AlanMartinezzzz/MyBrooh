@@ -162,7 +162,7 @@ def pintar_sobre(p, centro, cuadrito, abre=0.0):
 def preguntar_cuenta(cuenta="", ver_guia=None):
     """Devuelve (correo, contraseña de aplicación), o None si cancelas o prefieres ver la guía."""
     correo, clave = QLineEdit(cuenta), QLineEdit()
-    correo.setPlaceholderText("tucorreo@gmail.com")
+    correo.setPlaceholderText("tucorreo@gmail.com o el de tu escuela")
     clave.setPlaceholderText("xxxx xxxx xxxx xxxx")
     clave.setEchoMode(QLineEdit.Password)
     respuesta = abrir_cuadro(Cuadro("Conectar Gmail", "Pega las 16 letras que te dio Google, no tu contraseña normal.",
@@ -285,6 +285,9 @@ class Correo(QObject):
         self.revisando, self.ultima_vez = False, time.monotonic()
         if resultado.get("error"):
             self.estado = ERRORES[resultado["error"]]
+            cuenta = (resultado.get("nueva") or (self.cuenta,))[0]
+            if resultado["error"] == "clave" and not cuenta.lower().endswith(("@gmail.com", "@googlemail.com")):
+                self.estado = "Google no aceptó. ¿Tu escuela lo permite?"     # Gmail de escuela o trabajo: cabe en un renglón
             if resultado["error"] != "red" and not resultado["nueva"]:
                 self.detenido = True                       # insistir con una clave mala puede bloquear tu cuenta
             return
