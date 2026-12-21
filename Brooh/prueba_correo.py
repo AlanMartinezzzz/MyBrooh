@@ -194,7 +194,7 @@ assert b.zona_en(punto) == "co_aviso"
 b.actualizar_mascara()
 assert b.mask().contains(punto.toPoint())
 QTest.mouseClick(b, Qt.LeftButton, pos=punto.toPoint())
-assert re.fullmatch(r"https://mail\.google\.com/mail/u/alguien@ejemplo\.com/#all/[0-9a-f]+", abiertos[-1]) and len(c.correos) == 3
+assert re.fullmatch(r"https://mail\.google\.com/mail/\?authuser=alguien@ejemplo\.com#all/[0-9a-f]+", abiertos[-1]) and len(c.correos) == 3
 assert c.escena is None
 c.avisar()
 assert c.escena is None                                    # el mismo correo no se avisa dos veces

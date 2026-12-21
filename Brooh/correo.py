@@ -431,7 +431,8 @@ class Correo(QObject):
 
     def abrir(self, correo):
         """Lo abre en Gmail, en tu navegador, y sale de la lista."""
-        abrir_enlace_seguro(f"https://mail.google.com/mail/u/{quote(self.cuenta, safe='@')}/#all/{correo['id']}")
+        # authuser elige la cuenta; /mail/u/<correo>/ daba «Temporary Error (404)» con cuentas de escuela
+        abrir_enlace_seguro(f"https://mail.google.com/mail/?authuser={quote(self.cuenta, safe='@')}#all/{correo['id']}")
         self.quitar(correo)
 
     def quitar(self, correo):

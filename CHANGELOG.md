@@ -325,6 +325,8 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - `Brooh/construir.bat` (lo reemplaza `actualizarBrooh.bat`) y la copia `docs/construir-brooh.yml`.
 
 ### Corregido
+- Tocar un correo de una cuenta de escuela abría Gmail con «Temporary Error (404)». Ahora Gmail se abre con la cuenta
+  correcta.
 - El personaje no bailaba si estaba paseando, y Brooh dejaba de oír los bajos al cambiar de bocinas a audífonos.
 - Con la ventana suelta, la barra de tareas decía «python» y mostraba el ícono borroso. Ahora dice el nombre de la
   ventana y usa el ícono de Brooh en todos sus tamaños.
