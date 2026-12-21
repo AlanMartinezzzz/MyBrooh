@@ -10,6 +10,30 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ## [1.0.0-beta.4] - 2026-12-15
 
 ### Agregado
+- **Del celular.** En lugar de la Repisa: escanea el código de la ventana con la cámara de tu celular y elige
+  fotos o archivos; llegan al instante a `Documentos/Brooh/Del celular`. Desde ahí los arrastras a otra app, los unes en
+  un PDF, los mandas a la Libreta o, si te equivocaste, la ✕ los manda a la papelera. Las fotos del iPhone, que
+  llegan con un código como nombre, se llaman «Foto día-mes hora». Va solo por tu red, con un código nuevo cada vez, y se apaga al cerrar la ventana o
+  tras 10 minutos sin uso. Solo recibe (nadie puede ver tu compu desde el celular), hasta 50 MB por archivo, y nunca
+  acepta programas.
+- **Tu personaje baila.** Brooh reconoce el estilo de la canción por su tempo y su bombo (tranquila, urbana, pop o
+  electrónica) y tu personaje baila distinto en cada uno, al ritmo. Brooh enrollado también siente la música.
+- **Brooh siente los bajos.** En Windows escucha lo que suena por tus bocinas y mide solo los graves: todo late con
+  el bombo, y con cada uno sale una onda suave del borde de Brooh, de sus islas y de sus ventanas. En la isla de
+  música, una bocinita empuja con los bajos en lugar de las barritas. No graba nada.
+- **Libreta: temas.** Debajo de Tareas y Apuntes, los temas de la materia filtran la lista con una luz que se desliza.
+  Lo nuevo se crea en el tema que ves, y **+ Tema nuevo** crea uno. La lista entra deslizándose al cambiar.
+- **Libreta: dónde escribir.** Una hoja vacía dice en gris «Escribe aquí el título», dónde va el texto y que con un lápiz
+  o una tableta se escribe a mano con la Pluma.
+- **Libreta: Tareas y Apuntes.** Cada materia separa lo que se entrega, en «Por entregar» y «Entregadas», de lo que se
+  estudia, ordenado por tema. Las hojas que ya existían se acomodan solas, sin mover archivos.
+- **Libreta: Repasar.** En un apunte, cada renglón que termina en «?» y el de abajo forman una tarjeta. Las que no sabías
+  vuelven a salir, y la próxima vez salen primero las que menos has sabido.
+- **Libreta: más opciones.** Cursiva, tachado, resaltar, fecha de hoy, Abrir tarea, Guardar PDF donde quieras y Ver carpeta.
+- **Fijar ventanas.** La chincheta de Ajustes, Manual, Libreta y la bienvenida decide si la ventana se queda encima de todo
+  o se comporta como una normal. Cada una lo recuerda.
+- **Mandar tareas a la Libreta.** Al soltar un archivo sobre Brooh aparece el lugar Libreta, junto a PDF. También
+  se pegan archivos copiados con Ctrl + V.
 - **Actualizar con un clic.** Cuando hay una versión nueva, **Ajustes → Acerca de Brooh → Actualizar** la descarga,
   comprueba que traiga la firma oficial de Brooh, cambia la carpeta y vuelve a abrir Brooh. Si algo falla, la versión
   anterior se queda como estaba. Un `.zip` sin firma, con la firma de otra versión o que intente escribir fuera de su
@@ -208,6 +232,15 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   - Nunca te manda al chat sola: si falta algo, lo dice en la misma captura y puedes elegir otra acción.
 
 ### Cambiado
+- **Islas con el toque de su apariencia.** Musgo en Ruinas, costura de cuero en Analógico, plancton que brilla en
+  Abismo, ranura maquinada en Relieve, brillo de laca en Original y filo esmerilado en Estándar. Con música, todo el
+  borde de cada isla late con los bajos.
+- Las luces de la música usan el color de tu apariencia, no el de la portada de la canción.
+- **Más fluidez.** Las animaciones usan el reloj preciso de Windows (antes saltaba entre 15 y 31 ms) y la Libreta
+  calcula sus partes una vez por cuadro: pasó de 15 a 9 ms por cuadro.
+- El botón **Título** de la barra se llama **Encabezado**, para no confundirlo con el título de la hoja.
+- **Barra de la Libreta con pestañas.** Texto, Insertar y Hoja, con el nombre de cada opción escrito. El papel y el zoom
+  pasan a la pestaña Hoja. Preparar entrega solo aparece en las tareas.
 - **Brooh enrollado flota.** La cejita con los ojos ya no se pega a la orilla de arriba: queda separada y redonda,
   como las islas.
 - **Aviso de versión nueva en Ajustes.** Al darle a Buscar en Acerca de Brooh, la fila muestra «Buscando» y, si hay
@@ -277,6 +310,9 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - El workflow de construcción recibe la etiqueta de versión por variable de entorno (no dentro del comando).
 
 ### Quitado
+- **La Repisa.** La reemplaza **Del celular**. Al soltar algo sobre Brooh eliges Libreta o PDF; lo que no
+  sirve para PDF va a la Libreta. Tu `repisa.json` no se toca. La cápsula ya no ofrece guardar lo copiado en la Repisa,
+  y Preparar entrega ya no tiene el botón «A la Repisa».
 - **Brooh IA ya no pasa a tu PC si la nube falla.** En Investigar, si la nube tarda o no responde, avisa y muestra
   **Reintentar**; tu PC solo responde si tú lo eliges.
 - El letrero «Mostrar a Brooh» que salía al pasar el mouse por Brooh enrollado. Ahora solo se ven sus ojitos; un
@@ -286,6 +322,9 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - `Brooh/construir.bat` (lo reemplaza `actualizarBrooh.bat`) y la copia `docs/construir-brooh.yml`.
 
 ### Corregido
+- El personaje no bailaba si estaba paseando, y Brooh dejaba de oír los bajos al cambiar de bocinas a audífonos.
+- Con la ventana suelta, la barra de tareas decía «python» y mostraba el ícono borroso. Ahora dice el nombre de la
+  ventana y usa el ícono de Brooh en todos sus tamaños.
 - **Seguridad.** Los enlaces de correo ya no pueden pedir adjuntar archivos (`attach=`); un salto de línea escondido ya
   no cuela otra dirección; las comillas de Word (’ ‘) ya no rompen los textos en PowerShell; Brooh nunca abre programas
   ni scripts (`.exe`, `.bat`, `.ps1`, `.lnk`…), solo carpetas, documentos y enlaces web; «abre» con una ruta ya no se

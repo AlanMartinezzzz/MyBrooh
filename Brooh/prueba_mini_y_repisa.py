@@ -1,5 +1,6 @@
-"""Revisa al mini Brooh y la Repisa sin abrir ventanas ni tocar tu ~/.brooh:  python prueba_mini_y_repisa.py
+"""Revisa al mini Brooh y el soltar archivos sin abrir ventanas ni tocar tu ~/.brooh:  python prueba_mini_y_repisa.py
 Si le das una carpeta, ahí guarda fotos:  python prueba_mini_y_repisa.py C:/fotos estandar"""
+from types import SimpleNamespace
 import json
 import os
 import sys
@@ -15,7 +16,6 @@ os.environ.update(USERPROFILE=str(casa), HOME=str(casa), QT_QPA_PLATFORM="offscr
 (casa / ".brooh" / "config.json").write_text(json.dumps({"estilo": estilo, "intro": False, "recorrido_visto": True,
                                                         "musica": False, "hoy": False, "rendimiento": False}))
 from main import *
-import repisa as modulo_repisa
 import ventana_brooh
 from mini_brooh import MiniBrooh
 from recorrido import CAPITULOS
@@ -83,108 +83,25 @@ def con(*rutas, texto=None):
     return datos
 
 
-# ---------- la Repisa ----------
-r = b.repisa
-zip_, pdf, imagen = casa / "proyecto final.zip", casa / "Informe.pdf", casa / "playa.png"
+# ---------- soltar archivos: Libreta a la izquierda, PDF a la derecha ----------
+zip_, pdf = casa / "proyecto final.zip", casa / "Informe.pdf"
 zip_.write_bytes(b"PK")
 pdf.write_bytes(b"%PDF-1.4")
-dibujo = QImage(400, 240, QImage.Format_RGB32)
-dibujo.fill(QColor(90, 150, 220))
-dibujo.save(str(imagen))
-guardar, a_pdf = (m.center() for m in r.mitades())
-entregados = []
+a_libreta, a_pdf = (m.center() for m in b.mitades())
+entregados, a_la_libreta = [], []
 b.agregar_archivos = entregados.append                    # sin abrir la ventanilla de verdad
-
-b.pantalla, b.apertura = "repisa", 1.0
-foto("repisa_vacia")
-assert soltar(con(zip_), a_pdf, "soltar_zip") == Qt.CopyAction         # nunca «mover»
-assert [c["ruta"] for c in r.cosas] == [zip_.as_posix()] and b.pantalla == "repisa"
-soltar(con(pdf), a_pdf, "elegir_pdf")
-assert entregados == [[pdf]] and len(r.cosas) == 1                     # mitad derecha: PDF, como antes
-soltar(con(pdf), guardar, "elegir_repisa", mover=False)                # sin mover el mouse también cuenta la mitad
-assert len(entregados) == 1 and len(r.cosas) == 2
-soltar(con(pdf), guardar)
-assert len(r.cosas) == 2 and b.pantalla == "aviso"                     # repetido: no se duplica
-soltar(con(imagen), guardar)
-soltar(con(texto="Nos vemos el viernes a las 5 en la biblioteca"), guardar)
-assert r.cosas[0] == {"texto": "Nos vemos el viernes a las 5 en la biblioteca"}
-assert modulo_repisa.Repisa(b).cosas == r.cosas                        # se recuerda al volver a abrir
-b.pantalla, b.apertura = "repisa", 1.0
-foto("repisa_llena")
-
-
-def revisar_disco(cosa):
-    """Espera a que el hilo de la Repisa termine de mirar ese archivo."""
-    r.revisadas.clear()
-    r.existe(cosa)
-    while r.revisando:
-        QTest.qWait(10)
-    return r.existe(cosa)
-
-
-for cosa in r.cosas:
-    assert revisar_disco(cosa)
-assert not r.dibujo({"ruta": imagen.as_posix()}).isNull() and imagen.as_posix() in r.dibujos
-existe_de_verdad = os.path.exists                         # una carpeta de red apagada no congela a Brooh
-os.path.exists = lambda ruta: existe_de_verdad(ruta) if "pc-apagada" not in str(ruta) else time.sleep(1) or False
-antes = time.monotonic()
-red = {"ruta": "//pc-apagada/fotos/a.png"}
-assert r.existe(red) and not r.dibujo(red).isNull() and time.monotonic() - antes < 0.2
-while r.revisando:
-    QTest.qWait(10)
-assert not r.existe(red)
-os.path.exists = existe_de_verdad
-
-
-class Arrastre:
-    """En lugar del arrastre de Windows: apunta qué salió y contesta lo que digamos."""
-    respuesta, salio = Qt.IgnoreAction, None
-
-    def __init__(self, origen): pass
-    def setMimeData(self, datos): Arrastre.salio = datos
-    def setPixmap(self, foto): assert not foto.isNull()
-
-    def exec(self, acciones):
-        assert acciones == Qt.CopyAction
-        return Arrastre.respuesta
-
-
-modulo_repisa.QDrag = Arrastre
-
-
-def jalar(zona):
-    b.apertura, b.pantalla = 1.0, "repisa"
-    desde = b.zonas()[zona].center().toPoint()
-    QTest.mousePress(b, Qt.LeftButton, pos=desde)
-    for tipo_paso in (4, 30):
-        punto = QPointF(desde + QPoint(0, tipo_paso))
-        app.sendEvent(b, QMouseEvent(QEvent.MouseMove, punto, b.mapToGlobal(punto), Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
-
-
-from PySide6.QtGui import QMouseEvent
-jalar("r_cosa_1")
-assert Arrastre.salio.urls()[0].toLocalFile() == imagen.as_posix() and len(r.cosas) == 4    # cancelado: se queda
-assert not b.mouse_presionado
-Arrastre.respuesta = Qt.CopyAction
-jalar("r_cosa_0")
-assert Arrastre.salio.text().startswith("Nos vemos") and len(r.cosas) == 3                  # entregado: sale
-zip_.unlink()
-assert not revisar_disco(r.cosas[2])
-Arrastre.salio = None
-jalar("r_cosa_2")
-assert Arrastre.salio is None                                          # ya no existe: no se arrastra
-foto("repisa_ya_no_esta")
-r.accion("r_cosa_2")
-assert len(r.cosas) == 2
-for i in range(7):
-    r.recibir(con(texto=f"nota {i}"))
-r.rueda(99)
-assert r.desde == 5 and len(r.zonas()) == 5
-b.accion("r_vaciar")
-assert r.cosas == [] and r.desde == 0 and imagen.exists() and pdf.exists()   # vaciar no borra archivos
-modulo_repisa.ARCHIVO_REPISA.write_text('[1, {"ruta": 5}, {"texto": "ok"}]')
-assert modulo_repisa.Repisa(b).cosas == [{"texto": "ok"}]              # un archivo dañado no lo tumba
-print("Repisa: bien", flush=True)
+b.abrir_libreta = lambda: setattr(b, "ventana_libreta", SimpleNamespace(recibir=a_la_libreta.append))
+assert soltar(con(pdf), a_pdf, "elegir_pdf") == Qt.CopyAction           # nunca «mover»
+assert entregados == [[pdf]]
+soltar(con(pdf), a_libreta, "elegir_libreta", mover=False)            # sin mover el mouse también cuenta la mitad
+assert a_la_libreta == [[pdf]] and len(entregados) == 1
+soltar(con(zip_), a_pdf)                                              # no sirve para PDF: va a la Libreta
+assert a_la_libreta[-1] == [zip_] and len(entregados) == 1
+soltar(con(texto="hola"), a_pdf)                                      # texto suelto: no se recibe
+assert len(a_la_libreta) == 2 and len(entregados) == 1
+del b.abrir_libreta, b.agregar_archivos
+b.ventana_libreta = None
+print("Soltar: bien", flush=True)
 
 # ---------- el mini Brooh ----------
 b.abrir_ajustes()

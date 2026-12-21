@@ -73,9 +73,10 @@ Todo lo opcional se descarga desde Brooh y solo cuando tú lo pides.
 - **Modo enfoque.** Elige el tiempo; Brooh ilumina las orillas de la pantalla, te cuida con pausas y cierra
   distracciones.
 - **Modo juego.** Barra de FPS, CPU, GPU y RAM mientras juegas (Windows).
-- **Repisa.** Arrastra archivos, fotos o texto sobre Brooh, él los cuida y luego los arrastras a otra app.
+- **Del celular.** Escanea un código con tu celular y manda fotos y archivos a tu compu por tu propio wifi, sin internet ni
+  cables. Luego los arrastras a otra app, los unes en un PDF o los guardas en la Libreta.
 - **Libreta.** Apuntes con teclado o a mano, con figuras perfectas, lazo y listas de pendientes. Tus tareas se acomodan solas por
-  materia y tema, y prepara el PDF para entregar.
+  materia y tema, y prepara el PDF para entregar. Cada materia separa Tareas y Apuntes, y tus apuntes se repasan como tarjetas.
 - **Correo (opcional).** Conecta tu Gmail: tu personaje te trae los correos importantes y esconde el spam y las promociones.
   Solo lee, nunca cambia nada. [Cómo conectarlo](docs/conectar-gmail.md).
 - **Brooh en persona.** Siete personajes en píxeles para elegir: viajan a la ventana que abres y pasean por su borde. Al abrir, Brooh te saluda y saca sus islas de una maleta; al salir las guarda y se va con ellas.

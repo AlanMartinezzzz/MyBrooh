@@ -120,7 +120,9 @@ Dentro de `Brooh/`, sin abrir ventanas ni tocar tu `~/.brooh`:
 - `python prueba_comandos.py`: los avisos de la PC (lenta, disco e inicio), los comandos rápidos, las fichas de la cápsula vacía y sus flechas, el botón de la barra, su tecla y su sección en Ajustes. Con una carpeta al final, guarda fotos.
 - `python prueba_libreta.py`: la Libreta, en una carpeta temporal: guardar, adivinar, tinta, entregas y salir con cambios.
 - `python prueba_herramientas.py`: los útiles de la Libreta (figuras, lazo, rehacer, zoom, listas) y ampliar su ventana.
-- `python prueba_mini_y_repisa.py`: el mini Brooh, sus viajes, el saludo, la despedida y la Repisa.
+- `python prueba_mini_y_repisa.py`: el mini Brooh, sus viajes, el saludo, la despedida y soltar archivos en Libreta o PDF.
+- `python prueba_celular.py`: Del celular sin salir de tu compu: que sin el código nada conteste, que no se puedan leer
+  archivos, que no lleguen programas ni nombres con carpetas, los límites de tamaño, los envíos cortados, mandar a la papelera y que se apague.
 - `python prueba_correo.py`: el correo con un Gmail de mentira en tu computadora (sin internet), y que Brooh solo mande
   órdenes de lectura.
 - `python prueba_ventanas.py`: estirar ventanas, recordar su tamaño y dibujar personajes en los seis estilos, y que

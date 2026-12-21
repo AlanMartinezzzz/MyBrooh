@@ -20,6 +20,7 @@ mammoth
 openpyxl
 python-pptx
 certifi
+segno
 pyobjc-framework-Vision; sys_platform == 'darwin'
 pyobjc-framework-Quartz; sys_platform == 'darwin'
 faster-whisper

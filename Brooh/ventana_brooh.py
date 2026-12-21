@@ -26,7 +26,7 @@ from seguridad import abrir_enlace_seguro
 from actor import Actor
 from mini_brooh import MiniBrooh
 from shiboken6 import delete as destruir
-from repisa import Repisa
+from celular import VentanaCelular
 from correo import Correo
 from comandos import Comandos
 from ventana_libreta import VentanaLibreta
@@ -39,7 +39,7 @@ registrar_tema(globals())          # recibe los colores nuevos cuando cambias de
 # ------------------------------------------------------------------
 #  7. LA VENTANA DE BROOH
 # ------------------------------------------------------------------
-CAPITULO_DE_PANTALLA = {"pdf": "Herramientas PDF", "enfoque": "Modo enfoque", "captura": "Captura inteligente", "repisa": "Repisa",
+CAPITULO_DE_PANTALLA = {"pdf": "Herramientas PDF", "enfoque": "Modo enfoque", "captura": "Captura inteligente",
                         "correo": "Correo", "islas": "Las islas", "opciones": "Ajustes"}
 
 
@@ -157,6 +157,7 @@ class Brooh(QWidget):
         self.ms_leer_volumen = 0
         self.lector_musica = None
         self.ventana_libreta = None
+        self.ventana_celular = None
         self.ventana_ajustes = None
         self.saliendo = False                  # Brooh se está cerrando: ya no se encienden lectores nuevos
         QApplication.instance().aboutToQuit.connect(self.marcar_salida)   # (va primero: antes que los apagados)
@@ -205,7 +206,6 @@ class Brooh(QWidget):
         self.ia = None
         self.atajo_ia = self.comandos = None
         QTimer.singleShot(4000, self.preparar_atajo_ia)
-        self.repisa = Repisa(self)
         self.correo = Correo(self)
         self.copiados = []                     # portapapeles con memoria (solo mientras Brooh está abierto)
         self.desde_copiado = 0
@@ -223,12 +223,13 @@ class Brooh(QWidget):
         QTimer.singleShot(15000, lambda: self.buscar_actualizacion(manual=False))
         self.oculto = 0.0                      # 0 = se ve; 1 = escondido (por la pantalla completa)
         self.golpe = 0.0                       # "Al ritmo": qué tan fuerte está sonando (0 a 1, suavizado)
+        self.bombo, self.bombos_vistos = 0.0, 0    # cada bombo de la canción: 1 y se apaga (las ondas de los bordes)
+        self.lector_bajos = None               # escucha los bajos de tus bocinas (bajos.py)
         self.hora_golpe = 0.0
         self.mini = 0.0                        # "Al ritmo" dormido: la isla de música a la izquierda (0 a 1)
         self.isla_musica_abierta = False       # la isla de música: compacta (False) o extendida (True)
         self.extension = 0.0                   # animación de compacta (0) a extendida (1)
         self.ms_cerrar_isla = 0                # se cierra sola si quitas el mouse un ratito
-        self.color_portada = None              # el color principal de la portada (para pintar la isla)
         self.fuente_isla = fuente("texto", 11, QFont.DemiBold)
         # --- Isla Hoy (hora, fecha y clima) ---
         self.vis_hoy = 0.0                     # 0 = escondida, 1 = afuera
@@ -275,6 +276,7 @@ class Brooh(QWidget):
         self.crear_bandeja()
 
         self.reloj = QTimer(self)
+        self.reloj.setTimerType(Qt.PreciseTimer)          # el reloj normal de Windows va de 15 en 15 ms: daba tirones
         self.reloj.timeout.connect(self.paso_de_animacion)
         self.reloj.start(self.ms_paso)
         # Python limpia la memoria en el hilo que sea, y borrar una ventana fuera del principal cierra el programa de golpe:
@@ -475,7 +477,8 @@ class Brooh(QWidget):
                 self._mascara_actual = "oculto"
             return
         if self.apertura < 0.02 and self.enrollado_k > 0.5:  # enrollado: solo la cejita
-            piezas.append(self.rect_ceja().adjusted(-3, -self.arriba_islas(), 3, 4).toAlignedRect())   # con su sombra
+            m = 8 if self.musica_sonando() else 0        # con música: lugar para su onda
+            piezas.append(self.rect_ceja().adjusted(-3 - m, -self.arriba_islas(), 3 + m, 4 + m).toAlignedRect())   # con su sombra
             if self.rect_burbuja() is not None:
                 piezas.append(self.rect_burbuja().adjusted(-4, -8, 4, 4).toAlignedRect())
             if self.correo.rect_aviso() is not None:
@@ -561,7 +564,7 @@ class Brooh(QWidget):
     #  7.5 El reloj: se ejecuta cada MS_POR_PASO milisegundos
     # ======================================================
     SE_MUEVEN = ("apertura", "alas", "mini", "vis_iniciar", "vis_hoy", "ext_hoy", "vis_enf", "ext_enf", "vis_rend", "ext_rend",
-                 "extension", "guardado", "enrollado_k", "rayitas", "rapidos", "oculto", "golpe", "ojos_k")
+                 "extension", "guardado", "enrollado_k", "rayitas", "rapidos", "oculto", "golpe", "ojos_k", "bombo")
 
     def cada(self, pasos, desfase=0):
         """¿Toca en este paso? (a paso lento se salta de 3 en 3: no hay que perderse el número exacto)"""
@@ -722,6 +725,7 @@ class Brooh(QWidget):
         # 5b) Tu música: las alitas (dormido) y el panel (despierto) salen y se esconden suave
         self.alas += ((1.0 if self.musica_sonando() and not self.al_ritmo() else 0.0) - self.alas) * 0.12
         self.actualizar_golpe()
+        self.bombo = 0.0 if self.bombo < 0.01 else self.bombo * 0.9 ** (self.ms_paso / MS_POR_PASO)   # la onda se apaga suave
         self.mini += ((1.0 if self.isla_dormido_visible(mouse) else 0.0) - self.mini) * 0.14
         self.vis_iniciar += ((1.0 if self.isla_iniciar_visible() else 0.0) - self.vis_iniciar) * 0.14
         if self.mini < 0.5 or self.apertura > 0.05:
@@ -891,6 +895,7 @@ class Brooh(QWidget):
                 self.pintar_pantalla(pintor)
             pintor.setOpacity(1 - sueño)
             self.pintar_reflejo(pintor, forma, QRectF(PANTALLA_X, 0, PANTALLA_ANCHO, PANTALLA_ALTO), 0.6)   # el vidrio, encima
+            self.pintar_onda(pintor, QRectF(PANTALLA_X, -sale, PANTALLA_ANCHO, PANTALLA_ALTO + sale), 30)
             pintor.restore()
 
         if sueño <= 0.01 and limitar(self.enrollado_k) < 0.99:   # despierto: las islas siguen ahí, a los lados
@@ -938,6 +943,7 @@ class Brooh(QWidget):
             return
         destino = QRectF(VENTANA_ANCHO / 2 - 60, 0, 120, 54)     # 120 x 54 = tamaño de la imagen en pantalla
         pintor.setOpacity(sueño)
+        self.pintar_onda(pintor, destino.adjusted(4, -20, -4, 0), 14)
         self.pintar_cuerpo_dormido(pintor, destino)
         self.pintar_ojos_y_z(pintor, sueño, destino)
 
@@ -959,7 +965,7 @@ class Brooh(QWidget):
         self.pintar_brillo(pintor, destino)
         if self.flota():
             tira_de_luz(pintor, QRectF(VENTANA_ANCHO / 2 - 29.5, 0, 59, TRAPECIO_ALTO), 5, 0.4 + 0.25 * respira + 1.1 * golpe,
-                        self.color_portada if self.mini > 0.5 else None)
+                        self.luz_musica() if self.mini > 0.5 else None)
         elif not vivo.isNull():
             antes = pintor.opacity()
             pintor.setOpacity(antes * limitar(0.5 + 0.3 * respira + 0.6 * golpe))
@@ -1191,7 +1197,7 @@ class Brooh(QWidget):
         # notitas que suben en vez de las z (sueña con tu canción)
         pintor.setOpacity(sueño)
         centro_x = VENTANA_ANCHO / 2
-        color = self.color_portada or COLOR_LUZ
+        color = self.luz_musica()
         for i, (dx, dy) in enumerate(self.lugares_z()):
             fase = (self.tiempo * 0.6 + i * 0.5) % 1.0
             alfa = int(255 * k * math.sin(fase * math.pi) * 0.8)
@@ -1207,7 +1213,7 @@ class Brooh(QWidget):
         visible = QRectF(isla.right() - isla.width() * k, isla.top(), isla.width() * k, isla.height())
         claro = self.config["tema"] == "claro"
         tenue = lambda a: QColor(0, 0, 0, a) if claro else QColor(255, 255, 255, a)
-        acento = self.color_portada or COLOR_LUZ
+        acento = self.luz_musica()
         forma = self.pintar_fondo_isla(pintor, visible)
         if k < 0.35:
             return
@@ -1366,23 +1372,44 @@ class Brooh(QWidget):
         pintor.setBrush(fondo)
         pintor.setPen(QPen(QColor(0, 0, 0, 14) if claro else QColor(255, 255, 255, 14), 1))
         pintor.drawPath(forma)
+        pintor.setBrush(Qt.NoBrush)                    # Estándar: un filo de vidrio esmerilado por dentro
+        pintor.setPen(QPen(QColor(255, 255, 255, 60 if claro else 22), 1))
+        pintor.drawPath(forma_redondeada(visible.adjusted(1.5, 1.5, -1.5, -1.5), max(2.0, radio - 1.5)))
         self.pintar_reflejo(pintor, forma, visible)
         self.pintar_latido_isla(pintor, visible)
         return forma
 
+    def pintar_onda(self, pintor, borde, radio):
+        """Con cada bombo, una onda de luz sale del borde y se desvanece al alejarse: como el parche de un tambor."""
+        if self.bombo < 0.03 or borde.width() < 30:
+            return
+        lejos = suave(1 - self.bombo)                 # 0 recién pegó, 1 ya se fue
+        color = self.luz_musica()
+        pintor.save()
+        pintor.setBrush(Qt.NoBrush)
+        for atraso, fuerza in ((0.0, 0.55),):                     # suave: se siente, no deslumbra
+            k = limitar((lejos - atraso) / (1 - atraso))
+            if 0 < k < 1 or atraso == 0:
+                d, vida = 1 + 4 * k, fuerza * (1 - k) ** 1.5
+                for grosor, alfa in ((5 * (1 - k) + 2, 40), (0.8 + 1.2 * (1 - k), 170)):   # brillo ancho y línea fina
+                    pintor.setPen(QPen(con_transparencia(color, int(alfa * vida)), grosor))
+                    pintor.drawRoundedRect(borde.adjusted(-d, -d, d, d), radio + d, radio + d)
+        pintor.restore()
+
     def pintar_latido_isla(self, pintor, visible):
-        """Con tu canción, una lucecita abajo de cada isla late con el ritmo (del color de la portada)."""
+        """Con tu canción, el borde de cada isla late con los bajos (del color de tu apariencia), y con cada bombo
+        sale una onda de él."""
+        self.pintar_onda(pintor, visible, radio_isla(visible))
         if self.golpe < 0.03 or visible.width() < 30:
             return
-        color = self.color_portada or COLOR_LUZ
+        color = self.luz_musica()
         if self.flota():                               # en Original late su propia tira de luz
             tira_de_luz(pintor, visible, radio_isla(visible), 0.3 + 1.3 * self.golpe, color)
             return
-        ancho = visible.width() * (0.22 + 0.18 * self.golpe)
-        pintor.save()
-        pintor.setPen(Qt.NoPen)
-        pintor.setBrush(con_transparencia(color, int(40 + 150 * self.golpe)))
-        pintor.drawRoundedRect(QRectF(visible.center().x() - ancho / 2, visible.bottom() - 3, ancho, 2.2), 1.1, 1.1)
+        pintor.save()                                   # todo el borde late con los bajos, como el parche de un tambor
+        pintor.setBrush(Qt.NoBrush)
+        pintor.setPen(QPen(con_transparencia(color, int(25 + 140 * limitar(self.golpe))), 1.2))
+        pintor.drawPath(forma_redondeada(visible.adjusted(0.6, 0.6, -0.6, -0.6), max(2.0, radio_isla(visible) - 0.6)))
         pintor.restore()
 
     def pintar_isla_hoy(self, pintor, sueño):
@@ -1611,15 +1638,32 @@ class Brooh(QWidget):
                 pintor.drawText(caja, Qt.AlignCenter, texto)
         pintor.restore()
 
+    def luz_musica(self):
+        """El color de la música: el de tu apariencia (dorado en Ruinas, ámbar en Analógico...). En Relieve claro la luz es
+        blanca y no se vería: ahí va el color del texto."""
+        return QColor(COLOR_TEXTO) if COLOR_LUZ.lightness() > 230 and self.config["tema"] == "claro" else QColor(COLOR_LUZ)
+
     def pintar_ecualizador(self, pintor, centro, color, escala):
-        """5 barritas que bailan con la canción (con el golpe real si se puede medir)."""
+        """Una bocinita: el cono empuja con los bajos y, con cada bombo, suelta una ondita. Sin música, descansa."""
+        sonando = bool(self.musica.get("sonando"))
+        empuje = suave(limitar(self.golpe)) if sonando else 0.0
+        borde = 6.5 * escala
+        pintor.save()
+        pintor.setBrush(Qt.NoBrush)
+        pintor.setPen(QPen(con_transparencia(color, 110 if sonando else 60), 1.1 * escala))
+        pintor.drawEllipse(centro, borde, borde)                           # el aro de la bocina
+        if sonando and self.bombo > 0.03:                                  # la ondita del bombo, que se va y se apaga
+            lejos = suave(1 - self.bombo)
+            radio = borde + 5 * escala * lejos
+            pintor.setPen(QPen(con_transparencia(color, int(120 * (1 - lejos))), 1.0 * escala))
+            pintor.drawEllipse(centro, radio, radio)
         pintor.setPen(Qt.NoPen)
-        pintor.setBrush(color)
-        for i in range(5):
-            onda = 0.5 + 0.5 * math.sin(self.tiempo * (5.2 + i * 0.9) + i * 1.7)
-            altura = (3 + 11 * (onda * 0.55 + self.golpe * 0.45)) * escala if self.musica.get("sonando") else 3 * escala
-            x = centro.x() + (i - 2) * 5 * escala
-            pintor.drawRoundedRect(QRectF(x - 1.5 * escala, centro.y() - altura / 2, 3 * escala, altura), 1.5 * escala, 1.5 * escala)
+        pintor.setBrush(con_transparencia(color, 70 + int(120 * empuje) if sonando else 70))
+        cono = (2.6 + 2.2 * empuje) * escala
+        pintor.drawEllipse(centro, cono, cono)                             # el cono, que sale con cada bajo
+        pintor.setBrush(con_transparencia(color, 235 if sonando else 120))
+        pintor.drawEllipse(centro, 1.3 * escala, 1.3 * escala)             # su tapita
+        pintor.restore()
 
     def pintar_musica_ritmo(self, pintor):
         """Despierto 'Al ritmo': portada grande, canción, artista, ⏮ ⏯ ⏭, progreso con tiempos y el volumen parado."""
@@ -1814,7 +1858,7 @@ class Brooh(QWidget):
         pintor.setPen(QPen(QColor(255, 255, 255, 22 if not claro else 120), 0.8))
         pintor.drawLine(QPointF(fondo.left() + 16, fondo.top() + 0.8), QPointF(fondo.right() - 16, fondo.top() + 0.8))
         if self.golpe > 0.03:                            # la barra late con tu canción
-            pintor.setPen(QPen(con_transparencia(self.color_portada or COLOR_LUZ, int(90 * self.golpe)), 1.2))
+            pintor.setPen(QPen(con_transparencia(self.luz_musica(), int(90 * self.golpe)), 1.2))
             pintor.setBrush(Qt.NoBrush)
             pintor.drawRoundedRect(fondo.adjusted(-1, -1, 1, 1), 18, 18)
         pintor.setPen(QPen(COLOR_LINEA, 1))
@@ -1850,7 +1894,8 @@ class Brooh(QWidget):
     def boton_activo(self, zona):
         """¿Este botón corresponde a lo que se ve ahora en la pantalla?"""
         return ((zona == "pdf" and self.pantalla == "pdf")
-                or (zona in ("captura", "repisa", "correo") and self.pantalla == zona)
+                or (zona in ("captura", "correo") and self.pantalla == zona)
+                or (zona == "celular" and getattr(self, "ventana_celular", None) is not None and self.ventana_celular.isVisible())
                 or (zona == "enfoque" and self.pantalla in ("enfoque", "enfoque_fin"))
                 or (zona == "ia" and self.ia is not None and self.ia.isVisible())
                 or (zona == "libreta" and self.ventana_libreta is not None and self.ventana_libreta.isVisible())
@@ -2077,10 +2122,10 @@ class Brooh(QWidget):
         centro_ojos, k = self.centro_ojos_titulo(), suave(self.ojos_titulo)
         self.dibujar_ojos(pintor, mezclar(self.centro_ojos_inicio(), centro_ojos, k), mezclar(26, 7, k), mezclar(34, 9, k),
                           ojos_abiertos, self.mirada(centro_ojos, mezclar(1.0, 0.3, k)))
-        titulos = {"pdf": "¿Guardar o PDF?" if self.arrastrando_archivos else "Herramientas PDF", "islas": "Islas",
+        titulos = {"pdf": "¿Dónde lo dejo?" if self.arrastrando_archivos else "Herramientas PDF", "islas": "Islas",
                    "respirar": "Respira conmigo",
                    "enfoque": "Modo enfoque", "enfoque_fin": "¡Sesión terminada!",
-                   "captura": "Captura inteligente", "repisa": "Repisa", "correo": "Correo",
+                   "captura": "Captura inteligente", "correo": "Correo",
                    "pronto": (self.herramienta_pronto or {}).get("nombre", ""), "aviso": ""}
         pintor.setFont(self.fuente_titulo)
         pintor.setPen(COLOR_TEXTO)
@@ -2130,11 +2175,9 @@ class Brooh(QWidget):
         """Lo de cada herramienta, debajo de su título."""
         opacidad = pintor.opacity()
         if self.pantalla == "pdf" and self.arrastrando_archivos:
-            self.repisa.pintar_mitades(pintor, self.sobre_repisa())
+            self.pintar_mitades(pintor, self.donde_soltar())
         elif self.pantalla == "pdf":
             self.pintar_pantalla_pdf(pintor)
-        elif self.pantalla == "repisa":
-            self.repisa.pintar(pintor)
         elif self.pantalla == "correo":
             self.correo.pintar(pintor)
         elif self.pantalla == "islas":
@@ -2351,8 +2394,6 @@ class Brooh(QWidget):
             resultado.update(self.zonas_tablero())
         if self.pantalla == "captura":
             resultado.update(self.zonas_captura())
-        if self.pantalla == "repisa":
-            resultado.update(self.repisa.zonas())
         if self.pantalla == "correo":
             resultado.update(self.correo.zonas())
         if self.pantalla == "enfoque":
@@ -2457,6 +2498,8 @@ class Brooh(QWidget):
                 self.abrir_ia()
             elif herramienta["id"] == "libreta":
                 self.abrir_libreta()
+            elif herramienta["id"] == "celular":
+                self.abrir_celular()
             elif herramienta.get("listo"):
                 self.pantalla = "inicio" if self.pantalla == herramienta["id"] else herramienta["id"]
             else:                                   # bloqueada: se sacude y la pantalla dice "Próximamente"
@@ -2536,8 +2579,6 @@ class Brooh(QWidget):
             self.cambiar_ciudad()
         elif zona.startswith("c_"):
             self.accion_captura(zona)
-        elif zona.startswith(("r_cosa_", "r_vaciar")):
-            self.repisa.accion(zona)
         elif zona.startswith("co_"):
             self.correo.accion(zona)
         elif zona == "md_abrir":
@@ -2625,10 +2666,6 @@ class Brooh(QWidget):
             return
         if self.mouse_presionado and (evento.buttons() & Qt.LeftButton):
             distancia = evento.globalPosition().toPoint() - self.punto_presionado
-            if (self.zona_presionada or "").startswith("r_cosa_") and distancia.manhattanLength() > 8:
-                zona, self.zona_presionada, self.mouse_presionado = self.zona_presionada, None, False
-                self.repisa.arrastrar(zona)                # sacar algo de la repisa hacia otra app
-                return
             if (not self.moviendo_ventana and self.config["mover_libre"] and self.zona_presionada is None
                     and distancia.manhattanLength() > 5):
                 self.moviendo_ventana = True
@@ -2699,18 +2736,45 @@ class Brooh(QWidget):
         return rutas
 
     def dragEnterEvent(self, evento):
-        if evento.source() is self or not self.repisa.sirve(evento.mimeData()):   # source: algo que sale de la repisa
+        datos = evento.mimeData()
+        if evento.source() is self or not any(u.isLocalFile() for u in datos.urls()):   # solo archivos
             return
         self.recibir_copia(evento)
         self.arrastrando_archivos = True
-        # Lo que sirve para PDF te deja elegir (repisa o PDF); lo demás va directo a la repisa
-        self.pantalla = "pdf" if self.archivos_validos(evento.mimeData()) else "repisa"
+        self.pantalla = "pdf"                            # «¿Dónde lo dejo?»: Libreta o PDF
         self.punto_arrastre = evento.position()
 
-    def sobre_repisa(self):
-        """¿Lo que arrastras está en la mitad «Guardar»? Se calcula al momento: aunque no muevas el mouse
-        mientras Brooh se abre, la mitad que ves encendida es la que recibe el archivo."""
-        return self.apertura > 0.9 and self.repisa.mitades()[0].contains(self.punto_arrastre)
+    def mitades(self):
+        """Al soltar un archivo eliges dónde: la Libreta (como tarea) a la izquierda o PDF a la derecha."""
+        todo = self.rect_soltar()
+        ancho = (todo.width() - 8) / 2
+        return tuple(QRectF(todo.left() + i * (ancho + 8), todo.top(), ancho, todo.height()) for i in range(2))
+
+    def pintar_mitades(self, pintor, donde):
+        """donde: el lugar encendido, «libreta» o «pdf»."""
+        for zona, (nombre, icono, primera, segunda) in zip(self.mitades(), (("libreta", "libreta", "Libreta", "como tarea"),
+                                                                            ("pdf", "doc", "PDF", "convertir y unir"))):
+            self.pintar_hueco(pintor, zona, icono, donde == nombre, primera, segunda)
+
+    def pintar_hueco(self, pintor, zona, icono, vivo, primera, segunda):
+        """Un lugar donde soltar cosas (se enciende cuando traes algo encima)."""
+        pintor.setPen(QPen(COLOR_LUZ if vivo else COLOR_LINEA, 1.2, Qt.DashLine))
+        pintor.setBrush(con_transparencia(COLOR_LUZ, 40 if vivo else 0))
+        pintor.drawRoundedRect(zona.adjusted(1, 1, -1, -1), 12, 12)
+        pintar_icono(pintor, icono, QPointF(zona.center().x(), zona.top() + 17), 1.1, COLOR_LUZ if vivo else COLOR_TEXTO_GRIS)
+        pintor.setFont(self.fuente_negrita)
+        pintor.setPen(COLOR_TEXTO)
+        pintor.drawText(QRectF(zona.left(), zona.top() + 30, zona.width(), 16), Qt.AlignCenter, primera)
+        pintor.setFont(self.fuente_texto)
+        pintor.setPen(COLOR_TEXTO_SUAVE)
+        pintor.drawText(QRectF(zona.left(), zona.top() + 46, zona.width(), 14), Qt.AlignCenter, segunda)
+
+    def donde_soltar(self):
+        """¿En qué lugar está lo que arrastras: «libreta» o «pdf»? Se calcula al momento: aunque no muevas el
+        mouse mientras Brooh se abre, el lugar que ves encendido es el que recibe el archivo."""
+        if self.apertura <= 0.9:
+            return "pdf"
+        return next((n for n, r in zip(("libreta", "pdf"), self.mitades()) if r.contains(self.punto_arrastre)), "pdf")
 
     @staticmethod
     def recibir_copia(evento):
@@ -2729,15 +2793,16 @@ class Brooh(QWidget):
         self.arrastrando_archivos = False
         self.recibir_copia(evento)
         self.punto_arrastre = evento.position()
-        archivos = self.archivos_validos(evento.mimeData())
-        if archivos and not self.sobre_repisa():
+        archivos, donde = self.archivos_validos(evento.mimeData()), self.donde_soltar()
+        if archivos and donde == "pdf":
             self.agregar_archivos(archivos)
-        elif self.repisa.recibir(evento.mimeData()):
-            self.sonar("encender")
-            self.pantalla = "repisa"
-            self.ms_mantener_abierto = max(self.ms_mantener_abierto, 1800)    # que alcances a verlo en la repisa
-        else:
-            self.avisar("No lo guardé", "Ya lo tenía o no lo puedo leer")
+        elif archivos and donde == "libreta":
+            self.abrir_libreta()                         # la Libreta lo lee y pregunta de qué materia es
+            self.ventana_libreta.recibir(archivos)
+        else:                                            # lo que no sirve para PDF: a la Libreta, que guarda cualquier archivo
+            rutas = [Path(u.toLocalFile()) for u in evento.mimeData().urls() if u.isLocalFile()]
+            self.abrir_libreta()
+            self.ventana_libreta.recibir(rutas)
 
     # ======================================================
     #  7.14 Convertir a PDF: elegir, convertir, terminar
@@ -2835,11 +2900,25 @@ class Brooh(QWidget):
             lector.cambio.connect(self.al_cambiar_musica)
             QApplication.instance().aboutToQuit.connect(self.apagar_musica)
             lector.start()
+            if os.name == "nt" and self.lector_bajos is None:     # los bajos de verdad (en Mac, el pulso de siempre)
+                try:
+                    from bajos import LectorBajos              # usa numpy: si falta, sigue el medidor de volumen
+                    self.lector_bajos = LectorBajos()
+                    _HILOS_VIVOS.append(self.lector_bajos)
+                    self.lector_bajos.start()
+                except ImportError as error:
+                    registro.info("Bajos no disponibles: %s", error)
         elif not activar:
             self.apagar_musica()
             self.musica = {"disponible": None}
 
     def apagar_musica(self):
+        if self.lector_bajos is not None:
+            self.lector_bajos.seguir = False
+            self.lector_bajos.wait(1500)
+            if self.lector_bajos in _HILOS_VIVOS:
+                _HILOS_VIVOS.remove(self.lector_bajos)
+            self.lector_bajos = None
         if self.lector_musica is not None:
             self.lector_musica.seguir = False
             self.lector_musica.wait(1500)
@@ -2854,7 +2933,6 @@ class Brooh(QWidget):
         if datos.get("portada") != self.musica.get("portada"):
             imagen = QImage.fromData(datos["portada"]) if datos.get("portada") else QImage()
             self.portada_musica = None if imagen.isNull() else imagen
-            self.color_portada = color_de_portada(self.portada_musica)
         self.musica, self.musica_hora = datos, time.monotonic()
         if datos.get("sonando"):
             self.ultima_vez_sonando = time.monotonic()
@@ -2963,14 +3041,36 @@ class Brooh(QWidget):
         """Dormido: las alitas solo salen mientras suena una canción."""
         return bool(self.config["musica"] and self.musica.get("hay") and self.musica.get("sonando"))
 
+    def baile(self):
+        """Qué baila el personaje con lo que suena: tranquila, urbana, pop o electronica (bajos.py). None sin música.
+        Sin el oído de los bajos (Mac, sin numpy), se mece tranquilo."""
+        if not self.musica_sonando():
+            return None
+        nuevo = self.lector_bajos.oido.baile()[0] if self.lector_bajos is not None and self.lector_bajos.funciona \
+            else "tranquila"
+        ahora = time.monotonic()
+        actual, desde = getattr(self, "estilo_baile", (nuevo, 0.0))
+        if nuevo == actual or ahora - desde > 3:          # cambia de baile solo si el nuevo dura 3 s
+            self.estilo_baile = (nuevo, ahora)                 # desde: la última vez que se oyó este estilo
+            return nuevo
+        return actual
+
     def actualizar_golpe(self):
         """Qué tan fuerte suena la canción ahorita (0 a 1). Lo llaman Brooh y la ventanilla; corre máx. cada 30 ms."""
         ahora = time.monotonic()
         if ahora - self.hora_golpe < 0.03:
             return
         self.hora_golpe = ahora
+        oido = self.lector_bajos.oido if self.lector_bajos is not None and self.lector_bajos.funciona else None
         if self.musica_sonando():                         # (en los dos estilos: Brooh sigue el ritmo en todos lados)
-            pico = self.volumen.pico(self.musica.get("app", ""))
+            if oido is not None:                           # los bajos de verdad: Brooh late con el bombo, no con la voz
+                pico = oido.bajo
+                if oido.bombos != self.bombos_vistos:
+                    self.bombos_vistos, self.bombo = oido.bombos, 1.0
+            else:
+                pico = self.volumen.pico(self.musica.get("app", ""))
+                if pico is not None and pico > self.golpe + 0.25:        # sin bajos: un salto fuerte cuenta como bombo
+                    self.bombo = 1.0
             if pico is None:                   # sin medidor: un pulso a 120 golpes por minuto
                 pico = max(0.0, math.sin(ahora * math.pi * 2)) ** 3
             # sube rápido con cada golpe y baja despacito (así se ve "bailar" y no temblar)
@@ -4105,6 +4205,10 @@ class Brooh(QWidget):
     def abrir_libreta(self):
         self.estrenar_ventana("ventana_libreta", VentanaLibreta)
         self.ventana_libreta.mostrar()
+
+    def abrir_celular(self):
+        self.estrenar_ventana("ventana_celular", VentanaCelular)
+        self.ventana_celular.mostrar()
 
     def abrir_manual(self, capitulo=None):
         self.estrenar_ventana("ventana_manual", VentanaManual)
@@ -5289,8 +5393,15 @@ class Brooh(QWidget):
         fondo.setColorAt(1, QColor(214, 218, 225) if claro else QColor(22, 23, 28))
         pintor.setBrush(fondo)
         pintor.drawPath(forma)
+        sonando = self.musica_sonando()
         if self.flota():
-            tira_de_luz(pintor, caja, caja.height() / 2, 0.5)
+            tira_de_luz(pintor, caja, caja.height() / 2, 0.5 + (0.8 * self.golpe if sonando else 0),
+                        self.luz_musica() if sonando else None)
+        if sonando:                                    # la música se siente en el borde: un filo que late con los bajos
+            pintor.setBrush(Qt.NoBrush)
+            pintor.setPen(QPen(con_transparencia(self.luz_musica(), int(35 + 150 * limitar(self.golpe))), 1.2))
+            pintor.drawPath(forma_redondeada(caja.adjusted(0.6, 0.6, -0.6, -0.6), 8))
+            self.pintar_onda(pintor, caja, 8.5)
         # los ojos bajan desde adentro (como asomándose) y miran hacia el mouse
         asomo = suave(limitar((e - 0.5) / 0.5))
         encima = self.zona_bajo_mouse == "r_mostrar"
@@ -5379,7 +5490,7 @@ class Brooh(QWidget):
         claro = self.config["tema"] == "claro"
         r = self.rendimiento
         carga = max(r.get("cpu") or 0, r.get("ram") or 0)
-        colores = {"musica": self.color_portada or COLOR_LUZ, "hoy": QColor(79, 179, 230),
+        colores = {"musica": self.luz_musica(), "hoy": QColor(79, 179, 230),
                    "rend": QColor(76, 196, 106) if carga < 70 else QColor(240, 190, 70) if carga < 90 else QColor(235, 90, 80),
                    "enfoque": acento_de_luz(franja(self.sesion.luz)) if self.sesion is not None else COLOR_LUZ}
         pintor.save()
@@ -5549,9 +5660,6 @@ class Brooh(QWidget):
         if self.pantalla == "captura" and self.apertura > 0.9 and getattr(self, "ver_historial", False):
             self.desde_copiado = int(limitar(self.desde_copiado + (1 if evento.angleDelta().y() < 0 else -1),
                                              0, max(0, len(self.copiados) - self.POR_PAGINA_COPIADOS)))
-            return
-        if self.pantalla == "repisa" and self.apertura > 0.9:
-            self.repisa.rueda(1 if evento.angleDelta().y() < 0 else -1)
             return
         if self.pantalla == "correo" and self.apertura > 0.9:
             self.correo.rueda(1 if evento.angleDelta().y() < 0 else -1)

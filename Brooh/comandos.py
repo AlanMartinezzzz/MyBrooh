@@ -38,7 +38,7 @@ INTERRUPTORES = {"r_nomolestar": "no_molestar", "r_islas": "islas_guardadas", "r
 TECLAS_DE_COMANDO = {"hablar": ATAJO_IA_HABLAR}
 ORILLA, ANCHO, CAMPO, FILA, A_LA_VISTA = 26, 540, 52, 40, 7
 # Las fichas de la cápsula vacía: (clave, nombre corto). Cuatro por renglón.
-FICHAS = [("pdf", "PDF"), ("enfoque", "Enfoque"), ("captura", "Captura"), ("repisa", "Repisa"), ("libreta", "Libreta"),
+FICHAS = [("pdf", "PDF"), ("enfoque", "Enfoque"), ("captura", "Captura"), ("celular", "Del celular"), ("libreta", "Libreta"),
           ("correo", "Correo"), ("ia", "Brooh IA"), ("hablar", "Hablar")]
 COLUMNAS, FICHA_ALTO, ENTRE = 4, 74, 6
 RENGLONES_CON_FICHAS = 3                                   # debajo de las fichas se ven tres renglones más
@@ -90,6 +90,7 @@ class Comandos(QWidget):
         self.campo.installEventFilter(self)
         self.terminado.connect(lambda bien, mensaje: bien or brooh.avisar("No pude", mensaje))
         self.reloj = QTimer(self)                                   # solo corre mientras algo se mueve
+        self.reloj.setTimerType(Qt.PreciseTimer)          # el reloj normal de Windows va de 15 en 15 ms: daba tirones
         self.reloj.timeout.connect(self.paso)
 
     # ---------- abrir y cerrar ----------
@@ -149,10 +150,9 @@ class Comandos(QWidget):
     def como_va(self, clave):
         """Lo que dice una ficha: cómo va esa herramienta ahora, o qué hace."""
         b = self.brooh
-        cosas, correos = len(b.repisa.cosas), len(b.correo.correos)
+        correos = len(b.correo.correos)
         ahora = {"pdf": "Tu ventanilla sigue abierta" if b.ventanilla is not None else "",
                  "enfoque": f"Faltan {b.sesion.texto_tiempo()}" if b.sesion is not None else "",
-                 "repisa": f"{cosas} {'cosa guardada' if cosas == 1 else 'cosas guardadas'}" if cosas else "",
                  "correo": ("Conecta tu Gmail" if not b.correo.conectado else
                             f"{correos} {'importante' if correos == 1 else 'importantes'}" if correos else ""),
                  }.get(clave)
@@ -173,19 +173,10 @@ class Comandos(QWidget):
                           lambda: b.agregar_archivos(para_pdf)))
         elif datos is not None and datos.hasText() and not archivos:
             salen.append(("chat", "Resumir lo que copiaste", lambda: b.abrir_ia("Resume lo que copié", enviar=True)))
-        if archivos or datos is not None and datos.hasText():
-            salen.append(("folder", "Guardar en la Repisa lo que copiaste", lambda: self.guardar_copiado()))
         tema = b.ultimos_temas(1)
         if b.sesion is None and tema:
             salen.insert(0, ("reloj", f"Seguir con {tema[0]['nombre']}", lambda: self.hacer(f"md_tema_{tema[0]['clave']}")))
         return [(icono, texto, "Ahora", que) for icono, texto, que in salen[:2]]
-
-    def guardar_copiado(self):
-        datos = QGuiApplication.clipboard().mimeData()
-        if datos is not None and self.brooh.repisa.recibir(datos):
-            self.hacer("repisa")
-        else:
-            self.brooh.avisar("Ya está en la Repisa", "O no lo puedo guardar")
 
     def estado(self, clave):
         if clave in INTERRUPTORES:
@@ -206,10 +197,10 @@ class Comandos(QWidget):
         elif clave == "r_enrollar" and b.config.get("enrollado"):
             b.accion("r_mostrar")
         else:
-            if clave in ("pdf", "repisa", "correo"):                # su botón las abre y las cierra; aquí siempre se abren
+            if clave in ("pdf", "correo"):                # su botón las abre y las cierra; aquí siempre se abren
                 b.pantalla = "inicio"
             b.accion(clave)
-            if clave in ("pdf", "enfoque", "repisa", "correo") or clave.startswith("md_tema_"):     # se ven dentro de Brooh
+            if clave in ("pdf", "enfoque", "correo") or clave.startswith("md_tema_"):     # se ven dentro de Brooh
                 b.ms_mantener_abierto = max(b.ms_mantener_abierto, 6000)
 
     def ordenar(self, orden, texto):

@@ -47,7 +47,7 @@ BARRA = [
     ("pdf", "doc", 69, "Herramientas PDF"),
     ("enfoque", "reloj", 100, "Modo enfoque"),
     ("captura", "tijera", 131, "Captura inteligente"),
-    ("repisa", "folder", 162, "Repisa"),
+    ("celular", "celular", 162, "Del celular"),
     ("libreta", "libreta", 193, "Libreta"),
     ("correo", "sobre", 224, "Correo"),
     ("ia", "chat", 255, "Brooh IA"),
@@ -57,7 +57,7 @@ BARRA = [
 BARRA_SEPARADOR_X = 273.5
 # Qué hace cada una, cortito para que se lea entero: lo dice la barra al pasar el mouse y las fichas de la cápsula
 EN_CORTO = {"todo": "Verlas todas", "pdf": "Convierte y une", "enfoque": "Concéntrate", "captura": "Copia lo que ves",
-            "repisa": "Guarda para luego", "libreta": "Apuntes y tareas", "correo": "Lo importante",
+            "celular": "Fotos a tu compu", "libreta": "Apuntes y tareas", "correo": "Lo importante",
             "ia": "Pregúntale algo", "hablar": "Dime algo"}
 BARRA_FONDO = (20, 340)                         # dónde empieza y termina el fondo de la barra (x)
 

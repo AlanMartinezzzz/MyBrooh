@@ -145,6 +145,7 @@ class Cuadro(QDialog):
         ancho = max(ancho, fila.minimumSize().width()) + 2 * (ORILLA + 26)
         self.setFixedSize(ancho, orden.totalHeightForWidth(ancho))
         self.reloj = QTimer(self)
+        self.reloj.setTimerType(Qt.PreciseTimer)          # el reloj normal de Windows va de 15 en 15 ms: daba tirones
         self.reloj.timeout.connect(self.paso)
 
     def rotulo(self, texto, letra, color):

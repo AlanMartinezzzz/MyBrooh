@@ -154,8 +154,8 @@ class VentanaPoliticas(VentanaPintada):
     def al_tocar(self, zona, punto):
         if zona == "cerrar":
             QApplication.quit()
-        elif zona == "ampliar":
-            self.ampliar()
+        elif zona in ("ampliar", "fijar"):
+            super().al_tocar(zona, punto)
         elif zona == "atras":
             self.ir(-1)
         elif zona == "siguiente":

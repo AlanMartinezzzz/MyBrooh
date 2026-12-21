@@ -295,6 +295,9 @@ def _pintar_superficie(pintor, rect, radio, tipo):
         pintor.setBrush(cuerpo)
         pintor.drawPath(forma)
         _filo(pintor, forma, rect, LED, 46, 10)              # sin orilla: solo la luz que le pega en el canto
+        if isla:                                             # el brillo de la laca: una franja de luz arriba
+            pintor.setPen(QPen(QColor(255, 255, 255, 34), 1.4, Qt.SolidLine, Qt.RoundCap))
+            pintor.drawLine(QPointF(rect.left() + radio * 1.1, rect.top() + 2.2), QPointF(rect.right() - radio * 1.1, rect.top() + 2.2))
         if tipo != "tarjeta":
             tira_de_luz(pintor, rect, radio)
     elif m == "relieve":
@@ -312,6 +315,13 @@ def _pintar_superficie(pintor, rect, radio, tipo):
         pintor.setBrush(cuerpo)
         pintor.setPen(QPen(QColor(255, 255, 255, 9), 1))
         pintor.drawPath(forma)
+        if isla:                                             # una ranura maquinada: sombra y luz, una junto a otra
+            ranura = forma_redondeada(rect.adjusted(3.5, 3.5, -3.5, -3.5), max(2.0, radio - 3.5))
+            pintor.setBrush(Qt.NoBrush)
+            pintor.setPen(QPen(QColor(0, 0, 0, 60), 1))
+            pintor.drawPath(ranura)
+            pintor.setPen(QPen(QColor(255, 255, 255, 16), 1))
+            pintor.drawPath(ranura.translated(0, 1))
     elif m == "camara":
         if not isla:
             pintor.setBrush(Qt.NoBrush)
@@ -326,6 +336,11 @@ def _pintar_superficie(pintor, rect, radio, tipo):
         pintor.drawPath(forma)
         if isla:                                             # un aro de latón, como el de una lente
             _filo(pintor, forma_redondeada(rect.adjusted(2, 2, -2, -2), max(2.0, radio - 2)), rect, LATON, 30, 170, 1.3)
+            costura = QPen(QColor(205, 180, 140, 70), 0.9, Qt.CustomDashLine, Qt.RoundCap)   # la funda de cuero, cosida
+            costura.setDashPattern([2.5, 3])
+            pintor.setBrush(Qt.NoBrush)
+            pintor.setPen(costura)
+            pintor.drawPath(forma_redondeada(rect.adjusted(5, 5, -5, -5), max(2.0, radio - 5)))
         elif tipo != "barra":
             interior = forma_redondeada(rect.adjusted(5, 5, -5, -5), max(2.0, radio - 4))
             pintor.setBrush(Qt.NoBrush)
@@ -357,6 +372,11 @@ def _pintar_superficie(pintor, rect, radio, tipo):
         pintor.drawPath(forma)
         if isla:                                             # una lucecita engarzada en la orilla
             rombo(pintor, QPointF(rect.center().x(), rect.bottom()), 2.6 if rect.height() < 70 else 3.4, LUZ_PALIDA)
+            pintor.setPen(Qt.NoPen)                          # y plancton que brilla a lo largo de la orilla de abajo
+            for i, (x, tam, alfa) in enumerate(((0.24, 1.1, 90), (0.33, 0.7, 60), (0.41, 0.9, 75), (0.59, 0.9, 75),
+                                                (0.67, 0.7, 60), (0.76, 1.1, 90))):
+                pintor.setBrush(_rgba(LUZ_PALIDA, alfa))
+                pintor.drawEllipse(QPointF(rect.left() + rect.width() * x, rect.bottom() - 2.2 - (i % 2) * 1.2), tam, tam)
         if grande:
             t = 30 if tipo == "ventana" else 22
             for x, gx in ((rect.left() - 4, 1), (rect.right() + 4, -1)):
@@ -391,6 +411,11 @@ def _pintar_superficie(pintor, rect, radio, tipo):
             for x, y in ((rect.left() + 3.5, rect.top() + 3.5), (rect.right() - 3.5, rect.top() + 3.5),
                          (rect.left() + 3.5, rect.bottom() - 3.5), (rect.right() - 3.5, rect.bottom() - 3.5)):
                 remache(pintor, QPointF(x, y), 3.8 if tipo == "ventana" else 3.0)
+        if isla and rect.width() > 60:                       # en las islas, musgo en dos esquinas opuestas
+            for c, largo, giro, color in ((QPointF(rect.left() + radio * 0.55, rect.bottom() - 1), 9, -30, QColor(110, 154, 68)),
+                                          (QPointF(rect.left() + radio * 0.55 + 7, rect.bottom() + 1), 7, 10, QColor(143, 196, 90)),
+                                          (QPointF(rect.right() - radio * 0.6, rect.top() + 1), 9, 205, QColor(94, 138, 58))):
+                hoja(pintor, c, largo, giro, color)
         if tipo == "ventana":                                 # un poco de musgo en dos esquinas
             for c, largo, giro, color in ((QPointF(rect.left() + 10, rect.bottom() - 3), 15, -25, QColor(110, 154, 68)),
                                           (QPointF(rect.left() + 22, rect.bottom() + 1), 11, 15, QColor(143, 196, 90)),

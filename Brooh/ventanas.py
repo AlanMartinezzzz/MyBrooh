@@ -83,12 +83,15 @@ class VentanaPintada(QWidget):
     """Base de las ventanas de Brooh: tarjeta de vidrio con sombra, encabezado para arrastrarla, ✕ para cerrar,
     y botones que se iluminan, se hunden al presionarlos y hacen "pop" al soltarlos.
     Se estira desde cualquier orilla: todo su contenido crece igual, y la próxima vez se abre del mismo tamaño.
-    El botón junto a la ✕, F11 o doble clic arriba la amplían a toda la pantalla."""
+    El botón junto a la ✕, F11 o doble clic arriba la amplían a toda la pantalla. La chincheta la deja encima de todo
+    o la vuelve una ventana normal, con su lugar en la barra de tareas; cada ventana recuerda cómo la dejaste."""
     ANCHO, ALTO, TITULO = 600, 420, ""
     ZOOM_MAXIMO = None                                # con un número, sus letras no crecen más que eso: el resto es espacio para trabajar
 
     def __init__(self, brooh):
-        super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
+        self.fijada = brooh.config.get("fijadas", {}).get(type(self).__name__, True) is not False
+        super().__init__(None, self.banderas())
+        self.setWindowTitle(f"{self.TITULO} - Brooh" if self.TITULO and "Brooh" not in self.TITULO else self.TITULO or "Brooh")   # lo que dice la barra de tareas
         self.setAttribute(Qt.WA_TranslucentBackground)
         siempre_visible_en_mac(self)
         self.setMouseTracking(True)
@@ -112,6 +115,7 @@ class VentanaPintada(QWidget):
         self.fuente_negrita = fuente("texto", 10, QFont.DemiBold)
         self.fuente_titulo = fuente("titulo", 14, QFont.Bold)
         self.reloj = QTimer(self)
+        self.reloj.setTimerType(Qt.PreciseTimer)          # el reloj normal de Windows va de 15 en 15 ms: daba tirones
         self.reloj.timeout.connect(self.paso)
         self.reloj.start(MS_POR_PASO)
 
@@ -235,12 +239,13 @@ class VentanaPintada(QWidget):
         self.update()
 
     def animando(self):
-        return self.k < 0.995 or bool(self.rebote) or self.presionado is not None or \
+        return self.k < 0.995 or bool(self.rebote) or self.presionado is not None or getattr(self.brooh, "bombo", 0) > 0.03 or \
             any(v or x != meta for x, v, meta in self.resortes.values())
 
     def zonas(self):
         t = self.tarjeta()
-        return {"cerrar": QRectF(t.right() - 42, t.top() + 14, 26, 26), "ampliar": QRectF(t.right() - 74, t.top() + 14, 26, 26)}
+        return {"cerrar": QRectF(t.right() - 42, t.top() + 14, 26, 26), "ampliar": QRectF(t.right() - 74, t.top() + 14, 26, 26),
+                "fijar": QRectF(t.right() - 106, t.top() + 14, 26, 26)}
 
     def zona_en(self, punto):
         return next((z for z, r in self.zonas().items() if r.contains(punto)), None)
@@ -292,6 +297,8 @@ class VentanaPintada(QWidget):
 
     def ayuda_de(self, zona):
         """Lo que se lee al dejar el mouse encima de un botón que solo tiene dibujo."""
+        if zona == "fijar":
+            return "Dejar de estar encima de todo" if self.fijada else "Dejar encima de todo"
         return ("Regresar" if self.esta_amplia() else "Ampliar") if zona == "ampliar" else ""
 
     def hacia(self, cual, meta):
@@ -308,6 +315,24 @@ class VentanaPintada(QWidget):
             self.close()
         elif zona == "ampliar":
             self.ampliar()
+        elif zona == "fijar":
+            self.fijar()
+
+    def banderas(self):
+        """Fijada: encima de todo y sin lugar en la barra de tareas. Suelta: una ventana normal."""
+        return Qt.FramelessWindowHint | (Qt.WindowStaysOnTopHint | Qt.Tool if self.fijada else Qt.Window)
+
+    def fijar(self):
+        self.fijada = not self.fijada
+        self.brooh.config.setdefault("fijadas", {})[type(self).__name__] = self.fijada
+        guardar_config(self.brooh.config)
+        donde = self.geometry()
+        self.setWindowFlags(self.banderas())                 # cambiar las banderas la esconde: se vuelve a mostrar igual
+        siempre_visible_en_mac(self)
+        self.setGeometry(donde)
+        self.show()
+        self.raise_()
+        self.activateWindow()
 
     # --- dibujo común ---
     def paintEvent(self, evento):
@@ -342,10 +367,28 @@ class VentanaPintada(QWidget):
         pintor.drawPixmap(0, 0, self.foto)
 
     def pintar(self, pintor):
+        self.memoria = {}                                    # lo calculado una vez sirve para todo el cuadro
+        try:
+            self.pintar_todo(pintor)
+        finally:
+            self.memoria = None
+
+    def recordar(self, clave, calcular):
+        """Mientras se dibuja un cuadro, calcula una sola vez (zonas, partes...). Fuera del dibujo siempre calcula: algo pudo cambiar."""
+        memoria = getattr(self, "memoria", None)
+        if memoria is None:
+            return calcular()
+        if clave not in memoria:
+            memoria[clave] = calcular()
+        return memoria[clave]
+
+    def pintar_todo(self, pintor):
         pintor.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
         pintor.scale(self.escala_ventana(), self.escala_ventana())
         t = self.tarjeta()
         pintar_tarjeta(pintor, t)
+        if hasattr(self.brooh, "pintar_onda"):            # con tu música, el bombo también se siente aquí
+            self.brooh.pintar_onda(pintor, t, RADIO_VENTANA.get(MATERIAL_ACTUAL, 22))
         pintor.setFont(self.fuente_titulo)
         pintor.setPen(color_ventana("texto"))
         pintor.drawText(QRectF(t.left() + 24, t.top() + 12, 400, 30), Qt.AlignLeft | Qt.AlignVCenter, self.TITULO)
@@ -360,6 +403,13 @@ class VentanaPintada(QWidget):
             pintor.setBrush(Qt.NoBrush)
             for raya in rayas[zona]:
                 pintor.drawPolyline(QPolygonF([centro + QPointF(*p) for p in raya]))
+        if "fijar" in zonas:
+            centro = zonas["fijar"].center()
+            color = QColor(self.boton_redondo(pintor, centro, "fijar"))
+            if not self.fijada:
+                color.setAlphaF(color.alphaF() * 0.6)
+            pintar_icono(pintor, "chincheta" if self.fijada else "chincheta_suelta", centro,
+                         0.78 + 0.16 * math.sin(self.rebote.get("fijar", 0.0) * math.pi), color)
         self.pintar_contenido(pintor)
         pintar_agarradera(pintor, t, color_ventana("tenue"))
 
@@ -519,12 +569,13 @@ PAGINAS_MANUAL = [
         "» Copiado hace poco",
         "Toca una línea para copiarla otra vez. Se borra al cerrarme.",
     ]),
-    ("Repisa", [
-        "Dame algo y te lo cuido.",
-        "• Arrastra archivos, fotos o texto sobre mí.",
-        "• Para sacarlo, toca la carpeta de mi barra y arrástralo a donde quieras.",
-        "» Tus archivos",
-        "Solo recuerdo dónde están: no los muevo ni los borro.",
+    ("Del celular", [
+        "Manda fotos y archivos de tu celular a esta compu.",
+        "• Toca el celular de mi barra y escanea el código con tu cámara.",
+        "• Elige fotos o archivos en tu celular. Llegan al instante.",
+        "• Arrástralos a otra app, únelos en un PDF o mándalos a la Libreta.",
+        "» Seguro",
+        "Va por tu propia red, sin internet. El código cambia cada vez y me apago a los 10 minutos sin uso.",
     ]),
     ("Correo", [
         "Te enseño solo lo importante de tu Gmail, sin spam ni promociones.",
@@ -707,7 +758,7 @@ class VentanaManual(VentanaPintada):
             self.pliego, self.giro = pliego, 0.0
 
     def al_tocar(self, zona, punto):
-        if zona in ("cerrar", "ampliar"):
+        if zona in ("cerrar", "ampliar", "fijar"):
             super().al_tocar(zona, punto)
         elif zona == "atras":
             self.ir(self.pliego - 1)
@@ -1144,7 +1195,7 @@ class VentanaAjustes(VentanaPintada):
         return zonas
 
     def al_tocar(self, zona, punto):
-        if zona in ("cerrar", "ampliar"):
+        if zona in ("cerrar", "ampliar", "fijar"):
             super().al_tocar(zona, punto)
         elif zona.startswith("sec="):
             if zona[4:] != self.seccion:

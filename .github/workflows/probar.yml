@@ -55,6 +55,10 @@ jobs:
         if: always()
         working-directory: Brooh
         run: python prueba_correo.py
+      - name: Del celular
+        if: always()
+        working-directory: Brooh
+        run: python prueba_celular.py
       - name: Privacidad, ajustes, PDF y órdenes
         if: always()
         working-directory: Brooh

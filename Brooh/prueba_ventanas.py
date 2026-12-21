@@ -60,6 +60,7 @@ def llegar(ventana):
 
 def revisar_pintada(ventana):
     ventana.mostrar()
+    assert ventana.windowTitle() and "python" not in ventana.windowTitle().lower()     # lo que dice la barra de tareas
     assert not ventana.reloj_tamano.isActive()             # abrirse (quizá recortada) no cambia el tamaño que recuerda
     ventana.resize(ventana.normal)                         # la pantalla de mentira mide 800x800: ahí se abre recortada
     QTest.qWait(60)
@@ -85,6 +86,14 @@ def revisar_pintada(ventana):
     assert ventana.vuelo and not ventana.grab().isNull()
     llegar(ventana)
     assert ventana.geometry() == chica and not ventana.esta_amplia()
+    zonas = ventana.zonas()                                # la chincheta no se encima con nada
+    assert not [n for n, r in zonas.items() if n != "fijar" and r.intersects(zonas["fijar"])], type(ventana).__name__
+    QTest.mouseClick(ventana, Qt.LeftButton, pos=(zonas["fijar"].center() * ventana.escala_ventana()).toPoint())
+    nombre = type(ventana).__name__
+    assert not ventana.fijada and not ventana.windowFlags() & Qt.WindowStaysOnTopHint and ventana.isVisible()
+    assert ventana.geometry() == chica and cargar_config()["fijadas"][nombre] is False and not ventana.grab().isNull()
+    ventana.fijar()                                        # y otra vez encima de todo
+    assert ventana.fijada and ventana.windowFlags() & Qt.WindowStaysOnTopHint and cargar_config()["fijadas"][nombre]
     ventana.resize(ventana.normal * 1.2)
     ventana.guardar_tamano()
     z = ventana.escala_ventana()
@@ -140,7 +149,7 @@ for estilo in ("original", "estandar", "relieve", "analogico", "abismo", "ruinas
     assert sum(isinstance(w, type(m)) and w.brooh is b for w in app.topLevelWidgets()) == 1
     b.hoy_abierta, b.vis_hoy, b.ext_hoy = True, 1.0, 1.0
     for dormido in (True, False):                            # cada pantalla de Brooh se dibuja y cada una dice qué se puede tocar
-        for b.pantalla in ("inicio", "pdf", "captura", "repisa", "correo", "enfoque", "enfoque_fin", "respirar", "islas", "pronto", "aviso"):
+        for b.pantalla in ("inicio", "pdf", "captura", "correo", "enfoque", "enfoque_fin", "respirar", "islas", "pronto", "aviso"):
             b.apertura, b.abierto = (0.0, False) if dormido else (1.0, True)
             assert not b.grab().isNull() and b.zonas() is not None, b.pantalla
     b.apertura, b.abierto = 0.0, False                       # las islas se ven más chicas: se tocan justo donde se ven

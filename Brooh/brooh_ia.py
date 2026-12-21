@@ -2207,6 +2207,7 @@ class AvatarBrooh(QWidget):
         self.parpadeando = 0.0
         self.estado_fijo = "normal"
         self.reloj = QTimer(self)
+        self.reloj.setTimerType(Qt.PreciseTimer)          # el reloj normal de Windows va de 15 en 15 ms: daba tirones
         self.reloj.timeout.connect(self.paso)
         self.setCursor(Qt.PointingHandCursor)
 
@@ -2470,6 +2471,7 @@ class Puntos(QWidget):
         self.setFixedSize(46, 22)
         self.t = 0.0
         self.reloj = QTimer(self)
+        self.reloj.setTimerType(Qt.PreciseTimer)          # el reloj normal de Windows va de 15 en 15 ms: daba tirones
         self.reloj.timeout.connect(self.paso)
 
     def showEvent(self, evento):
@@ -2502,6 +2504,7 @@ class OndaVoz(QWidget):
         self.setMinimumHeight(32)
         self.barras = [0.0] * 28
         self.reloj = QTimer(self)
+        self.reloj.setTimerType(Qt.PreciseTimer)          # el reloj normal de Windows va de 15 en 15 ms: daba tirones
         self.reloj.timeout.connect(self.paso)
 
     def showEvent(self, evento):

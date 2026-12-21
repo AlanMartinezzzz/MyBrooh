@@ -839,23 +839,6 @@ class BarraJuego(QWidget):
             pintor.drawEllipse(centro, 1.3, 1.3)
 
 
-def color_de_portada(imagen):
-    """El color 'con más vida' de una portada (para pintar la isla de música con él). None si no hay portada."""
-    if imagen is None or imagen.isNull():
-        return None
-    chica = imagen.scaled(16, 16, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-    mejor, puntos = None, -1.0
-    for y in range(16):
-        for x in range(16):
-            c = chica.pixelColor(x, y)
-            puntos_c = c.hsvSaturationF() * 0.7 + c.valueF() * 0.3        # colorido y no muy oscuro
-            if puntos_c > puntos:
-                mejor, puntos = c, puntos_c
-    color = QColor.fromHsvF(max(0.0, mejor.hsvHueF()), min(0.85, max(0.45, mejor.hsvSaturationF())),
-                            max(0.80, mejor.valueF()))
-    return color
-
-
 def formato_tiempo(segundos):
     """125 -> '2:05'"""
     segundos = max(0, int(segundos))

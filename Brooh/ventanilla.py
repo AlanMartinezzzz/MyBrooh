@@ -220,6 +220,7 @@ class Ventanilla(QWidget):
 
         self.agregar(archivos)
         self.reloj = QTimer(self)
+        self.reloj.setTimerType(Qt.PreciseTimer)          # el reloj normal de Windows va de 15 en 15 ms: daba tirones
         self.reloj.timeout.connect(self.paso_de_animacion)
         self.reloj.start(MS_POR_PASO)
         registro.info("Ventanilla abierta (%s)", self.modo)

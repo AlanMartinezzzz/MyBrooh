@@ -439,4 +439,30 @@ for antes, despues in (("(1) Instagram" + CHROME, "(23) Instagram" + CHROME), ("
 assert enfoque.titulo_fijo("Física y 3 páginas de apuntes (2024)") == "Física y 3 páginas de apuntes (2024)"
 assert set(AvisoDistraccion(falso).botones()) == {"cerrar_ya", "permitir"}
 print("Distracciones: bien", flush=True)
+
+# ---------- los bajos: el bombo sí, platillos y voces no ----------
+import numpy as np
+from bajos import Oido
+fs, paso = 48000, 576
+t_ = np.arange(fs * 4) / fs
+ruido = np.random.default_rng(1).standard_normal(len(t_))
+platillo, voz = 0.2 * ruido * (np.sin(2 * np.pi * 8000 * t_) > 0), 0.4 * np.sin(2 * np.pi * 440 * t_)
+envolvente = np.zeros(len(t_))
+for inicio in np.arange(0, 4, 0.5):                       # 8 bombos de 60 Hz, uno cada medio segundo
+    i, n = int(inicio * fs), int(0.15 * fs)
+    envolvente[i:i + n] = np.exp(-np.arange(n) / (0.04 * fs))
+for senal, bombos in ((0.8 * envolvente * np.sin(2 * np.pi * 60 * t_) + platillo + voz, 8), (platillo + voz, 0)):
+    oido = Oido(fs)
+    for k in range(0, len(t_), paso):
+        oido.escuchar(senal[k:k + paso], ahora=k / fs)
+    assert oido.bombos == bombos, (oido.bombos, bombos)
+# el estilo de baile sale del tempo: balada, reggaetón, pop con golpes chuecos, electrónica pareja; sin bombo, tranquila
+for bpm, chueco, estilo in ((60, 0, "tranquila"), (92, 0, "urbana"), (112, 0.08, "pop"), (126, 0, "electronica")):
+    oido, hora = Oido(), 0.0
+    for i in range(12):
+        oido.golpes.append(hora)
+        hora += 60 / bpm * (1 + (chueco if i % 2 else -chueco))          # pop: un golpe se adelanta, otro se atrasa
+    assert oido.baile(oido.golpes[-1] + 0.1)[0] == estilo, (bpm, oido.baile(oido.golpes[-1] + 0.1))
+assert Oido().baile(5)[0] == "tranquila"
+print("Bajos: bien", flush=True)
 os._exit(0)

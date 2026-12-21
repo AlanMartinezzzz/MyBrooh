@@ -85,6 +85,9 @@ if __name__ == "__main__":
     config_inicial = cargar_config()
     if config_inicial.get("escala", "estandar") != "estandar":   # tamaño de Brooh: se fija ANTES de crear la app
         os.environ["QT_SCALE_FACTOR"] = str(factor_de_escala(config_inicial["escala"]))
+    if os.name == "nt":                       # la barra de tareas muestra a Brooh como Brooh, no como «python»
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Brooh.Brooh")
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)   # sigue vivo aunque cierres el selector de archivos
     cargar_fuentes()                           # las letras de los estilos (fuentes/)

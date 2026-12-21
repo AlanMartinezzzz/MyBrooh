@@ -58,6 +58,9 @@ assert l.adivinar(original.name) is None
 tarea = l.guardar_tarea(original, "Biología", "Célula", "La mitocondria produce energía", "2026-12-18")
 assert original.exists() and tarea.archivo.read_bytes() == b"%PDF-1.4" and l.adivinar("Mitocondria 2.pdf") == ("Biología", "Célula")
 assert l.buscar("energia") == [tarea]
+assert tarea.tipo == "tarea" and cadena.tipo == "apunte"                    # las de antes se acomodan solas
+assert guardado.Hoja(cadena.ruta, {"tipo": "apunte", "entrega": "2026-12-18"}).tipo == "apunte"
+assert guardado.Hoja(cadena.ruta, {"tipo": "raro", "entregada": True}).tipo == "tarea"
 
 # ---------- mover, renombrar, borrar ----------
 (casa / "Libreta" / "Historia" / "Revolución Mexicana" / "mitocondrias.pdf").write_text("otro")
@@ -196,8 +199,12 @@ assert len(m.trazos) == 3
 QTest.keyClick(m, Qt.Key_Z, Qt.ControlModifier)
 assert len(m.trazos) == 2 and len(m.cuerpo.parrafos()) == 1
 assert Trazo.de({"color": "#000000", "p": "1 2"}) is None and Trazo.de({"p": "nan 1 1", "color": "red"}) is None
+assert "fondo" not in v.zonas()                          # el papel vive en la pestaña Hoja
+tocar(v, "pestana=hoja")
 tocar(v, "fondo")
-assert m.fondo == "cuadro"
+assert m.fondo == "cuadro" and v.pestana == "hoja"
+tocar(v, "modo=pluma")
+assert v.pestana == "texto" and v.nombre_pestana("texto") == "Pluma" and "tinta=#2f6fe4" in v.zonas()
 
 # ---------- cerrar y abrir: todo sigue ----------
 antes = m.datos()
@@ -239,8 +246,6 @@ pdf = v.hoja.pdf
 assert pdf.name == "Regla entrega.pdf" and len(PdfReader(pdf).pages) == 1 and "corto" in PdfReader(pdf).pages[0].extract_text()
 assert v.hoja.datos["entregada"] and v.texto_fecha() == "Entregada" and v.globo["titulo"] == "Lista para enviar"
 assert not list(pdf.parent.glob("*.tmp"))
-tocar(v, "repisa")
-assert Path(b.repisa.cosas[0]["ruta"]) == pdf
 tocar(v, "entregar")                                       # otra vez: el mismo PDF, no uno nuevo
 assert len(list(pdf.parent.glob("*.pdf"))) == 1
 v.al_tocar("globo_no", None)
@@ -285,6 +290,14 @@ for _ in range(2):
 assert v.hoja.archivo.name == "Célula 2 2.txt" and v.globo is None
 tocar(v, "archivo")
 assert Path(abiertos[-1]) == v.hoja.archivo
+copiado = QMimeData()                                     # un archivo copiado en el Explorador, pegado con Ctrl+V
+copiado.setUrls([QUrl.fromLocalFile(str(otra))])
+QGuiApplication.clipboard().setMimeData(copiado)
+v.mesa.enfocar()
+QTest.keyClick(v.mesa.viewport(), Qt.Key_V, Qt.ControlModifier)
+esperar(lambda: v.globo and v.globo.get("que"))
+assert v.globo["titulo"] == "Esto parece de Biología" and "Célula 2" not in v.mesa.cuerpo.toPlainText()
+v.al_tocar("globo_no", None)
 soltar(v, casa)
 assert v.globo["titulo"] == "Eso no lo puedo guardar"
 v.al_tocar("globo_no", None)
@@ -295,6 +308,66 @@ esperar(lambda: v.globo and v.globo.get("que"))
 tocar(v, "acomodar")
 assert v.mesa.paginas[1].alto == ANCHO * 900 / 400 and not v.grab().isNull()
 
+# ---------- tareas y apuntes ----------
+assert v.seccion == "tareas" and v.hoja.tipo == "tarea" and [g for g, _ in v.grupos()] == ["Por entregar", "Entregadas"]   # el ensayo ya se entregó
+tocar(v, "seccion=apuntes")
+assert v.seccion == "apuntes" and v.hoja is None and not v.grab().isNull()          # Biología aún no tiene apuntes
+tocar(v, "nueva")
+nuevo = v.hoja
+assert nuevo.datos["tipo"] == "apunte" and "entregar" not in v.zonas() and "fecha" not in v.zonas()
+tocar(v, "seccion=tareas")
+assert v.hoja.tipo == "tarea" and "entregar" in v.zonas() and "fecha" in v.zonas()
+v.abrir(nuevo)
+dict(v.menu_de(next(f"fila={i}" for i, (c, _) in enumerate(v.filas_hojas()) if c is nuevo)))["Pasar a Tareas"]()
+assert nuevo.tipo == "tarea" and v.seccion == "tareas" and "tipo" in nuevo.ruta.read_text(encoding="utf-8")
+v.marcar(True)
+assert nuevo in v.grupos()[1][1] and nuevo not in v.grupos()[0][1] and not v.grab().isNull()
+
+# ---------- repasar un apunte con tarjetas ----------
+from libreta import tarjetas_de
+assert tarjetas_de([[["¿Qué es la célula?", "n"]], [["La unidad de la vida", ""]], [["", ""]], [["•  ¿Y el núcleo?", ""]],
+                    [["Guarda el ADN", ""]], [["¿Sin respuesta?", ""]], [["¿Otra pregunta?", ""]]]) == \
+    [("¿Qué es la célula?", "La unidad de la vida"), ("¿Y el núcleo?", "Guarda el ADN")]
+tocar(v, "seccion=apuntes")
+tocar(v, "nueva")
+assert "repasar" in v.zonas() and "entregar" not in v.zonas()
+tocar(v, "repasar")
+assert v.repaso is None and v.globo["titulo"] == "Aún no hay preguntas"
+v.al_tocar("globo_no", None)
+v.mesa.cuerpo.setPlainText("¿Capital de Francia?\nParís\n¿Capital de Italia?\nRoma")
+tocar(v, "repasar")
+assert v.repaso and not v.mesa.isVisible() and v.repaso["cola"][0] == ("¿Capital de Francia?", "París") and not v.grab().isNull()
+tocar(v, "rep_voltear")
+tocar(v, "rep_mal")                                        # la que no sabías vuelve a salir al final
+assert [p for p, _ in v.repaso["cola"]] == ["¿Capital de Italia?", "¿Capital de Francia?"]
+for _ in range(2):
+    tocar(v, "rep_voltear")
+    tocar(v, "rep_bien")
+assert not v.repaso["cola"] and v.repaso["bien"] == 1 and not v.grab().isNull()
+v.guardar()
+assert v.hoja.datos["repaso"] == {"¿Capital de Francia?": 1, "¿Capital de Italia?": 1}
+v.hoja.datos["repaso"]["¿Capital de Italia?"] = 3
+tocar(v, "rep_otra")                                       # la que menos has sabido sale primero
+assert v.repaso["cola"][0][0] == "¿Capital de Francia?"
+v.al_tocar("cerrar", None)                                 # Esc: termina el repaso, no cierra la libreta
+assert v.repaso is None and v.isVisible() and v.mesa.isVisible()
+
+# ---------- filtrar por tema ----------
+tocar(v, "seccion=apuntes")
+temas = v.temas_de()
+assert temas and "tema=" in v.zonas() and "tema_nuevo" in v.zonas()
+uno = temas[0]
+tocar(v, f"tema={temas.index(uno)}")
+assert v.filtro == uno and all(h.tema == uno for _, hojas in v.grupos() for h in hojas) and not v.grab().isNull()
+tocar(v, "nueva")                                          # lo nuevo cae en el tema que estás viendo
+assert v.hoja.tema == uno and v.mesa.titulo.vacio and v.mesa.titulo.document().isEmpty()
+v.preguntar = lambda *a, **k: "Fotosíntesis"
+tocar(v, "tema_nuevo")
+del v.preguntar
+assert v.hoja.tema == "Fotosíntesis" and v.filtro == "Fotosíntesis" and "Fotosíntesis" in v.temas_de()
+tocar(v, "tema=")
+assert v.filtro == ""
+
 # ---------- buscar, mover, renombrar, borrar ----------
 v.busca.setText("corto")
 assert [getattr(c, "titulo", c) for c, _ in v.filas_hojas()] == ["Cálculo", "Regla"] and not v.grab().isNull()
@@ -304,6 +377,7 @@ tocar(v, "mover")
 v.campos[1].setCurrentText("Derivadas")
 tocar(v, "acomodar")
 assert v.hoja.tema == "Derivadas" and v.hoja.pdf.is_file() and v.libreta.temas("Cálculo") == ["Derivadas"]      # el tema vacío se va
+v.cambiar_tipo(v.hoja)                                     # en Apuntes se ven sus temas
 respuestas.append("Derivadas e integrales")
 dict(v.menu_de("fila=0"))["Cambiar nombre"]()
 assert v.hoja.tema == "Derivadas e integrales" and v.hoja.titulo == "Regla"

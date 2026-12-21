@@ -240,12 +240,15 @@ class MiniBrooh(QWidget):
             self.lugar = casa
         self.animar(dt)
         if self.estado in ("casa", "pausa"):
-            self.espera -= dt
+            if not (self.estado == "casa" and self.pose_baile()):      # bailando no se va a pasear
+                self.espera -= dt
             if self.estado == "casa":
                 self.lugar = casa                      # si cambias el tamaño de la ventanilla, su lugar se mueve con ella
             if self.espera <= 0:
                 self.decidir(casa, largo)
         elif self.estado == "camina":
+            if self.brooh.baile():                     # empezó la música: deja el paseo y va directo a su lugar
+                self.meta = self.lugar + (casa - self.lugar + largo / 2) % largo - largo / 2
             falta = self.meta - self.lugar
             avance = min(abs(falta), self.ritmo() * dt)
             self.lugar += math.copysign(avance, falta)
@@ -290,6 +293,27 @@ class MiniBrooh(QWidget):
         self.giro += ((meta_giro - self.giro + 180) % 360 - 180) * min(1.0, 10 * dt)   # por el lado más corto
         self.mirar_mouse(dt)
 
+    def pose_baile(self):
+        """Si suena música y está en su casa, baila según el estilo de la canción (Brooh.baile()). Cada paso cae en el
+        bombo: b vale 1 en el golpe y se apaga; n cuenta los bombos para alternar de lado.
+        tranquila: se mece · urbana: dobla las rodillas en cada golpe · pop: saltitos de lado a lado ·
+        electronica: rebota rápido y cada 8 golpes da una vuelta."""
+        estilo = self.brooh.baile() if self.estado == "casa" else None
+        if not estilo:
+            return None
+        b, n = self.brooh.bombo, self.brooh.bombos_vistos
+        lado = 1 if n % 2 else -1
+        salto = math.sin(math.pi * (1 - b)) if b > 0.03 else 0.0          # sube y baja mientras el golpe se apaga
+        if estilo == "urbana":
+            return {"sube": 0.0, "aplasta": 0.22 * b, "voltea": 0.6 * lado, "vuelta": 0.0}
+        if estilo == "pop":
+            return {"sube": 8 * salto, "aplasta": 0.15 * b * b, "voltea": 0.7 * lado, "vuelta": 0.0}
+        if estilo == "electronica":
+            return {"sube": 4 * salto, "aplasta": 0.14 * b, "voltea": 0.3 * lado,
+                    "vuelta": suave(1 - b) if n % 8 == 0 and b > 0.03 else 0.0}
+        return {"sube": 1.5 * abs(math.sin(self.t * 2.2)), "aplasta": 0.08 * math.sin(self.t * 4.4),
+                "voltea": 0.85 * math.sin(self.t * 2.2), "vuelta": 0.0}
+
     def tamano(self):
         return TAMANOS_MINI.get(self.config.get("mini_tamano"), TAMANOS_MINI["normal"])
 
@@ -303,7 +327,7 @@ class MiniBrooh(QWidget):
                 self.vel_aplasta = 4.0
             if self.k_gesto >= 1:
                 self.gesto = ""
-        elif random.random() < 0.45 * dt:
+        elif random.random() < 0.45 * dt and not self.pose_baile():
             opciones = [g for g in GESTOS if GESTOS[g] < self.espera]       # solo lo que alcanza a terminar
             if opciones:
                 self.gesto, self.k_gesto = random.choice(opciones), 0.0
@@ -313,6 +337,8 @@ class MiniBrooh(QWidget):
             meta = 0.9 * self.lado * (1 if math.cos(math.radians(self.giro)) >= 0 else -1)
         elif self.gesto == "mira":
             meta = math.sin(self.k_gesto * 2 * math.pi)
+        elif self.pose_baile():
+            meta = self.pose_baile()["voltea"]
         else:
             meta = limitar(self.mirar.x() * 0.28, -0.7, 0.7)
         self.voltea += (meta - self.voltea) * min(1.0, 9 * dt)
@@ -405,6 +431,9 @@ class MiniBrooh(QWidget):
         self.estado = "camina"
 
     def decidir(self, casa, largo):
+        if self.estado != "casa" and self.brooh.baile():   # empezó la música: regresa a su lugar a bailar
+            self.ir_a(casa, largo)
+            return
         if self.estado == "casa":
             if random.random() < 0.3:                  # la vuelta completa a la ventanilla
                 self.meta, self.estado = casa + largo * random.choice((-1, 1)), "camina"
@@ -523,12 +552,17 @@ class MiniBrooh(QWidget):
                 x, y = 12 + 9 * k_z + 2 * math.sin(self.t * 3 + i), -10 - 18 * k_z
                 for fila, corre, ancho in ((0, 0, 3), (1, 1, 1), (2, 0, 3)):
                     p.fillRect(QRectF(x + corre * 1.6, y + fila * 1.6, ancho * 1.6, 1.6), c_z)
+        baile = self.pose_baile() if not self.gesto else None
+        if baile:
+            sube, aplasta = sube + baile["sube"], aplasta + baile["aplasta"]
         pintar_mini(p, self.personaje(), (arriba, abajo, ojo, brillo), t=self.t, fase=self.fase,
                     camina=self.estado == "camina" or viaja == "arana" or (self.estado == "cuelga" and self.espera <= 0),
                     aire=self.estado == "agarrado", motor=viaja == "robot", voltea=self.voltea,
-                    vuelta=suave(g) if self.gesto == "gira" else 0.0, aplasta=aplasta, sube=sube, piso=en_piso,
+                    vuelta=suave(g) if self.gesto == "gira" else baile["vuelta"] if baile else 0.0,
+                    aplasta=aplasta, sube=sube, piso=en_piso,
                     deshecho=1 - abs(2 * k - 1) if viaja == "pixel" else 0.0,
-                    apertura=apertura, feliz=self.feliz > 0 or self.gesto in ("salta", "saluda"), mirar=(self.mirar.x(), self.mirar.y()))
+                    apertura=apertura, feliz=self.feliz > 0 or self.gesto in ("salta", "saluda") or bool(baile),
+                    mirar=(self.mirar.x(), self.mirar.y()))
 
 
 def pintar_linea(p, personaje, borde, cuerpo, flojo, luz, masa, f=1.0):

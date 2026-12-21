@@ -26,6 +26,8 @@ FOTOS = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif"}
 ANCHO_COMODO = 1080                                 # en una ventana grande la hoja no pasa de aquí: se lee mejor y queda mesa a los lados
 MARCAS = {"#": "titulo", "-": "lista", "*": "lista", "[]": "pendiente"}          # al empezar un renglón, con un espacio
 VINETA, PENDIENTE, HECHO = "•  ", "☐  ", "☑  "
+RESALTE = QColor(255, 222, 80, 150)                 # el marcador amarillo de Resaltar, debajo de las letras
+ESTILOS = {"negrita", "subrayado", "cursiva", "tachado", "resaltar"}     # se ponen a lo elegido; el resto, al renglón
 
 
 # ------------------------------------------------------------------
@@ -106,12 +108,23 @@ def paginas_de(ruta):
 # ------------------------------------------------------------------
 #  Lo que escribes y lo que dibujas
 # ------------------------------------------------------------------
-class Letras(QGraphicsTextItem):
-    """Un texto que se puede editar. Guarda solo letras, títulos, negritas y subrayados: lo que pegas toma el estilo de la hoja."""
+def archivos_copiados():
+    """Los archivos que copiaste en el Explorador o el Finder, o [] si lo copiado son letras."""
+    return [Path(u.toLocalFile()) for u in QGuiApplication.clipboard().mimeData().urls() if u.isLocalFile()]
 
-    def __init__(self, mesa, letra, ancho, renglon, parrafos, al_terminar=None):
+
+def resaltado(forma):
+    return forma.background().style() != Qt.NoBrush
+
+
+class Letras(QGraphicsTextItem):
+    """Un texto que se puede editar. Guarda solo letras, títulos y estilos (negrita, cursiva, subrayado, tachado, resaltado):
+    lo que pegas toma el estilo de la hoja."""
+
+    def __init__(self, mesa, letra, ancho, renglon, parrafos, al_terminar=None, vacio=""):
         super().__init__()
         self.mesa, self.renglon, self.al_terminar = mesa, renglon, al_terminar      # al_terminar: qué hace Enter (solo el título)
+        self.vacio = vacio                                   # lo que se lee en gris mientras está vacío
         self.setFont(letra)
         self.setDefaultTextColor(QColor(NEGRO))
         self.document().setDocumentMargin(0)
@@ -127,13 +140,18 @@ class Letras(QGraphicsTextItem):
             if n:
                 cursor.insertBlock(formato)
             for letras, estilo in parrafo:
-                cursor.insertText(letras, self.formato("n" in estilo, "s" in estilo, "t" in estilo))
+                cursor.insertText(letras, self.formato("n" in estilo, "s" in estilo, "t" in estilo, "c" in estilo, "x" in estilo,
+                                                       "r" in estilo))
         self.document().clearUndoRedoStacks()
 
-    def formato(self, negrita=False, subrayado=False, titulo=False):
+    def formato(self, negrita=False, subrayado=False, titulo=False, cursiva=False, tachado=False, resaltado=False):
         f = QTextCharFormat()
         f.setFontWeight(QFont.Bold if negrita or self.font().bold() else QFont.Normal)
         f.setFontUnderline(subrayado)
+        f.setFontItalic(cursiva)
+        f.setFontStrikeOut(tachado)
+        if resaltado:
+            f.setBackground(RESALTE)
         f.setProperty(QTextCharFormat.FontPixelSize, 24 if titulo else self.font().pixelSize())
         return f
 
@@ -144,7 +162,8 @@ class Letras(QGraphicsTextItem):
             while not paso.atEnd():
                 f = paso.fragment()
                 forma = f.charFormat()
-                estilo = "n" * (forma.fontWeight() >= QFont.DemiBold) + "s" * forma.fontUnderline() + "t" * self.es_titulo(forma)
+                estilo = "n" * (forma.fontWeight() >= QFont.DemiBold) + "s" * forma.fontUnderline() + "t" * self.es_titulo(forma) + \
+                    "c" * forma.fontItalic() + "x" * forma.fontStrikeOut() + "r" * resaltado(forma)
                 pedazos.append([f.text(), estilo])
                 paso += 1
             salida.append(pedazos)
@@ -155,16 +174,21 @@ class Letras(QGraphicsTextItem):
         return not self.al_terminar and forma.font().pixelSize() > self.font().pixelSize()
 
     def poner_formato(self, cual):
-        """Negrita y subrayado, a lo elegido. Título, lista y pendiente, al renglón entero; otra vez, lo quita."""
+        """Los estilos (negrita, cursiva...), a lo elegido. Título, lista y pendiente, al renglón entero; otra vez, lo quita."""
         cursor = self.textCursor()
         ahora = cursor.charFormat()
-        if cual == "negrita":
+        if cual in ESTILOS:
             cambio = QTextCharFormat()
-            cambio.setFontWeight(QFont.Normal if ahora.fontWeight() >= QFont.DemiBold else QFont.Bold)
-            cursor.mergeCharFormat(cambio)
-        elif cual == "subrayado":
-            cambio = QTextCharFormat()
-            cambio.setFontUnderline(not ahora.fontUnderline())
+            if cual == "negrita":
+                cambio.setFontWeight(QFont.Normal if ahora.fontWeight() >= QFont.DemiBold else QFont.Bold)
+            elif cual == "subrayado":
+                cambio.setFontUnderline(not ahora.fontUnderline())
+            elif cual == "cursiva":
+                cambio.setFontItalic(not ahora.fontItalic())
+            elif cual == "tachado":
+                cambio.setFontStrikeOut(not ahora.fontStrikeOut())
+            else:
+                cambio.setBackground(QBrush(Qt.NoBrush) if resaltado(ahora) else QBrush(RESALTE))
             cursor.mergeCharFormat(cambio)
         elif cual == "titulo":
             poner = not self.es_titulo(ahora)
@@ -229,13 +253,17 @@ class Letras(QGraphicsTextItem):
         if self.al_terminar and evento.key() in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Tab, Qt.Key_Down):
             self.al_terminar()
             return
-        if evento.matches(QKeySequence.Paste):
+        archivos = archivos_copiados() if evento.matches(QKeySequence.Paste) else []
+        if archivos:                                         # copiaste archivos (no letras): entran como tareas
+            self.mesa.archivos.emit(archivos)
+        elif evento.matches(QKeySequence.Paste):
             texto = QGuiApplication.clipboard().text()
             cursor.insertText(" ".join(texto.split()) if self.al_terminar else texto)
             self.setTextCursor(cursor)
-        elif evento.matches(QKeySequence.Bold) or evento.matches(QKeySequence.Underline):
+        elif atajo := next((c for tecla, c in ((QKeySequence.Bold, "negrita"), (QKeySequence.Italic, "cursiva"),
+                                             (QKeySequence.Underline, "subrayado")) if evento.matches(tecla)), None):
             if not self.al_terminar:
-                self.poner_formato("negrita" if evento.matches(QKeySequence.Bold) else "subrayado")
+                self.poner_formato(atajo)
         elif self.al_terminar or cursor.hasSelection() or not self.con_marca(evento, cursor):
             super().keyPressEvent(evento)
         self.mesa.seguir_cursor(self)
@@ -250,9 +278,20 @@ class Letras(QGraphicsTextItem):
         super().focusOutEvent(evento)
         self.mesa.al_soltar(self)
 
+    def boundingRect(self):
+        """Siempre cabe la pista entera: si no, al escribir quedaría pintada su segunda línea."""
+        caja = super().boundingRect()
+        caja.setHeight(max(caja.height(), (self.vacio.count("\n") + 1) * self.renglon if self.vacio else 0))
+        return caja
+
     def paint(self, pintor, opcion, widget=None):
         opcion.state &= ~QStyle.State_HasFocus               # sin el recuadro de puntitos
         super().paint(pintor, opcion, widget)
+        if self.vacio and self.document().isEmpty():          # vacío: dice qué va aquí, en gris
+            pintor.setFont(self.font())
+            pintor.setPen(QColor(0, 0, 0, 80))
+            for n, renglon in enumerate(self.vacio.split("\n")):     # cada línea de la pista en su renglón
+                pintor.drawText(QRectF(0, n * self.renglon, self.textWidth(), self.renglon), Qt.AlignLeft | Qt.AlignVCenter, renglon)
 
 
 def contorno(puntos):
@@ -420,6 +459,7 @@ class Trazo(QGraphicsItem):
 # ------------------------------------------------------------------
 class Mesa(QGraphicsView):
     cambio = Signal()                                        # escribiste, dibujaste o borraste
+    archivos = Signal(object)                            # pegaste archivos con Ctrl+V: [rutas]
     movida = Signal()                                        # cambió lo que se ve sin tocar la hoja: el zoom, la herramienta, lo elegido
 
     def __init__(self, padre=None):
@@ -475,9 +515,11 @@ class Mesa(QGraphicsView):
                 y += alto
         self.apuntes = y                                     # desde aquí es papel para escribir
         self.titulo = self.poner(Letras(self, self.letra(30, QFont.Bold), ANCHO - 2 * LADO, 38,
-                                        [[[hoja.titulo, ""]]], self.enfocar))
+                                        [[[hoja.titulo, ""]]], self.enfocar, "Escribe aquí el título"))
         self.titulo.setPos(LADO, 26 if tarea else 56)
-        self.cuerpo = self.poner(Letras(self, self.letra(18), ANCHO - 2 * LADO, RENGLON, datos.get("texto", [])))
+        pista = ("Y aquí lo que estudias" if hoja.tipo == "apunte" else "Y aquí lo que necesitas para tu tarea") + \
+            "\n¿Tienes lápiz o tableta? Toca Pluma arriba y escribe a mano"
+        self.cuerpo = self.poner(Letras(self, self.letra(18), ANCHO - 2 * LADO, RENGLON, datos.get("texto", []), vacio=pista))
         self.cuerpo.setPos(LADO, y + (RENGLON if tarea else 4 * RENGLON) + 3)      # +3: las letras se apoyan en el renglón
         for caja in datos.get("cajas", []):
             self.poner_caja(caja.get("x", LADO), caja.get("y", TIRA), caja["texto"])
@@ -641,13 +683,25 @@ class Mesa(QGraphicsView):
             if letras is not None:
                 letras.setCursor(cursor)
 
-    def poner_formato(self, cual):
-        """Título, lista, pendiente, negrita o subrayado donde estás escribiendo."""
+    def escribiendo(self):
+        """El texto donde estás escribiendo; si no estabas en ninguno (o en el título), el cuerpo de la hoja."""
         letras = self.scene().focusItem()
         if not isinstance(letras, Letras) or letras.al_terminar:
             letras = self.cuerpo
             self.enfocar()
-        letras.poner_formato(cual)
+        return letras
+
+    def poner_formato(self, cual):
+        """Título, lista, pendiente o un estilo donde estás escribiendo."""
+        self.escribiendo().poner_formato(cual)
+
+    def insertar(self, texto):
+        """Escribe ese texto donde está el cursor (por ejemplo la fecha de hoy)."""
+        letras = self.escribiendo()
+        cursor = letras.textCursor()
+        cursor.insertText(texto)
+        letras.setTextCursor(cursor)
+        self.seguir_cursor(letras)
 
     def enfocar(self, letras=None):
         letras = letras or self.cuerpo

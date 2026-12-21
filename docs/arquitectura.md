@@ -29,6 +29,7 @@ así que no hay importaciones circulares.
 | `firmar.py` | Herramienta del autor, no va dentro de Brooh: crea la llave (DPAPI) y firma los `.zip` de cada versión |
 | `ayuda.py` | `Demo` (animaciones dibujadas), `GloboAyuda` (la demo del «?»; sale tras 500 ms con el mouse encima, `ms_sobre_ayuda`) |
 | `islas.py` | Sección 9: islas (música, clima, rendimiento, modo juego) |
+| `bajos.py` | `Oido` (los graves de 40 a 150 Hz con FFT de numpy: `bajo` de 0 a 1 y `bombos`) y `LectorBajos` (hilo con WASAPI «loopback» por pycaw/comtypes; escucha las bocinas, no graba) |
 | `ventanas.py` | `VentanaPintada` (base de vidrio), `VentanaManual`, `VentanaAjustes`, `reiniciar_brooh` |
 | `comandos.py` | `COMANDOS` y `Comandos`: la cápsula de comandos rápidos |
 | `cuadros.py` | `Cuadro`: preguntas y avisos con Brooh asomado; `Calendario` |
@@ -42,8 +43,8 @@ así que no hay importaciones circulares.
 | `mini_brooh.py` | `MiniBrooh`: ventana transparente que acompaña a otra y sigue sus movimientos con `eventFilter` |
 | `libreta.py` | `Libreta` y `Hoja`: carpetas, guardado, búsqueda y `adivinar()`. Sin nada de pantalla |
 | `hoja.py` | `Mesa`: la hoja abierta (páginas, texto, tinta y `hacer_pdf()`) |
-| `ventana_libreta.py` | `VentanaLibreta`: materias, hojas, soltar tareas y entregar |
-| `repisa.py` | `Repisa`: lo que sueltas sobre Brooh (guardar, pintar y sacar con `QDrag`) |
+| `ventana_libreta.py` | `VentanaLibreta`: materias, Tareas y Apuntes, barra con pestañas, soltar tareas, entregar y repasar |
+| `celular.py` | `Recibidor` (servidor HTTP de la red local que solo recibe) y `VentanaCelular` (el QR con segno y lo que llegó) |
 | `correo.py` | `Correo`: lee los importantes de Gmail por IMAP, la lista y el aviso animado |
 | `ventana_brooh.py` | Sección 7: clase `Brooh`, en sub-secciones 7.1 a 7.14 |
 | `main.py` | Índice, lista de módulos y arranque (`if __name__ == "__main__"`) |
@@ -111,7 +112,6 @@ La variable `sueño = 1 - limitar(apertura * 3)` hace la transición: el aparato
 |---|---|---|
 | `inicio` | Los ojos grandes | Al despertar, o con ✕ |
 | `pdf` | Convertir a PDF | Botón 📄, o soltando archivos |
-| `repisa` | Lo que Brooh te cuida | Botón de la carpeta, o soltando algo que no sirve para PDF |
 | `correo` | Los correos importantes, o «Conecta tu Gmail» | Botón del sobre |
 | `pronto` | Herramienta "Próximamente" | Botones bloqueados |
 | `aviso` | Mensaje corto | Vista: Centrar o Tema |
@@ -164,17 +164,58 @@ y `accion(zona)` hace lo que corresponde. En **modo depuración** todas las zona
   renglón (`VINETA`, `PENDIENTE`, `HECHO`), así las hojas viejas, la búsqueda y el PDF funcionan igual.
 - **Tareas:** PDF (`QPdfDocument` desde memoria, para no bloquear el archivo) y fotos son páginas de fondo. Solo las 5 últimas
   páginas vistas conservan su imagen.
+- **Tareas y Apuntes:** `Hoja.tipo` lee `datos["tipo"]`; sin él (hojas viejas), con `archivo`, `entrega` o `entregada` es tarea.
+  No se mueve ningún archivo. `grupos()` arma «Por entregar» y «Entregadas» en Tareas, y los temas en Apuntes. Las pestañas
+  usan `segmentos()` de la ventana base.
+- **Barra:** `zonas_opciones()` arma las pestañas Texto (o el útil en uso), Insertar y Hoja; los botones se aprietan si no
+  caben. Los estilos de letra son `"n"` negrita, `"s"` subrayado, `"c"` cursiva, `"x"` tachado y `"r"` resaltado.
+- **Repasar:** `tarjetas_de()` toma cada renglón que termina en «?» con el siguiente como respuesta. `datos["repaso"]` guarda
+  cuántas veces seguidas sabías cada pregunta; el repaso empieza por las de menos.
+- **Temas:** `temas_de()` los toma de las hojas en memoria (se pide en cada cuadro). `chips()` los acomoda en renglones y
+  `self.filtro` es el tema que se ve; `grupos()` lo ignora si ya no existe. `Letras.vacio` es el texto gris de un campo vacío.
+- **Pegar:** `archivos_copiados()` lee los archivos del portapapeles; la `Mesa` los avisa con la señal `archivos`.
 - **`hacer_pdf()`** dibuja la misma escena en un `QPdfWriter`, en un `.tmp` que reemplaza al anterior al terminar.
 
-## Repisa (`repisa.py`)
-- **Entrar:** `dragEnterEvent` elige la pantalla: `pdf` partida en dos mitades (`Repisa.mitades()`) si el archivo
-  sirve para PDF, o `repisa` si no. `sobre_repisa()` dice en qué mitad está, según
-  `punto_arrastre` (que se actualiza al entrar, mover y soltar).
-- **Disco:** `existe()` contesta al instante lo último que se supo; `revisar()` mira el archivo y lee la miniatura en un
-  hilo, porque una carpeta de red apagada tarda más de 20 s en contestar.
-- **Salir:** `mouseMoveEvent` llama a `Repisa.arrastrar()`, que abre un `QDrag`. Si la otra app lo acepta, sale de la repisa.
-- Siempre se usa `Qt.CopyAction`, al entrar y al salir: con `MoveAction` la otra app podría borrar el original.
-- Guarda una lista de `{"ruta": …}` o `{"texto": …}` (texto de hasta 100 000 letras).
+## Fluidez y música
+- **Relojes:** los de animación usan `Qt.PreciseTimer`. En Windows el reloj normal va de 15.6 en 15.6 ms: uno de 12 ms
+  saltaba entre 15 y 31 ms y se veían tirones. El preciso usa el temporizador multimedia (1 ms).
+- **Bombo:** `actualizar_golpe()` toma `golpe` de `Oido.bajo` y, con cada bombo nuevo, pone `bombo = 1`, que se apaga en
+  `paso_de_animacion`. `pintar_onda()` dibuja la onda y su eco en el borde del cuerpo, del trapecio, de cada isla y de las
+  ventanas. Todo lo que ya usaba `golpe` (ojos, barra, botones, bicho) sigue ahora a los bajos. `pintar_ecualizador()`
+  dibuja la bocinita (aro, cono que crece con `golpe` y ondita con `bombo`). El color de todo eso es `luz_musica()`:
+  `COLOR_LUZ` de la apariencia, o `COLOR_TEXTO` en Relieve claro.
+- **Islas por apariencia:** `_pintar_superficie(tipo="isla")` en `materiales.py` agrega un detalle fijo por material
+  (laca: brillo arriba; relieve: ranura; cámara: costura; abismo: plancton; piedra: musgo con `hoja()`); Estándar lo
+  pinta `pintar_fondo_isla`. `pintar_latido_isla` traza el borde con `luz_musica()` y alfa según `golpe`.
+- **Baile:** `Oido.golpes` guarda la hora de cada bombo. `Oido.baile()` saca el tempo (promedio de la mitad central de
+  los intervalos) y si el bombo cae parejo: `tranquila` (sin bombo o menos de 75 por minuto), `urbana` (75 a 105),
+  `electronica` (118 o más y parejo) o `pop`. `Brooh.baile()` lo entrega (o `tranquila` sin oído) y
+  `MiniBrooh.pose_baile()` lo vuelve salto, aplastado, volteo y vuelta usando `bombo` y `bombos_vistos`. Mientras
+  baila en su casa no se va a pasear ni hace gestos al azar; si empieza la música mientras pasea, regresa por el camino
+  más corto. `Brooh.baile()` solo cambia de estilo si el nuevo dura 3 s (`estilo_baile`). Si la salida de sonido
+  cambia, `LectorBajos` vuelve a escuchar la nueva. `pintar_ceja()` (enrollado): un filo de `luz_musica()` cuyo brillo sigue a `golpe`, más la onda.
+
+## Soltar archivos
+- `dragEnterEvent` acepta solo archivos y muestra la pantalla `pdf` partida en dos (`Brooh.mitades()`: Libreta y PDF).
+  `donde_soltar()` dice en cuál está, según `punto_arrastre` (que se actualiza al entrar, mover y soltar).
+- En PDF van a `agregar_archivos()`. En Libreta, y todo lo que no sirve para PDF, a `VentanaLibreta.recibir()`.
+- Siempre se usa `Qt.CopyAction`: con `MoveAction` la otra app podría borrar el original.
+
+## Del celular (`celular.py`)
+- **Servidor:** `Recibidor.encender()` abre un `ThreadingHTTPServer` (biblioteca estándar) en la IP de tu red local
+  (`ip_de_tu_red()`, nunca `0.0.0.0`) y en un puerto libre. La dirección lleva un código de `secrets.token_urlsafe(16)`
+  (128 bits) que se compara con `hmac.compare_digest`; sin él todo contesta 404.
+- **Rutas:** `GET /<código>` da la página de subir (con `Content-Security-Policy` y `no-store`); `POST /<código>/subir`
+  recibe el archivo crudo, con su nombre en el encabezado `X-Nombre`. No hay ruta para leer ni listar.
+- **Límites:** 50 MB por archivo, 300 por encendido, 200 MB libres en disco, y 30 s sin datos cierran la conexión.
+  `nombre_seguro()` quita carpetas, caracteres prohibidos y nombres reservados, y rechaza `EXTENSIONES_PROGRAMAS`.
+  Se escribe en `.llegando-…` y se renombra al final con `os.replace`, así no quedan archivos a medias.
+  `lugar_libre()` agrega (2), (3)… en lugar de pisar. Los nombres que son solo un código (iPhone) pasan a «Foto dd-mm HH.MM».
+- **Quitar:** la ✕ de cada fila (zona `quitar=i`, antes que `fila=i`) usa `QFile.moveToTrash`; si falla, el archivo se queda en la lista.
+- **Señales:** `llego(ruta)` y `conectado()` cruzan del hilo del servidor a la ventana.
+- **Ventana:** `VentanaCelular` pinta el QR de `segno` píxel por píxel (sin suavizar, con su margen blanco) y la lista
+  con miniaturas de `QImageReader`. Arrastrar una fila abre un `QDrag` con `CopyAction`. Un `QTimer` revisa cada 20 s y
+  apaga el servidor tras 10 minutos sin uso; `closeEvent` lo apaga siempre.
 
 ## Correo (`correo.py`)
 - **Conexión:** `leer_correos()` entra a `imap.gmail.com` con `imaplib` (certificado verificado) y una contraseña de
@@ -800,7 +841,12 @@ El archivo tiene 13 partes:
 - `VentanaPintada`: base de las ventanas propias (tarjeta de vidrio con sombra, arrastre por el título, ampliar, ✕ y
   `Esc`, botones con relieve que se hunden y hacen "pop"). Cada subclase define `zonas()`, `al_tocar()` y
   `pintar_contenido()`; `al_tocar()` debe pasar a la base lo que no conoce. `hacia(control, meta)` da la posición de una marca
-  que se desliza con resorte, como la de `segmentos()`.
+  que se desliza con resorte, como la de `segmentos()`. La zona `fijar` (chincheta) cambia `banderas()`: fijada es
+  `Tool` y encima de todo; suelta, una `Window` normal. Se guarda en `config["fijadas"][<clase>]`.
+  Con cada bombo de tu música, `pintar_tarjeta` va seguida de `Brooh.pintar_onda()`. `recordar(clave, calcular)` guarda
+  lo calculado durante un cuadro (la Libreta lo usa en `zonas`, `partes` y `temas_de`): antes se calculaba hasta 36 veces.
+  Cada ventana se llama «<TITULO> - Brooh» para la barra de tareas. `icono_del_estilo()` carga todos los tamaños del `.ico`, y
+  `main.py` fija el `AppUserModelID` «Brooh.Brooh» en Windows: la barra no muestra «python» ni un ícono estirado.
 - `VentanaAjustes`: secciones (`SECCIONES`) y filas por sección (`filas()`): `interruptor`, `segmentos`,
   `boton` o `texto`. Cada cambio llama a `Brooh.aplicar_ajuste(clave, valor)`, que guarda la configuración y
   enciende/apaga lo que haga falta.
@@ -844,7 +890,7 @@ El archivo tiene 13 partes:
 |---|---|
 | `~/.brooh/config.json` | Configuración (`CONFIG_BASE` define los valores por defecto) |
 | `Documentos/Brooh/Libreta/` | La Libreta: hojas `.hoja`, tareas, PDF de entrega y `libreta.json` (colores) |
-| `~/.brooh/repisa.json` | La Repisa: rutas de archivos y textos guardados |
+| `Documentos/Brooh/Del celular/` | Lo que mandaste desde tu celular |
 | `~/.brooh/correo.json` | Correo: cuenta, clave cifrada (o `llavero`), `avisados` y `quitados` |
 | `~/.brooh/brooh.log` | Registro: acciones, conversiones y errores |
 | `~/.brooh/ia/` | Brooh IA: `ajustes.json` (la clave va cifrada o en el Llavero), `conversaciones.json`, `perfil.json`, `recuerdos.json` y `documentos/` |
@@ -858,8 +904,10 @@ El archivo tiene 13 partes:
 | PyInstaller | Construir el `.exe` (solo para desarrollo) |
 | pypdf | Unir, dividir, rotar y contraseñas |
 | cryptography | Contraseñas seguras (AES-256) |
+| segno | El código QR de Del celular |
 | winrt-Windows.Media.Control | Leer y controlar la música (control de medios de Windows) |
-| pycaw, comtypes | Volumen y medidor de sonido por app |
+| pycaw, comtypes | Volumen y medidor de sonido por app; escuchar los bajos (`bajos.py`) |
+| numpy (opcional) | Los bajos de la música. Sin numpy, Brooh late con el medidor de volumen |
 | psutil | CPU, RAM, disco y red (isla Rendimiento) |
 | pywin32 | Contadores de GPU (`win32pdh`) |
 | winrt-Windows.Media.Ocr (+ Graphics.Imaging, Storage) | Leer texto de capturas (OCR de Windows) |

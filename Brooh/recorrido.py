@@ -24,7 +24,7 @@ CAPITULOS = [
     ("despertar", "", "¡Hola! Soy *Brooh*.", "Pasa el mouse sobre mí y elige una herramienta."),
     ("islas", "nota", "¡Conseguiste las *Islas*!", "Música, hora y clima, siempre a mi lado."),
     ("pdf", "doc", "¡Conseguiste las *Herramientas PDF*!", "Suelta archivos sobre mí y elige qué hacer."),
-    ("repisa", "folder", "¡Conseguiste la *Repisa*!", "Dame algo y te lo guardo para después."),
+    ("celular", "celular", "¡Conseguiste *Del celular*!", "Escanea mi código y manda fotos a tu compu."),
     ("captura", "tijera", "¡Conseguiste la *Captura*!", "Recorta la pantalla y copia o traduce su texto."),
     ("enfoque", "reloj", "¡Conseguiste el *Modo enfoque*!", "Elige los minutos. Yo alejo las distracciones."),
     ("libreta", "libreta", "¡Conseguiste la *Libreta*!", "Escribe apuntes y marca tus tareas."),

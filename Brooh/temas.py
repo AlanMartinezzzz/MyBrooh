@@ -3,7 +3,7 @@
 from comun import *
 from ajustes import *
 from utilidades import *
-from PySide6.QtGui import QFontDatabase           # cargar las letras de cada estilo (fuentes/)
+from PySide6.QtGui import QFontDatabase, QImageReader          # cargar las letras de cada estilo (fuentes/)
 
 # Cada archivo de Python tiene su propia «libreta» de variables. Cuando cambia el tema, temas.py escribe
 # los colores nuevos (COLOR_LUZ, ESTILO_ACTUAL...) en la libreta de cada archivo que se registró aquí.
@@ -311,7 +311,13 @@ def ruta_icono(extension="png", variante=None):
 
 
 def icono_del_estilo():
-    return QIcon(str(ruta_icono()))
+    """Con todos los tamaños del .ico (16 a 256): la barra de tareas usa el que le toca y no estira uno chico."""
+    icono, lector = QIcon(), QImageReader(str(ruta_icono("ico")))
+    while (imagen := lector.read()) and not imagen.isNull():
+        icono.addPixmap(QPixmap.fromImage(imagen))
+        if not lector.jumpToNextImage():
+            break
+    return icono if not icono.isNull() else QIcon(str(ruta_icono()))
 
 
 def ventana_clara():

@@ -57,7 +57,7 @@ assert usar("abre youtube") == ("orden", "Abrir YouTube") and usar("volumen al 3
 assert usar("bloq") == ("orden", "Bloquear la PC")
 assert usar("por qué el cielo es azul") == ("abrir_ia", ("por qué el cielo es azul",), {"enviar": True})
 assert usar("qué hora es") is None                                      # la respuesta ya se lee en el renglón
-for pantalla in ("repisa", "repisa", "correo", "pdf"):                  # dos veces seguidas también se abre
+for pantalla in ("correo", "correo", "pdf"):                  # dos veces seguidas también se abre
     usar(pantalla)
     assert b.pantalla == pantalla and b.ms_mantener_abierto > 3000, pantalla
 for clave, ajuste in INTERRUPTORES.items():

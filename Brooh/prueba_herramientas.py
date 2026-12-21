@@ -15,7 +15,8 @@ from comun import *
 from temas import *
 from hoja import ANCHO, ANCHO_COMODO, GROSORES, HECHO, NEGRO, PENDIENTE, VINETA, figura
 from ventana_libreta import UTILES, VentanaLibreta
-from PySide6.QtGui import QMouseEvent, QWheelEvent
+from datetime import date
+from PySide6.QtGui import QMouseEvent, QTextCursor, QWheelEvent
 from PySide6.QtTest import QTest
 
 
@@ -183,6 +184,7 @@ app.sendEvent(m.viewport(), QWheelEvent(fijo, QPointF(m.viewport().mapToGlobal(f
                                         Qt.NoScrollPhase, False))
 assert m.zoom > 1.5 and abs(ancho() / completo - m.zoom) < 0.02
 assert math.dist(m.en_papel(fijo).toTuple(), abajo.toTuple()) < 4      # lo que está bajo el mouse no se mueve
+tocar("pestana=hoja")
 tocar("zoom")
 assert m.zoom == 1 and abs(ancho() - completo) < 1
 for _ in range(20):
@@ -229,18 +231,36 @@ v.abrir(hoja)                                              # guardado y abierto:
 assert m.cuerpo.parrafos()[0] == [["Tema", "nt"]] and m.cuerpo.parrafos()[3] == [[HECHO + "leer", ""]]
 m.enfocar()
 escribe("x")
+tocar("pestana=insertar")
 tocar("formato=lista")
 assert m.cuerpo.parrafos()[-1][0][0].startswith(VINETA)
 tocar("formato=pendiente")
 assert m.cuerpo.parrafos()[-1][0][0].startswith(PENDIENTE)
 tocar("formato=pendiente")                                 # otra vez: lo quita
 assert m.cuerpo.parrafos()[-1] == [["a # b - cx", ""]] or m.cuerpo.parrafos()[-1] == [["xa # b - c", ""]], m.cuerpo.parrafos()[-1]
+tocar("pestana=texto")
 tocar("formato=titulo")
 assert m.cuerpo.parrafos()[-1][0][1] == "nt"
 tocar("formato=titulo")
 assert m.cuerpo.parrafos()[-1][0][1] == ""
 tocar("deshacer")                                          # escribiendo, deshace lo escrito y no la tinta
 assert m.cuerpo.parrafos()[-1][0][1] == "nt"
+enter()
+escribe("resaltado")
+cursor = m.cuerpo.textCursor()
+cursor.movePosition(QTextCursor.StartOfBlock)
+cursor.movePosition(QTextCursor.EndOfBlock, QTextCursor.KeepAnchor)
+m.cuerpo.setTextCursor(cursor)
+for estilo in ("cursiva", "tachado", "resaltar"):
+    tocar(f"formato={estilo}")
+assert set(m.cuerpo.parrafos()[-1][0][1]) >= set("cxr"), m.cuerpo.parrafos()[-1]
+v.guardar()
+v.abrir(hoja)                                              # los estilos nuevos se guardan
+assert set(m.cuerpo.parrafos()[-1][0][1]) >= set("cxr") and m.cuerpo.parrafos()[-1][0][0] == "resaltado"
+tocar("pestana=insertar")
+m.enfocar()
+tocar("fecha_hoy")
+assert str(date.today().year) in m.cuerpo.toPlainText().splitlines()[-1]
 m.hacer_pdf(casa / "todo.pdf")
 assert (casa / "todo.pdf").stat().st_size > 3000
 

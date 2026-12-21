@@ -89,6 +89,21 @@ def _pintar_icono(pintor, tipo, centro, tamano, color):
         pintor.setPen(Qt.NoPen)
         pintor.setBrush(color)
         pintor.drawEllipse(P(0, 6.3), 1.4 * tamano, 1.4 * tamano)
+    elif tipo in ("chincheta", "chincheta_suelta"):
+        suelta = tipo == "chincheta_suelta"
+        if suelta:                                    # suelta: inclinada y hueca, como sacada del corcho
+            pintor.translate(centro)
+            pintor.rotate(35)
+            pintor.translate(-centro)
+        pintor.drawLine(P(0, 1.5), P(0, 8))           # la aguja
+        cuerpo = QPainterPath(P(-2.6, -4.5))
+        cuerpo.lineTo(P(2.6, -4.5))
+        cuerpo.lineTo(P(4.8, 1.5))
+        cuerpo.lineTo(P(-4.8, 1.5))
+        cuerpo.closeSubpath()
+        cuerpo.addRoundedRect(QRectF(P(-4.2, -8), P(4.2, -4.5)), 1.4 * tamano, 1.4 * tamano)
+        pintor.setBrush(Qt.NoBrush if suelta else color)
+        pintor.drawPath(cuerpo.simplified())
     elif tipo == "check":
         pintor.drawEllipse(centro, 7 * tamano, 7 * tamano)
         ruta = QPainterPath(P(-3.2, 0.2))
@@ -138,6 +153,11 @@ def _pintar_icono(pintor, tipo, centro, tamano, color):
         ruta.lineTo(P(-6, 4.5))
         ruta.closeSubpath()
         pintor.drawPath(ruta)
+    elif tipo == "celular":                                 # un celular con una flechita que baja: lo que manda llega aquí
+        pintor.drawRoundedRect(QRectF(P(-4.5, -7), P(4.5, 7)), 1.8 * tamano, 1.8 * tamano)
+        pintor.drawLine(P(-1.2, 5), P(1.2, 5))
+        pintor.drawLine(P(0, -3.5), P(0, 1.5))
+        pintor.drawPolyline(QPolygonF([P(-2, -0.4), P(0, 1.6), P(2, -0.4)]))
     elif tipo == "libreta":                                 # un cuaderno con su lomo y dos renglones
         pintor.drawRoundedRect(QRectF(P(-5.5, -7), P(6, 7)), 1.8 * tamano, 1.8 * tamano)
         pintor.drawLine(P(-2.2, -7), P(-2.2, 7))

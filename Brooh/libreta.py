@@ -79,11 +79,17 @@ def leer_tarea(ruta):
     return ""
 
 
+def tarjetas_de(parrafos):
+    """[(pregunta, respuesta)] de un apunte: un renglón que termina en «?» es la pregunta y el siguiente, su respuesta."""
+    renglones = [r for r in ("".join(p[0] for p in parrafo).lstrip("•☐☑ ").strip() for parrafo in parrafos) if r]
+    return [(r, siguiente) for r, siguiente in zip(renglones, renglones[1:]) if r.endswith("?") and not siguiente.endswith("?")]
+
+
 class Hoja:
     """Una hoja y dónde está guardada. datos:
-        titulo · texto (párrafos: [[letras, "n" negrita / "s" subrayado], …]) · cajas (texto escrito encima de la tarea) ·
+        titulo · texto (párrafos: [[letras, "n" negrita / "s" subrayado / "c" cursiva / "x" tachado / "r" resaltado], …]) · cajas (texto escrito encima de la tarea) ·
         tinta (trazos) · fondo (raya, cuadro, punto, blanco) · archivo (la tarea que soltaste) · leido (su texto) ·
-        pdf (el de la entrega) · entrega (el día) · entregada · creada"""
+        pdf (el de la entrega) · entrega (el día) · entregada · creada · tipo ("tarea" o "apunte")"""
 
     def __init__(self, ruta, datos):
         self.ruta, self.datos = ruta, datos
@@ -93,6 +99,9 @@ class Hoja:
     titulo = property(lambda self: self.datos.get("titulo") or "")
 
     archivo = property(lambda self: self.junto("archivo"))
+    # las hojas de antes no traen tipo: con una tarea soltada, una fecha o ya entregada, es tarea
+    tipo = property(lambda self: self.datos.get("tipo") if self.datos.get("tipo") in ("tarea", "apunte") else
+                    "tarea" if any(self.datos.get(k) for k in ("archivo", "entrega", "entregada")) else "apunte")
     pdf = property(lambda self: self.junto("pdf"))
 
     def junto(self, cual):

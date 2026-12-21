@@ -67,6 +67,11 @@ solas cuando quitas el mouse. Usarlas no despierta a Brooh. Se encienden o apaga
 
 - **Música:** solo aparece con apps de música (Spotify, Reproductor multimedia, Apple Music, Deezer, Tidal…),
   no con videos del navegador. Mientras suena, Brooh mece sus ojitos al ritmo y le salen notitas ♪.
+  En Windows, Brooh escucha los **bajos** de lo que suena: todo late con el bombo, no con la voz, y con cada bombo sale
+  una onda suave del borde de Brooh, de sus islas y de sus ventanas. En la isla, una bocinita empuja con los bajos.
+  Las luces de la música usan siempre el color de tu apariencia, y cada apariencia le da a sus islas un detalle propio. Enrollado, el borde de la cejita se enciende con los bajos.
+  Tu personaje, quieto en su lugar, **baila según el estilo de la canción**: se mece con lo tranquilo, dobla las
+  rodillas con el reggaetón o el hip hop, da saltitos con el pop y rebota y gira con la electrónica. No graba nada.
   La isla toma el color de la portada. La rueda del mouse encima sube o baja el volumen.
 - **Hoy:** el clima viene de Open-Meteo (gratis) cada 20 minutos; la ciudad sale de la zona horaria de Windows.
   Para usar otra, extiende la isla y toca el nombre de la ciudad (✎).
@@ -90,7 +95,7 @@ Al despertar, Brooh crece y se vuelve una pantalla con los ojos de Brooh. Abajo 
 | 📄 | Herramientas PDF |
 | ⏱ | Modo enfoque |
 | ✂️ | Captura inteligente |
-| Carpeta | Repisa |
+| Celular | Del celular |
 | Cuaderno | Libreta |
 | Sobre | Correo |
 | 💬 | Brooh IA |
@@ -216,14 +221,35 @@ línea para copiarla otra vez (**‹ Volver** regresa, **Borrar** lo limpia). So
 
 ## Libreta
 
-Toca el cuaderno de la barra. A la izquierda están tus materias, en medio sus hojas por tema, y a la derecha la hoja abierta.
+Toca el cuaderno de la barra. A la izquierda están tus materias, en medio sus hojas y a la derecha la hoja abierta.
 Todo se guarda solo mientras escribes.
+
+**Tareas y Apuntes**
+
+Cada materia tiene dos pestañas:
+
+- **Tareas:** lo que vas a entregar. Arriba van las de **Por entregar**, la más próxima primero, y abajo las **Entregadas**,
+  tachadas. Aquí están **Poner fecha** y **Preparar entrega**.
+- **Apuntes:** lo que escribes para estudiar, ordenado por tema. Aquí está **Repasar**.
+
+Las hojas que ya tenías se acomodan solas: las que traen una tarea soltada, una fecha o ya están entregadas van a Tareas.
+Con clic derecho sobre una hoja, **Pasar a Apuntes** o **Pasar a Tareas** la cambia de lugar.
+
+Debajo de las pestañas están tus **temas**. Toca uno para ver solo sus hojas, o **Todos** para verlas todas. Lo que crees
+mientras ves un tema se guarda en ese tema, y **+ Tema nuevo** crea uno con su primera hoja. Al guardar una tarea, escribe
+parte del nombre del tema y aparecen los que coinciden.
 
 **Tomar apuntes**
 
-1. **Nueva materia** crea la materia y su primera hoja. Escribe el título, pulsa Enter y sigue con el apunte.
-2. Elige un útil arriba: **Escribir**, **Pluma**, **Marcador**, **Goma** o **Lazo**. Debajo aparecen sus opciones.
-3. El botón **Raya** cambia el papel a cuadro, puntos o blanco.
+1. **Nueva materia** crea la materia y su primera hoja. El título se escribe arriba, en la misma hoja, donde dice
+   «Escribe aquí el título». Pulsa Enter y sigue con el apunte.
+2. **Tarea nueva** o **Apunte nuevo**, abajo de la lista, crea la hoja en la pestaña que estás viendo.
+3. Elige un útil arriba: **Escribir**, **Pluma**, **Marcador**, **Goma** o **Lazo**.
+4. Debajo hay tres pestañas:
+   - **Texto** (o el nombre del útil): Encabezado, Negrita, Cursiva, Subrayado, Tachado y Resaltar. Con la pluma o el marcador,
+     sus tintas y grosores.
+   - **Insertar:** Lista, Pendiente, Fecha de hoy y Abrir tarea.
+   - **Hoja:** el papel (raya, cuadro, puntos o blanco), Guardar PDF donde quieras, Ver carpeta y el zoom.
 
 **Escribir**
 
@@ -240,6 +266,7 @@ Enter sigue la lista; Enter en un renglón vacío la termina.
 **Dibujar**
 
 - La pluma, el marcador y la goma recuerdan cada uno su grosor, y los dos primeros también su tinta.
+- ¿Tienes lápiz o tableta? Toca **Pluma** y escribe a mano: la hoja vacía te lo recuerda.
 - Con un lápiz de tableta, la pluma engrosa donde aprietas. Con el mouse, engrosa cuando vas despacio.
 - **Figuras perfectas:** dibuja una línea, un círculo, un triángulo o un cuadro y, sin soltar, quédate quieto un momento.
   La línea la puedes seguir estirando.
@@ -254,12 +281,27 @@ Enter sigue la lista; Enter en un renglón vacío la termina.
 | Teclas | Qué hacen |
 |---|---|
 | Ctrl + 1 a 5 | Cambiar de útil |
-| Ctrl + B / Ctrl + U | Negrita / subrayado |
+| Ctrl + B / Ctrl + I / Ctrl + U | Negrita / cursiva / subrayado |
 | Ctrl + Z / Ctrl + Y | Deshacer / rehacer |
 | Ctrl + 0 | Hoja a lo ancho |
 | Ctrl + L | Esconder o mostrar las listas |
-| Ctrl + N | Hoja nueva |
+| Ctrl + N | Tarea o apunte nuevo |
+| Ctrl + V | Con archivos copiados, los guarda como tareas |
 | Ctrl + F | Buscar en todo |
+
+**Repasar**
+
+En un apunte, escribe una pregunta que termine en **?** y, en el renglón de abajo, su respuesta. **Repasar** las enseña como
+tarjetas: **Ver respuesta** la voltea, y luego eliges **La sabía** o **No la sabía**. La que no sabías vuelve a salir al final,
+y la próxima vez salen primero las que menos has sabido. Esc termina el repaso.
+
+**Guardar una tarea desde cualquier lado**
+
+- Suéltala sobre la Libreta abierta, o sobre Brooh en el lugar **Libreta**, junto a PDF.
+- Cópiala en el Explorador o el Finder y pégala en la Libreta con Ctrl + V.
+- Usa **Insertar → Abrir tarea**, o toca **A la Libreta** en Del celular.
+
+Brooh la lee y te propone su materia y tema.
 | F11 | Ampliar la ventana |
 
 **Guardar una tarea**
@@ -273,25 +315,37 @@ con el botón de abajo a la derecha. De una foto, Brooh solo lee el nombre.
 **Entregar**
 
 **Preparar entrega** hace un PDF con tu tarea y lo que le agregaste, y la marca como **Entregada**. Desde ahí puedes ver su
-carpeta o pasarla a la Repisa para arrastrarla a tu correo. Si no le escribiste nada, tu archivo original ya es la entrega.
+carpeta y arrastrarla a tu correo. Si no le escribiste nada, tu archivo original ya es la entrega.
 
 **Ordenar**
 
 - Abajo de la hoja: toca el lugar para moverla, o **Poner fecha** para ver cuándo se entrega.
 - Clic derecho en una materia, un tema o una hoja: cambiar nombre, color, fecha o borrar. Lo borrado va a la papelera.
 
-## Repisa
-Sirve para llevar cosas de una ventana a otra sin tener las dos a la vista.
+## Del celular
+Manda fotos y archivos de tu celular a tu compu, sin cables, sin internet y sin instalar nada en el celular.
 
-1. **Guardar:** arrastra archivos, fotos, texto o un enlace sobre Brooh. Si el archivo también sirve para PDF, la
-   pantalla se parte en dos: suéltalo en **Guardar** o en **Herramientas PDF**.
-2. **Ver:** toca la carpeta de la barra. Con más de 4 cosas, usa la rueda del mouse.
-3. **Sacar:** arrastra una cosa desde la repisa hasta tu correo, chat o carpeta. Al entregarla, sale de la repisa.
-4. **Vaciar** la limpia toda.
+1. Toca el celular de la barra. Se abre una ventana con un código QR.
+2. Escanéalo con la cámara de tu celular. Los dos deben estar en el mismo wifi.
+3. En tu celular toca **Elegir fotos o archivos**. Puedes tomar una foto en ese momento.
+4. Lo que mandas aparece en la ventana al instante, y en la compu suena un aviso cuando el celular se conecta.
 
-Brooh solo recuerda dónde está cada archivo: no lo mueve, copia ni borra. Si lo cambias de lugar, dirá **Ya no
-está**; tócalo para quitarlo. La repisa se conserva al cerrar Brooh, y los textos quedan guardados en tu
-computadora sin cifrar: no la uses para contraseñas.
+Desde la ventana:
+- **Toca** un archivo para abrirlo, o **arrástralo** a tu correo, chat o carpeta.
+- **Unir en PDF** junta las fotos y documentos en un solo PDF.
+- **A la Libreta** los guarda como tareas.
+- ¿Te equivocaste? Pasa el mouse por un archivo y toca la **✕**: va a la papelera, de donde puedes recuperarlo.
+- La carpeta abre `Documentos\Brooh\Del celular`, donde se guarda todo.
+
+**Seguridad**
+- Va solo por tu red: nada pasa por internet ni por una nube.
+- Cada vez que abres la ventana hay un código nuevo. Sin él, nadie entra.
+- Solo recibe: desde el celular no se puede ver ni sacar nada de tu compu.
+- Se apaga al cerrar la ventana o después de 10 minutos sin uso.
+- Hasta 50 MB por archivo. No acepta programas, y Brooh nunca abre solo lo que llega.
+
+La primera vez, Windows pregunta si Brooh puede usar la red: elige **Redes privadas**. En redes públicas, como las de
+una escuela o un café, los aparatos muchas veces no se ven entre sí; usa el wifi de tu casa.
 
 ## Correo
 Brooh revisa tu Gmail y te enseña **solo los correos importantes sin leer de los últimos 7 días**. Es opcional.
@@ -325,6 +379,10 @@ El botón junto a la ✕ la amplía a toda la pantalla, y otra vez la regresa. T
 funciona en Ajustes, Manual, Libreta y la bienvenida. En Ajustes, el Manual y la bienvenida crecen las letras; en la Libreta
 crece la hoja.
 
+La **chincheta** junto al botón de ampliar decide si la ventana se queda encima de todo. Suelta, es una ventana normal con su
+lugar en la barra de tareas. Funciona en Ajustes, Manual, Libreta y la bienvenida, y cada una recuerda cómo la dejaste.
+Brooh IA tiene su propio botón para lo mismo.
+
 ## Mini Brooh
 Cuando abres una ventanilla (Herramientas PDF, Brooh IA, Ajustes o Manual), Brooh va hasta ella: arriba se queda sin
 ojos, porque solo hay uno. Al cerrarla regresa y los abre. Allá pasea por todo el borde,
@@ -351,9 +409,9 @@ Cada uno tiene su color; Brooh y el Fantasma toman el de tu estilo. En la ventan
 ## Comandos rápidos
 Presiona **Ctrl + Shift + Espacio** (en Mac, **Control + Shift + Espacio**) desde cualquier app, o toca los cuatro cuadritos
 de la barra. Sale una cápsula debajo de Brooh:
-- Antes de escribir ves las herramientas en fichas, con cómo va cada una: el tiempo que le falta al enfoque, lo que hay
-  en la Repisa o si falta conectar Gmail. Debajo, lo que te sirve **ahora** según lo que copiaste: abrir en PDF,
-  resumirlo o guardarlo en la Repisa. Con las flechas te mueves entre las fichas.
+- Antes de escribir ves las herramientas en fichas, con cómo va cada una: el tiempo que le falta al enfoque, o si falta
+  conectar Gmail. Debajo, lo que te sirve **ahora** según lo que copiaste: abrir en PDF
+  o resumirlo. Con las flechas te mueves entre las fichas.
 - Escribe un par de letras («lib», «captura», «silenciar») y presiona **Enter**. Con las flechas o el mouse eliges otro.
 - También entiende órdenes: «abre YouTube», «volumen al 30».
 - Si no es un comando, Enter se lo pregunta a Brooh IA.
@@ -610,7 +668,7 @@ Para volver a mostrar Brooh oculto: clic en su ícono de la bandeja del sistema.
 | Configuración | `C:\Users\<tu usuario>\.brooh\config.json` |
 | Brooh IA (conversaciones, recuerdos, perfil, documentos y ajustes) | `C:\Users\<tu usuario>\.brooh\ia\` |
 | Libreta (hojas, tareas y PDF de entrega) | `Documentos\Brooh\Libreta\Materia\Tema` |
-| Repisa (rutas de archivos y textos) | `C:\Users\<tu usuario>\.brooh\repisa.json` |
+| Del celular (lo que mandaste) | `Documentos\Brooh\Del celular` |
 | Correo (tu cuenta, la contraseña cifrada y qué ya se avisó) | `C:\Users\<tu usuario>\.brooh\correo.json` |
 | Registro (lo que pasa y errores) | `C:\Users\<tu usuario>\.brooh\brooh.log` |
 | PresentMon (Modo juego) | `C:\Users\<tu usuario>\.brooh\PresentMon` |

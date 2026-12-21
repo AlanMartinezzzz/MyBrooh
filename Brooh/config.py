@@ -50,6 +50,7 @@ CONFIG_POR_DEFECTO = {
     "mini_personaje": "brooh",   # quién pasea: uno de PERSONAJES_MINI (utilidades.py)
     "mini_tamano": "normal",     # "chico", "normal" o "grande" (TAMANOS_MINI)
     "tamanos_ventanas": {},      # el tamaño que le diste a cada ventana: {"VentanaAjustes": [ancho, alto]}
+    "fijadas": {},               # cada ventana encima de todo (true) o normal (false): {"VentanaLibreta": false}
     "intro": True,               # Brooh saluda al abrir y se despide al salir
     "escala": "estandar",        # tamaño de Brooh: "pequeno", "estandar", "grande" o "ultra"
     "recorrido_visto": False,     # el recorrido de bienvenida (se repite desde el Manual)

@@ -14,12 +14,12 @@ from PySide6.QtWidgets import QLabel
 TEXTOS_AYUDA = {
     "islas": ("Las islas", "Música, hora, clima y más, a los lados de Brooh."),
     "pdf": ("Herramientas PDF", "Arrastra archivos sobre Brooh y elige qué hacer."),
-    "repisa": ("Repisa", "Deja algo sobre Brooh y úsalo después."),
+    "celular": ("Del celular", "Escanea el código y manda fotos a tu compu."),
     "enfoque": ("Modo enfoque", "Elige los minutos y empieza. Brooh te cuida."),
     "captura": ("Captura inteligente", "Recorta la pantalla y copia o traduce su texto."),
     "ayuda": ("¿Dudas? Toca «?»", "Deja el mouse en «?» para ver un ejemplo."),
 }
-PANTALLA_A_DEMO = {"pdf": "pdf", "enfoque": "enfoque", "captura": "captura", "islas": "islas", "repisa": "repisa"}
+PANTALLA_A_DEMO = {"pdf": "pdf", "enfoque": "enfoque", "captura": "captura", "islas": "islas", "celular": "celular"}
 
 
 def _cursor(p, punto, apretado=False):
@@ -195,22 +195,21 @@ class Demo(QWidget):
             p.setFont(QFont(FUENTE_UI, 9, QFont.Bold))
             p.drawText(QRectF(c.left(), c.bottom() - 30, c.width(), 18), Qt.AlignCenter, "«Hello» → «Hola»")
 
-    def demo_repisa(self, p, c, t):
-        arriba = QPointF(c.center().x(), c.top() + 40)
-        guarda, saca = _fase(t, 0.08, 0.35), _fase(t, 0.6, 0.85)
-        _pantallita(p, arriba, 76, feliz=0.36 < t < 0.6)
+    def demo_celular(self, p, c, t):
+        """Un celular a la izquierda; su foto vuela hasta Brooh, que se pone feliz."""
+        celular = QRectF(c.left() + 34, c.center().y() - 46, 54, 92)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(255, 255, 255, 18))
-        repisa = QRectF(c.center().x() - 90, arriba.y() + 36, 180, 42)
-        p.drawRoundedRect(repisa, 12, 12)
-        lugar = repisa.center() - QPointF(14, 16)
-        for i, color in ((-1, QColor(120, 200, 150)), (1, QColor(240, 180, 90))):                     # lo que ya estaba guardado
-            p.setBrush(color)
-            p.drawRoundedRect(QRectF(lugar.x() + i * 48, lugar.y(), 28, 32), 5, 5)
-        foto = _ir(QPointF(c.left() + 30, c.bottom() - 50), lugar, guarda) if t < 0.6 else _ir(lugar, QPointF(c.right() - 60, c.bottom() - 50), saca)
+        p.setBrush(QColor(40, 44, 56))
+        p.drawRoundedRect(celular, 10, 10)
         p.setBrush(QColor(90, 150, 255))
-        p.drawRoundedRect(QRectF(foto, QSizeF(28, 32)), 5, 5)
-        _cursor(p, foto + QPointF(18, 22), apretado=0 < guarda < 1 or 0 < saca < 1)
+        p.drawRoundedRect(celular.adjusted(5, 9, -5, -14), 4, 4)
+        llega = QPointF(c.right() - 90, c.center().y())
+        _pantallita(p, llega, 76, feliz=t > 0.62)
+        vuela = _fase(t, 0.2, 0.6)
+        if 0 < vuela < 1:
+            foto = _ir(celular.center() - QPointF(14, 16), llega - QPointF(14, 16), vuela)
+            p.setBrush(QColor(240, 180, 90))
+            p.drawRoundedRect(QRectF(foto, QSizeF(28, 32)), 5, 5)
 
     def demo_libreta(self, p, c, t):
         hoja = QRectF(c.center().x() - 90, c.top() + 16, 180, c.height() - 32)
