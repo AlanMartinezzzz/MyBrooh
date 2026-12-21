@@ -13,7 +13,8 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - **Del celular.** En lugar de la Repisa: escanea el código de la ventana con la cámara de tu celular y elige
   fotos o archivos; llegan al instante a `Documentos/Brooh/Del celular`. Desde ahí los arrastras a otra app, los unes en
   un PDF, los mandas a la Libreta o, si te equivocaste, la ✕ los manda a la papelera. Las fotos del iPhone, que
-  llegan con un código como nombre, se llaman «Foto día-mes hora». Va solo por tu red, con un código nuevo cada vez, y se apaga al cerrar la ventana o
+  llegan con un código como nombre, se llaman «Foto día-mes hora». Mientras no llega nada, la ventana explica en tres
+  pasos cómo se usa; después, **Cómo funciona** los vuelve a mostrar. Va solo por tu red, con un código nuevo cada vez, y se apaga al cerrar la ventana o
   tras 10 minutos sin uso. Solo recibe (nadie puede ver tu compu desde el celular), hasta 50 MB por archivo, y nunca
   acepta programas.
 - **Tu personaje baila.** Brooh reconoce el estilo de la canción por su tempo y su bombo (tranquila, urbana, pop o

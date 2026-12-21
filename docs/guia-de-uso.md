@@ -330,6 +330,8 @@ Manda fotos y archivos de tu celular a tu compu, sin cables, sin internet y sin 
 3. En tu celular toca **Elegir fotos o archivos**. Puedes tomar una foto en ese momento.
 4. Lo que mandas aparece en la ventana al instante, y en la compu suena un aviso cuando el celular se conecta.
 
+Mientras no llega nada, la ventana enseña estos pasos. Cuando ya hay archivos, toca **Cómo funciona** para verlos otra vez.
+
 Desde la ventana:
 - **Toca** un archivo para abrirlo, o **arrástralo** a tu correo, chat o carpeta.
 - **Unir en PDF** junta las fotos y documentos en un solo PDF.

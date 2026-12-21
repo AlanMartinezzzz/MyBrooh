@@ -211,6 +211,7 @@ y `accion(zona)` hace lo que corresponde. En **modo depuración** todas las zona
   `nombre_seguro()` quita carpetas, caracteres prohibidos y nombres reservados, y rechaza `EXTENSIONES_PROGRAMAS`.
   Se escribe en `.llegando-…` y se renombra al final con `os.replace`, así no quedan archivos a medias.
   `lugar_libre()` agrega (2), (3)… en lugar de pisar. Los nombres que son solo un código (iPhone) pasan a «Foto dd-mm HH.MM».
+- **Pasos:** sin archivos, o con `ver_pasos` (zona `como`), `pintar_pasos()` ocupa la columna derecha en lugar de la lista.
 - **Quitar:** la ✕ de cada fila (zona `quitar=i`, antes que `fila=i`) usa `QFile.moveToTrash`; si falla, el archivo se queda en la lista.
 - **Señales:** `llego(ruta)` y `conectado()` cruzan del hilo del servidor a la ventana.
 - **Ventana:** `VentanaCelular` pinta el QR de `segno` píxel por píxel (sin suavizar, con su margen blanco) y la lista

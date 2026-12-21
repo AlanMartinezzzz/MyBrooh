@@ -136,6 +136,11 @@ assert len(v.llegados) == 3                                                    #
 assert v.qr.pixel(0, 0) == 0xFFFFFFFF                                          # su margen blanco, para la cámara
 z = v.zonas()
 assert {"fila=0", "pdf", "libreta", "carpeta"} <= set(z)
+v.al_tocar("como", None)                                                      # los pasos otra vez, sin botones de archivos
+assert v.pasos_a_la_vista() and "fila=0" not in v.zonas() and "pdf" not in v.zonas()
+v.repaint()
+v.al_tocar("como", None)
+assert not v.pasos_a_la_vista() and "fila=0" in v.zonas()
 v.repaint()
 abiertos = []
 celular.QDesktopServices.openUrl = lambda url: abiertos.append(url.toLocalFile()) or True

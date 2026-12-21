@@ -254,6 +254,7 @@ class VentanaCelular(VentanaPintada):
         self.llegados = []                                  # rutas, lo más nuevo primero
         self.miniaturas = {}
         self.desde = 0
+        self.ver_pasos = False                              # con archivos, «Cómo funciona» vuelve a enseñar los pasos
         self.de_mouse = None                                 # dónde presionaste una fila (para saber si la arrastras)
         self.reloj_apagar = QTimer(self)
         self.reloj_apagar.timeout.connect(self.revisar_uso)
@@ -294,7 +295,7 @@ class VentanaCelular(VentanaPintada):
         if ruta in self.llegados:
             self.llegados.remove(ruta)
         self.llegados.insert(0, ruta)
-        self.desde = 0
+        self.desde, self.ver_pasos = 0, False
         self.estado = "conectado"
         self.update()
 
@@ -310,6 +311,10 @@ class VentanaCelular(VentanaPintada):
             caja = self.caja_qr()
             zonas["encender"] = QRectF(caja.left() + 35, caja.bottom() - 40, caja.width() - 70, 32)
         x, ancho = t.left() + 278, t.width() - 278 - 26
+        if self.llegados:
+            zonas["como"] = QRectF(t.right() - 26 - 130, t.top() + 42, 130, 20)
+        if self.pasos_a_la_vista():
+            return zonas
         for i, ruta in enumerate(self.llegados[self.desde:self.desde + self.FILAS]):
             fila = QRectF(x, t.top() + 78 + i * 40, ancho, 36)
             zonas[f"quitar={self.desde + i}"] = QRectF(fila.right() - 34, fila.top() + 4, 28, 28)
@@ -320,6 +325,9 @@ class VentanaCelular(VentanaPintada):
             zonas["libreta"] = QRectF(x + 142, abajo, 104, 32)
             zonas["carpeta"] = QRectF(t.right() - 26 - 40, abajo, 40, 32)
         return zonas
+
+    def pasos_a_la_vista(self):
+        return not self.llegados or self.ver_pasos
 
     def ayuda_de(self, zona):
         if zona.startswith("fila="):
@@ -335,6 +343,8 @@ class VentanaCelular(VentanaPintada):
     def al_tocar(self, zona, punto):
         if zona == "encender":
             self.encender()
+        elif zona == "como":
+            self.ver_pasos = not self.ver_pasos
         elif zona.startswith("quitar="):
             ruta = self.llegados.pop(int(zona[7:]))
             if Path(ruta).is_file() and not QFile.moveToTrash(ruta):     # a la papelera: si te equivocaste, ahí está
@@ -408,6 +418,36 @@ class VentanaCelular(VentanaPintada):
             self.miniaturas[clave] = foto
         return self.miniaturas[clave]
 
+    PASOS = (("Escanea el código", "Con la cámara de tu celular. Los dos en el mismo wifi"),
+             ("Elige fotos o archivos", "O toma una foto en ese momento"),
+             ("Aparecen aquí", "Arrástralos a otra app, únelos en PDF o mándalos a la Libreta"))
+
+    def pintar_pasos(self, pintor, caja):
+        """Qué hace esta ventana, en tres pasos y una línea de seguridad: para quien la abre por primera vez."""
+        y = caja.top() + 4
+        for numero, (que, como) in enumerate(self.PASOS, 1):
+            circulo = QRectF(caja.left(), y, 26, 26)
+            pintor.setPen(Qt.NoPen)
+            pintor.setBrush(con_transparencia(COLOR_LUZ, 55))
+            pintor.drawEllipse(circulo)
+            pintor.setFont(self.fuente_negrita)
+            pintor.setPen(color_ventana("texto"))
+            pintor.drawText(circulo, Qt.AlignCenter, str(numero))
+            pintor.drawText(QRectF(caja.left() + 38, y, caja.width() - 38, 20), Qt.AlignLeft | Qt.AlignVCenter, que)
+            pintor.setFont(self.fuente_chica)
+            pintor.setPen(color_ventana("suave"))
+            pintor.drawText(QRectF(caja.left() + 38, y + 20, caja.width() - 38, 34), Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, como)
+            y += 62
+        linea = QRectF(caja.left(), y + 8, caja.width(), 40)
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(color_ventana("vidrio", 12))
+        pintor.drawRoundedRect(linea, 10, 10)
+        pintar_icono(pintor, "candado", QPointF(linea.left() + 18, linea.center().y()), 0.75, color_ventana("suave"))
+        pintor.setFont(self.fuente_chica)
+        pintor.setPen(color_ventana("suave"))
+        pintor.drawText(linea.adjusted(34, 0, -8, 0), Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap,
+                        "Solo por tu wifi, sin internet. Nadie puede ver tu compu desde el celular")
+
     def pintar_contenido(self, pintor):
         t, zonas = self.tarjeta(), self.zonas()
         pintor.setFont(self.fuente_chica)                    # el título lo pinta VentanaPintada: aquí solo lo de abajo
@@ -445,14 +485,12 @@ class VentanaCelular(VentanaPintada):
         pintor.drawText(QRectF(caja.left() - 20, caja.bottom() + 28, caja.width() + 40, 16), Qt.AlignCenter, segunda)
         # lo que llegó
         x = t.left() + 278
-        if not self.llegados:
-            pintor.setFont(self.fuente_negrita)
-            pintor.setPen(color_ventana("texto"))
-            pintor.drawText(QRectF(x, t.top() + 150, t.right() - 26 - x, 20), Qt.AlignCenter, "Aún no llega nada")
-            pintor.setFont(self.fuente)
-            pintor.setPen(color_ventana("suave"))
-            pintor.drawText(QRectF(x, t.top() + 172, t.right() - 26 - x, 40), Qt.AlignCenter | Qt.TextWordWrap,
-                            "Toma una foto de tu tarea o elige un archivo en tu celular")
+        if "como" in zonas:
+            pintor.setFont(self.fuente_chica)
+            pintor.setPen(COLOR_LUZ if self.encima == "como" else color_ventana("suave"))
+            pintor.drawText(zonas["como"], Qt.AlignRight | Qt.AlignVCenter, "Ver lo que llegó" if self.ver_pasos else "Cómo funciona")
+        if self.pasos_a_la_vista():
+            self.pintar_pasos(pintor, QRectF(x, t.top() + 78, t.right() - 26 - x, 230))
             return
         for zona, rect in zonas.items():
             if not zona.startswith("fila="):
