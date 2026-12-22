@@ -81,8 +81,10 @@ def _halo(pintor, camino, desplazamiento, color, capas=4, ancho=3.0):
     pintor.save()
     pintor.setBrush(Qt.NoBrush)
     movido = camino.translated(desplazamiento)
-    for i in range(capas, 0, -1):
-        lapiz = QPen(color, ancho * i)
+    pasos = capas if capas < 4 else min(16, 3 * capas)       # las sombras grandes, en más pasos: se apagan sin que se noten escalones
+    for i in range(pasos, 0, -1):
+        tono = color if pasos == capas else _rgba(color, round(2 * color.alpha() * capas / pasos * (1 - i / (pasos + 1))))
+        lapiz = QPen(tono, ancho * capas * i / pasos)
         lapiz.setJoinStyle(Qt.RoundJoin)
         pintor.setPen(lapiz)
         pintor.drawPath(movido)
@@ -220,8 +222,13 @@ def luz_de_abajo(pintor, rect, radio, fuerza=1.0, color=None):
                     lambda p: _luz_de_abajo(p, rect, radio, fuerza, color))
 
 
+def largo_de_luz(rect, radio):
+    """Hasta dónde llega la luz de abajo a cada lado del centro: se apaga antes de las esquinas."""
+    return max(7.0, min(rect.width() * 0.36, rect.width() / 2 - radio * 0.6))
+
+
 def _luz_de_abajo(pintor, rect, radio, fuerza, color):
-    largo = max(7.0, min(rect.width() * 0.36, rect.width() / 2 - radio * 0.6))
+    largo = largo_de_luz(rect, radio)
     pintor.save()
     pintor.setPen(Qt.NoPen)
     if MATERIAL_ACTUAL == "vidrio":                              # sigue la curva del vidrio: necesita su forma completa
@@ -248,8 +255,16 @@ def _luz_vidrio(pintor, largo, color, fuerza):
     _resplandor(pintor, largo, color or COLOR_LUZ, fuerza, ((6.0, 50), (-17.0, 62)))   # se queda más adentro del vidrio que afuera
 
 
+def celdas_ranura(largo):
+    """Los LED de la ranura de Relieve, de izquierda a derecha. Siempre son impares: hay uno en medio."""
+    medio = min(30.0, largo * 0.72)
+    mitad = int((medio - 2.6) / 4)
+    for i in range(-mitad, mitad + 1):
+        yield QRectF(4 * i - 1.5, -3.3, 3, 1.8)
+
+
 def _luz_ranura(pintor, largo, color, fuerza):
-    """Relieve: un LED blanco al fondo de una ranura, como el de encendido de un equipo de sonido."""
+    """Relieve: una fila de LED blancos al fondo de una ranura, como el medidor de un equipo de sonido."""
     color, medio = color or COLOR_LUZ, min(30.0, largo * 0.72)
     _resplandor(pintor, medio * 1.3, color, fuerza, ((7.0, 42), (-9.0, 26)))
     ranura = QRectF(-medio, -4.2, 2 * medio, 3.6)                # pegada a la orilla: no toca ni los ojos ni las letras
@@ -257,23 +272,19 @@ def _luz_ranura(pintor, largo, color, fuerza):
     pintor.drawRoundedRect(ranura.translated(0, 0.8), 1.8, 1.8)
     pintor.setBrush(QColor(8, 8, 10))
     pintor.drawRoundedRect(ranura, 1.8, 1.8)
-    led = QLinearGradient(-medio, 0, medio, 0)
-    for donde, alfa in ((0, 60), (0.3, 190), (0.5, 255), (0.7, 190), (1, 60)):
-        led.setColorAt(donde, _rgba(color, alfa * min(1.0, fuerza)))
-    pintor.setBrush(led)
-    pintor.drawRoundedRect(ranura.adjusted(1.1, 1.1, -1.1, -1.1), 0.7, 0.7)
+    for celda in celdas_ranura(largo):
+        pintor.setBrush(_rgba(color, (235 - 175 * abs(celda.center().x()) / medio) * min(1.0, fuerza)))
+        pintor.drawRoundedRect(celda, 0.9, 0.9)
 
 
 def _luz_dial(pintor, largo, color, fuerza):
-    """Analógico: la marca encendida de un dial, una raya al centro y una más corta a cada lado, que se prenden con la música."""
+    """Analógico: el dial encendido de la radio, con una marca cada 5 y una más alta cada 20."""
     color = color or NARANJA
     _resplandor(pintor, largo, color, fuerza, ((8.0, 70), (-9.0, 26)))
-    for i, (desde, hasta) in enumerate(((-0.42, 0.42), (0.54, 0.7))):
-        vivo = limitar(1.0 - i * (0.6 - 0.35 * min(1.6, fuerza)))
-        pintor.setBrush(_rgba(mezclar_color(color, QColor(255, 246, 236), 0.55 * vivo), 255 * vivo * min(1.0, 0.35 + fuerza)))
-        for lado in (1, -1) if i else (1,):
-            x0, x1 = sorted((largo * desde * lado, largo * hasta * lado))
-            pintor.drawRoundedRect(QRectF(x0, -2.7, x1 - x0, 1.7), 0.85, 0.85)
+    for k in range(-int(largo / 5), int(largo / 5) + 1):
+        vivo, alto = 1 - 0.75 * (abs(5 * k) / largo) ** 2, 4.4 if k % 4 == 0 else 2.8
+        pintor.setBrush(_rgba(color, 235 * vivo * min(1.0, 0.35 + fuerza) * (1 if k % 4 == 0 else 0.7)))
+        pintor.drawRoundedRect(QRectF(5 * k - 0.6, -1.6 - alto, 1.2, alto), 0.6, 0.6)
 
 
 def _luz_plancton(pintor, largo, color, fuerza):
@@ -292,12 +303,17 @@ def _luz_plancton(pintor, largo, color, fuerza):
     rombo(pintor, QPointF(0, -0.6), 2.7 if largo < 60 else 3.4, _rgba(color, 255 * min(1.0, 0.4 + fuerza)))
 
 
+def puntos_grieta(largo):
+    """Por dónde pasa la grieta de Ruinas: siempre igual para el mismo largo."""
+    tramos, hondo = max(4, round(2 * largo / 8)), min(1.0, largo / 26)                           # en lo chiquito, casi recta
+    return [QPointF(-largo + 2 * largo * i / tramos + (5 * _azar_fijo(i, 31) - 2.5) * hondo * (0 < i < tramos),
+                    -1.9 + (3.2 * _azar_fijo(i, 32) - 1.6) * hondo) for i in range(tramos + 1)]
+
+
 def _luz_grieta(pintor, largo, color, fuerza):
     """Ruinas: la piedra se rajó y por la grieta se escapa la luz dorada de adentro del templo."""
-    color, tramos, hondo = color or ORO, max(4, round(2 * largo / 8)), min(1.0, largo / 26)     # en lo chiquito, casi recta
+    color, hondo, puntos = color or ORO, min(1.0, largo / 26), puntos_grieta(largo)
     _resplandor(pintor, largo, color, fuerza, ((9.0, 84), (-11.0, 40)))
-    puntos = [QPointF(-largo + 2 * largo * i / tramos + (5 * _azar_fijo(i, 31) - 2.5) * hondo * (0 < i < tramos),
-                      -1.9 + (3.2 * _azar_fijo(i, 32) - 1.6) * hondo) for i in range(tramos + 1)]
     grieta = QPainterPath(puntos[0])
     for i, punto in enumerate(puntos[1:], 1):
         grieta.lineTo(punto)

@@ -281,6 +281,27 @@ assert b.ojos_k == 0 and b.actor.con is mini and b.actor.tam == 0      # arriba 
 ajustes.close()
 assert not mini.isVisible() and b.actor.fuera
 esperar(en_su_casa, "no regresó al cerrar")
+
+# mientras llega a una ventana que se abre, ella no se vuelve a dibujar: eso le quitaba cuadros y se trababa
+b.abrir_ajustes()
+v, dibujar, hechos = b.ventana_ajustes, b.ventana_ajustes.pintar, []
+v.pintar = lambda p: (hechos.append(b.actor.escena is not None), dibujar(p))
+assert v.foto is not None and b.actor.viaja_a(v)           # ya estaba dibujada cuando él salió
+esperar(lambda: b.actor.con.isVisible(), "no llegó a Ajustes")
+assert not any(hechos), hechos
+esperar(lambda: hechos, "Ajustes se quedó en foto")        # y al llegar vuelve a vivir
+v.close()
+esperar(en_su_casa, "no regresó de Ajustes")
+b.abrir_ajustes()                                          # si la tocas antes de que llegue, te hace caso al momento
+v, dibujar, hechos = b.ventana_ajustes, b.ventana_ajustes.pintar, []
+v.pintar = lambda p: (hechos.append(b.actor.escena is not None), dibujar(p))
+esperar(lambda: v.k >= 0.995, "no terminó de abrirse")
+v.encima = "sec=apariencia"
+v.update()
+esperar(lambda: hechos, "no se iluminó")
+assert hechos[0], "esperó a que llegara Brooh"
+v.close()
+esperar(en_su_casa, "no regresó de Ajustes otra vez")
 b.abrir_manual()                                           # se arrepiente a medio camino
 QTest.qWait(250)
 b.ventana_manual.close()

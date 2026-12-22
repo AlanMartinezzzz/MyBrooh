@@ -156,6 +156,7 @@ class Ventanilla(QWidget):
         # Animación y mouse
         self.tiempo = 0.0
         self.ojos_desde = brooh.ojos_en_tu_pantalla()
+        self.pasos = 0
         self.crece = 0.0                      # 0 = todavía es la pantallita de Brooh, 1 = ventanilla completa
         self.cerrando = False
         self.cerrada = False
@@ -1829,7 +1830,9 @@ class Ventanilla(QWidget):
         self.desplazamiento_mostrado += (self.desplazamiento - self.desplazamiento_mostrado) * 0.25
         self.desplazamiento_x_mostrado += (self.desplazamiento_x - self.desplazamiento_x_mostrado) * 0.25
         self.colocar_campos()
-        self.update()
+        self.pasos += 1
+        if self.crece < 1 or self.cerrando or self.pasos % 4 == 0 or not self.brooh.actor.viaja_a(self):
+            self.update()                             # mientras Brooh viene en camino se dibuja menos: así su viaje no se traba
 
     def colocar_campos(self):
         """Los campos de contraseña son de verdad (QLineEdit): se ponen donde dice elementos()."""
@@ -1908,9 +1911,18 @@ class Ventanilla(QWidget):
         # Sombra, fondo y textura de vidrio (es Brooh: el mismo vidrio que su pantalla)
         pintor.setPen(Qt.NoPen)
         if not self.maximizada:
-            for i in range(VENTANILLA_SOMBRA // 2, 0, -1):
-                pintor.setBrush(QColor(0, 0, 0, int(10 * k)))
-                pintor.drawRoundedRect(rect.adjusted(-i, -i + 5, i, i + 5), radio + i, radio + i)
+            capas = VENTANILLA_SOMBRA // 2
+            salto = 1 if self.crece >= 1 else 4                    # mientras crece no se puede guardar: menos capas y más oscuras, se ve igual
+
+            def sombra(p):
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(0, 0, 0, int(10 * salto * k)))
+                for i in range(capas, 0, -salto):
+                    p.drawRoundedRect(rect.adjusted(-i, -i + 5, i, i + 5), radio + i, radio + i)
+            if salto > 1:
+                sombra(pintor)
+            else:
+                dibujo_guardado(pintor, ("sombra de ventanilla", radio), rect, capas + 6, sombra)
         degradado = QLinearGradient(rect.topLeft(), rect.bottomLeft())
         degradado.setColorAt(0, COLOR_VENTANILLA_FONDO.lighter(112))
         degradado.setColorAt(1, COLOR_VENTANILLA_FONDO)

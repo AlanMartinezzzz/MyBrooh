@@ -12,16 +12,27 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ### Agregado
 - **Oído preciso.** En Ajustes de Brooh IA → Voz puedes descargar un segundo oído (Whisper small, 486 MB). Entiende mejor
   nombres y frases, y tarda un poco más en contestar. Si lo borras, Brooh vuelve al de siempre.
+- **Sus ojos siguen tu música en los costados.** Dormido y con una canción, sus ojos bailan según lo que suena, y en
+  vez de z salen notas. Hay doce pasos, tres por tipo de música, y los va cambiando durante la canción: con la tranquila se
+  mece y sueña, con la urbana cabecea y guiña, con el pop brinca y da vueltas, y con la electrónica se mueve como robot.
+  Al pausar vuelve a dormir tranquilo.
+- **Volumen en el control remoto.** Estándar en un costado trae dos botones para subir y bajar el volumen, encima del medidor.
 - **Brooh en un costado.** En Ajustes → Apariencia → Lugar de Brooh eliges Arriba, Izquierda o Derecha. En un costado
-  duerme en un aparato propio de su estilo (un fader de volumen en Relieve, su radio parada en Analógico, una estela
-  de piedra en Ruinas…), se abre como un cajón que sale de la orilla y lo arrastras hacia arriba o abajo. Todo va
+  duerme junto con sus islas en una sola pieza delgada, distinta en cada apariencia: una máquina de arcade en Original, un
+  control remoto en Estándar, un reloj de pulsera en Relieve, un reloj de péndulo en Analógico, un farol de plata en
+  Abismo y un pilar tallado en Ruinas. Cada una se mueve a su manera: la palanca juega, el segundero avanza, la portada
+  es la pesa del péndulo y se balancea con tu música, el farol se mece. Si guardas una isla, la pieza se acorta. Se abre como un cajón que sale de la orilla y lo arrastras hacia arriba o abajo. Todo va
   parado: las islas crecen a lo alto con sus tres vistas (Poco, Normal y Mucho), el selector de vistas sale a su lado y la
   pantalla despierta lleva los botones en una columna. Nada se encima: si no caben todas las islas, las demás bajan de
   vista. Respeta la barra de tareas y el Dock. El cambio se aplica al momento.
 - **Una luz propia en cada apariencia.** La luz de la orilla de abajo, que solo tenía Original, ahora la llevan todas en
-  Brooh, sus islas y su pantalla, hecha a su manera: el canto encendido del vidrio en Estándar, un LED en una ranura en
-  Relieve, la marca de un dial en Analógico, un rombo con hilos de luz en Abismo y una grieta dorada en Ruinas. Respira
+  Brooh, sus islas y su pantalla, hecha a su manera: el canto encendido del vidrio en Estándar, una fila de LED en
+  Relieve, el dial de la radio en Analógico, un rombo con hilos de luz en Abismo y una grieta dorada en Ruinas. Respira
   despacio y se aviva con la música.
+- **Islas con luz viva.** Toda la orilla de cada isla se enciende suave, y su luz de abajo alumbra más y se mueve: un
+  destello que recorre la tira en Original, dos reflejos que se cruzan en Estándar, LED que se prenden en ola en Relieve, una
+  aguja que busca estaciones en Analógico, plancton que sube en Abismo y energía con chispas en Ruinas. El movimiento pasa
+  de una isla a la siguiente, también por Brooh dormido, y con la música se aviva. Las sombras se apagan sin escalones.
 - **Una señal para tu mouse en cada apariencia.** Con Brooh despierto, algo hecho de lo mismo que él va pegado a tu mouse:
   una cruceta que se prende hacia donde vas en Original, puntos de luz que se prenden en el vidrio de Estándar, teclitas
   que se levantan del material en Relieve, un cuadrito de enfoque en Analógico, una estela de luz en Abismo y un sello de oro que gira en Ruinas.
@@ -293,8 +304,8 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   una versión nueva, se vuelve «Hay una versión nueva» con su nombre y el botón Actualizar; si ahí no se puede actualizar, Descargar abre la página de descarga de Brooh.
   «Ver versiones y novedades» ahora es «Página de Brooh» y también lleva ahí, no a GitHub. Antes solo quedaba un
   aviso de unos segundos.
-- **La luz sobre el material.** Un reflejo suave corre por Brooh dormido, sus islas y su pantalla despierta siguiendo
-  tu mouse; se aviva al acercarte. Brilla más en laca y vidrio, menos en piedra y en tela.
+- **La luz de tu mouse.** Al pasar el mouse por Brooh, sus islas o su pantalla se enciende solo el borde que tienes
+  cerca, fino y con un toque del color de la apariencia. No cruza los textos y se apaga cuando te alejas.
 - **La consola sale de la maleta.** Al entrar, Brooh saca primero su consola, que vuela a su lugar con un destello, y
   después sus islas. Antes aparecía de golpe.
 - **Saludo del día más formal.** «¡Buenos días! ¿Qué logramos hoy?» ahora es «Buenos días, señor Alan. Todo listo para
@@ -369,6 +380,13 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - `Brooh/construir.bat` (lo reemplaza `actualizarBrooh.bat`) y la copia `docs/construir-brooh.yml`.
 
 ### Corregido
+- Al abrir Ajustes, el Manual, la Libreta o Del celular, el personaje ya no se traba en el camino: la ventana se dibuja
+  antes de que él salga y no se vuelve a dibujar hasta que llega, salvo que la toques. Su viaje también es más corto. En la
+  ventana de los PDF se traba menos.
+- Brooh aparece más rápido y sin tirones al acercar el mouse. Las islas ya no se redibujan enteras al hacerse a un lado, y la
+  animación dura lo mismo aunque la PC vaya lenta.
+- Con música, o con tu día de un vistazo, los ojos de Brooh quedan en medio de su espacio.
+- Al salir con Brooh en un costado, el personaje se despide en el centro del escritorio, con su texto completo.
 - En Brooh IA, «Investigar» ya no sale cortado con las letras anchas de Relieve y Analógico.
 - **Brooh IA entiende mejor lo que le dices.** «Abre YouTube» ya no se vuelve otra cosa: limpia el ruido, sube tu voz si
   hablas bajito, escucha desde el primer instante y corrige nombres de apps mal oídos con los que tienes instalados.

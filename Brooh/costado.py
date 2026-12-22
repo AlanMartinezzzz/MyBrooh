@@ -1,11 +1,14 @@
 """Brooh en un costado (Ajustes → Apariencia → Lugar de Brooh: Izquierda o Derecha): aquí todo es vertical.
 (Parte de Brooh; ver docs/arquitectura.md → «Brooh en un costado».)
 
-Dormido es un riel junto a la orilla: arriba de Brooh la música y a veces tu sesión, abajo Hoy y Rendimiento (lo mismo
-que en la parte superior va a su izquierda y a su derecha). Las islas crecen hacia abajo, no hacia el centro de la pantalla.
+Dormido es un solo objeto alto pegado a la orilla (lo arma piezas_lado.py, uno por apariencia): arriba de Brooh la música y a
+veces tu sesión, abajo Hoy y Rendimiento. Las islas crecen hacia abajo, no hacia el centro de la pantalla.
 Despierto, la barra de botones va parada en la orilla y cada herramienta se acomoda a su lado, de arriba a abajo.
 
 Costado es una parte de la clase Brooh (ventana_brooh.py): sus medidas ya son las de la ventana, sin ESCALA_ISLAS."""
+import itertools
+from collections import namedtuple
+
 import despertar
 from comun import *
 from ajustes import *
@@ -16,15 +19,26 @@ from dibujos import *
 from enfoque import *
 from islas import *
 from materiales import *
+from piezas_lado import *
 registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
 
-HUECO = 6                                              # entre una pieza del riel y la siguiente
+HUECO = 8                                              # entre una isla abierta y lo que se hace a un lado
 DENTRO_X, DENTRO_ANCHO = 50, 180                       # lo de cada herramienta: a un lado de la barra parada
-# Cada isla en Poco, Normal y Mucho: (ancho, alto). Crecen casi solo en alto, para no tapar lo que tienes abierto
-MEDIDAS_LADO = {"musica": ((46, 46), (54, 108), (64, 206)), "hoy": ((46, 46), (54, 102), (64, 164)),
-                "rend": ((46, 46), (54, 76), (64, 126)), "enf": ((46, 60), (54, 88), (64, 164))}
 ABIERTAS_LADO = {"musica": (184, 262), "hoy": (184, 258), "rend": (184, 246), "enf": (184, 188)}   # al tocarlas
-INICIAR_LADO = (46, 78)                                # «Abrir Spotify»: el logo y, debajo, ▶
+# Dónde va cada cosa en las islas de cada apariencia, contando desde arriba de la isla. Sigue a los dibujos de diseño/generar_lado.py
+# Música: el centro de la portada y su radio; el título (dónde empieza y su letra); las barritas en Poco y Normal; los botones en Mucho
+Disco = namedtuple("Disco", "centro radio titulo letra barras mando")
+DISCO = {"laca": Disco(27, 27, 62, 9.5, (60, None), 120), "vidrio": Disco(30, 25.6, 62, 10, (None, 96), 114),
+         "relieve": Disco(31, 24.5, 61, 9.5, (None, 98), 115), "tela": Disco(29, 19, None, 10, (None, None), 100),
+         "abismo": Disco(32, 24.4, 59, 11, (None, 92), 110), "piedra": Disco(34, 25, 69, 12, (None, None), 120)}
+# Hoy: (letra, la hora, los minutos) en Poco y en Normal; el clima (al lado del centro, a qué altura, tamaño) y los grados
+Reloj = namedtuple("Reloj", "poco normal clima grados")
+RELOJ = {"laca": Reloj((24, 18, 42), (31, 23, 50), (0, 83, 24), (0, 102, 13)), "vidrio": Reloj((25, 17, 42), (32, 17, 45), (0, 80, 24), (0, 101, 13)),
+         "relieve": Reloj((25, 20, 42), (31, 23, 49.5), (0, 80, 25), (0, 103, 12)), "tela": Reloj((22, 18, 40), (25, 18, 41), (-13, 67, 22), (13, 68, 12)),
+         "abismo": Reloj((22, 24, 44), (26, 26, 49), (-13, 77, 22), (13, 78, 13)), "piedra": Reloj((26, 18, 43), (33, 37, 66), (-14, 95, 24), (14, 96, 14))}
+# Rendimiento: el centro del medidor en Poco y en Normal, la letra del número y dónde dice qué mide
+AGUJA = {"laca": ((31, 38), 18, 50), "vidrio": ((29, 84), 17, 95), "relieve": ((30, 34), 23, 47), "tela": ((27, 30), 12, 61),
+         "abismo": ((27.3, 31), 18, 43), "piedra": ((32, 36), 23, 81)}
 NOMBRES_VISTA = ("Poco", "Normal", "Mucho")
 
 
@@ -57,8 +71,9 @@ class Costado:
         """La ventana va pegada a la orilla y tan alta como quepa; Brooh queda en ella a la altura que elegiste."""
         area = self.area_lado()
         self.setFixedSize(ANCHO_LADO, min(ALTO_LADO, area.height()))
-        margen = self.ALTO_PASTILLA / 2 + 4
-        centro = limitar(self.config.get("altura_lado") or area.center().y(), area.top() + margen, area.bottom() + 1 - margen)
+        m = MEDIDAS_PIEZA[MATERIAL_ACTUAL]
+        arriba, abajo = m.arriba + m.brooh / 2 + 4, m.abajo + m.brooh / 2 + 4
+        centro = limitar(self.config.get("altura_lado") or area.center().y(), area.top() + arriba, area.bottom() + 1 - abajo)
         y = limitar(int(centro - self.height() / 2), area.top(), area.bottom() + 1 - self.height())
         self.centro_lado = centro - y
         self.posicion_deseada = QPoint(area.left() if self.lugar() == "izquierda" else area.right() + 1 - ANCHO_LADO, y)
@@ -74,75 +89,108 @@ class Costado:
         return suave({"musica": self.extension, "hoy": self.ext_hoy, "rend": self.ext_rend, "enf": self.ext_enf}[nombre])
 
     def islas_del_lado(self):
-        """(las de arriba de Brooh, las de abajo), en orden."""
+        """(las de arriba de Brooh, las de abajo), en orden. En Analógico él es la cara del reloj: todas van abajo, y tu música
+        al final, en el péndulo. En Original la música siempre es la marquesina."""
+        if MATERIAL_ACTUAL == "tela":
+            return (), ("enf", "hoy", "rend", "musica")
         if self.config.get("lado_enfoque", "izquierda") == "derecha":
             return ("musica",), ("hoy", "rend", "enf")
-        return ("enf", "musica"), ("hoy", "rend")
+        return ("musica", "enf") if MATERIAL_ACTUAL == "laca" else ("enf", "musica"), ("hoy", "rend")
 
     def niveles_lado(self):
         """La vista (0, 1 o 2) con la que se muestra cada isla. Son las que elegiste; si todas juntas no caben en tu pantalla,
         se achican las otras y la última que cambiaste se queda como la pediste."""
         elegidas = self.config.get("vista_islas", {})
-        niveles = {n: VISTAS_ISLA.index(elegidas[n]) if elegidas.get(n) in VISTAS_ISLA else 1 for n in MEDIDAS_LADO}
-        cabe = self.height() - 8 - self.ALTO_PASTILLA
+        niveles = {n: VISTAS_ISLA.index(elegidas[n]) if elegidas.get(n) in VISTAS_ISLA else 1 for n in ABIERTAS_LADO}
+        m, altos = MEDIDAS_PIEZA[MATERIAL_ACTUAL], ALTOS_LADO[MATERIAL_ACTUAL]
+        cabe = self.height() - 8 - m.brooh - sum(self.remates_lado(self.visible_lado("musica")))
         abiertas = {"musica": self.isla_musica_abierta, "hoy": self.hoy_abierta, "rend": self.rend_abierta, "enf": self.enf_abierta}
-        a_la_vista = [n for n in MEDIDAS_LADO if self.visible_lado(n) > 0.01]
+        a_la_vista = [n for n in ABIERTAS_LADO if self.visible_lado(n) > 0.01]
 
         def ocupan():
-            return sum((ABIERTAS_LADO[n] if abiertas[n] else MEDIDAS_LADO[n][niveles[n]])[1] + HUECO for n in a_la_vista)
+            return sum((ABIERTAS_LADO[n][1] if abiertas[n] else altos[n][niveles[n]]) + m.hueco for n in a_la_vista)
         while ocupan() > cabe:
             pueden = [n for n in a_la_vista if niveles[n] > 0 and not abiertas[n]]
             if not pueden:
                 break
-            niveles[max(pueden, key=lambda n: (n != self.ultima_vista, niveles[n], MEDIDAS_LADO[n][niveles[n]][1]))] -= 1
+            niveles[max(pueden, key=lambda n: (n != self.ultima_vista, niveles[n], altos[n][niveles[n]]))] -= 1
         return niveles
-
-    ALTO_PASTILLA = 116
 
     def medidas_vista(self, nombre):
         """(ancho, alto) de la isla en la vista que le toca."""
-        return MEDIDAS_LADO[nombre][self.niveles_lado()[nombre]]
+        return MEDIDAS_PIEZA[MATERIAL_ACTUAL].isla, ALTOS_LADO[MATERIAL_ACTUAL][nombre][self.niveles_lado()[nombre]]
 
     def medida_isla_lado(self, nombre):
         k = self.abierta_lado(nombre)
         ancho, alto = (mezclar(ahora, meta, k) for ahora, meta in zip((self.ancho_isla(nombre), self.alto_isla(nombre)), ABIERTAS_LADO[nombre]))
         if nombre == "musica" and self.vis_iniciar > 0.01:        # «Abrir Spotify» y tu canción comparten lugar
             k = self.vis_iniciar / (self.vis_iniciar + self.mini)
-            ancho, alto = mezclar(ancho, INICIAR_LADO[0], k), mezclar(alto, INICIAR_LADO[1], k)
+            alto = mezclar(alto, INICIAR_ALTO[MATERIAL_ACTUAL], k)
         return ancho, alto
 
-    def riel(self):
-        """El lugar de Brooh dormido y de cada isla, en una sola columna: nunca se enciman, porque cada una empieza donde
-        termina la anterior. Si no caben a esa altura, el riel entero sube o baja lo necesario."""
-        arriba, abajo = self.islas_del_lado()
+    def remates_lado(self, con_musica):
+        """Lo que mide el cuerpo arriba de su primera pieza y abajo de la última."""
+        m = MEDIDAS_PIEZA[MATERIAL_ACTUAL]
+        return m.arriba + SIN_ARRIBA.get(MATERIAL_ACTUAL, 0) * (1 - limitar(con_musica)), m.abajo
+
+    def acomodo_lado(self, entero=False):
+        """(ancho del cuerpo, remates, tramos): Brooh dormido y sus islas en una sola columna. Nunca se enciman, porque cada
+        tramo empieza donde termina el anterior; si no caben a esa altura, todo sube o baja lo necesario. Las islas guardadas
+        encogen su tramo, y el cuerpo se cierra. entero: como si ninguna estuviera guardada."""
+        m, (arriba, abajo), niveles = MEDIDAS_PIEZA[MATERIAL_ACTUAL], self.islas_del_lado(), self.niveles_lado()
         medidas = {n: self.medida_isla_lado(n) for n in arriba + abajo}
-        ocupa = {n: (medidas[n][1] + HUECO) * suave(limitar(self.visible_lado(n))) for n in medidas}
-        y = self.centro_lado - self.ALTO_PASTILLA / 2 - sum(ocupa[n] for n in arriba)
-        total = self.ALTO_PASTILLA + sum(ocupa.values())
-        y = max(4, min(y, self.height() - 4 - total))
-        lugares = {}
+        peso = {n: suave(limitar(self.visible_lado(n))) * (1 if entero else 1 - limitar(self.plegado(self.ISLAS[n][0]))) for n in medidas}
+        remates = self.remates_lado(peso["musica"])
+        ocupa = {n: (medidas[n][1] + m.hueco) * peso[n] for n in medidas}
+        brooh = mezclar(m.brooh, max(m.brooh, 56 + 2 * SUELTO[MATERIAL_ACTUAL]), limitar(self.enrollado_k))      # que quepa su ceja
+        y = self.centro_lado - brooh / 2 - remates[0] - sum(ocupa[n] for n in arriba)
+        y = round(max(4, min(y, self.height() - 4 - brooh - sum(remates) - sum(ocupa.values())))) + remates[0]
+        tramos = []
         for nombre in arriba + ("brooh",) + abajo:
-            ancho, alto = (42, self.ALTO_PASTILLA) if nombre == "brooh" else medidas[nombre]
-            separa = 0 if nombre == "brooh" else 4             # Brooh sale de la orilla; las islas flotan junto a ella
-            x = self.borde_lado() + separa if self.lugar() == "izquierda" else self.borde_lado() - separa - ancho
-            if nombre in arriba:                               # el hueco va del lado de Brooh
-                y += ocupa[nombre]
-                lugares[nombre] = QRectF(x, y - HUECO - alto, ancho, alto)
-            elif nombre == "brooh":
-                lugares[nombre] = QRectF(x, y, ancho, alto)
-                y += alto
+            if nombre == "brooh":
+                tramos.append(Tramo(nombre, y, y + brooh, QRectF(0, y, m.dentro + m.isla + m.sobra + m.bulto, brooh), 0.0, 0, 1.0))
             else:
-                lugares[nombre] = QRectF(x, y + HUECO, ancho, alto)
-                y += ocupa[nombre]
-        return lugares
+                ancho, alto = medidas[nombre]
+                caja = QRectF(m.dentro, y + (ocupa[nombre] - alto) / 2, ancho, alto)
+                tramos.append(Tramo(nombre, y, y + ocupa[nombre], caja, self.abierta_lado(nombre), niveles[nombre], peso[nombre]))
+            y = tramos[-1].b
+        return m.dentro + m.isla + m.sobra, remates, tramos
+
+    def en_su_lado(self, caja):
+        """De «cuánto hacia el centro desde la orilla» a su lugar en la ventana."""
+        x = self.borde_lado() + caja.left() if self.lugar() == "izquierda" else self.borde_lado() - caja.right()
+        return QRectF(x, caja.top(), caja.width(), caja.height())
+
+    def riel(self, entero=False):
+        """El lugar de Brooh dormido y de lo que lleva cada isla."""
+        return {t.nombre: self.en_su_lado(t.caja) for t in self.acomodo_lado(entero)[2]}
 
     def rect_pastilla(self):
-        """Brooh dormido en un costado: lo que se ve de su aparato, 42 x 116, plano en la orilla."""
+        """La parte del cuerpo donde duerme Brooh: ahí lo despiertas."""
         return self.riel()["brooh"]
+
+    def rect_despertar_lado(self):
+        """Donde el mouse lo despierta: su parte y, si de ese lado no hay islas, también el remate del cuerpo."""
+        _, remates, tramos = self.acomodo_lado()
+        i = next(i for i, t in enumerate(tramos) if t.nombre == "brooh")
+        libre = lambda vecinas: all(t.peso < 0.5 for t in vecinas)
+        return self.en_su_lado(tramos[i].caja.adjusted(0, -remates[0] if libre(tramos[:i]) else 0, 0, remates[1] if libre(tramos[i + 1:]) else 0))
+
+    def rect_pieza_lado(self):
+        """El cuerpo completo, con sus remates y sin contar lo que crece una isla abierta."""
+        ancho, remates, tramos = self.acomodo_lado()
+        ancho += MEDIDAS_PIEZA[MATERIAL_ACTUAL].bulto
+        return self.en_su_lado(QRectF(0, tramos[0].a - remates[0], ancho, tramos[-1].b - tramos[0].a + sum(remates)))
+
+    def mascara_lado(self):
+        """Para la máscara: el pedazo de cuerpo de cada isla que se ve, con su sombra."""
+        ancho, _, tramos = self.acomodo_lado()
+        return [self.en_su_lado(QRectF(0, t.a, max(ancho, t.caja.right() + 4), t.b - t.a)).adjusted(-14, -14, 14, 16).toAlignedRect()
+                for t in tramos if t.nombre != "brooh" and t.peso > 0.02 and (self.enrollado_k <= 0.5 or self.suelta(t.nombre))]
 
     def junto_a_pastilla(self, ancho, alto):
         """Lo que va al lado de Brooh dormido, hacia el centro: su burbuja, los botones rápidos y el correo."""
-        return self.esquivar(self.hacia_adentro(self.rect_pastilla(), ancho, alto, separa=14))      # 14: el mando de Original sobresale
+        return self.esquivar(self.hacia_adentro(self.rect_pastilla(), ancho, alto))
 
     def esquivar(self, caja, *otras):
         """Si la caja cae encima de una isla (o de otras cosas), la recorre hacia el centro hasta que queda libre."""
@@ -156,8 +204,8 @@ class Costado:
 
     def rayitas_lado(self, nombres):
         """Las islas guardadas: una rayita parada en la orilla por cada una, arriba o abajo de Brooh como sus islas."""
-        pastilla, arriba = self.rect_pastilla(), self.islas_del_lado()[0]
-        x, sube, baja, rayitas = self.borde_lado() + (2 if self.lugar() == "izquierda" else -8), pastilla.top(), pastilla.bottom(), []
+        cuerpo, arriba = self.rect_pieza_lado(), self.islas_del_lado()[0]
+        x, sube, baja, rayitas = self.borde_lado() + (2 if self.lugar() == "izquierda" else -8), cuerpo.top(), cuerpo.bottom(), []
         for nombre in nombres:
             if ("enf" if nombre == "enfoque" else nombre) in arriba:
                 sube -= 34
@@ -232,52 +280,135 @@ class Costado:
     PINTAR_LADO = {"musica": ("musica_chica", "musica_grande"), "hoy": ("hoy_chica", "hoy_grande"),
                    "rend": ("rend_chica", "rend_grande"), "enf": ("enf_chica", "enf_grande")}
 
-    def pintar_isla_lado(self, nombre, pintor, sueño):
-        """Una isla parada: sale desde la orilla y, al tocarla, lo compacto se desvanece y aparece lo completo."""
-        k = suave(limitar(self.mini if nombre == "musica" else self.visible_lado(nombre)))
-        if k < 0.01 or (nombre == "enf" and self.sesion is None):
+    def pintar_costado(self, pintor, sueltas):
+        """Brooh dormido con sus islas, en un solo cuerpo. sueltas=True: solo las que se quedan aunque esté enrollado, cada
+        grupo con su propio cuerpo. Al despertar, todo junto se va hacia la orilla."""
+        sigue = 1 - suave(limitar(self.apertura * 3))
+        if sigue < 0.01:
             return
-        isla = self.riel()[nombre]
-        ancho = isla.width() * k
-        visible = QRectF(isla.left() if self.lugar() == "izquierda" else isla.right() - ancho, isla.top(), ancho, isla.height())
+        ancho, remates, tramos = self.acomodo_lado()
         pintor.save()
-        pintor.setOpacity(sueño)
-        forma = self.pintar_fondo_isla(pintor, visible)
-        if k > 0.35:
-            pintor.setClipPath(forma, Qt.IntersectClip)
+        pintor.translate((1 - sigue) * (ancho + 12) * (-1 if self.lugar() == "izquierda" else 1), 0)
+        if sueltas:
+            for queda, grupo in itertools.groupby(tramos, lambda t: t.nombre != "brooh" and self.suelta(t.nombre)):
+                if queda:
+                    self.pintar_pieza_lado(pintor, sigue, ancho, (SUELTO[MATERIAL_ACTUAL],) * 2, list(grupo))
+        else:
+            self.pintar_pieza_lado(pintor, sigue, ancho, remates, [t for t in tramos if not self.suelta(t.nombre)], con_brooh=True)
+        pintor.restore()
+
+    def pintar_pieza_lado(self, pintor, opacidad, ancho, remates, tramos, con_brooh=False):
+        tramos = [t for t in tramos if t.peso > 0.01]
+        if not tramos:
+            return
+        fuera = {"musica" if n == "iniciar" else n for n in self.islas_fuera} if con_brooh else ()      # las trae Brooh en su maleta
+        cuerpo = [t for t in tramos if t.nombre not in fuera]
+        borde, sentido = self.borde_lado(), 1 if self.lugar() == "izquierda" else -1
+        golpe, color = self.golpe if self.musica_sonando() else 0.0, self.luz_musica()
+        y = tramos[0].a - remates[0]
+        alto = tramos[-1].b + remates[1] - y
+        pintor.save()
+        pintor.setOpacity(opacidad)
+        forma = pintar_cuerpo(pintor, borde, sentido, ancho, y, alto, cuerpo, remates, con_brooh)
+        pintor.setBrush(Qt.NoBrush)
+        if golpe > 0.03:                                         # con tu música, todo el borde late con los bajos
+            pintor.setPen(QPen(con_transparencia(color, int(25 + 140 * limitar(golpe))), 1.3))
+            pintor.drawPath(forma)
+        if self.bombo > 0.03 and golpe:                          # y con cada bombo sale una onda, por detrás del cuerpo
+            pintor.setCompositionMode(QPainter.CompositionMode_DestinationOver)
+            pintor.setPen(QPen(con_transparencia(color, int(120 * self.bombo)), 3 + 8 * (1 - self.bombo)))
+            pintor.drawPath(forma)
+            pintor.setCompositionMode(QPainter.CompositionMode_SourceOver)
+        pintar_luces(pintor, borde, sentido, ancho, y, alto, cuerpo, remates, con_brooh, self.tiempo, golpe, color if golpe else None)
+        brooh = next((t for t in tramos if t.nombre == "brooh"), None)
+        if brooh is not None:
+            sigue = next((t for t in cuerpo if t.a >= brooh.b - 0.1 and t.peso > 0.5), None)
+            pintar_vivo_detras(pintor, borde, sentido, brooh.a, brooh.b, self.tiempo, golpe, limitar(max(self.rapidos, self.apertura * 3)),
+                               None if sigue is None else sigue.a + MEDIDAS_PIEZA[MATERIAL_ACTUAL].hueco / 2)
+        self.pintar_reflejo(pintor, forma, forma.boundingRect())
+        for t in tramos:
+            if t.nombre != "brooh" and t.nombre not in fuera:
+                self.pintar_isla_lado(pintor, t, ancho, opacidad)
+        if brooh is not None:
+            self.pintar_ojos_lado(pintor, opacidad)
+        pintor.restore()
+
+    def pintar_isla_lado(self, pintor, t, ancho, opacidad):
+        """Lo que lleva una isla. Al tocarla, lo compacto se desvanece y aparece lo completo."""
+        nombre, e, isla = t.nombre, t.abierta, self.en_su_lado(t.caja)
+        opacidad *= limitar((t.peso - 0.35) / 0.65)
+        if opacidad < 0.01:
+            return
+        pintor.save()
+        pintor.setClipRect(QRectF(isla.left() - 16, t.a, isla.width() + 32, t.b - t.a), Qt.IntersectClip)
+        if nombre == "musica" and self.vis_iniciar > 0.35:
+            pintor.setOpacity(opacidad * limitar((self.vis_iniciar - 0.35) / 0.65))
+            self.pintar_iniciar_lado(pintor, isla)
+        k = {"musica": limitar((self.mini - 0.35) / 0.65), "enf": float(self.sesion is not None)}.get(nombre, 1.0)
+        if k > 0.01:
             claro = self.config["tema"] == "claro"
             tenue = lambda a: QColor(0, 0, 0, a) if claro else QColor(255, 255, 255, a)
-            base, e = sueño * limitar((k - 0.35) / 0.65), self.abierta_lado(nombre)
             chica, grande = (getattr(self, "pintar_" + parte) for parte in self.PINTAR_LADO[nombre])
             if e < 0.6:
-                pintor.setOpacity(base * (1 - e / 0.6))
-                compacta = QRectF(isla.left() if self.lugar() == "izquierda" else isla.right() - self.ancho_isla(nombre), isla.top(),
-                                  self.ancho_isla(nombre), isla.height())
-                chica(pintor, compacta, VISTAS_ISLA.index(self.vista(nombre)), tenue)
+                pintor.setOpacity(opacidad * k * (1 - e / 0.6))
+                m = MEDIDAS_PIEZA[MATERIAL_ACTUAL]
+                chica(pintor, self.en_su_lado(QRectF(m.dentro, t.caja.top(), m.isla, t.caja.height())), t.nivel, tenue)
             if e > 0.4:
-                pintor.setOpacity(base * limitar((e - 0.4) / 0.6))
+                pintor.setOpacity(opacidad * k * limitar((e - 0.4) / 0.6))
                 grande(pintor, isla, tenue)
         pintor.restore()
 
+    def pintar_ojos_lado(self, pintor, opacidad):
+        """Sus ojos cerrados, que respiran, y sus z. Con tu música siguen el ritmo y en vez de z salen notas. En Abismo los entreabre cuando te acercas, para ver quién es."""
+        (centro, ancho), pastilla = self.lugar_ojos_dormido(), self.rect_pastilla()
+        asoma, opacidad = suave(limitar(self.rapidos)) if MATERIAL_ACTUAL == "abismo" else 0.0, opacidad * self.ojos_k
+        if asoma < 0.99:
+            pintor.setOpacity(opacidad * self.quedan_ojos() * (1 - asoma) * mezclar(0.78 + 0.22 * math.sin(self.tiempo * 1.8), 1.0, self.baila_k))
+            pintar_ojos_cerrados(pintor, centro, ancho, self.baila_k, self.pose_ojos, self.golpe)
+        if asoma > 0.01:
+            pintor.setOpacity(opacidad * self.quedan_ojos() * asoma)
+            pintar_ojos(pintor, centro, ancho * 0.8, ancho * 1.15, 0.2 + 0.75 * asoma * self.apertura_ojos_ceja(), self.mirada(centro, 0.6))
+        if self.config.get("no_molestar"):                       # en ese lugar va su lunita
+            return
+        pintor.setOpacity(opacidad * (1 - asoma))
+        izquierda = self.lugar() == "izquierda"
+        for i, (dx, dy) in enumerate(((1, 16), (7, 7))):         # salen de su esquina, hacia el centro de la pantalla
+            lugar = QPointF(pastilla.right() + dx if izquierda else pastilla.left() - dx - 7, pastilla.top() + dy)
+            alfa = int(255 * (0.35 + 0.45 * (0.5 + 0.5 * math.sin(self.tiempo * 2 + i))) * (1 - self.baila_k))
+            pintor.setFont(self.fuente_z[i])
+            pintor.setPen(con_transparencia(COLOR_Z, alfa))
+            pintor.drawText(lugar, "z")
+            fase = (self.tiempo * 0.6 + i * 0.5) % 1.0            # las notas suben y se desvanecen
+            pintor.setPen(con_transparencia(self.luz_musica(), int(230 * self.baila_k * math.sin(fase * math.pi))))
+            pintor.drawText(lugar + QPointF((3 if izquierda else -3) * math.sin(fase * 6), 4 - fase * 12), "♪")
+
+    def letra_lado(self, papel, pixeles, peso=None):
+        """Una letra de tu apariencia con el tamaño exacto que pide el dibujo."""
+        letra = fuente(papel, 10, peso)
+        letra.setPixelSize(max(6, round(pixeles)))
+        return letra
+
     def texto_centrado(self, pintor, isla, y, alto, texto, letra, color, margen=3, renglones=1):
-        """Un texto en medio de la isla. Si es largo termina en puntos suspensivos; un número se achica para caber entero."""
+        """Un texto en medio de la isla. Si le falta poquito se achica para caber; si es más largo termina en puntos suspensivos (un número, nunca).
+        En Ruinas va tallado en la piedra: lleva su sombra."""
         ancho = isla.width() - 2 * margen
         medida = QFontMetricsF(letra)
         if renglones > 1:
             texto = en_renglones(texto, ancho, medida, renglones)
         elif medida.horizontalAdvance(texto) > ancho:
-            if texto[:1].isdigit():
+            cabe = ancho / medida.horizontalAdvance(texto)
+            if texto[:1].isdigit() or cabe > 0.8:                 # un número, o un texto al que le falta poquito: se achica
                 letra = QFont(letra)
-                letra.setPointSizeF(letra.pointSizeF() * ancho / medida.horizontalAdvance(texto))
+                letra.setPixelSize(max(6, int(QFontInfo(letra).pixelSize() * cabe)))
             else:
                 texto = medida.elidedText(texto, Qt.ElideRight, ancho)
         pintor.setFont(letra)
+        lugar = QRectF(isla.left(), isla.top() + y, isla.width(), alto)
+        if MATERIAL_ACTUAL == "piedra":
+            pintor.setPen(QColor(10, 10, 6, 190))
+            pintor.drawText(lugar.translated(0.8, 1.2), Qt.AlignCenter | Qt.TextDontClip, texto)
         pintor.setPen(color)
-        pintor.drawText(QRectF(isla.left(), isla.top() + y, isla.width(), alto), Qt.AlignCenter, texto)
-
-    def raya_lado(self, pintor, isla, y, tenue):
-        pintor.setPen(QPen(tenue(28), 1))
-        pintor.drawLine(QPointF(isla.center().x() - 11, isla.top() + y), QPointF(isla.center().x() + 11, isla.top() + y))
+        pintor.drawText(lugar, Qt.AlignCenter | Qt.TextDontClip, texto)
 
     def aro_lado(self, pintor, centro, radio, avance, color, tenue, grosor=3.0):
         pintor.setBrush(Qt.NoBrush)
@@ -293,16 +424,16 @@ class Costado:
 
     def zonas_musica_chica(self, isla):
         """En Mucho: ⏮ ⏯ ⏭ parados y, a su lado, el volumen como un fader."""
-        x, y = isla.left() + 19, isla.top()
-        zonas = {"mus_ant": QRectF(x - 10, y + 114, 20, 20), "mus_pausa": QRectF(x - 13, y + 138, 26, 26),
-                 "mus_sig": QRectF(x - 10, y + 168, 20, 20)}
-        riel = QRectF(isla.left() + 37, y + 114, 18, 54)
+        x, y = isla.center().x() - 11, isla.top() + DISCO[MATERIAL_ACTUAL].mando
+        zonas = {"mus_ant": QRectF(x - 10, y, 20, 20), "mus_pausa": QRectF(x - 13, y + 24, 26, 26),
+                 "mus_sig": QRectF(x - 10, y + 54, 20, 20)}
+        riel = QRectF(isla.center().x() + 8, y, 18, 54)
         if self.volumen.disponible:
             zonas["mus_vol"] = riel
         else:
             zonas["mus_vol_mas"] = QRectF(riel.left(), riel.top(), 18, 25)
             zonas["mus_vol_menos"] = QRectF(riel.left(), riel.top() + 28, 18, 25)
-        zonas["mus_mute"] = QRectF(riel.left(), y + 172, 18, 18)
+        zonas["mus_mute"] = QRectF(riel.left(), y + 58, 18, 18)
         return zonas
 
     def pintar_volumen_parado(self, pintor, zonas, tenue, acento):
@@ -331,23 +462,52 @@ class Costado:
         pintor.setBrush(COLOR_TEXTO)                             # la perilla, atravesada como la de una consola de sonido
         pintor.drawRoundedRect(QRectF(linea.center().x() - 7, y - 3, 14, 7 if encima else 6), 3, 3)
 
+    def barras_lado(self, pintor, centro, color):
+        """Cinco barritas que saltan con los bajos. En pausa descansan."""
+        sonando = bool(self.musica.get("sonando"))
+        pintor.setPen(Qt.NoPen)
+        pintor.setBrush(color)
+        for i, alto in enumerate((4, 7, 10, 7, 4)):
+            if sonando:
+                alto *= 0.45 + 0.3 * (0.5 + 0.5 * math.sin(self.tiempo * (5 + i % 3) + i * 1.7)) + 0.75 * limitar(self.golpe)
+            else:
+                alto = 2.4
+            pintor.drawRoundedRect(QRectF(centro.x() - 7.7 + i * 3.4, centro.y() - alto / 2, 1.8, alto), 0.9, 0.9)
+
+    def pesa_lado(self, pintor, isla, y):
+        """Analógico: la pesa del péndulo, con lo que lleve adentro. Devuelve su centro."""
+        return pintar_pesa(pintor, self.borde_lado(), 1 if self.lugar() == "izquierda" else -1, isla.top() + 4, y, self.tiempo,
+                           self.golpe, bool(self.musica.get("sonando")))
+
     def pintar_musica_chica(self, pintor, isla, nivel, tenue):
-        acento = self.luz_musica()
-        lado = isla.width() - 12
-        self.pintar_portada(pintor, QRectF(isla.left() + 6, isla.top() + 6, lado, lado), max(6, radio_isla(isla) - 6))
+        m, d, acento = MATERIAL_ACTUAL, DISCO[MATERIAL_ACTUAL], self.luz_musica()
+        centro, titulo = QPointF(isla.center().x(), isla.top() + d.centro), d.titulo
+        if m == "laca":                                          # la portada es la marquesina: ancha, así que se ve su parte de en medio
+            marco = self.en_su_lado(QRectF(2, isla.top(), 71, 54))
+            pintor.save()
+            pintor.setClipPath(forma_redondeada(marco, 4), Qt.IntersectClip)
+            self.pintar_portada(pintor, QRectF(marco.left(), marco.center().y() - 35.5, 71, 71), 0)
+            pintor.restore()
+        else:
+            if m == "tela":                                      # la pesa del péndulo; el título va debajo, en la madera
+                centro, titulo = self.pesa_lado(pintor, isla, isla.top() + (29, 80, 62)[nivel]), isla.height() - (26, 26, 28)[nivel]
+            self.pintar_portada(pintor, QRectF(centro.x() - d.radio, centro.y() - d.radio, 2 * d.radio, 2 * d.radio), 9 if m == "relieve" else d.radio)
+        if nivel < 2 and d.barras[nivel] is not None:
+            self.barras_lado(pintor, QPointF(isla.center().x(), isla.top() + d.barras[nivel]), acento)
         if nivel == 0:
             return
-        y = lado + 9
-        self.texto_centrado(pintor, isla, y, 25, self.musica.get("titulo", ""), fuente("texto", 7, QFont.DemiBold), COLOR_TEXTO, renglones=2)
+        letra = self.letra_lado("titulo" if m == "piedra" else "texto", d.letra, QFont.DemiBold)
+        artista, ancho = titulo + 15 if m == "tela" else d.mando - 24, -7 if m == "tela" else 1     # en la madera cabe más
+        self.texto_centrado(pintor, isla, titulo, 26 if nivel == 1 or m != "tela" else 14, self.musica.get("titulo", ""), letra, COLOR_TEXTO, ancho,
+                            renglones=1 if nivel == 2 and m == "tela" else 2)
         if nivel == 1:
-            self.pintar_ecualizador(pintor, QPointF(isla.center().x(), isla.top() + 91), acento, 1.0)
             return
-        self.texto_centrado(pintor, isla, y + 25, 12, self.musica.get("artista", ""), fuente("texto", 6.5), COLOR_TEXTO_SUAVE)
+        self.texto_centrado(pintor, isla, artista, 12, self.musica.get("artista", ""), self.letra_lado("texto", 9), COLOR_TEXTO_SUAVE, ancho)
         avance = self.avance_musica()
         if avance is not None:
-            riel = QRectF(isla.left() + 8, isla.top() + 103, isla.width() - 16, 3)
+            riel = QRectF(isla.center().x() - 22, isla.top() + d.mando - 9, 44, 3)
             pintor.setPen(Qt.NoPen)
-            pintor.setBrush(tenue(28))
+            pintor.setBrush(tenue(36))
             pintor.drawRoundedRect(riel, 1.5, 1.5)
             pintor.setBrush(acento)
             pintor.drawRoundedRect(QRectF(riel.left(), riel.top(), riel.width() * avance, 3), 1.5, 1.5)
@@ -401,9 +561,13 @@ class Costado:
             self.pintar_boton_redondo(pintor, zonas[zona], signo, zona, acento, principal=zona == "mus_pausa")
         self.pintar_volumen(pintor, zonas, tenue)
 
-    def pintar_iniciar_lado(self, pintor, isla, verde, encima):
+    def pintar_iniciar_lado(self, pintor, isla):
         """«Abrir Spotify» parado: el logo arriba y ▶ abajo."""
-        centro = QPointF(isla.center().x(), isla.top() + 21)
+        verde = QColor(30, 215, 96) if "spotify" in (self.config.get("ultima_app_musica") or "").lower() else COLOR_LUZ
+        disco = DISCO[MATERIAL_ACTUAL]
+        centro = QPointF(isla.center().x(), isla.top() + disco.centro)
+        if MATERIAL_ACTUAL == "tela":
+            centro = self.pesa_lado(pintor, isla, centro.y())
         pintor.setPen(Qt.NoPen)
         pintor.setBrush(verde)
         pintor.drawEllipse(centro, 11, 11)
@@ -412,7 +576,7 @@ class Costado:
             camino = QPainterPath(QPointF(centro.x() - ancho / 2, centro.y() + y))
             camino.quadTo(QPointF(centro.x(), centro.y() + y - 2.2), QPointF(centro.x() + ancho / 2, centro.y() + y + 0.8))
             pintor.drawPath(camino)
-        self.pintar_boton_redondo(pintor, QRectF(centro.x() - 13, isla.top() + 41, 26, 26), "play", "mus_iniciar", verde, principal=True)
+        self.pintar_boton_redondo(pintor, QRectF(isla.center().x() - 13, isla.top() + INICIAR_ALTO[MATERIAL_ACTUAL] - (28 if MATERIAL_ACTUAL == "laca" else 32), 26, 26), "play", "mus_iniciar", verde, principal=True)
 
     # ---------- Hoy ----------
     def hora_partida(self):
@@ -429,30 +593,41 @@ class Costado:
         return tipo_de_clima(c.get("codigo"), c.get("es_dia", True))[0], f"{round(c['temp'])}°"
 
     def pintar_hoy_chica(self, pintor, isla, nivel, tenue):
+        """La hora partida en dos renglones, el clima y, en Mucho, la fecha y entre qué grados va a estar."""
         hora, minutos, sufijo = self.hora_partida()
-        letra = fuente("numero", (13, 14, 18)[nivel], QFont.Bold)
-        alto, y = (17, 18, 24)[nivel], (6, 8, 8)[nivel]
-        self.texto_centrado(pintor, isla, y, alto, hora, letra, COLOR_TEXTO)
-        self.texto_centrado(pintor, isla, y + alto, alto, minutos, letra, self.luz_musica())     # del color de tu apariencia
+        m, r, papel = MATERIAL_ACTUAL, RELOJ[MATERIAL_ACTUAL], MATERIAL_ACTUAL == "tela"       # Analógico: tinta café en papel crema
+        tinta, tenue_tinta = (TINTA_CAFE, TINTA_CAFE_SUAVE) if papel else (COLOR_TEXTO, COLOR_TEXTO_SUAVE)
+        acento = QColor(222, 98, 36) if papel else tinta if m == "relieve" else self.luz_musica()
+        tam, y1, y2 = r.normal if nivel else r.poco
+        letra = self.letra_lado("numero", tam, QFont.Bold)
+        for y, texto, color in ((y1, hora, tinta), (y2, minutos, acento)):
+            self.texto_centrado(pintor, isla, y - tam / 2, tam, texto, letra, color, 0)
         if nivel == 0:
             return
-        tipo, temp = self.clima_de_ahora()
-        claro = self.config["tema"] == "claro"
-        if nivel == 1:
-            self.raya_lado(pintor, isla, 51, tenue)
-            pintar_clima(pintor, tipo, QPointF(isla.center().x(), isla.top() + 66), 19, claro)
-            self.texto_centrado(pintor, isla, 77, 16, temp, self.fuente_hoy, COLOR_TEXTO)
+        c, (tipo, temp) = isla.center().x(), self.clima_de_ahora()
+        (dx, y, tam), (tx, ty, tam_grados) = r.clima, r.grados
+        pintar_clima(pintor, tipo, QPointF(c + dx, isla.top() + y), tam, papel)
+        self.texto_centrado(pintor, isla.translated(tx, 0), ty - 9, 18, temp, self.letra_lado("numero", tam_grados, QFont.Bold), tinta, 14 if tx else 3)
+        if m in ("laca", "abismo"):                              # una rayita entre la hora y el clima
+            y = isla.top() + {"laca": 68, "abismo": 63}[m]
+            pintor.fillRect(QRectF(c - 15, y, 30, 0.7), QColor(150, 180, 240, 110))
+        ahora = QTime.currentTime()
+        dia = QRectF(c - 20, isla.top() + 83, 40, 1.8)
+        if papel:                                                # cuánto llevas del día
+            pintor.setPen(Qt.NoPen)
+            pintor.setBrush(QColor(58, 42, 30, 40))
+            pintor.drawRoundedRect(dia, 0.9, 0.9)
+            pintor.setBrush(acento)
+            pintor.drawRoundedRect(QRectF(dia.left(), dia.top(), dia.width() * (ahora.hour() * 60 + ahora.minute()) / 1440, dia.height()), 0.9, 0.9)
+        if nivel < 2:
             return
+        base = ALTOS_LADO[m]["hoy"][1] - (4 if m != "piedra" else 0)
         fecha = QLocale(QLocale.Spanish).toString(QDate.currentDate(), "ddd d").replace(".", "")
-        self.texto_centrado(pintor, isla, 57, 13, f"{sufijo} {fecha}".strip() if len(sufijo + fecha) < 9 else fecha,
-                            fuente("texto", 7), COLOR_TEXTO_SUAVE)
-        self.raya_lado(pintor, isla, 76, tenue)
-        pintar_clima(pintor, tipo, QPointF(isla.center().x(), isla.top() + 94), 24, claro)
-        self.texto_centrado(pintor, isla, 108, 20, temp, fuente("numero", 12, QFont.Bold), COLOR_TEXTO)
-        c = self.clima
-        if c.get("ok") and c.get("max") is not None:
-            self.texto_centrado(pintor, isla, 128, 12, f"↑ {round(c['max'])}°", fuente("texto", 7), COLOR_TEXTO_SUAVE)
-            self.texto_centrado(pintor, isla, 140, 12, f"↓ {round(c['min'])}°", fuente("texto", 7), COLOR_TEXTO_SUAVE)
+        chica = self.letra_lado("texto", 10, QFont.DemiBold)
+        self.texto_centrado(pintor, isla, base, 14, f"{sufijo} {fecha}".strip() if len(sufijo + fecha) < 9 else fecha, chica, tinta)
+        k = self.clima
+        if k.get("ok") and k.get("max") is not None:
+            self.texto_centrado(pintor, isla, base + 14, 13, f"↑{round(k['max'])}°  ↓{round(k['min'])}°", self.letra_lado("texto", 9), tenue_tinta, 0)
 
     def pintar_hoy_grande(self, pintor, isla, tenue):
         """La hora, la fecha, tu ciudad, la semana y el clima de las próximas horas en renglones."""
@@ -512,20 +687,34 @@ class Costado:
         carga = max(self.rendimiento.get("cpu") or 0, self.rendimiento.get("ram") or 0)
         return carga, QColor(76, 196, 106) if carga < 70 else QColor(240, 190, 70) if carga < 90 else QColor(235, 90, 80)
 
+    def zonas_volumen_remoto(self, isla):
+        """Estándar en Normal: los dos botones de volumen del control remoto."""
+        if MATERIAL_ACTUAL != "vidrio" or self.vista("rend") != "normal" or isla.height() < 110 or self.ext_rend > 0.05:
+            return {}
+        x = isla.center().x() - 14
+        return {"mus_vol_mas": QRectF(x, isla.top(), 28, 26), "mus_vol_menos": QRectF(x, isla.top() + 26, 28, 26)}
+
     def pintar_rend_chica(self, pintor, isla, nivel, tenue):
         r, (carga, estado) = self.rendimiento, self.estado_pc()
         cpu = r.get("cpu")
-        if nivel < 2:                                            # un anillo con tu procesador, del color de cómo va tu PC
-            radio = (14, 17)[nivel]
-            centro = QPointF(isla.center().x(), isla.top() + (23 if nivel == 0 else 28))
-            self.aro_lado(pintor, centro, radio, (cpu or 0) / 100, estado, tenue)
-            numero = "--" if cpu is None else str(round(cpu))
-            self.texto_centrado(pintor, isla, centro.y() - isla.top() - 9, 18, numero, fuente("numero", (8, 9.5)[nivel], QFont.Bold), COLOR_TEXTO, 10)
+        if nivel < 2:                                            # tu procesador, en el medidor de tu apariencia
+            centros, tam, dice = AGUJA[MATERIAL_ACTUAL]
+            centro = QPointF(isla.center().x(), isla.top() + centros[nivel])
+            pintar_medidor(pintor, centro, (cpu or 0) / 100, cpu or 0, 0.88 if nivel == 0 and MATERIAL_ACTUAL in ("relieve", "abismo") else 1.0)
+            junto = nivel == 1 and MATERIAL_ACTUAL not in ("tela", "piedra")     # el nombre va dentro del medidor, debajo del número
+            self.texto_centrado(pintor, isla, centros[nivel] - tam / 2 - (2 if junto else 0), tam, "--" if cpu is None else str(round(cpu)),
+                                self.letra_lado("numero", tam, QFont.Bold), QColor(255, 250, 242) if MATERIAL_ACTUAL == "tela" else COLOR_TEXTO, 10)
             if nivel == 1:
-                self.texto_centrado(pintor, isla, 53, 14, "CPU %", fuente("texto", 7), COLOR_TEXTO_SUAVE)
+                self.texto_centrado(pintor, isla, dice - 6, 12, "CPU", self.letra_lado("texto", 7 if junto else 9), COLOR_TEXTO_SUAVE)
+                for zona, caja in self.zonas_volumen_remoto(isla).items():       # Estándar: sus botones de volumen
+                    signo = caja.center() + QPointF(0, 1 if zona == "mus_vol_mas" else -1)
+                    pintor.setPen(QPen(COLOR_TEXTO if self.zona_bajo_mouse == zona else COLOR_TEXTO_SUAVE, 1.5, Qt.SolidLine, Qt.RoundCap))
+                    pintor.drawLine(signo - QPointF(3.6, 0), signo + QPointF(3.6, 0))
+                    if zona == "mus_vol_mas":
+                        pintor.drawLine(signo - QPointF(0, 3.6), signo + QPointF(0, 3.6))
             return
         paso, letra = (isla.width() - 10) / 3, fuente("texto", 6)       # tres barras paradas, como un vúmetro
-        letra.setPointSizeF(6 * min(1.0, (paso - 3) / QFontMetricsF(letra).horizontalAdvance("RAM")))   # letras anchas (Ruinas): sin tocarse
+        letra.setPointSizeF(6 * min(1.0, (paso - 5) / max(QFontMetricsF(letra).horizontalAdvance(n) for n in ("CPU", "GPU", "RAM"))))   # letras anchas (Ruinas): sin tocarse
         for i, clave in enumerate(("cpu", "gpu", "ram")):
             valor, cx = r.get(clave), isla.left() + 5 + paso * (i + 0.5)
             canal = QRectF(cx - 5, isla.top() + 27, 10, 72)
@@ -597,7 +786,7 @@ class Costado:
             self.texto_centrado(pintor, isla, centro.y() - isla.top() - 9, 18, f"{int(round(avance * 100))}%", fuente("texto", 7.5, QFont.Bold), COLOR_TEXTO_SUAVE, 14)
         self.texto_centrado(pintor, isla, (36, 46, 56)[nivel], 16, s.texto_tiempo(), fuente("numero", (8, 9, 11)[nivel], QFont.Bold), COLOR_TEXTO)
         if nivel > 0:
-            self.texto_centrado(pintor, isla, (62, 73)[nivel - 1], 14, s.tema, fuente("texto", 7), COLOR_TEXTO_SUAVE, 5)
+            self.texto_centrado(pintor, isla, (62, 73)[nivel - 1], 14, s.tema, self.letra_lado("texto", 9), COLOR_TEXTO_SUAVE, 0)
         if nivel == 2:
             for zona, caja in self.zonas_enf_chica(isla).items():
                 signo = ("pause" if corriendo else "play") if zona == "enf_pausa" else "+5"
@@ -622,8 +811,10 @@ class Costado:
         abrir = {"musica": "isla_abrir", "hoy": "hoy_abrir", "rend": "rend_abrir", "enf": "enf_abrir"}[nombre]
         if e < 0.05:
             zonas = {}
-            if self.vista(nombre) == "mucho" and abs(self.alto_isla(nombre) - MEDIDAS_LADO[nombre][2][1]) < 2:
+            if self.vista(nombre) == "mucho" and abs(self.alto_isla(nombre) - ALTOS_LADO[MATERIAL_ACTUAL][nombre][2]) < 2:
                 zonas = {"musica": self.zonas_musica_chica, "enf": self.zonas_enf_chica}.get(nombre, lambda _: {})(isla)
+            if nombre == "rend":
+                zonas = self.zonas_volumen_remoto(isla)
             return {**zonas, abrir: isla}                        # la isla al final: lo de adentro gana
         if e < 0.95:
             return {}
@@ -639,8 +830,10 @@ class Costado:
         a él hay una isla abierta se pone después de ella."""
         isla, (ancho, alto) = self.riel()[self.isla_vista], (60.0, 78.0)
         de_arriba = self.isla_vista in self.islas_del_lado()[0]
-        caja = self.hacia_adentro(isla, ancho, alto, isla.bottom() - alto if de_arriba else isla.top(), 10)
-        return self.esquivar(caja, self.hacia_adentro(self.rect_pastilla(), 24, 80, separa=14))
+        botones = self.hacia_adentro(self.rect_pastilla(), 24, 80)
+        y = min(isla.bottom(), botones.top() - 4) - alto if de_arriba else max(isla.top(), botones.bottom() + 4)
+        separa = {"laca": 25, "vidrio": 18, "tela": 20, "piedra": 17}.get(MATERIAL_ACTUAL, 12)      # lo que el cuerpo se sale de la isla
+        return self.esquivar(self.hacia_adentro(isla, ancho, alto, y, separa), botones)
 
     def pintar_vistas_lado(self, pintor, sueño):
         """Poco, Normal y Mucho, uno debajo del otro."""

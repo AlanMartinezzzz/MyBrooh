@@ -11,8 +11,8 @@ from materiales import NARANJA, ORO, PLATA, _rgba
 registrar_tema(globals())          # recibe MATERIAL_ACTUAL cuando cambias de estilo
 
 # (jalón, freno) del resorte: más jalón = más rápido. Ninguno se pasa más de 1 %: un rebote visible cansa
-RESORTES = {"laca": (0.030, 0.76), "vidrio": (0.032, 0.76), "relieve": (0.024, 0.76), "tela": (0.042, 0.73),
-            "abismo": (0.027, 0.76), "piedra": (0.018, 0.78)}
+RESORTES = {"laca": (0.040, 0.72), "vidrio": (0.032, 0.76), "relieve": (0.040, 0.70), "tela": (0.042, 0.73),
+            "abismo": (0.040, 0.71), "piedra": (0.046, 0.67)}
 AL_DORMIR = (0.12, 0.6)            # igual en todas: rápido, para no estorbar
 DORMIDO_ANCHO, DORMIDO_ALTO = 104, 40
 PLACA, ORILLA = 60, 50             # Abismo: lo que mide de ancho cada placa de su caparazón

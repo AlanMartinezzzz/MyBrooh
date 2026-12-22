@@ -19,6 +19,7 @@ from cuadros import Cuadro, cuadro_aviso, cuadro_si_no, cuadro_texto
 from bienvenida import *
 from ventanilla import *
 from materiales import *
+from luces import contorno_de, luz_de_filo, pintar_luz_isla, pintar_luz_viva
 from actualizaciones import HiloActualizacion, HiloInstalar, carpeta_instalada, lanzar_cambio, se_puede_actualizar
 from ayuda import GloboAyuda, PANTALLA_A_DEMO
 from recorrido import Recorrido, letras_de, medida_dialogo, pintar_dialogo, LETRAS_SEG
@@ -30,6 +31,7 @@ from celular import VentanaCelular
 from correo import Correo
 import despertar
 from costado import Costado, DENTRO_ANCHO
+from piezas_lado import OJOS_QUIETOS, PASOS_OJOS, SUELTO, lugar_ojos
 from comandos import Comandos
 from ventana_libreta import VentanaLibreta
 from herramientas_pdf import _HILOS_VIVOS
@@ -41,6 +43,7 @@ registrar_tema(globals())          # recibe los colores nuevos cuando cambias de
 # ------------------------------------------------------------------
 #  7. LA VENTANA DE BROOH
 # ------------------------------------------------------------------
+RAYA_MUSICA = 236                                    # despierto con música: dónde va la rayita que la separa de sus ojos
 CAPITULO_DE_PANTALLA = {"pdf": "Herramientas PDF", "enfoque": "Modo enfoque", "captura": "Captura inteligente",
                         "correo": "Correo", "islas": "Las islas", "opciones": "Ajustes"}
 
@@ -118,6 +121,7 @@ class Brooh(Costado, QWidget):
         self.pasos = 0                     # cuántas veces ha corrido paso_de_animacion()
         self.apertura = 0.0                # 0 = dormido ... 1 = despierto
         self.velocidad_apertura = 0.0      # qué tan rápido cambia la apertura (para el efecto resorte)
+        self.hora_resorte = time.perf_counter()         # cuándo dio su último paso
         self.abierto = False               # ¿debería estar despierto ahora?
         self.ms_para_dormir = 0            # cuenta regresiva antes de dormirse
         self.ms_mantener_abierto = 0       # tiempo extra despierto (por ejemplo, tras terminar un PDF)
@@ -227,6 +231,9 @@ class Brooh(Costado, QWidget):
         QTimer.singleShot(15000, lambda: self.buscar_actualizacion(manual=False))
         self.oculto = 0.0                      # 0 = se ve; 1 = escondido (por la pantalla completa)
         self.golpe = 0.0                       # "Al ritmo": qué tan fuerte está sonando (0 a 1, suavizado)
+        self.baila_k, self.pose_ojos = 0.0, OJOS_QUIETOS    # qué tanto bailan sus ojos (0 a 1) y cómo van (piezas_lado.py)
+        self.estilo_ojos, self.paso_ojos, self.hora_paso, self.bombos_paso = None, 0, 0.0, 0
+        self.lado_bombo, self.hora_bombo = 1, 0.0  # cada bombo los manda al otro lado
         self.bombo, self.bombos_vistos = 0.0, 0    # cada bombo de la canción: 1 y se apaga (las ondas de los bordes)
         self.lector_bajos = None               # escucha los bajos de tus bocinas (bajos.py)
         self.hora_golpe = 0.0
@@ -430,12 +437,10 @@ class Brooh(Costado, QWidget):
             return nueva
         imagenes = self.imagenes_del_estilo()
         self.img_dormido = ajustar(imagenes["dormido"], 120, 54)
+        self.contorno = None                          # (de qué imagen es, su orilla): se enciende junto a tu mouse
         self.img_dormido_ojos = ajustar(imagenes["dormido_ojos"], 120, 54, calidez)
         self.img_dormido_vivo = ajustar(imagenes["dormido_vivo"], 120, 54 * max(1, imagenes["dormido_vivo"].height() // 108))
         self.img_despierto = ajustar(imagenes["despierto"], LIENZO_ANCHO, LIENZO_ALTO)
-        self.img_lado = ajustar(imagenes["lado"], LADO_ANCHO, LADO_ALTO)            # su aparato del costado
-        self.img_lado_ojos = ajustar(imagenes["lado_ojos"], LADO_ANCHO, LADO_ALTO, calidez)
-        self.img_lado_vivo = ajustar(imagenes["lado_vivo"], LADO_ANCHO, LADO_ALTO)
         self.img_lado_despierto = ajustar(imagenes["lado_despierto"], *LIENZO_LADO)
 
     def imagenes_del_estilo(self):
@@ -446,8 +451,7 @@ class Brooh(Costado, QWidget):
             sufijo = datos_variante()["sufijo"]
             imagenes = {}
             for nombre, archivo in (("dormido", "dormido_base"), ("dormido_ojos", "dormido_ojos"),
-                                    ("despierto", "despierto_base"), ("lado", "lado_base"), ("lado_ojos", "lado_ojos"),
-                                    ("lado_despierto", "lado_despierto")):
+                                    ("despierto", "despierto_base"), ("lado_despierto", "lado_despierto")):
                 img = QPixmap(str(carpeta_img / f"{archivo}{sufijo}.png"))
                 if img.isNull() and sufijo:
                     registro.warning("No encontré %s%s.png; uso la de Estándar", archivo, sufijo)
@@ -457,8 +461,6 @@ class Brooh(Costado, QWidget):
                 imagenes[nombre] = img
             vivo = carpeta_img / f"dormido_vivo{sufijo}.png"       # lo que se mueve o alumbra (Estándar no tiene)
             imagenes["dormido_vivo"] = QPixmap(str(vivo)) if vivo.exists() else QPixmap()
-            vivo = carpeta_img / f"lado_vivo{sufijo}.png"
-            imagenes["lado_vivo"] = QPixmap(str(vivo)) if vivo.exists() else QPixmap()
             self.imagenes[VARIANTE_ACTUAL] = imagenes
         return self.imagenes[VARIANTE_ACTUAL]
 
@@ -476,7 +478,8 @@ class Brooh(Costado, QWidget):
         (sin desaparecer) para no quedar debajo."""
         abierto, junto = limitar(self.apertura), TRAPECIO_ARRIBA / 2 + 8
         empuje = max(0.0, (despertar.medida(self.apertura)[0] - TRAPECIO_ARRIBA) / 2 + 6) * suave(abierto)
-        return (junto + empuje) / ESCALA_ISLAS - junto           # ya encogidas, quedan a la misma distancia de Brooh
+        dpr = self.devicePixelRatioF()                           # se corren de píxel en píxel: a medio píxel no sirve lo guardado,
+        return round((junto + empuje) * dpr) / dpr / ESCALA_ISLAS - junto       # y se redibujaban enteras en cada cuadro
 
     def encoger_islas(self):
         """De la medida grande de las islas a su lugar en la ventana: se encogen hacia el centro, a la mitad de Brooh."""
@@ -522,7 +525,7 @@ class Brooh(Costado, QWidget):
         elif self.apertura < 0.02:
             ancho, alto = TAMANO_DORMIDO
             if self.al_lado():
-                piezas.append(self.rect_pastilla().adjusted(-14, -16, 14, 4).toAlignedRect())   # con su sombra y sus z
+                piezas.append(self.rect_pieza_lado().adjusted(-14, -16, 14, 16).toAlignedRect())   # con su sombra y sus z
             else:
                 piezas.append(QRect(int(VENTANA_ANCHO / 2 - ancho / 2), 0, ancho, alto))
             if self.rapidos > 0.02 and self.al_lado():
@@ -557,7 +560,7 @@ class Brooh(Costado, QWidget):
         elif self.al_lado():                               # despierto en un costado: su pantalla y lo que dice junto a ella
             piezas += self.piezas_islas() + [self.rect_lienzo_lado().toAlignedRect()]
             if self.apertura < 0.4:
-                piezas.append(self.rect_pastilla().adjusted(-14, -16, 14, 4).toAlignedRect())
+                piezas.append(self.rect_pieza_lado().adjusted(-14, -16, 14, 16).toAlignedRect())
             if self.rect_burbuja() is not None:
                 piezas.append(self.rect_burbuja().adjusted(-4, -8, 4, 4).toAlignedRect())
             forma = ("costado",) + tuple(p.getRect() for p in piezas)
@@ -588,7 +591,7 @@ class Brooh(Costado, QWidget):
 
     def con_su_sombra(self, isla):
         """Lo que ocupa una isla con la sombra (o la luz) que la hace flotar."""
-        return isla.adjusted(-7, -7, 7, 11).toAlignedRect()
+        return isla.adjusted(-7, -7, 7, 14).toAlignedRect()
 
     def suelta(self, nombre):
         """¿Esta isla se queda a la vista aunque Brooh esté enrollado? (Ajustes → Personalizar islas)"""
@@ -599,6 +602,8 @@ class Brooh(Costado, QWidget):
         """Los rectángulos de las islas que se ven, para la máscara."""
         if self.guardado > 0.6 or (self.al_lado() and self.apertura > 0.3):   # en un costado, despierto no están
             return []
+        if self.al_lado():
+            return self.mascara_lado()
         piezas = []
         for nombre, (_, visible, rect, _) in self.ISLAS.items():
             if self.enrollado_k > 0.5 and not self.suelta(nombre):
@@ -611,7 +616,7 @@ class Brooh(Costado, QWidget):
         """¿El mouse está encima del trapecio donde duerme Brooh? Usa la forma real, no un rectángulo."""
         if self.al_lado():                    # en un costado: su pastilla, y la orilla de la pantalla junto a ella
             orilla = (-12, 0, 0, 0) if self.lugar() == "izquierda" else (0, 0, 12, 0)
-            return self.rect_pastilla().adjusted(*orilla).translated(self.x(), self.y()).contains(QPointF(punto))
+            return self.rect_despertar_lado().adjusted(*orilla).translated(self.x(), self.y()).contains(QPointF(punto))
         centro_x = self.x() + VENTANA_ANCHO / 2
         arriba = self.y() - 2 - self.margen_superior()        # también el borde de la pantalla: ahí es fácil llegar
         abajo = self.y() + TRAPECIO_ALTO
@@ -776,9 +781,12 @@ class Brooh(Costado, QWidget):
         # 3) Efecto resorte: la apertura persigue su objetivo, al ritmo de su material (despertar.py)
         objetivo = 1.0 if self.abierto else 0.0
         jalon, freno = despertar.resorte_de(self.abierto)
-        self.velocidad_apertura += (objetivo - self.apertura) * jalon   # qué tan fuerte jala el resorte
-        self.velocidad_apertura *= freno                                 # freno (si es muy alto, rebota más)
-        self.apertura += self.velocidad_apertura
+        ahora = time.perf_counter()                      # si un cuadro tardó, da los pasos que faltaron: tarda lo mismo en cualquier PC
+        for _ in range(int(limitar(round((ahora - self.hora_resorte) * 1000 / MS_POR_PASO), 1, 4))):
+            self.velocidad_apertura += (objetivo - self.apertura) * jalon   # qué tan fuerte jala el resorte
+            self.velocidad_apertura *= freno                                 # freno (si es muy alto, rebota más)
+            self.apertura += self.velocidad_apertura
+        self.hora_resorte = ahora
         animando = abs(self.velocidad_apertura) > 0.002 or abs(objetivo - self.apertura) > 0.002
         self.actualizar_mascara()
 
@@ -799,6 +807,7 @@ class Brooh(Costado, QWidget):
         self.alas += ((1.0 if self.musica_sonando() and not self.al_ritmo() and not self.al_lado() else 0.0) - self.alas) * 0.12
         self.actualizar_golpe()
         self.bombo = 0.0 if self.bombo < 0.01 else self.bombo * 0.9 ** (self.ms_paso / MS_POR_PASO)   # la onda se apaga suave
+        self.mover_ojos_con_musica()
         self.mini += ((1.0 if self.isla_dormido_visible(mouse) else 0.0) - self.mini) * 0.14
         self.vis_iniciar += ((1.0 if self.isla_iniciar_visible() else 0.0) - self.vis_iniciar) * 0.14
         if self.mini < 0.5 or self.apertura > 0.05:
@@ -1044,10 +1053,9 @@ class Brooh(Costado, QWidget):
             return
         self.pintar_rayitas(pintor, sueño)             # islas guardadas (si una ventana usa la parte de arriba)
         self.pintar_islas(pintor, sueltas=False)
-        self.pintar_alas(pintor, sueño)                # tu música: las alitas van detrás del trapecio
-        if self.al_lado():
-            self.pintar_dormido_lado(pintor, sueño)
+        if self.al_lado():                             # en un costado, él y sus islas ya se dibujaron juntos
             return
+        self.pintar_alas(pintor, sueño)                # tu música: las alitas van detrás del trapecio
         if self.mini > 0.01:
             self.pintar_dormido_al_ritmo(pintor, sueño)
             return
@@ -1062,60 +1070,6 @@ class Brooh(Costado, QWidget):
         """La x de la orilla de la pantalla dentro de la ventana (ahí toca el lado de afuera de Brooh despierto)."""
         return 0 if self.lugar() == "izquierda" else ANCHO_LADO
 
-    def pintar_dormido_lado(self, pintor, sueño):
-        """Brooh dormido en el costado: el aparato hermano del de arriba (diseño/generar_lado.py). Cada estilo hace algo
-        distinto: el agarre de Original se separa al acercarte, la perilla de Relieve sube y baja con tu música y las luces de
-        los demás respiran. Al despertar se va con la orilla del cajón que se abre."""
-        if self.img_lado.isNull():
-            return
-        izquierda = self.lugar() == "izquierda"
-        respira, golpe = math.sin(self.tiempo * 1.8), self.golpe if self.musica_sonando() else 0.0
-        caja = self.rect_pastilla()
-        pintor.save()
-        pintor.translate(self.cajon() * (1 if izquierda else -1), 0)          # sale empujado por el cajón
-        pintor.setOpacity(sueño)
-        self.pintar_onda(pintor, caja.adjusted(-30, 0, 0, 0) if izquierda else caja.adjusted(0, 0, 30, 0), 14)
-        pintor.save()
-        pintor.translate(self.borde_lado(), caja.center().y() - LADO_ALTO / 2)
-        if not izquierda:                                                     # la imagen es la de la orilla izquierda
-            pintor.scale(-1, 1)
-        destino = QRectF(0, 0, LADO_ANCHO, LADO_ALTO)
-        pintor.drawPixmap(destino, self.img_lado, QRectF(self.img_lado.rect()))
-        vivo = self.img_lado_vivo
-        if not vivo.isNull():
-            antes = pintor.opacity()
-            if VARIANTE_ACTUAL == "original":            # el agarre azul se separa: al acercarte, al despertar y con la música
-                pintor.drawPixmap(destino.translated(3 * limitar(max(self.rapidos, self.apertura * 3, 0.6 * golpe)), 0), vivo, QRectF(vivo.rect()))
-            elif VARIANTE_ACTUAL == "relieve":          # la perilla del fader: respira despacio, con música sigue el golpe
-                nivel = 0.75 * limitar(self.golpe) + 0.1 if golpe else 0.12 * respira
-                pintor.drawPixmap(destino.translated(0, -24 * nivel), vivo, QRectF(vivo.rect()))
-            elif VARIANTE_ACTUAL == "analogico":
-                self.pintar_perilla(pintor, destino, vivo, QPointF(21, 90), golpe)
-            else:
-                pintor.setOpacity(antes * limitar(0.5 + 0.3 * respira + 0.6 * golpe))
-                pintor.drawPixmap(destino, vivo, QRectF(vivo.rect()))
-            pintor.setOpacity(antes)
-        ancho, abajo, radio = {"original": (33, 117.5, 5), "abismo": (39, 125.5, 9), "ruinas": (36, 119.5, 4),
-                               "analogico": (38, 123.5, 14), "relieve": (38, 123.5, 9)}.get(VARIANTE_ACTUAL, (42.5, 123.5, 16))
-        fuera = 17 if VARIANTE_ACTUAL == "estandar" else 0         # su luz sigue la curva: la de la orilla queda fuera de la pantalla
-        luz_de_abajo(pintor, QRectF(-fuera, 0, ancho + fuera, abajo), radio, 0.4 + 0.25 * respira + 1.1 * golpe, self.luz_musica() if golpe else None)
-        if self.ojos_k > 0.01:
-            antes = pintor.opacity()
-            pintor.setOpacity(antes * self.ojos_k * self.quedan_ojos() * (0.55 + 0.45 * (0.5 + 0.5 * respira)))
-            pintor.drawPixmap(destino, self.img_lado_ojos, QRectF(self.img_lado_ojos.rect()))
-            pintor.setOpacity(antes)
-        pintor.restore()
-        # sus z salen de la esquina de arriba, hacia el centro de la pantalla
-        pintor.setOpacity(sueño * self.ojos_k)
-        hacia = 1 if izquierda else -1
-        filo = caja.right() if izquierda else caja.left()
-        for i, (dx, dy) in enumerate(((1, 16), (7, 7))):        # pegadas a su esquina
-            alfa = int(255 * (0.35 + 0.45 * (0.5 + 0.5 * math.sin(self.tiempo * 2 + i))))
-            pintor.setPen(con_transparencia(COLOR_Z, alfa))
-            pintor.setFont(self.fuente_z[i])
-            pintor.drawText(QPointF(filo + hacia * dx - (0 if izquierda else 7), caja.top() + dy), "z")
-        pintor.restore()
-
     def pintar_cuerpo_dormido(self, pintor, destino):
         """Su aparato y lo que tiene vivo. En Original los lados de la consola se separan (al acercarte, al despertar y con
         cada golpe de la música) y su tira de luz respira. En las demás respiran sus luces: faros, glifos, foco..."""
@@ -1128,8 +1082,7 @@ class Brooh(Costado, QWidget):
                 pintor.drawPixmap(QRectF(destino.left() + lado * mitad + (2 * lado - 1) * abre, destino.top(), mitad, destino.height()),
                                   vivo, QRectF(lado * w, 0, w, h))
         if VARIANTE_ACTUAL == "abismo" and not vivo.isNull():
-            self.pintar_bicho(pintor, destino, golpe)
-            self.pintar_brillo(pintor, destino)
+            self.pintar_bicho(pintor, destino, golpe)          # sin luz de borde: sus placas se mueven, y él ya te mira
             self.pintar_luz_dormido(pintor, respira, golpe)
             return
         pintor.drawPixmap(destino, self.img_dormido, QRectF(self.img_dormido.rect()))
@@ -1157,55 +1110,50 @@ class Brooh(Costado, QWidget):
         """La lucecita de abajo de su aparato: respira despacio y se aviva con cada golpe de la música."""
         ancho, abajo, radio = {"original": (59, TRAPECIO_ALTO, 5), "relieve": (100, 38, 16), "analogico": (100, 38, 14),
                                "abismo": (72, 34, 24), "ruinas": (84, 38, 6)}.get(VARIANTE_ACTUAL, (78, 38, 9))
-        luz_de_abajo(pintor, QRectF(VENTANA_ANCHO / 2 - ancho / 2, 0, ancho, abajo), radio, 0.4 + 0.25 * respira + 1.1 * golpe,
-                     self.luz_musica() if self.mini > 0.5 else None)
+        orilla = QRectF(VENTANA_ANCHO / 2 - ancho / 2, 0, ancho, abajo)
+        luz_de_abajo(pintor, orilla, radio, 0.4 + 0.25 * respira + 1.1 * golpe, self.luz_musica() if self.mini > 0.5 else None)
+        pintar_luz_viva(pintor, orilla, radio, self.tiempo, golpe)
 
     def luz_del_mouse(self, pintor, rect):
-        """La luz sobre el material: una franja diagonal que corre por la pieza siguiendo a tu mouse, como en la laca, el
-        vidrio o el metal de verdad. Devuelve (franja, opacidad): lejos apenas se nota; al acercarte se aviva un poco."""
+        """La luz que lleva tu mouse: dónde cae en esa pieza, y qué tanto se ve (1 encima; a 90 px de su orilla ya no hay)."""
         mouse = pintor.worldTransform().inverted()[0].map(QPointF(self.mapFromGlobal(QCursor.pos())))   # en sus medidas
-        cerca = limitar(1 - math.hypot(mouse.x() - rect.center().x(), mouse.y() - rect.center().y()) / 420)
-        centro = rect.left() + rect.width() * (limitar((mouse.x() - rect.left()) / rect.width(), -0.4, 1.4) if cerca > 0 else 0.15)
-        ancho = 0.16 * max(rect.width(), 120)                                    # en las islas chiquitas, igual de ancha
-        franja = QLinearGradient(centro - ancho, rect.top(), centro + ancho, rect.bottom())
-        for parada, alfa in ((0, 0), (0.3, 0.12), (0.47, 0.8), (0.5, 1.0), (0.53, 0.8), (0.7, 0.12), (1, 0)):
-            franja.setColorAt(parada, QColor(255, 255, 255, int(255 * alfa)))
-        mate = {"piedra": 0.55, "tela": 0.7}.get(MATERIAL_ACTUAL, 1.0)      # la piedra y la tela brillan menos
-        return franja, mate * (0.05 + 0.2 * suave(cerca))
+        punto = QPointF(limitar(mouse.x(), rect.left(), rect.right()), limitar(mouse.y(), rect.top(), rect.bottom()))
+        return punto, suave(limitar(1 - math.hypot(mouse.x() - punto.x(), mouse.y() - punto.y()) / 90))
 
     def pintar_reflejo(self, pintor, forma, rect, fuerza=1.0):
-        """El reflejo sobre una pieza dibujada (islas, la pantalla despierta): solo dentro de su forma."""
-        franja, opacidad = self.luz_del_mouse(pintor, rect)
+        """Se enciende el pedacito de borde que tienes cerca, en una pieza dibujada (islas, la pantalla despierta)."""
+        punto, cerca = self.luz_del_mouse(pintor, rect)
+        if cerca * fuerza < 0.02:
+            return
+        filo, bruma = luz_de_filo(punto, limitar(1.5 * min(rect.width(), rect.height()), 60, 130))
         pintor.save()
-        pintor.setClipPath(forma, Qt.IntersectClip)
-        pintor.setOpacity(pintor.opacity() * opacidad * fuerza)
-        pintor.setCompositionMode(QPainter.CompositionMode_Screen)
-        pintor.fillRect(rect, franja)
+        pintor.setClipPath(forma, Qt.IntersectClip)            # la mitad de afuera del trazo no se ve: queda un filo fino
+        pintor.setOpacity(pintor.opacity() * cerca * fuerza)
+        pintor.fillRect(rect, bruma)
+        pintor.setBrush(Qt.NoBrush)
+        pintor.setPen(QPen(filo, 2.6))
+        pintor.drawPath(forma)
         pintor.restore()
 
     def pintar_brillo(self, pintor, destino):
-        """El reflejo sobre Brooh dormido, que es una imagen: la franja se recorta con su silueta."""
+        """Lo mismo en Brooh dormido, que es una imagen: se enciende el contorno de su silueta."""
         imagen = self.img_dormido
         if imagen.isNull():
             return
-        franja, opacidad = self.luz_del_mouse(pintor, destino)
-        capa = QPixmap(imagen.size())
-        capa.setDevicePixelRatio(imagen.devicePixelRatio())       # con zoom de pantalla, la capa mide lo mismo que él
-        capa.fill(Qt.transparent)
+        punto, cerca = self.luz_del_mouse(pintor, destino)
+        if cerca < 0.02:
+            return
+        if self.contorno is None or self.contorno[0] != imagen.cacheKey():
+            self.contorno = imagen.cacheKey(), contorno_de(imagen)
+        capa = QPixmap(self.contorno[1])
         p = QPainter(capa)
-        p.drawPixmap(0, 0, imagen)                                 # su silueta: el brillo no se sale del cuerpo
         p.setCompositionMode(QPainter.CompositionMode_SourceIn)
-        p.translate(-destino.topLeft())                            # la franja está en las medidas de la ventana
-        p.fillRect(destino, franja)
-        p.resetTransform()
-        p.setCompositionMode(QPainter.CompositionMode_DestinationIn)
-        p.drawPixmap(0, 0, imagen)                                 # otra vez: la sombra (medio transparente) no brilla
+        p.translate(-destino.topLeft())                            # la luz está en las medidas de la ventana
+        p.fillRect(destino, luz_de_filo(punto, 60)[0])
         p.end()
-        antes, modo = pintor.opacity(), pintor.compositionMode()
-        pintor.setOpacity(antes * opacidad)
-        pintor.setCompositionMode(QPainter.CompositionMode_Screen)
+        antes = pintor.opacity()
+        pintor.setOpacity(antes * cerca)
         pintor.drawPixmap(destino, capa, QRectF(capa.rect()))
-        pintor.setCompositionMode(modo)
         pintor.setOpacity(antes)
 
     def pintar_bicho(self, pintor, destino, golpe):
@@ -1263,19 +1211,20 @@ class Brooh(Costado, QWidget):
         """(centro, ancho de cada ojo) de sus ojos cerrados."""
         if self.enrollado_k > 0.5:
             return self.rect_ceja().center(), 5.5
-        lado = self.al_lado()
-        imagen = self.img_lado_ojos if lado else self.img_dormido_ojos
+        if self.al_lado():
+            pastilla = self.rect_pastilla()
+            hacia, y, ancho = lugar_ojos(pastilla.top(), pastilla.bottom(), self.tiempo, self.golpe if self.musica_sonando() else 0.0)
+            baila = QPointF(*self.pose_ojos[:2]) * ancho * self.baila_k          # con tu música bailan
+            return QPointF(self.borde_lado() + (hacia if self.lugar() == "izquierda" else -hacia), y) + baila, ancho
+        imagen = self.img_dormido_ojos
         if imagen.isNull():
-            return QPointF(self.rect_pastilla().center()) if lado else QPointF(VENTANA_ANCHO / 2, 20), 6
+            return QPointF(VENTANA_ANCHO / 2, 20), 6
         if imagen.cacheKey() not in self.lugares_ojos:            # su lugar está en la imagen: cada aparato los tiene donde van
             caja, dpr = QRegion(imagen.mask()).boundingRect(), imagen.devicePixelRatio()
             self.lugares_ojos[imagen.cacheKey()] = QPointF(caja.x() + caja.width() / 2, caja.y() + caja.height() / 2) / dpr, \
                 limitar((caja.width() / dpr - 13) / 3.35, 4, 11)        # 13: su resplandor
         centro, ancho = self.lugares_ojos[imagen.cacheKey()]
-        if not lado:
-            return centro + QPointF(VENTANA_ANCHO / 2 - 60, 0), ancho
-        x = centro.x() if self.lugar() == "izquierda" else -centro.x()       # la imagen es la de la orilla izquierda
-        return QPointF(self.borde_lado() + x, self.rect_pastilla().center().y() - LADO_ALTO / 2 + centro.y()), ancho
+        return centro + QPointF(VENTANA_ANCHO / 2 - 60, 0), ancho
 
     def pintar_ojos_de_viaje(self, pintor):
         a = limitar(self.apertura)
@@ -1311,9 +1260,11 @@ class Brooh(Costado, QWidget):
     def lugar_isla(self, nombre):
         """Lo que ocupa en la pantalla, con su sombra. «consola» es donde están sus ojos, dormida o abierta."""
         if nombre == "consola" and self.al_lado() and self.apertura < 0.5:
-            return self.rect_pastilla().adjusted(-14, -16, 14, 4).translated(self.pos())
+            return self.rect_pieza_lado().adjusted(-14, -16, 14, 16).translated(self.pos())
         if nombre == "consola":
             return QRectF(self.rect_visible().adjusted(-12, 0, 12, 14))
+        if self.al_lado():
+            return self.riel()["musica" if nombre == "iniciar" else nombre].adjusted(-14, -26, 14, 28).translated(self.pos())
         return QRectF(self.con_su_sombra(getattr(self, self.ISLAS[nombre][2])()).translated(self.pos()))
 
     def foto_isla(self, nombre):
@@ -1328,9 +1279,14 @@ class Brooh(Costado, QWidget):
         pintor.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
         pintor.translate(QPointF(self.pos()) - lugar.topLeft())
         pintor.setTransform(self.encoger_islas(), True)
-        self.midiendo_islas = True
-        getattr(self, self.ISLAS[nombre][3])(pintor, 1.0)
-        self.midiendo_islas = False
+        if self.al_lado():
+            ancho, _, tramos = self.acomodo_lado()
+            suya = [t for t in tramos if t.nombre == ("musica" if nombre == "iniciar" else nombre)]
+            self.pintar_pieza_lado(pintor, 1.0, ancho, (SUELTO[MATERIAL_ACTUAL],) * 2, suya)
+        else:
+            self.midiendo_islas = True
+            getattr(self, self.ISLAS[nombre][3])(pintor, 1.0)
+            self.midiendo_islas = False
         pintor.end()
         return foto
 
@@ -1343,16 +1299,17 @@ class Brooh(Costado, QWidget):
     def pintar_islas(self, pintor, sueltas=None):
         """Todas las islas (siempre visibles: dormido o despierto; solo se van si las enrollas o guardas).
         sueltas=False: sin las que no se enrollan (esas se pintan aparte, fuera del enrollado); True: solo esas."""
+        if self.al_lado():
+            self.pintar_costado(pintor, bool(sueltas))
+            return
         self.midiendo_islas = True
-        sigue = 1 - suave(limitar(self.apertura * 3)) if self.al_lado() else 1.0     # en un costado, al despertar se van a la orilla
         for nombre, (orden, visible, _, pintar) in self.ISLAS.items():
             if sueltas is not None and self.suelta(nombre) != sueltas:
                 continue
-            if getattr(self, visible) > 0.01 and nombre not in self.islas_fuera and sigue > 0.01:
+            if getattr(self, visible) > 0.01 and nombre not in self.islas_fuera:
                 pintor.save()
                 self.enrollar_isla(pintor, orden)
-                pintor.translate((1 - sigue) * (-70 if self.lugar() == "izquierda" else 70), 0)
-                getattr(self, pintar)(pintor, suave(self.mini) if nombre == "musica" else sigue)
+                getattr(self, pintar)(pintor, suave(self.mini) if nombre == "musica" else 1.0)
                 pintor.restore()
         self.midiendo_islas = False
         pintor.setOpacity(1)
@@ -1446,9 +1403,6 @@ class Brooh(Costado, QWidget):
     def pintar_isla_dormido(self, pintor, k):
         """La isla de música: compacta (portada, canción, ecualizador) o extendida (todo para controlarla).
         Al tocarla crece suave; el contenido de un tamaño se desvanece y aparece el del otro."""
-        if self.al_lado():
-            self.pintar_isla_lado("musica", pintor, 1 - suave(limitar(self.apertura * 3)))
-            return
         isla = self.rect_isla_dormido()
         visible = QRectF(isla.right() - isla.width() * k, isla.top(), isla.width() * k, isla.height())
         claro = self.config["tema"] == "claro"
@@ -1599,8 +1553,9 @@ class Brooh(Costado, QWidget):
         radio = radio_isla(visible)
         forma = pintar_superficie(pintor, visible, radio, "isla")
         if forma is not None:                          # un estilo con su propio material
-            self.pintar_reflejo(pintor, forma, visible)
             self.pintar_latido_isla(pintor, visible)
+            pintar_luz_isla(pintor, visible, radio, self.tiempo, self.golpe)
+            self.pintar_reflejo(pintor, forma, visible)
             return forma
         forma = forma_redondeada(visible, radio)
         claro = self.config["tema"] == "claro"
@@ -1617,9 +1572,10 @@ class Brooh(Costado, QWidget):
         pintor.setBrush(Qt.NoBrush)                    # Estándar: un filo de vidrio esmerilado por dentro
         pintor.setPen(QPen(QColor(255, 255, 255, 60 if claro else 22), 1))
         pintor.drawPath(forma_redondeada(visible.adjusted(1.5, 1.5, -1.5, -1.5), max(2.0, radio - 1.5)))
-        self.pintar_reflejo(pintor, forma, visible)
         luz_de_abajo(pintor, visible, radio)
         self.pintar_latido_isla(pintor, visible)
+        pintar_luz_isla(pintor, visible, radio, self.tiempo, self.golpe)
+        self.pintar_reflejo(pintor, forma, visible)
         return forma
 
     def pintar_onda(self, pintor, borde, radio):
@@ -1658,9 +1614,6 @@ class Brooh(Costado, QWidget):
     def pintar_isla_hoy(self, pintor, sueño):
         """Isla Hoy. Compacta: 11:41 AM | ☁ 24°. Extendida: hora grande, ciudad, fecha, la semana con hoy
         marcado y el clima de las próximas horas."""
-        if self.al_lado():
-            self.pintar_isla_lado("hoy", pintor, sueño)
-            return
         k = suave(self.vis_hoy)
         if k < 0.01:
             return
@@ -1786,9 +1739,6 @@ class Brooh(Costado, QWidget):
     def pintar_isla_rend(self, pintor, sueño):
         """Isla Rendimiento. Compacta: anillito de CPU + % + lucecita de estado que late. Extendida: tres medidores
         de vidrio (CPU, GPU, RAM) y pastillas con la red y el disco."""
-        if self.al_lado():
-            self.pintar_isla_lado("rend", pintor, sueño)
-            return
         k = suave(self.vis_rend)
         if k < 0.01:
             return
@@ -1958,7 +1908,7 @@ class Brooh(Costado, QWidget):
             pintor.drawText(tiempos, Qt.AlignRight | Qt.AlignVCenter, formato_tiempo(duracion))
         # una rayita que separa la música de Brooh
         pintor.setPen(QPen(tenue(18), 1))
-        pintor.drawLine(punto_en_pantalla(236, 24), punto_en_pantalla(236, 94))
+        pintor.drawLine(punto_en_pantalla(RAYA_MUSICA, 24), punto_en_pantalla(RAYA_MUSICA, 94))
     def pintar_portada(self, pintor, arte, radio):
         """La portada de la canción con esquinas redondas (o un degradado si la app no manda portada)."""
         forma = QPainterPath()
@@ -3293,8 +3243,6 @@ class Brooh(Costado, QWidget):
         pintor.save()
         pintor.setOpacity(sueño)
         visible = QRectF(isla.right() - isla.width() * k, isla.top(), isla.width() * k, isla.height())
-        if self.lugar() == "izquierda":                                      # sale desde su orilla
-            visible.moveLeft(isla.left())
         forma = self.pintar_fondo_isla(pintor, visible)
         if k < 0.35:
             pintor.restore()
@@ -3302,10 +3250,6 @@ class Brooh(Costado, QWidget):
         pintor.setClipPath(forma)
         pintor.setOpacity(sueño * limitar((k - 0.35) / 0.65))
         encima = self.zona_bajo_mouse == "mus_iniciar"
-        if self.al_lado():
-            self.pintar_iniciar_lado(pintor, isla, verde, encima)
-            pintor.restore()
-            return
         centro = QPointF(isla.left() + 22, isla.center().y())               # el logo: círculo con 3 ondas
         pintor.setPen(Qt.NoPen)
         pintor.setBrush(verde)
@@ -3373,6 +3317,28 @@ class Brooh(Costado, QWidget):
             return nuevo
         return actual
 
+    def pega_bombo(self, ahora):
+        self.bombo, self.hora_bombo, self.lado_bombo = 1.0, ahora, -self.lado_bombo
+        self.bombos_paso += 1
+
+    def mover_ojos_con_musica(self):
+        """Sus ojos bailan según la música: cada estilo (baile()) trae tres pasos (PASOS_OJOS) y los va cambiando, uno cada 8 bombos
+        (o cada 8 segundos, si la canción casi no trae). La pose se acerca de a poco a la del paso, así nunca brinca de una a otra."""
+        cuadros, ahora, estilo = self.ms_paso / MS_POR_PASO, time.monotonic(), self.baile()
+        self.baila_k = mezclar(1.0 if estilo else 0.0, self.baila_k, 0.93 ** cuadros)
+        if not estilo:
+            return
+        if estilo != self.estilo_ojos:
+            self.estilo_ojos, self.paso_ojos, self.bombos_paso, self.hora_paso = estilo, 0, 0, ahora
+        pasos = PASOS_OJOS[estilo]
+        if (self.bombos_paso >= 8 and ahora - self.hora_paso > 3) or ahora - self.hora_paso > 8:
+            self.paso_ojos, self.bombos_paso, self.hora_paso = (self.paso_ojos + 1) % len(pasos), 0, ahora
+        if ahora - self.hora_bombo > 1.5:                       # no se oyen bombos: él solo lleva el compás
+            self.hora_bombo, self.lado_bombo, self.bombos_paso = ahora - 0.7, -self.lado_bombo, self.bombos_paso + 1
+        meta = pasos[self.paso_ojos](self.lado_bombo, self.golpe, self.bombo, self.tiempo, self.bombos_paso)
+        cerca = (0.6 if estilo == "electronica" else 0.74) ** cuadros                # la electrónica es más seca
+        self.pose_ojos = tuple(mezclar(hasta, desde, cerca) for desde, hasta in zip(self.pose_ojos, meta))
+
     def actualizar_golpe(self):
         """Qué tan fuerte suena la canción ahorita (0 a 1). Lo llaman Brooh y la ventanilla; corre máx. cada 30 ms."""
         ahora = time.monotonic()
@@ -3384,11 +3350,12 @@ class Brooh(Costado, QWidget):
             if oido is not None:                           # los bajos de verdad: Brooh late con el bombo, no con la voz
                 pico = oido.bajo
                 if oido.bombos != self.bombos_vistos:
-                    self.bombos_vistos, self.bombo = oido.bombos, 1.0
+                    self.bombos_vistos = oido.bombos
+                    self.pega_bombo(ahora)
             else:
                 pico = self.volumen.pico(self.musica.get("app", ""))
                 if pico is not None and pico > self.golpe + 0.25:        # sin bajos: un salto fuerte cuenta como bombo
-                    self.bombo = 1.0
+                    self.pega_bombo(ahora)
             if pico is None:                   # sin medidor: un pulso a 120 golpes por minuto
                 pico = max(0.0, math.sin(ahora * math.pi * 2)) ** 3
             # sube rápido con cada golpe y baja despacito (así se ve "bailar" y no temblar)
@@ -3592,7 +3559,7 @@ class Brooh(Costado, QWidget):
     def zona_islas(self):
         """Toda la franja de arriba donde pueden ir las islas (en la ventana de Brooh), aunque estén guardadas."""
         if self.al_lado():                             # en un costado: todo el riel
-            lugares = list(self.riel().values()) + [caja for _, caja in self.rects_rayitas()]
+            lugares = list(self.riel(entero=True).values()) + [self.rect_pieza_lado()] + [caja for _, caja in self.rects_rayitas()]
             return functools.reduce(QRectF.united, lugares).toAlignedRect()
         izquierda = VENTANA_ANCHO / 2 - TRAPECIO_ARRIBA / 2 - 8 - 196 * ESCALA_ISLAS
         derecha = VENTANA_ANCHO / 2 + TRAPECIO_ARRIBA / 2 + 8 + (138 + 8 + 100) * ESCALA_ISLAS
@@ -4663,20 +4630,21 @@ class Brooh(Costado, QWidget):
 
     # ---------- Ajustes (la ventana ordenada) ----------
     def abrir_ajustes(self):
+        self.abrir_seccion()
+
+    def abrir_seccion(self, seccion=None):
+        """Abre Ajustes, en esa sección si le dices cuál. Se elige antes de mostrarse: al abrir se ve su foto."""
         self.estrenar_ventana("ventana_ajustes", VentanaAjustes)
+        self.ventana_ajustes.seccion = seccion or self.ventana_ajustes.seccion
         self.ventana_ajustes.mostrar()
 
     def abrir_apariencia(self):
         """Abre Ajustes directo en Apariencia (donde se elige el estilo)."""
         registro.info("Abro Ajustes → Apariencia (estilo %s)", ESTILO_ACTUAL)
-        self.abrir_ajustes()
-        self.ventana_ajustes.seccion = "apariencia"
-        self.ventana_ajustes.cambio_seccion = 0.0
-        self.ventana_ajustes.update()
+        self.abrir_seccion("apariencia")
 
     def abrir_ajustes_correo(self):
-        self.abrir_ajustes()
-        self.ventana_ajustes.seccion, self.ventana_ajustes.cambio_seccion = "correo", 0.0
+        self.abrir_seccion("correo")
 
     def ocupado_para_reiniciar(self):
         """Lo que un reinicio perdería (no se guarda hasta terminar): tu sesión de enfoque o PDF a medio hacer.
@@ -5153,9 +5121,6 @@ class Brooh(Costado, QWidget):
 
     def pintar_isla_enf(self, pintor, sueño):
         """Compacta: anillito + tema + tiempo. Extendida: reloj de vidrio, la próxima pausa y sus botones."""
-        if self.al_lado():
-            self.pintar_isla_lado("enf", pintor, sueño)
-            return
         k = suave(self.vis_enf)
         sesion = self.sesion
         if k < 0.01 or sesion is None:
@@ -5841,8 +5806,8 @@ class Brooh(Costado, QWidget):
         luna = QPainterPath()
         x, y = {"original": (-20, 10), "relieve": (-20, 5.5), "analogico": (0, 10.5), "abismo": (-17, 4.5), "ruinas": (1, 4)}.get(VARIANTE_ACTUAL, (-36, 9))
         centro = QPointF(VENTANA_ANCHO / 2 + x, y)
-        if self.al_lado():                             # en un costado: arriba de sus ojos
-            centro = QPointF(self.rect_pastilla().center().x(), self.rect_pastilla().top() + 14)
+        if self.al_lado():                             # en un costado: a su lado, donde van sus z
+            centro = self.hacia_adentro(self.rect_pastilla(), 8, 8, self.rect_pastilla().top() + 6, 4).center()
         luna.addEllipse(centro, 4, 4)
         mordida = QPainterPath()
         mordida.addEllipse(centro + QPointF(2.2, -2), 3.5, 3.5)
@@ -5881,6 +5846,7 @@ class Brooh(Costado, QWidget):
         if self.al_lado():                             # en un costado se asoman desde la orilla
             dentro = mezclar(-4, 11, asomo)
             centro = QPointF(caja.left() + dentro if self.lugar() == "izquierda" else caja.right() - dentro, caja.center().y())
+            centro += QPointF(self.pose_ojos[0] * 3, self.pose_ojos[1] * 9) * self.baila_k     # enrollado también baila
         ojos = self.mirada(centro, 0.5)
         if self.ojos_k > 0.01 and self.quedan_ojos() > 0:
             pintar_ojos(pintor, centro, 5.5, 7 if encima else 6, self.apertura_ojos_ceja() * self.ojos_k, ojos)
@@ -5930,11 +5896,7 @@ class Brooh(Costado, QWidget):
     def enrollar_isla(self, pintor, orden):
         """Aplica el enrollado vertical (desde arriba) y el tamaño de las islas antes de dibujar una."""
         g = self.plegado(orden)
-        if abs(g) > 0.001 and self.al_lado():           # en un costado se guardan hacia la orilla
-            pintor.translate(self.borde_lado(), 0)
-            pintor.scale(max(0.0, 1 - g), 1)
-            pintor.translate(-self.borde_lado(), 0)
-        elif abs(g) > 0.001:
+        if abs(g) > 0.001:
             pintor.scale(1, max(0.0, 1 - g))
         pintor.setTransform(self.encoger_islas(), True)
 
@@ -6070,8 +6032,8 @@ class Brooh(Costado, QWidget):
         y = (CONTENIDO_Y + BARRA_Y - 18) / 2 + 2
         if self.al_ritmo() and self.panel_musica >= self.panel_tablero:
             k = suave(self.panel_musica)
-            return punto_en_pantalla(mezclar(PANTALLA_ANCHO / 2, 279, k), mezclar(y, 58, k) + self.brinco())
-        x = mezclar(PANTALLA_ANCHO / 2, 82, suave(max(self.panel_musica, self.panel_tablero)))
+            return punto_en_pantalla(mezclar(PANTALLA_ANCHO / 2, (RAYA_MUSICA + PANTALLA_ANCHO) / 2, k), mezclar(y, 59, k) + self.brinco())
+        x = mezclar(PANTALLA_ANCHO / 2, 75, suave(max(self.panel_musica, self.panel_tablero)))
         return punto_en_pantalla(x, y)
 
     def rect_musica_ritmo(self):

@@ -203,8 +203,9 @@ class VentanaPintada(QWidget):
         self.move(area.center().x() - self.width() // 2, area.center().y() - self.height() // 2)
         if self.size() == amplia.size():                     # la cerraste ampliada: así se abre
             self.move(amplia.topLeft())
-        self.k, self.foto = 0.0, None
+        self.k = 0.0
         self.repartir()
+        self.tomar_foto()                                 # lo pesado va antes: al mostrarse sale Brooh, y su viaje no se traba
         self.show()
         self.reloj_tamano.stop()                          # solo se recuerda el tamaño que le das tú, no el recorte de una pantalla chica
         self.raise_()
@@ -345,18 +346,13 @@ class VentanaPintada(QWidget):
                     pintor.setOpacity(limitar(cuanto))
                     pintor.drawPixmap(ahora, foto, QRectF(foto.rect()))
             return
-        if self.k >= 0.995:
+        sirve = self.foto is not None and self.foto.size() == self.size() * self.devicePixelRatioF()
+        if self.k >= 0.995 and not (sirve and self.espera_a_brooh()):
             self.foto = None
             self.pintar(pintor)
             return
-        if self.foto is None:                                # al abrirse se dibuja una sola vez; crecer esa foto es fluido
-            dpr = self.devicePixelRatioF()
-            self.foto = QPixmap(self.size() * dpr)
-            self.foto.setDevicePixelRatio(dpr)
-            self.foto.fill(Qt.transparent)
-            con_foto = QPainter(self.foto)
-            self.pintar(con_foto)
-            con_foto.end()
+        if not sirve:                                        # al abrirse se dibuja una sola vez; crecer esa foto es fluido
+            self.tomar_foto()
         k = suave(limitar(self.k))
         pintor.setRenderHint(QPainter.SmoothPixmapTransform)
         pintor.setOpacity(k)
@@ -365,6 +361,22 @@ class VentanaPintada(QWidget):
         pintor.scale(0.96 + 0.04 * k, 0.96 + 0.04 * k)
         pintor.translate(-c)
         pintor.drawPixmap(0, 0, self.foto)
+
+    def tomar_foto(self):
+        dpr = self.devicePixelRatioF()
+        self.foto = QPixmap(self.size() * dpr)
+        self.foto.setDevicePixelRatio(dpr)
+        self.foto.fill(Qt.transparent)
+        con_foto = QPainter(self.foto)
+        with guardar_de_una():
+            self.pintar(con_foto)
+        con_foto.end()
+
+    def espera_a_brooh(self):
+        """Ya se abrió, pero su personaje viene en camino: sigue en foto hasta que llegue, salvo que la toques.
+        Dibujarla entera le quitaba cuadros al viaje."""
+        actor = getattr(self.brooh, "actor", None)
+        return actor is not None and actor.viaja_a(self) and self.encima is None and not self.animando()
 
     def pintar(self, pintor):
         self.memoria = {}                                    # lo calculado una vez sirve para todo el cuadro

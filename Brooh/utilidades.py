@@ -1,5 +1,6 @@
 """Secciones 2 y 5: matemáticas pequeñas, posiciones de la pantalla y la barra, y el registro (brooh.log).
 (Parte de Brooh: antes vivía en main.py; ver docs/arquitectura.md.)"""
+from contextlib import contextmanager
 from comun import *
 from ajustes import *
 
@@ -118,6 +119,7 @@ def preparar_registro():
 _DIBUJOS = {}                                       # {llave: (imagen, lo que devolvió, cuadro, qué parte cubre, su escala)}
 _ULTIMOS, _VISTOS = {}, set()                       # la última llave de cada pieza, y las llaves que ya salieron una vez
 _HACIENDO = []                                      # la pieza que se está guardando ahora
+_DE_UNA = []                                        # con algo adentro, las piezas se guardan desde la primera vez (guardar_de_una)
 MEGAS_DE_DIBUJOS = 48                               # al pasarse, se olvida lo que hace más tiempo no se usa
 
 
@@ -125,6 +127,21 @@ def olvidar_dibujos():
     """Cambiaron los colores: lo guardado ya no sirve."""
     for cosas in (_DIBUJOS, _ULTIMOS, _VISTOS):
         cosas.clear()
+
+
+@contextmanager
+def guardar_de_una():
+    """Lo que se dibuje aquí adentro seguro se repite (una ventana que se abre): se guarda sin esperar a la segunda vez."""
+    _DE_UNA.append(True)
+    try:
+        yield
+    finally:
+        _DE_UNA.pop()
+
+
+def guardando_dibujo():
+    """¿Esto se está dibujando para guardarse? Si no, está en movimiento: conviene lo ligero."""
+    return bool(_HACIENDO)
 
 
 def dibujo_guardado(pintor, clave, rect, aire, dibujar, cuadro=0):
@@ -144,7 +161,7 @@ def dibujo_guardado(pintor, clave, rect, aire, dibujar, cuadro=0):
     llave = *pieza, round(zx, 4), round(zy, 4), round(x - ox, 2), round(y - oy, 2)
     guardado = _DIBUJOS.pop(llave, None)
     if guardado is None or guardado[2] != cuadro:
-        if llave not in _VISTOS:
+        if llave not in _VISTOS and not _DE_UNA:
             if len(_VISTOS) > 2000:
                 _VISTOS.clear()
             _VISTOS.add(llave)

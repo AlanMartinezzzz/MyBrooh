@@ -199,8 +199,7 @@ class Actor(QWidget):
         self.brooh.sonidos.preparar("hola")
         self.cara, self.visible = Presentador(), 0.0
         casa = self.brooh.punto_ojos()
-        pantalla = (QGuiApplication.screenAt(casa.toPoint()) or QGuiApplication.primaryScreen()).availableGeometry()
-        self.pos, self.tam = QPointF(pantalla.center().x(), pantalla.top() + pantalla.height() * 0.46), 0.0
+        self.pos, self.tam = self.en_medio(casa), 0.0
         self.empezar(self._entrar(al_terminar, te_enseña), self.pos - QPointF(260, 200), self.pos + QPointF(520, 60), *self.junto_a(casa))
 
     def _entrar(self, al_terminar, te_enseña):
@@ -225,6 +224,11 @@ class Actor(QWidget):
         if not te_enseña:
             yield from self.volver()
         al_terminar()
+
+    def en_medio(self, casa):
+        """El centro del escritorio, en la pantalla donde vive."""
+        pantalla = (QGuiApplication.screenAt(casa.toPoint()) or QGuiApplication.primaryScreen()).availableGeometry()
+        return QPointF(pantalla.center().x(), pantalla.top() + pantalla.height() * 0.46)
 
     def junto_a(self, casa):
         """Los puntos por donde vuelan las islas, para que quepan en la ventana."""
@@ -340,9 +344,12 @@ class Actor(QWidget):
     def despedirse(self, al_terminar):
         """Al apagar Brooh: guarda sus islas y su consola en la maleta, dice adiós y se va con ella."""
         self.desde_casa()
-        piso = QPointF(self.brooh.punto_ojos().x(), self.brooh.rect_visible().bottom() + 250)
-        self.empezar(self._despedirse(piso, al_terminar), self.pos, piso - QPointF(260, 200), piso + QPointF(520, 60),
-                     *self.junto_a(self.brooh.punto_ojos()))
+        casa = self.brooh.punto_ojos()
+        if self.brooh.al_lado():                           # en un costado no cabe junto a su casa: se despide en el centro
+            piso, islas = self.en_medio(casa), [self.brooh.lugar_isla(isla).center() for isla in self.brooh.islas_a_la_vista()]
+        else:
+            piso, islas = QPointF(casa.x(), self.brooh.rect_visible().bottom() + 250), self.junto_a(casa)
+        self.empezar(self._despedirse(piso, al_terminar), self.pos, piso - QPointF(260, 200), piso + QPointF(520, 60), *islas)
 
     def _despedirse(self, piso, al_terminar):
         yield from self.flotar(lambda: piso, GRANDE * 0.85)
@@ -381,16 +388,20 @@ class Actor(QWidget):
         hasta, tam = (self.brooh.punto_ojos, EN_CASA) if mini is None else (mini.su_casa, mini.tamano())
         self.empezar(self._viajar(hasta, tam), self.pos, hasta())
 
+    def viaja_a(self, ventana):
+        """¿Va en camino a esa ventana?"""
+        return self.con is not None and self.con.anfitriona is ventana and self.escena is not None
+
     def _viajar(self, hasta, tam):
         """De donde está a hasta() (se pregunta en cada cuadro: la ventanilla puede moverse mientras va)."""
         tam_0, desde, mini = self.tam, QPointF(self.pos), self.con
-        for k in self.durante(0.1):                        # toma vuelo
+        for k in self.durante(0.05):                       # toma vuelo
             self.pose = {"aplasta": 0.22 * math.sin(math.pi * k / 2)}
             yield
         self.puff(1.0 if tam_0 <= EN_CASA else 1.4)
         quien = personaje_elegido(self.brooh.config)
         d = hasta() - desde
-        for k in self.durante(limitar(math.hypot(d.x(), d.y()) / 900, 0.5, 0.8)):
+        for k in self.durante(limitar(math.hypot(d.x(), d.y()) / 1600, 0.32, 0.5)):
             s, fin = k * k * (3 - 2 * k), hasta()
             arco = QPointF((desde.x() + fin.x()) / 2, min(desde.y(), fin.y()) - 60)
             aire = math.sin(math.pi * k)

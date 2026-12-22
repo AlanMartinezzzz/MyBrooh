@@ -44,7 +44,7 @@ from PySide6.QtCore import QPoint                            # Mac: recordar dó
 from PySide6.QtGui import (
     QPixmap, QPainter, QColor, QFont, QPainterPath, QPen, QCursor,
     QGuiApplication, QDesktopServices, QRegion, QIcon, QRadialGradient, QLinearGradient, QPolygonF, QImage, QBitmap,
-    QPdfWriter, QPageSize, QPageLayout, QFontMetricsF,
+    QPdfWriter, QPageSize, QPageLayout, QFontInfo, QFontMetricsF,
     QBrush, QConicalGradient     # relieve 3D del modo enfoque
 )
 from PySide6.QtWidgets import QApplication, QWidget, QFileDialog, QSystemTrayIcon, QMenu, QLineEdit

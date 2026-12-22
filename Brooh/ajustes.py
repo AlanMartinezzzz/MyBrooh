@@ -14,7 +14,6 @@ ALTO_LADO = 800                                 # en un costado la ventana es as
 DESPIERTO_LADO = (240, 348)                     # en un costado la pantalla va parada (ancho, alto); arriba es TAMANO_DESPIERTO
 ANCHO_LADO = 560                                # y así de ancha: cabe la pantalla despierta con lo que dice a un lado
 LIENZO_LADO, LIENZO_LADO_Y = (268, 392), 16     # su imagen con la sombra, y dónde empieza la pantalla dentro de ella
-LADO_ANCHO, LADO_ALTO = 52, 132                 # su aparato del costado (diseño/generar_lado.py): 42 se ven, lo demás es sombra
 TAMANO_DORMIDO = (120, 54)                      # zona de Brooh dormido (ancho, alto), incluye la sombra
 TAMANO_DESPIERTO = (360, 156)                   # la pantalla cuando Brooh despierta (ancho, alto)
 MARGEN_SUPERIOR = 0                             # separación con el borde de arriba (modo fijo)

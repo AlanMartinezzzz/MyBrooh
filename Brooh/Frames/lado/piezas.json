@@ -1,0 +1,446 @@
+{
+ "abismo_aro": {
+  "x": -32,
+  "y": -32
+ },
+ "abismo_brooh": {
+  "x": -54,
+  "y": -24
+ },
+ "abismo_cadena": {
+  "x": -6,
+  "y": 0
+ },
+ "abismo_cristal": {
+  "x": -26,
+  "y": -16
+ },
+ "abismo_cuernos": {
+  "x": -42,
+  "y": -16
+ },
+ "abismo_escudo": {
+  "margen": [
+   18.5,
+   16,
+   18.5,
+   24
+  ],
+  "corte": [
+   28,
+   18,
+   28,
+   30
+  ]
+ },
+ "abismo_gancho": {
+  "x": 38,
+  "y": 0
+ },
+ "abismo_medalla": {
+  "margen": [
+   18.5,
+   18,
+   18.5,
+   26
+  ],
+  "corte": [
+   31,
+   32,
+   31,
+   32
+  ]
+ },
+ "abismo_panel": {
+  "margen": [
+   15,
+   14,
+   17,
+   24
+  ],
+  "corte": [
+   28,
+   28,
+   28,
+   28
+  ]
+ },
+ "abismo_pozo": {
+  "x": -44,
+  "y": -40
+ },
+ "analogico_caja": {
+  "margen": [
+   6,
+   6,
+   6,
+   6
+  ],
+  "corte": [
+   12,
+   12,
+   12,
+   12
+  ]
+ },
+ "analogico_cara": {
+  "x": -40,
+  "y": -40
+ },
+ "analogico_cuerpo": {
+  "margen": [
+   18,
+   12,
+   6,
+   28
+  ],
+  "corte": [
+   20,
+   46,
+   20,
+   18
+  ]
+ },
+ "analogico_malla": {
+  "x": 20,
+  "y": 45
+ },
+ "analogico_panel": {
+  "margen": [
+   15,
+   14,
+   17,
+   24
+  ],
+  "corte": [
+   20,
+   20,
+   20,
+   20
+  ]
+ },
+ "analogico_papel": {
+  "margen": [
+   6,
+   6,
+   6,
+   6
+  ],
+  "corte": [
+   10,
+   10,
+   10,
+   10
+  ]
+ },
+ "analogico_perilla": {
+  "x": -28,
+  "y": -28
+ },
+ "analogico_pesa": {
+  "x": -32,
+  "y": -32
+ },
+ "analogico_tabla": {
+  "margen": [
+   18,
+   12,
+   6,
+   28
+  ],
+  "corte": [
+   20,
+   16,
+   20,
+   18
+  ]
+ },
+ "analogico_vidrio": {
+  "margen": [
+   6,
+   6,
+   6,
+   6
+  ],
+  "corte": [
+   12,
+   12,
+   12,
+   12
+  ]
+ },
+ "estandar_cuerpo": {
+  "margen": [
+   20,
+   16,
+   22,
+   28
+  ],
+  "corte": [
+   37,
+   37,
+   37,
+   37
+  ]
+ },
+ "estandar_panel": {
+  "margen": [
+   20,
+   16,
+   22,
+   28
+  ],
+  "corte": [
+   28,
+   28,
+   28,
+   28
+  ]
+ },
+ "estandar_perilla": {
+  "x": -32,
+  "y": -32
+ },
+ "estandar_pozo": {
+  "x": -32,
+  "y": -32
+ },
+ "estandar_ventana": {
+  "x": -32,
+  "y": -32
+ },
+ "estandar_volumen": {
+  "x": -26,
+  "y": -36
+ },
+ "original_brooh": {
+  "x": 0,
+  "y": 0
+ },
+ "original_cuerpo": {
+  "x": 0,
+  "y": 50
+ },
+ "original_franja": {
+  "x": 18,
+  "y": 0
+ },
+ "original_marquesina": {
+  "x": 0,
+  "y": -6
+ },
+ "original_monedas": {
+  "x": -26,
+  "y": -4
+ },
+ "original_palanca": {
+  "x": -12,
+  "y": -30
+ },
+ "original_panel": {
+  "margen": [
+   15,
+   14,
+   17,
+   24
+  ],
+  "corte": [
+   20,
+   20,
+   20,
+   20
+  ]
+ },
+ "original_pie": {
+  "x": 0,
+  "y": -37
+ },
+ "original_placa": {
+  "margen": [
+   4,
+   4,
+   3,
+   4
+  ],
+  "corte": [
+   9,
+   9,
+   9,
+   9
+  ]
+ },
+ "original_pozo": {
+  "x": -32,
+  "y": -32
+ },
+ "original_tapa": {
+  "x": 0,
+  "y": -6
+ },
+ "original_vidrio": {
+  "margen": [
+   4,
+   4,
+   3,
+   4
+  ],
+  "corte": [
+   9,
+   9,
+   9,
+   9
+  ]
+ },
+ "relieve_barra": {
+  "x": 20,
+  "y": 0
+ },
+ "relieve_brooh": {
+  "x": -52,
+  "y": -56
+ },
+ "relieve_correa": {
+  "x": 20,
+  "y": 48
+ },
+ "relieve_hueco": {
+  "margen": [
+   4,
+   4,
+   4,
+   4
+  ],
+  "corte": [
+   11,
+   11,
+   11,
+   11
+  ]
+ },
+ "relieve_modulo": {
+  "margen": [
+   17,
+   12,
+   11,
+   30
+  ],
+  "corte": [
+   17,
+   17,
+   17,
+   17
+  ]
+ },
+ "relieve_panel": {
+  "margen": [
+   15,
+   14,
+   17,
+   24
+  ],
+  "corte": [
+   22,
+   22,
+   22,
+   22
+  ]
+ },
+ "relieve_pozo": {
+  "x": -44,
+  "y": -44
+ },
+ "relieve_punta": {
+  "x": 20,
+  "y": -67
+ },
+ "ruinas_aro": {
+  "x": -34,
+  "y": -34
+ },
+ "ruinas_brooh": {
+  "x": 4,
+  "y": -12
+ },
+ "ruinas_brote": {
+  "x": -14,
+  "y": -18
+ },
+ "ruinas_cornisa": {
+  "x": 80,
+  "y": 20
+ },
+ "ruinas_greca": {
+  "x": -36,
+  "y": -10
+ },
+ "ruinas_liana": {
+  "x": -26,
+  "y": -8
+ },
+ "ruinas_liston": {
+  "x": -30,
+  "y": -8
+ },
+ "ruinas_losa1": {
+  "margen": [
+   0,
+   12,
+   0,
+   20
+  ],
+  "corte": [
+   0,
+   16,
+   0,
+   16
+  ]
+ },
+ "ruinas_losa2": {
+  "margen": [
+   0,
+   12,
+   0,
+   20
+  ],
+  "corte": [
+   0,
+   16,
+   0,
+   16
+  ]
+ },
+ "ruinas_musgo1": {
+  "x": -22,
+  "y": -16
+ },
+ "ruinas_musgo2": {
+  "x": -22,
+  "y": -16
+ },
+ "ruinas_musgo3": {
+  "x": -22,
+  "y": -16
+ },
+ "ruinas_panel": {
+  "margen": [
+   15,
+   14,
+   17,
+   24
+  ],
+  "corte": [
+   24,
+   24,
+   24,
+   24
+  ]
+ },
+ "ruinas_pozo": {
+  "x": -36,
+  "y": -36
+ },
+ "ruinas_rombos": {
+  "x": -36,
+  "y": -8
+ }
+}

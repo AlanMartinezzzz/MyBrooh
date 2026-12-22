@@ -20,6 +20,7 @@ así que no hay importaciones circulares.
 | `config.py` | Sección 3: `cargar_config` (ignora valores de otro tipo, ver `tipo_correcto` y `TIPOS_SI_VACIO`), `guardar_config` (migra nombres viejos) y `escribir_json`, con la que se guarda todo: `.tmp`, `fsync` y cambio de nombre. `leer_texto` abre textos en UTF-8, UTF-16 o el formato viejo de Windows |
 | `herramientas_pdf.py` | Sección 6: `convertir_varios`, `dividir_pdf`, `rotar_pdf`, `pdf_a_imagenes`, `HiloTrabajo`... |
 | `dibujos.py` | Sección 6b: `pintar_icono`, `pintar_ojos` (los usan Brooh y la ventanilla) |
+| `luces.py` | La luz de las islas: su orilla encendida y lo que se mueve abajo en cada material |
 | `despertar.py` | Cómo se arma la pantalla al despertar en cada material: `resorte_de()`, `medida()`, `pintar_cuerpo()` y `pintar_acento()` |
 | `sonidos.py` | `Sonidos`: un instrumento por apariencia, hecho con matemáticas |
 | `captura.py` | Captura inteligente: recorte de pantalla, OCR (`LectorTexto`, guarda cada línea con su caja en `lineas`) y `pintar_traduccion()` (pinta la traducción en el lugar de cada línea) |
@@ -46,6 +47,7 @@ así que no hay importaciones circulares.
 | `hoja.py` | `Mesa`: la hoja abierta (páginas, texto, tinta y `hacer_pdf()`) |
 | `ventana_libreta.py` | `VentanaLibreta`: materias, Tareas y Apuntes, barra con pestañas, soltar tareas, entregar y repasar |
 | `celular.py` | `Recibidor` (servidor HTTP de la red local que solo recibe) y `VentanaCelular` (el QR con segno y lo que llegó) |
+| `piezas_lado.py` | El cuerpo de Brooh en un costado: junta las piezas de `Frames/lado/`, con sus luces, sus ojos, su movimiento y sus medidores |
 | `costado.py` | `Costado`: Brooh en un costado, todo parado (riel de islas, selector y pantalla despierta) |
 | `correo.py` | `Correo`: lee los importantes de Gmail por IMAP, la lista y el aviso animado |
 | `ventana_brooh.py` | Sección 7: clase `Brooh`, en sub-secciones 7.1 a 7.14 |
@@ -75,7 +77,7 @@ Así la animación es fluida y no depende del sistema de ventanas.
 
 En cada `paso_de_animacion()`:
 1. Revisa si el mouse está sobre la isla y decide si debe estar abierta.
-2. Mueve `self.apertura` (0 = dormido, 1 = despierto) con un resorte: `velocidad_apertura` y la atracción y el freno de su material (`despertar.resorte_de()`), casi sin rebote.
+2. Mueve `self.apertura` (0 = dormido, 1 = despierto) con un resorte: `velocidad_apertura` y la atracción y el freno de su material (`despertar.resorte_de()`), casi sin rebote. Si un cuadro tardó, da hasta 4 pasos juntos (`hora_resorte`): dura lo mismo en cualquier PC.
 3. Actualiza la **máscara** (`setMask`) para que los clics fuera de la isla pasen a las ventanas de abajo.
 4. Avanza el inventario (`inv_ms`), el brillo y las sacudidas de las casillas, y el parpadeo del mando.
 5. Pide redibujar con `update()`; dormido redibuja menos para ahorrar batería.
@@ -91,12 +93,12 @@ Cuando `self.apertura` es casi 0, `paintEvent` llama a `pintar_dormido()`:
   las demás cambia su opacidad con la respiración y con el golpe de la música. Estándar no tiene.
   La de Analógico es la marca de su perilla: `pintar_perilla()` la gira (también en el costado).
   La de Abismo trae cinco piezas, una debajo de otra; `pintar_bicho()` las mueve por separado.
-- El reflejo del material: `luz_del_mouse(pintor, rect)` da la franja diagonal que sigue al mouse (pasado a las medidas
-  del pintor con `worldTransform().inverted()`) y su opacidad: 0.05 lejos y hasta 0.25 cerca; ×0.55 en piedra y ×0.7 en
-  tela. `pintar_brillo()` la recorta con la silueta de `img_dormido` (dos veces, para que su sombra medio transparente
-  no brille); `pintar_reflejo()` la recorta con la forma de cada isla (`pintar_fondo_isla`) y de la pantalla despierta
-  (×0.6, encima del contenido). Se pega con `CompositionMode_Screen`. Con el mouse cerca, `elegir_paso()` no baja el
-  reloj, para que el reflejo no vaya a saltos.
+- La luz del mouse: `luz_del_mouse(pintor, rect)` da en qué punto de la pieza cae (pasado a las medidas del pintor con
+  `worldTransform().inverted()`) y qué tanto se ve: 1 encima y 0 a 90 px de su orilla. `luz_de_filo()` (`luces.py`) trae los dos
+  degradados, el del borde y la bruma de adentro. `pintar_reflejo()` los pone en cada isla y en la pantalla despierta
+  (×0.6); `pintar_brillo()`, en la silueta de `img_dormido`, cuya orilla saca `contorno_de()` una sola vez por imagen.
+  Abismo no la lleva dormido porque sus placas se mueven. Con el mouse cerca, `elegir_paso()` no baja el reloj, para que
+  la luz no vaya a saltos.
 - `pintar_ojos_dormidos()`: los ojos cerrados; en Abismo se entreabren al acercar el mouse.
 - `lugares_z()`: por dónde suben las "z" y las notas en cada aparato.
 - `dormido_ojos{sufijo}.png`: ojos cerrados con brillo; su opacidad sube y baja con `sin(t)` para que "respiren".
@@ -113,26 +115,42 @@ La variable `sueño = 1 - limitar(apertura * 3)` hace la transición: el aparato
   - `pintar_acento()` pinta lo propio del material mientras se abre (tela, placas, grieta…), debajo de los ojos y botones.
   - `pintar_botones_barra()` hace aparecer los botones del centro hacia las orillas.
 - **Ojos que viajan:** mientras `ojos_de_viaje()`, los ojos los pinta solo `pintar_ojos_de_viaje()`, entre
-  `lugar_ojos_dormido()` (sale de la imagen `dormido_ojos` o `lado_ojos` de cada estilo) y `ojos_despiertos()`. La
+  `lugar_ojos_dormido()` (sale de la imagen `dormido_ojos` de cada estilo o, en un costado, de `lugar_ojos()` de `piezas_lado.py`) y `ojos_despiertos()`. La
   ventanilla empieza con los suyos en `ojos_en_tu_pantalla()`.
 - La máscara usa `despierto_silueta.png`: los clics fuera de la pantalla pasan a las ventanas de abajo.
 
 ## Brooh en un costado
 `config["lugar"]` es `"arriba"`, `"izquierda"` o `"derecha"` (`lugar()` y `al_lado()`); `config["altura_lado"]` guarda el
 centro de Brooh en el monitor (`None` = a media altura). Todo lo de «Arriba» queda igual; en un costado cambia:
-- **Dónde está:** `costado.py` tiene la clase `Costado`, de la que hereda `Brooh`. Ahí viven las medidas (`MEDIDAS_LADO`,
-  `ABIERTAS_LADO`), los lugares y los dibujos parados. En `ventana_brooh.py` cada función pregunta primero `al_lado()`.
+- **Dónde está:** `costado.py` tiene la clase `Costado`, de la que hereda `Brooh`. Ahí viven las medidas (`ABIERTAS_LADO`, y
+  `DISCO`, `RELOJ` y `AGUJA`: dónde va cada texto), los lugares y los dibujos parados. En `ventana_brooh.py` cada función pregunta primero `al_lado()`.
 - **La ventana** mide `ANCHO_LADO` (560) × `ALTO_LADO` (800, o lo que quepa) y va pegada a la orilla de `area_lado()`
   (`availableGeometry`: sin barra de tareas ni Dock). `aplicar_posicion_lado()` guarda en `centro_lado` a qué altura de la
   ventana duerme Brooh. `borde_lado()` es la orilla dentro de la ventana.
-- **Dormido:** cada estilo tiene un aparato hermano del de arriba, con otra función: mando de costado (Estándar),
-  pantalla con agarre azul (Original), fader de volumen (Relieve), la radio parada (Analógico), el bicho asomado (Abismo)
-  y una estela de piedra (Ruinas). Son imágenes `lado_base`, `lado_ojos` y `lado_vivo{sufijo}.png` de
-  `LADO_ANCHO × LADO_ALTO` (52 × 132), dibujadas para la orilla izquierda; `pintar_dormido_lado()` las voltea en la derecha.
-  La capa viva se mueve así: el agarre de Original se separa con `rapidos`, la perilla de Relieve sube con `golpe` y en
-  los demás respira su luz. `rect_pastilla()` (42 × 116) es lo que se ve: lo usan `mouse_sobre_trapecio()` y la máscara.
-- **El riel (`riel()`):** da el lugar de Brooh y de cada isla en una sola columna; cada pieza empieza donde termina la
-  anterior, así no se pueden encimar. Si no cabe a esa altura, sube o baja entero. Todos los `rect_isla_*` salen de ahí.
+- **Un solo cuerpo:** dormido, Brooh y sus islas forman un objeto por material (`CUERPOS`, en `piezas_lado.py`): arcade
+  (Original), control remoto (Estándar), reloj de pulsera (Relieve), reloj de péndulo (Analógico), farol (Abismo) y pilar
+  (Ruinas). `MEDIDAS_PIEZA` da sus medidas y `ALTOS_LADO`, el alto de cada isla en sus tres vistas.
+- **Piezas:** como el alto cambia con las islas, no hay una imagen por apariencia sino pedazos (`Frames/lado/`, con sus
+  medidas en `piezas.json`). `Armado` los junta en una imagen del doble de fina: `pon()` una pieza fija, `estira()` solo el
+  centro (las esquinas no se deforman), `repite()` la correa, la malla y la cadena, y `tira()` recorta la piedra. Se
+  escriben como si la orilla fuera la derecha (x = 100); `al_lugar()` las refleja en la izquierda. Los textos, la portada y
+  los números se dibujan aparte, así que nunca salen al revés.
+- **Lo que se mueve** va encima del cuerpo guardado: `pintar_vivo_detras()` (palanca, segundero, farol), `pintar_pesa()` (el
+  péndulo) y `pintar_luces()`.
+- **Tramos:** `acomodo_lado()` da el ancho, los remates de arriba y abajo, y una lista de `Tramo`: el pedazo del cuerpo de
+  Brooh y de cada isla. Cada uno empieza donde termina el anterior, así no se pueden encimar. `peso` va de 0 a 1 según
+  cuánto asoma la isla: al guardarse, su tramo se encoge y el cuerpo se cierra. Si no cabe a esa altura, sube o baja entero.
+  `riel()` da la caja de cada pieza (de ahí salen los `rect_isla_*`) y `rect_pieza_lado()`, el cuerpo completo.
+- **Ojos con música:** `PASOS_OJOS` (`piezas_lado.py`) tiene tres pasos por estilo de `baile()`. Cada paso es una función que
+  devuelve una pose: lugar, giro, curva, qué tanto abre cada ojo, desnivel y escala. `pega_bombo()` anota cada bombo y
+  cambia de lado; `mover_ojos_con_musica()` elige el paso (otro cada 8 bombos u 8 segundos) y acerca `pose_ojos` a él.
+  `baila_k` (0 a 1) dice qué tanto bailan. `lugar_ojos_dormido()` los mueve y `pintar_ojos_cerrados()` dibuja la pose.
+  Para agregar un paso basta otra función en la lista de su estilo.
+- **Islas sueltas:** con Brooh enrollado, o cuando el personaje las lleva, cada isla cierra sus propias orillas; `SUELTO`
+  es lo que sobresalen.
+- **Fluidez del cuerpo:** quieto, `dibujo_guardado()` lo conserva como imagen. Mientras una isla se abre o se guarda se arma
+  en cada cuadro: solo pega imágenes, las sombras ya vienen dibujadas. `_ligera()` le quita puntos a la silueta, porque con
+  música su borde se repasa en cada cuadro.
 - **Vistas:** `niveles_lado()` empieza con las que eligió el usuario y, si no caben en la ventana, baja una vista a las demás;
   `ultima_vista` (la última que cambió) es la última en bajar. No toca `config`: en «Arriba» siguen como las eligió.
   `encoger_islas()` no achica nada en un costado, porque ahí ya se miden a su tamaño.
@@ -354,6 +372,11 @@ y `accion(zona)` hace lo que corresponde. En **modo depuración** todas las zona
   geometría con el mouse y respeta el tamaño mínimo.
 - `BordesParaEstirar(ventana, caja)` pone ocho orillas invisibles (`VentanaPintada` y el chat). `Ventanilla` detecta
   sus bordes por su cuenta y usa el mismo `empezar_a_estirar()`.
+- `Ventanilla` se redibuja 1 de cada 4 pasos mientras Brooh va hacia ella, y guarda su sombra al terminar de crecer.
+- Al abrirse, `VentanaPintada.mostrar()` toma su foto (`tomar_foto()`) antes de `show()`, que es cuando sale Brooh. Sigue en
+  foto mientras `Actor.viaja_a(ventana)` y no la toques (`espera_a_brooh()`): dibujarla entera le quitaba cuadros al viaje.
+  `guardar_de_una()` hace que `dibujo_guardado()` guarde las piezas desde esa primera vez. Lo que cambie el contenido al
+  abrir va antes de `mostrar()`, como en `abrir_seccion()`.
 - `VentanaPintada` dibuja siempre en sus medidas de siempre y escala todo con `escala_ventana()`; los clics se dividen
   entre esa escala. `tarjeta()` está en medidas de dibujo y `tarjeta_real()` en píxeles.
 - **Ampliar:** `ampliar()` va a `lugar_amplio()` y regresa. Con `ZOOM_MAXIMO`, la escala no pasa de ese número y el resto es
@@ -626,12 +649,23 @@ su luz de abajo.
   `pintar_eleccion_menu`, `pintar_fila_material` y `pintar_separador_material`.
 - `radio_isla(rect)`: compactas son una pastilla; extendidas, una tarjeta con `RADIO_ISLA`.
 - `luz_de_abajo(pintor, rect, radio, fuerza, color)`: la luz de la orilla de abajo de Brooh, sus islas y su pantalla. Cada
-  material tiene la suya en `LUCES` (`_luz_tira`, `_luz_vidrio`, `_luz_ranura`, `_luz_nivel`, `_luz_plancton`,
+  material tiene la suya en `LUCES` (`_luz_tira`, `_luz_vidrio`, `_luz_ranura`, `_luz_dial`, `_luz_plancton`,
   `_luz_grieta`). `fuerza` sube con la música y se redondea de 0.04 en 0.04: cada nivel se dibuja una vez y se pega con
   `dibujo_guardado`. `pintar_luz_dormido()` y `pintar_dormido_lado()` dicen dónde queda la orilla de cada aparato.
 - Tablas: `RADIO_VENTANA`, `RADIO_ISLA` y `RADIO_BOTON_MATERIAL` (qué tan redondas son las esquinas).
 - Brooh IA: `colores_ia()` le pasa `material` y `letras`; `_hoja_del_material()` (`brooh_ia.py`) ajusta las
   esquinas, el botón principal (naranja, oro, plata o blanco) y las letras de títulos y números.
+
+### La luz de las islas
+
+`luces.py` le da a cada isla su luz con `pintar_luz_isla(pintor, rect, radio, tiempo, golpe)`, que llama `pintar_fondo_isla()`:
+
+- **Lo quieto** (`_orilla_y_charco`): el filo encendido de toda la orilla y lo que alumbra abajo. Se dibuja una vez y se pega.
+- **Lo que se mueve** (`pintar_luz_viva`): una función por material en `VIDAS`. Usa `_mancha()`, una mancha de luz guardada como
+  imagen, así que las tres islas y Brooh suman entre 0.5 y 2 ms por cuadro. Brooh dormido también la llama.
+- El tiempo de cada isla se atrasa según su lugar, y por eso la luz parece pasar de una a otra.
+- `largo_de_luz()`, `celdas_ranura()` y `puntos_grieta()` (en `materiales.py`) dan la geometría que comparten la luz quieta y la que se mueve.
+- `con_su_sombra()` deja 14 píxeles debajo de cada isla en la máscara, para que su luz no salga cortada.
 
 ## Depuración
 - `probar.bat` define `BROOH_DEPURAR=1` → `MODO_DEPURACION = True`.
@@ -934,7 +968,7 @@ El archivo tiene 13 partes:
   apertura del libro.
 - Estilos: ver «Temas y estilos». `acento_de_luz()` da el color del enfoque según el estilo (en Estándar,
   el de la hora). `dibujar_simbolo()` dibuja ⏮ ⏯ ⏭ ■ − + con formas (no depende de la fuente).
-- Islas siempre visibles: `empuje_islas()` las corre a los lados cuando Brooh despierta, `pintar_islas()` las
+- Islas siempre visibles: `empuje_islas()` las corre a los lados cuando Brooh despierta (de píxel en píxel, para que sirva lo que guardó `dibujo_guardado()`), `pintar_islas()` las
   dibuja sin depender de `sueño`, y `piezas_islas()` las suma a la máscara despierto/animando. `ALTOS_ISLA`
   da el alto por vista; `pintar_mucho_*()` dibuja la vista Mucho de cada isla.
 - Vistas de islas: `rect_barra_vista()` crece hacia afuera del mando y evita los botones rápidos;

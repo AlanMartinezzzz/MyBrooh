@@ -71,7 +71,7 @@ solas cuando quitas el mouse. Usarlas no despierta a Brooh. Se encienden o apaga
   no con videos del navegador. Mientras suena, Brooh mece sus ojitos al ritmo y le salen notitas ♪.
   En Windows, Brooh escucha los **bajos** de lo que suena: todo late con el bombo, no con la voz, y con cada bombo sale
   una onda suave del borde de Brooh, de sus islas y de sus ventanas. En la isla, una bocinita empuja con los bajos.
-  Las luces de la música usan siempre el color de tu apariencia, y cada apariencia le da a sus islas un detalle propio. Enrollado, el borde de la cejita se enciende con los bajos.
+  Las luces de la música usan siempre el color de tu apariencia, y cada apariencia le da a sus islas un detalle propio: su orilla se enciende suave y abajo llevan una luz que se mueve a su manera, de una isla a la siguiente. Enrollado, el borde de la cejita se enciende con los bajos.
   Tu personaje, quieto en su lugar, **baila según el estilo de la canción**: se mece con lo tranquilo, dobla las
   rodillas con el reggaetón o el hip hop, da saltitos con el pop y rebota y gira con la electrónica. No graba nada.
   La isla toma el color de la portada. La rueda del mouse encima sube o baja el volumen.
@@ -667,8 +667,8 @@ estela de luz en Abismo y un sello de oro que gira en Ruinas. Si dejas quieto el
 
 Al elegir otro estilo, Brooh avisa «Me reinicio para ponérmelo», se cierra y vuelve a abrir en un par de
 segundos, ya con el estilo nuevo y en Ajustes → Apariencia. En Windows, los accesos directos de Brooh del
-Escritorio y de Inicio también toman el ícono del estilo (el ícono de `Brooh.exe` no cambia). Un reflejo suave
-corre por Brooh, sus islas y su pantalla siguiendo tu mouse, como la luz sobre el material de verdad. En Mac cambia el ícono
+Escritorio y de Inicio también toman el ícono del estilo (el ícono de `Brooh.exe` no cambia). Al pasar
+el mouse por Brooh, sus islas o su pantalla se enciende, fino, el borde que tienes cerca. En Mac cambia el ícono
 de Brooh en el Finder, el Launchpad y el Dock. El botón rápido
 **Estilo** de la pantalla de Brooh abre esta sección.
 
@@ -680,12 +680,19 @@ estilo que ya tenía, no se reinicia.
 tamaño nuevo (útil si la letra se ve chica).
 
 **Lugar de Brooh:** Arriba (al centro, como siempre), Izquierda o Derecha. En un costado:
-- Dormido tiene su propio aparato, del mismo estilo que el de arriba: en Relieve es un fader cuya perilla sigue tu
-  música, en Original su agarre azul se separa al acercarte, en Analógico es su radio parada. Acerca el mouse
-  para despertarlo.
+- Dormido, él y sus islas forman una sola pieza delgada, distinta en cada apariencia: una máquina de arcade en Original, un
+  control remoto en Estándar, un reloj de pulsera en Relieve, un reloj de péndulo en Analógico, un farol de plata en Abismo
+  y un pilar tallado en Ruinas. Si apagas o guardas una isla, la pieza se acorta. Acerca el mouse a los ojos para despertarlo.
 - Despierto, su pantalla sale de la orilla como un cajón, parada: los botones van en una columna junto a la orilla y
   la herramienta a su lado. Al pasar el mouse por un botón sale su nombre. Mientras está despierto, las islas se guardan.
 - Sus islas van paradas junto a la orilla: el enfoque y la música arriba de él, la hora y el rendimiento debajo.
+  En Analógico él es la cara del reloj, así que todas van debajo y tu música queda en el péndulo.
+- Con música, sus ojos bailan según lo que suena, y cambian de paso cada tantos golpes:
+  - **Tranquila:** se mece, se arrulla y se asoma soñando.
+  - **Urbana:** cabecea, se recarga a los lados y guiña un ojo y luego el otro.
+  - **Pop:** brinca sonriendo, da vueltas y se sorprende.
+  - **Electrónica:** se mueve por esquinas como robot, hace olas y parpadea con el bombo.
+- En Estándar, con Rendimiento en Normal, los botones + y − suben y bajan el volumen.
 - Las tres vistas funcionan igual que arriba. Pasa el mouse por una isla y a su lado salen Poco, Normal y Mucho, uno
   debajo del otro. Con Mucho la isla crece a lo alto: la música trae sus botones y su volumen, y el rendimiento tres barras.
 - Si tu pantalla es baja y no caben todas, las demás islas bajan de vista y la última que cambiaste se queda como la pediste.
