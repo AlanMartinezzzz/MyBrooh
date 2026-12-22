@@ -53,7 +53,7 @@ for nombre, _ in ESTILOS:
     assert quieto not in aparatos, f"{nombre} usa el aparato de otro estilo"
     aparatos.append(quieto)
     b.rapidos, b.mini, b.golpe = 1.0, 1.0, 1.0
-    assert (dormido() != quieto) == (nombre != "estandar"), nombre
+    assert dormido() != quieto, f"{nombre} no reacciona a la música"      # al menos, su luz de abajo
     b.rapidos = b.mini = b.golpe = 0.0
 b.config["estilo"] = estilo
 b.usar_tema()

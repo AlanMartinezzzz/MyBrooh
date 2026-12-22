@@ -215,7 +215,6 @@ class Comandos(QWidget):
         if 0 <= i < len(self.filas):
             que = self.filas[i][3]
             self.close()
-            self.brooh.sonar("clic")
             QTimer.singleShot(0, que)                               # ya sin la cápsula: la app de antes vuelve a estar adelante
 
     # ---------- teclado y mouse ----------

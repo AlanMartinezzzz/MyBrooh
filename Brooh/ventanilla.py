@@ -155,6 +155,7 @@ class Ventanilla(QWidget):
 
         # Animación y mouse
         self.tiempo = 0.0
+        self.ojos_desde = brooh.ojos_en_tu_pantalla()
         self.crece = 0.0                      # 0 = todavía es la pantallita de Brooh, 1 = ventanilla completa
         self.cerrando = False
         self.cerrada = False
@@ -1432,6 +1433,7 @@ class Ventanilla(QWidget):
         self.documento_resultado = None
         if creados and not errores:
             self.paso = "listo"
+            self.brooh.sonar("listo")
             self.mensaje = creados[0].name if len(creados) == 1 else f"{len(creados)} archivos en «{creados[0].parent.name}»"
             if self.modo == "un_pdf" and self.accion == "ligero":
                 antes, despues = self.peso, creados[0].stat().st_size
@@ -1915,7 +1917,8 @@ class Ventanilla(QWidget):
         pintor.setBrush(degradado)
         pintor.drawPath(forma)
         ojos_chicos = self.posicion_ojos()
-        centro_ojos = QPointF(mezclar(rect.center().x(), ojos_chicos.x(), k), mezclar(rect.top() + 64, ojos_chicos.y(), k))
+        ojos_grandes, ancho_ojos, alto_ojos = self.ojos_desde
+        centro_ojos = mezclar(ojos_grandes - QPointF(self.pos()), ojos_chicos, k)
         if not pintar_capa_pantalla(pintor, forma, rect, self.tiempo, centro_ojos):
             pintar_vidrio(pintor, forma, rect, self.tiempo, centro_ojos)
         pintor.setBrush(Qt.NoBrush)
@@ -1924,11 +1927,11 @@ class Ventanilla(QWidget):
         pintor.setPen(QPen(COLOR_BARRA_BORDE, 1))
         pintor.drawPath(forma)
 
-        # Los ojos de Brooh: empiezan grandes en el centro y se van al encabezado (y bailan con tu música)
+        # Los ojos de Brooh: empiezan donde los tenía él y se van al encabezado (y bailan con tu música)
         self.brooh.actualizar_golpe()
         centro_ojos += QPointF(0, self.brooh.brinco() * mezclar(1.0, 0.5, k))
         if self.brooh.ojos_k > 0.01:                       # si salió a pasear por el borde, aquí no están
-            pintar_ojos(pintor, centro_ojos, mezclar(18, 11, k), mezclar(26, 16, k), self.apertura_ojos() * self.brooh.ojos_k,
+            pintar_ojos(pintor, centro_ojos, mezclar(ancho_ojos, 11, k), mezclar(alto_ojos, 16, k), self.apertura_ojos() * self.brooh.ojos_k,
                         self.mirada(), feliz=self.paso == "listo" and self.ms_listo < 2600, expresion=self.expresion())
 
         contenido = limitar((k - 0.6) / 0.4, 0, 1)

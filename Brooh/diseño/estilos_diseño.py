@@ -6,7 +6,7 @@ siendo el mando (la silueta sale de Frames/mando_01.png):
     original        → el de fábrica: negro mate y azul, con una tira de luz. Una consola portátil que flota
     estandar        → el primer Brooh: oscuro con ojos azules
     relieve         → negro mate en relieve (desde Beta v3 ya no hay versión clara)
-    analogico       → carbón con un filete de latón, como una cámara de rollo
+    analogico       → tela grafito, aluminio satinado y cuero caramelo, como una radio de hoy con aire clásico
     abismo          → azul noche, filo de plata, ojos pálidos y motas de luz
     ruinas          → piedra con musgo y filo de oro viejo, ojos ámbar y un brote de hojas (no lleva sombrero)
 
@@ -18,7 +18,7 @@ import random
 from PIL import Image, ImageDraw, ImageFilter
 import numpy as np
 
-LATON = (176, 132, 62)
+ALUMINIO = (226, 222, 215)
 MUSGO_OSCURO, MUSGO, MUSGO_CLARO = (52, 84, 40), (88, 128, 58), (140, 182, 92)
 HOJA, HOJA_CLARA = (104, 162, 72), (164, 210, 112)
 
@@ -52,13 +52,14 @@ VARIANTES = {
         detalle=None),
     "analogico": dict(
         sufijo="_analogico",
-        dormido=dict(CUERPO=(40, 40, 42), SOMBRA=(8, 8, 9), LUZ=(84, 84, 88), OJO=(255, 223, 160),
-                     BRILLO=(255, 186, 96), SOMBRA_PISO=0.55),
-        despierto=dict(FONDO=(20, 20, 21), FONDO_ARRIBA=(34, 34, 36), SOMBRA=0.55, BORDE=0.10, REFLEJO=0.03),
-        icono=dict(FONDO_ARRIBA=(46, 46, 48), FONDO_ABAJO=(18, 18, 19), CUERPO=(44, 44, 46),
-                   CUERPO_CHICO=(80, 80, 84), SOMBRA=(6, 6, 7), LUZ=(106, 104, 100), OJO=(255, 228, 170),
-                   BRILLO=(226, 167, 64)),
-        detalle="laton"),
+        dormido=dict(CUERPO=(180, 117, 73), CUERPO_ABAJO=(130, 80, 48), SOMBRA=(12, 9, 7), LUZ=(238, 196, 160), OJO=(255, 243, 226),
+                     BRILLO=(255, 190, 140), SOMBRA_PISO=0.5),
+        despierto=dict(FONDO=(30, 29, 28), FONDO_ARRIBA=(48, 46, 44), SOMBRA=0.55, BORDE=0.2, REFLEJO=0.03,
+                       COLOR_BORDE=(226, 222, 215)),
+        icono=dict(FONDO_ARRIBA=(190, 126, 80), FONDO_ABAJO=(112, 68, 41), CUERPO=(52, 49, 47),
+                   CUERPO_CHICO=(62, 58, 56), SOMBRA=(24, 13, 7), LUZ=(120, 114, 109), OJO=(255, 243, 226),
+                   BRILLO=(255, 170, 110)),
+        detalle="aluminio"),
     "abismo": dict(
         sufijo="_abismo",
         dormido=dict(CUERPO=(24, 30, 48), SOMBRA=(2, 4, 10), LUZ=(60, 72, 106), OJO=(240, 244, 255),
@@ -176,7 +177,7 @@ def pintar_motas(img, recorte, cuantas, tamano, semilla=3, color=(190, 215, 255)
 
 
 def contorno(mascara, grosor):
-    """Solo el borde de una forma (para el filete de latón)."""
+    """Solo el borde de una forma (para el aro de aluminio)."""
     from PIL import ImageChops
     return ImageChops.subtract(mascara, mascara.filter(ImageFilter.MinFilter(grosor * 2 + 1)))
 

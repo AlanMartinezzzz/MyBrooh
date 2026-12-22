@@ -81,13 +81,15 @@ Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de
 
 ## Imágenes generadas
 Algunas imágenes de `Brooh/Frames/` se generan con scripts de `Brooh/diseño/` (requieren `pip install pillow numpy`).
-Los colores y detalles de cada estilo (musgo, latón, motas) están en `diseño/estilos_diseño.py`. Cada script crea
-las imágenes de todos los estilos; el sufijo es `""`, `_original`, `_relieve`, `_analogico`, `_abismo` o `_ruinas`.
+Los colores y detalles de cada estilo (musgo, aluminio, motas) están en `diseño/estilos_diseño.py`. Cada script crea
+las imágenes de todos los estilos; no los importes juntos en un mismo proceso, porque `generar_lado.py` cambia las medidas que
+usa `generar_dormido.py`. El sufijo es `""`, `_original`, `_relieve`, `_analogico`, `_abismo` o `_ruinas`.
 
 | Script | Genera |
 |---|---|
 | `diseño/generar_dormido.py` | `dormido_base{sufijo}.png`, `dormido_ojos{sufijo}.png` y, menos en Estándar, `dormido_vivo{sufijo}.png`. Cada aparato es una función de `APARATOS` |
-| `diseño/generar_despierto.py` | `despierto_base{sufijo}.png`, `despierto_silueta.png` |
+| `diseño/generar_lado.py` | `lado_base{sufijo}.png`, `lado_ojos{sufijo}.png` y, menos en Estándar, `lado_vivo{sufijo}.png`: el aparato de Brooh en un costado. Cada uno es una función de `PIEZAS` |
+| `diseño/generar_despierto.py` | `despierto_base{sufijo}.png`, `despierto_silueta.png` y `lado_despierto{sufijo}.png` (la pantalla parada de un costado) |
 | `diseño/generar_icono.py` | `Frames/iconos/icono{sufijo}.png` (bandeja y ventanas), `Frames/iconos/brooh{sufijo}.ico` (accesos directos de Windows); con Original también `brooh.ico` (el `.exe`) y `diseño/logo_512.png` (Mac) |
 
 Ejecútalos desde la carpeta `diseño/`:
@@ -121,6 +123,8 @@ Dentro de `Brooh/`, sin abrir ventanas ni tocar tu `~/.brooh`:
 - `python prueba_libreta.py`: la Libreta, en una carpeta temporal: guardar, adivinar, tinta, entregas y salir con cambios.
 - `python prueba_herramientas.py`: los útiles de la Libreta (figuras, lazo, rehacer, zoom, listas) y ampliar su ventana.
 - `python prueba_mini_y_repisa.py`: el mini Brooh, sus viajes, el saludo, la despedida y soltar archivos en Libreta o PDF.
+- `python prueba_costado.py`: Brooh en el costado izquierdo y derecho: lugar, pastilla de cada estilo, que
+  ninguna isla se encime en las 81 combinaciones de vistas y varias alturas de pantalla, cada pantalla parada, enrollado, arrastrar y la luz de cada apariencia. Con una carpeta (`python prueba_costado.py C:/fotos`) guarda fotos.
 - `python prueba_celular.py`: Del celular sin salir de tu compu: que sin el código nada conteste, que no se puedan leer
   archivos, que no lleguen programas ni nombres con carpetas, los límites de tamaño, los envíos cortados, mandar a la papelera y que se apague.
 - `python prueba_correo.py`: el correo con un Gmail de mentira en tu computadora (sin internet), y que Brooh solo mande

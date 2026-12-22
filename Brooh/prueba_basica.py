@@ -442,6 +442,62 @@ print("Distracciones: bien", flush=True)
 
 # ---------- los bajos: el bombo sí, platillos y voces no ----------
 import numpy as np
+# ---------- el oído: lo que Whisper escribió de verdad con voces de prueba ----------
+import brooh_voz
+from brooh_acciones import corregir_oido
+for oyo, orden in (("Arre medio tuve.", "Abre YouTube"), ("abrego tuve", "Abre YouTube"), ("Oye, bro, abren espotifi.", "Abre Spotify"),
+                   ("¡Agrío WhatsApp!", "Abre WhatsApp"), ("Abri clas rom.", "Abre Classroom"), ("Abre discorbe.", "Abre Discord"),
+                   ("Son el volumen.", "Sube el volumen"), ("abre discord", "Abre Discord"), ("Pon pausa.", "Pon pausa.")):
+    assert corregir_oido(oyo, ["Discord", "Steam"]) == orden, (oyo, corregir_oido(oyo, ["Discord", "Steam"]))
+for frase in ("cuál es la capital de Francia", "me duele la cabeza", "ya me voy a dormir", "abre la mente", "la música me gusta",
+              "gracias", "para qué sirve esto", "cierra discorbe", "Abre el brillo.", "dime a qué hora sale el sol"):
+    assert corregir_oido(frase, ["Discord"]) == frase, frase                  # no inventa órdenes, y nunca corrige hacia cerrar
+for frase in ("pon pausa", "para la música", "pausa", "pausa el video"):
+    assert entender(frase).datos == {"tecla": "play"}, frase
+def oye(volumenes):
+    oido = SimpleNamespace(piso=None)
+    return [brooh_voz.Oido.hay_voz(oido, v) for v in volumenes]
+assert oye([2000, 1800, 300, 2200])[0]                                        # hablas desde el primer instante: te oye
+assert any(oye([60, 55, 300, 280])) and not any(oye([200, 210, 190, 205] * 5))   # micro bajito sí; el puro ventilador no
+import numpy
+voz = numpy.concatenate([numpy.zeros(16000), 0.05 * numpy.sin(numpy.arange(16000) * 0.1), numpy.zeros(16000)]).astype(numpy.float32)
+lista = brooh_voz.preparar_audio(voz)
+assert 15000 < len(lista) < 30000 and 0.8 < abs(lista).max() <= 0.91          # sin silencios y a buen volumen
+assert not len(brooh_voz.preparar_audio(numpy.zeros(0, numpy.float32))) and not brooh_voz.preparar_audio(numpy.zeros(9000, numpy.float32)).any()
+antes = brooh_voz.OIDOS, brooh_voz.oido_disponible
+brooh_voz.OIDOS, brooh_voz.oido_disponible = {que: Path(tempfile.mkdtemp()) for que in antes[0]}, lambda: True
+for que in (None, "oido", "oido_preciso"):                                    # con los dos, usa el preciso; a medias, ninguno
+    for archivo in brooh_voz.WHISPER_ARCHIVOS if que else ():
+        assert brooh_voz.carpeta_oido() != brooh_voz.OIDOS[que], "usa un oído a medio descargar"
+        (brooh_voz.OIDOS[que] / archivo).touch()
+    assert brooh_voz.carpeta_oido() == brooh_voz.OIDOS.get(que), que
+brooh_voz.OIDOS, brooh_voz.oido_disponible = antes
+assert {f"{carpeta.name}/model.bin" for carpeta in brooh_voz.OIDOS.values()} <= set(brooh_voz.HUELLAS)      # ninguno sin verificar
+
+import despertar
+import sonidos
+instrumentos = set()
+for estilo, _ in ESTILOS:
+    aplicar_tema(estilo=estilo)
+    a = v = 0.0
+    for paso in range(60):                                                     # despierta en menos de 0.7 s y sin rebote
+        jalon, freno = despertar.resorte_de(True)
+        v = (v + (1 - a) * jalon) * freno
+        a += v
+        assert a < 1.011, (estilo, "rebota", a)
+    assert a > 0.99, (estilo, "tarda", a)
+    pasos = [despertar.medida(i / 100) for i in range(101)]
+    assert all(x[0] <= y[0] + 0.01 and x[1] <= y[1] + 0.01 for x, y in zip(pasos, pasos[1:])), (estilo, "se encoge al abrir")
+    assert pasos[-1] == (PANTALLA_ANCHO, PANTALLA_ALTO), (estilo, pasos[-1])
+    recetas = sonidos._recetas(sonidos.MATERIAL_ACTUAL)
+    for nombre in ("encender", "aviso", "listo", "exito", "hola", "adios", "objeto"):
+        onda = np.frombuffer(sonidos._onda(*recetas[nombre])[44:], np.int16) / 32768
+        assert 0.02 < abs(onda).max() < 0.2 and abs(np.diff(onda)).max() < 0.03, (estilo, nombre, "suena fuerte o truena")
+    instrumentos.add(sonidos._onda(*recetas["listo"]))
+assert len(instrumentos) == len(ESTILOS)
+aplicar_tema(estilo="original")
+print("Despertar y sonidos: bien", flush=True)
+
 from bajos import Oido
 fs, paso = 48000, 576
 t_ = np.arange(fs * 4) / fs

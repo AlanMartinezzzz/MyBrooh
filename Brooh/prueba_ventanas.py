@@ -121,6 +121,9 @@ for estilo in ("original", "estandar", "relieve", "analogico", "abismo", "ruinas
     v.seccion = "apariencia"
     QTest.mouseClick(v, Qt.LeftButton, pos=(v.zonas()["mini_tamano=grande"].center() * z).toPoint())
     assert b.config["mini_tamano"] == "grande"
+    for lugar, alto in (("izquierda", min(ALTO_LADO, b.area_lado().height())), ("arriba", VENTANA_ALTO)):   # el lugar de Brooh cambia al momento
+        QTest.mouseClick(v, Qt.LeftButton, pos=(v.zonas()[f"lugar={lugar}"].center() * z).toPoint())
+        assert b.config["lugar"] == lugar and b.height() == alto, (lugar, b.height())
     mini = next(m for m in app.topLevelWidgets() if isinstance(m, MiniBrooh) and m.anfitriona is v)
     assert mini.caja() == v.tarjeta_real().translated(120, 120)        # camina por el borde que se ve
     QTest.mouseClick(v, Qt.LeftButton, pos=(v.zonas()["cerrar"].center() * z).toPoint())
@@ -217,6 +220,16 @@ for estilo in ("original", "estandar", "relieve", "analogico", "abismo", "ruinas
     assert len(anchos) == 1 and barra.testAttribute(Qt.WA_TranslucentBackground) and barra.windowFlags() & Qt.WindowTransparentForInput
     barra.al_llegar({"juego": "a.exe", "fps": None, "estado": "sin_permiso"})
     assert barra.width() > anchos.pop() and not barra.grab().isNull()          # y si falta algo, cabe el aviso
+    pantalla = QGuiApplication.primaryScreen().geometry()                       # la barra va donde la elijas
+    for alto, lado in (("arriba", "izquierda"), ("abajo", "derecha"), ("arriba", "centro")):
+        b.config.update(fps_alto=alto, fps_lado=lado)
+        barra.colocar()
+        caja = barra.geometry()
+        assert pantalla.contains(caja), (alto, lado, caja)
+        assert (caja.top() - pantalla.top() < 20) == (alto == "arriba"), (alto, caja)
+        assert {"izquierda": caja.left() - pantalla.left() < 20, "derecha": pantalla.right() - caja.right() < 20,
+                "centro": abs(caja.center().x() - pantalla.center().x()) <= 2}[lado], (lado, caja)
+    b.config.update(fps_alto="arriba", fps_lado="izquierda")
     barra.reloj.stop()
     barra.close()
     p.end()
@@ -224,6 +237,39 @@ for estilo in ("original", "estandar", "relieve", "analogico", "abismo", "ruinas
     for ventana in app.topLevelWidgets():
         ventana.hide()
     print(f"  {estilo}: bien", flush=True)
+
+# ---------- la partida: resumen de FPS al salir y aviso de pantalla completa ----------
+assert nombre_de_juego("RocketLeague.exe") == "Rocket League" and nombre_de_juego("cs2.exe") == "cs2"
+barra = BarraJuego(b)
+barra.reloj.stop()
+dichos = []
+barra.terminar_partida = lambda: dichos.append(barra.partida)  # sin esperar los temporizadores
+barra.seguir_partida("RocketLeague.exe", 30, 0)
+for s in range(1, 41):                                           # los primeros 5 s son de carga: no cuentan
+    barra.seguir_partida("RocketLeague.exe", 100 if s % 10 else 60, s)
+partida = barra.partida
+assert len(partida.fps) == 36 and partida.resumen() == "Rocket League: 96 FPS de promedio, bajó hasta 60", partida.resumen()
+barra.seguir_partida(None, None, 41)                             # fuiste a Discord y volviste: la misma partida
+assert partida.fin == 61 and not dichos
+barra.seguir_partida("RocketLeague.exe", 100, 50)
+assert barra.partida is partida and partida.fin is None
+barra.seguir_partida("otro.exe", 100, 60)                        # otro juego: se cierra la de antes
+assert dichos == [partida] and barra.partida.juego == "otro.exe"
+assert Partida("x.exe", 0).resumen() is None                     # muy corta: sin resumen
+del barra.terminar_partida
+dichos.clear()
+b.decir, decir_antes = (lambda texto, *a, **k: dichos.append(texto)), b.decir
+b.config["fps_avisados"] = []
+for _ in range(2):                                               # el aviso de pantalla completa sale una vez por juego
+    barra.partida = Partida("RocketLeague.exe", 0)
+    barra.partida.fps, barra.partida.exclusiva = [120] * 30, True
+    barra.terminar_partida()
+QTest.qWait(10500)
+assert dichos.count("Rocket League: 120 FPS de promedio, bajó hasta 120") == 2, dichos
+assert sum("Sin bordes" in d for d in dichos) == 1 and b.config["fps_avisados"] == ["RocketLeague.exe"], dichos
+b.decir = decir_antes
+barra.close()
+print("Ventanas, resumen de la partida: bien", flush=True)
 
 # ---------- dormido gasta menos ----------
 b.apertura, b.abierto, b.abierto_por_clic, b.sesion, b.burbuja = 0.0, False, False, None, None
@@ -243,17 +289,52 @@ b.paso_de_animacion()
 assert b.ms_paso == MS_POR_PASO == b.reloj.interval()
 b.burbuja = None
 
+# ---------- La señal de cada apariencia va justo en el mouse, aunque des un salto ----------
+import dibujos
+
+
+class HojaSenal(QWidget):
+    def paintEvent(self, evento):
+        forma = QPainterPath()
+        forma.addRect(QRectF(self.rect()))
+        pintor = QPainter(self)
+        for detras in (True, False):
+            dibujos.pintar_senal(pintor, QRectF(self.rect()), forma, detras)
+
+
+estilo_antes, cursor_real, raton_antes = b.config["estilo"], dibujos.QCursor, dict(dibujos._RATON)
+for estilo in ("original", "estandar", "relieve", "analogico", "abismo", "ruinas"):
+    aplicar_tema(estilo=estilo)
+    hoja, fotos = HojaSenal(), []
+    hoja.resize(400, 220)
+    for x, y, caso, prisa in ((60, 60, 0.0, 0), (300, 120, 1.0, 0), (300, 120, 1.0, 5000)):
+        lugar = hoja.mapToGlobal(QPoint(x, y))
+        dibujos.QCursor = type("Cursor", (), {"pos": staticmethod(lambda lugar=lugar: lugar)})
+        dibujos._RATON.update(caso=caso, hora=time.monotonic() + 60, lugar=QPointF(-900, -900), vel=QPointF(prisa, -prisa), giro=0.0,
+                              pasos=[(time.monotonic() - i / 50, lugar - QPoint(9 * i, 0)) for i in range(10, 0, -1)] if prisa else [])
+        fotos.append(hoja.grab().toImage())
+    escala = fotos[0].width() / hoja.width()
+    nuevos = [(x / escala, y / escala) for x in range(fotos[0].width()) for y in range(fotos[0].height()) if fotos[0].pixel(x, y) != fotos[1].pixel(x, y)]
+    for eje, esperado in ((0, 300), (1, 120)):
+        lados = [n[eje] for n in nuevos]
+        assert abs((min(lados) + max(lados)) / 2 - esperado) <= (8 if estilo in ("estandar", "relieve") else 1.5), (estilo, eje, min(lados), max(lados))
+    assert (fotos[1] != fotos[2]) == (estilo in ("original", "abismo")), estilo    # al moverte rápido, estas cambian de forma
+    hoja.deleteLater()
+dibujos.QCursor = cursor_real
+dibujos._RATON.update(raton_antes)
+aplicar_tema(estilo=estilo_antes)
+
 # ---------- FPS: el permiso se pregunta una vez por partida ----------
 import islas
-juegos, preguntas = iter(["a.exe", "a.exe", "a.exe", "", "b.exe", "b.exe"]), []
+juegos, preguntas = iter(["a.exe", "a.exe", "a.exe"] + [""] * 7 + ["b.exe", "b.exe"]), []   # 7 vacíos: pasa la gracia de 3 s
 fps = LectorFPS()
 fps.msleep = lambda ms: None
 
 
-def siguiente():
+def siguiente(con_pid=False):
     juego = next(juegos, None)
     fps.seguir = juego is not None
-    return juego
+    return (juego, 7) if juego else juego
 
 
 de_antes = islas.juego_en_pantalla, islas.tengo_permiso_fps, islas.ruta_presentmon

@@ -21,6 +21,7 @@ import unicodedata
 import urllib.parse
 import webbrowser
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from pathlib import Path
 
 registro = logging.getLogger("brooh")
@@ -196,7 +197,7 @@ def entender(texto):
         return Accion("hora", "Decir la fecha", "Hoy es " + fecha_bonita() + ".")
 
     # --- música: pausa, siguiente, anterior ---
-    if re.fullmatch(r"(pausa|pausa(la)?|pon pausa|deten|para) (la )?(musica|cancion|video)?|pausa|reanuda(la)?( la musica)?"
+    if re.fullmatch(r"(pausa(la|r)?|pon(le)? pausa|deten|para)( (a )?(la |el )?(musica|cancion|video))?|reanuda(la)?( la musica)?"
                     r"|(dale )?play|pon play|continua( la musica)?|sigue( la musica)?", t):
         return Accion("musica", "Pausar o seguir la música", "Listo.", {"tecla": "play"})
     if re.fullmatch(r"(pon |pasa a |cambia a )?(la )?(siguiente|proxima)( cancion| rola)?|salta(la)?( cancion)?|"
@@ -307,6 +308,69 @@ def entender(texto):
         que = re.sub(r"^(pagina|sitio|web|app|aplicacion|programa|carpeta)( de)?\s+", "", que).strip()
         return accion_abrir(que)
     return None
+
+
+# ---------- lo que oyó Whisper ----------
+# Whisper escribe sonidos: «ábreme YouTube» le puede quedar «Arre medio tuve». Se compara cómo SUENA con lo que Brooh sabe hacer.
+ORDENES_HABLADAS = ("pon pausa", "pausa la musica", "siguiente cancion", "cancion anterior", "sube el volumen", "baja el volumen",
+                    "silencio", "sube el brillo", "baja el brillo", "que hora es", "que dia es hoy", "toma una captura",
+                    "modo enfoque", "empieza un enfoque", "activa el modo oscuro", "activa el modo claro",
+                    "bloquea la computadora", "abre herramientas pdf")
+PISTA_OIDO = ("Oye Brooh, ábreme YouTube. Abre Spotify, WhatsApp, Netflix, Discord, Classroom, Gmail, Word, Twitch, Chrome, TikTok e "
+              "Instagram. Pon pausa. Siguiente canción. Canción anterior. Sube el volumen. Baja el brillo. Abre mis descargas. "
+              "Toma una captura. ¿Qué hora es? Modo enfoque.")      # sin «abre la calculadora»: con ruido la inventaba
+SONIDOS_IGUALES = [(r"qu(?=[ei])|c(?=[aouklrt]|$)|q", "k"), (r"c(?=[ei])|z", "s"), (r"ch", "x"), (r"h", ""), (r"v|w", "b"),
+                   (r"ll|y", "i"), (r"g(?=[ei])", "j"), (r"ph", "f"), (r"(.)\1+", r"\1")]
+PARECIDO_ORDEN, PARECIDO_NOMBRE = 0.76, 0.68        # medidos con voces reales: más bajo inventa órdenes, más alto se le escapan
+
+
+def _suena(texto):
+    """«ábreme you tube» y «abreme yutube» suenan casi igual: sin espacios y con una sola letra por sonido."""
+    texto = re.sub(r"[^a-z0-9]", "", normalizar(texto))
+    for patron, letra in SONIDOS_IGUALES:
+        texto = re.sub(patron, letra, texto)
+    return texto
+
+
+def _mas_parecido(texto, opciones, minimo):
+    """La opción que mejor suena como el texto, o None si ninguna llega al mínimo."""
+    suena = _suena(texto)
+    puntos, mejor = max(((SequenceMatcher(None, suena, _suena(o), autojunk=False).ratio(), o) for o in opciones), default=(0, None))
+    return mejor if puntos >= minimo else None
+
+
+def _abre(nombre):
+    bonito = SITIOS.get(nombre, ("",))[0]                          # «youtube» se escribe «YouTube»
+    return "Abre " + (bonito if normalizar(bonito) == nombre else nombre_bonito(nombre))
+
+
+def corregir_oido(texto, instaladas=()):
+    """Lo que escribió Whisper → la orden que quisiste decir. Si no se parece a ninguna, lo devuelve igual.
+    Nunca corrige hacia algo que cierre o borre."""
+    accion = entender(texto)
+    dicho = normalizar(texto)
+    if len(dicho.split()) > 7 or (accion is not None and (accion.tipo != "app" or accion.datos.get("windows"))):
+        return texto
+    nombres = [*SITIOS, *CARPETAS, *APPS, *(normalizar(i) for i in instaladas)]
+    abrir = re.match(VERBO_ABRIR + r"\s+", dicho)
+    if abrir:
+        que = quitar_determinantes(dicho[abrir.end():])
+        nombre = _mas_parecido(que, [n for n in nombres if len(n) > 2], PARECIDO_NOMBRE)
+        return _abre(nombre) if nombre else texto          # dijo «abre»: nunca se cambia por otra clase de orden
+    abreme = {f"{verbo} {n}": n for verbo in ("abre", "abreme") for n in nombres if len(n) > 4}
+    orden = _mas_parecido(dicho, [*ORDENES_HABLADAS, *abreme], PARECIDO_ORDEN)
+    if orden is None:
+        return texto
+    return _abre(abreme[orden]) if orden in abreme else orden.capitalize()
+
+
+def apps_instaladas():
+    """Los nombres de tus apps, para reconocerlos cuando los dices."""
+    try:
+        return sorted({ruta.stem for ruta in _accesos_windows()}) if ES_WINDOWS else \
+            sorted({app.stem for app in Path("/Applications").glob("*.app")})
+    except OSError:
+        return []
 
 
 def fecha_bonita():

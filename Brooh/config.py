@@ -24,6 +24,8 @@ CONFIG_POR_DEFECTO = {
     "ciudad_clima": None,        # None = la de tu zona horaria de Windows
     "rendimiento": True,         # la isla Rendimiento (CPU, GPU, RAM, red, disco)
     "modo_juego": False,         # barra de FPS al jugar (usa PresentMon; pide un permiso una vez)
+    "fps_alto": "arriba",        # dónde sale la barra de FPS: "arriba" o "abajo"
+    "fps_lado": "izquierda",     # y "izquierda", "centro" o "derecha"
     "islas_arriba": "siempre",   # si una ventana usa la parte de arriba (Chrome, Word...): "siempre", "discretas" o "escondidas"
     "enrollado": False,          # botón rápido ▴: Brooh enrollado, solo se asoman sus ojitos
     "islas_vista": "siempre",    # cuándo se ven tus islas: "siempre" o "al_acercar" (salen al llevar el mouse arriba)
@@ -35,7 +37,6 @@ CONFIG_POR_DEFECTO = {
     "sonidos": True,             # sonidito al tocar botones e interruptores
     "estilo": "original",        # original / estandar / relieve / analogico / abismo / ruinas (ver ESTILOS en temas.py)
     "tono": "claro",             # el estilo Relieve: claro u oscuro
-    "sonido_estilo": "suave",    # el paquete de sonidos (ver PAQUETES_SONIDO)
     "volumen_sonidos": "medio",  # bajo / medio / alto
     "trato": "nombre",           # cómo te llama Brooh al saludarte: señor / señora / nombre
     "vista_islas": {},           # cuánto muestra cada isla: "poco", "normal" o "mucho"
@@ -55,6 +56,8 @@ CONFIG_POR_DEFECTO = {
     "intro": True,               # Brooh saluda al abrir y se despide al salir
     "escala": "estandar",        # tamaño de Brooh: "pequeno", "estandar", "grande" o "ultra"
     "recorrido_visto": False,     # el recorrido de bienvenida (se repite desde el Manual)
+    "lugar": "arriba",           # dónde vive Brooh: "arriba", "izquierda" o "derecha"
+    "altura_lado": None,         # en un costado: el centro de Brooh (en el monitor); None = a media altura
     "pista_despertar": False,     # tras el recorrido: la flechita de «acerca el mouse aquí», hasta que lo despiertes
     "atajo_comandos": True,      # Ctrl + Shift + Espacio abre los comandos rápidos
     "avisar_actualizaciones": True,   # mirar de vez en cuando si hay una versión nueva (solo avisa, nunca instala)

@@ -134,7 +134,6 @@ class Recorrido(QWidget):
         self.demo.hide()
         if self.indice == len(CAPITULOS):
             self.letras, self.primer_renglon, self.elegida = letras_de(PREGUNTA), 0, 0
-            self.sonar("tic")
             return
         demo, _, consigues, sirve = CAPITULOS[self.indice]
         self.letras, self.primer_renglon = letras_de(consigues, sirve), len(letras_de(consigues))
@@ -157,7 +156,6 @@ class Recorrido(QWidget):
             self.sonar("hola")
             self.cerrar()
         else:
-            self.sonar("clic")
             self.ir(0)
 
     def explicar(self):
@@ -231,8 +229,6 @@ class Recorrido(QWidget):
             self.espera -= nuevas / LETRAS_SEG
             tope = self.primer_renglon if not self.explica and self.primer_renglon else len(self.letras)
             self.escritas = min(tope, self.escritas + nuevas)
-            if self.escritas % 2:
-                self.sonar("letra")
 
     # ---------- mouse y teclado ----------
     def zona_saltar(self):
@@ -269,7 +265,6 @@ class Recorrido(QWidget):
             self.seguir()
         elif self.preguntando() and tecla in (Qt.Key_Left, Qt.Key_Right):
             self.elegida = 1 - self.elegida
-            self.sonar("tic")
         elif tecla == Qt.Key_Right:
             self.seguir()
         elif tecla == Qt.Key_Left:

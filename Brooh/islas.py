@@ -641,8 +641,9 @@ def ventana_ocupa_zona(zona):
         return False
 
 
-def juego_en_pantalla():
+def juego_en_pantalla(con_pid=False):
     """¿Hay un juego en pantalla completa? Devuelve el nombre del programa (ej. 'valorant.exe') o None.
+    con_pid: (nombre, número de proceso); PresentMon a veces no sabe el nombre ('<unknown>') pero el número sí.
     Juego = la ventana de adelante tapa todo el monitor y no es el escritorio, un navegador ni un reproductor."""
     if sys.platform != "win32":
         return None
@@ -652,9 +653,45 @@ def juego_en_pantalla():
     try:
         import psutil
         nombre = psutil.Process(completa[0]).name()
-        return None if nombre.lower() in NO_SON_JUEGOS else nombre
+        if nombre.lower() in NO_SON_JUEGOS:
+            return None
+        return (nombre, completa[0]) if con_pid else nombre
     except Exception:
         return None
+
+
+def programa_adelante():
+    """El nombre del programa de la ventana de adelante (para el registro), o ''."""
+    try:
+        import ctypes, psutil
+        from ctypes import wintypes
+        pid = wintypes.DWORD()
+        ctypes.windll.user32.GetWindowThreadProcessId(ctypes.windll.user32.GetForegroundWindow(), ctypes.byref(pid))
+        return psutil.Process(pid.value).name()
+    except Exception:
+        return ""
+
+
+def nunca_activar(ventana):
+    """Windows: que la ventana nunca se pueda activar (WS_EX_NOACTIVATE + WS_EX_TOOLWINDOW). Un juego en pantalla completa
+    exclusiva se minimiza si otra ventana le quita el primer plano; así la barra de FPS no puede hacerlo."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        user32, ventana_id = ctypes.windll.user32, int(ventana.winId())
+        user32.SetWindowLongW(ventana_id, -20, user32.GetWindowLongW(ventana_id, -20) | 0x08000000 | 0x00000080)
+    except Exception as error:
+        registro.info("Modo juego: no pude quitarle el foco a la barra: %s", error)
+
+
+def subir_sin_activar(ventana):
+    """Encima de todo SIN quitarle el teclado al juego (raise_() de Qt lo activaba y Brooh perdía el juego)."""
+    if sys.platform != "win32":
+        ventana.raise_()
+        return
+    import ctypes
+    ctypes.windll.user32.SetWindowPos(int(ventana.winId()), -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)  # TOPMOST; NOSIZE|NOMOVE|NOACTIVATE
 
 
 class LectorFPS(QThread):
@@ -665,7 +702,7 @@ class LectorFPS(QThread):
         super().__init__()
         self.seguir = True
         self.proceso = None
-        self.tiempos = {}                      # programa -> [(hora, ms entre cuadros), ...]
+        self.tiempos = {}                      # número de proceso -> [(hora, ms entre cuadros), ...]
         self.candado = threading.Lock()
 
     def leer_salida(self, proceso):
@@ -674,11 +711,11 @@ class LectorFPS(QThread):
         for linea in proceso.stdout:
             partes = linea.strip().split(",")
             if columnas is None:
-                if "Application" in partes and "MsBetweenPresents" in partes:
-                    columnas = (partes.index("Application"), partes.index("MsBetweenPresents"))
+                if "ProcessID" in partes and "MsBetweenPresents" in partes:
+                    columnas = (partes.index("ProcessID"), partes.index("MsBetweenPresents"))
                 continue
             try:
-                programa, ms = partes[columnas[0]].lower(), float(partes[columnas[1]])
+                programa, ms = int(partes[columnas[0]]), float(partes[columnas[1]])   # por número: el nombre puede ser '<unknown>'
             except (ValueError, IndexError):
                 continue
             with self.candado:
@@ -709,9 +746,17 @@ class LectorFPS(QThread):
             self.tiempos.clear()
 
     def run(self):
-        permiso = None
+        permiso, juego, pid, sin_verlo = None, None, None, 0
         while self.seguir:
-            juego = juego_en_pantalla()
+            visto = juego_en_pantalla(con_pid=True)
+            if visto:
+                (juego, pid), sin_verlo = visto, 0
+            elif juego and sin_verlo < 6:           # 3 s de gracia: un aviso o un alt+tab no apagan PresentMon
+                sin_verlo += 1
+                if sin_verlo == 1:
+                    registro.info("Modo juego: adelante quedó %s", programa_adelante() or "otra ventana")
+            else:
+                juego = None
             datos = {"juego": juego, "fps": None, "estado": "ok"}
             if juego:
                 if permiso is None:
@@ -729,7 +774,7 @@ class LectorFPS(QThread):
                         datos["estado"] = "error"
                     ahora = time.monotonic()
                     with self.candado:
-                        recientes = [ms for hora, ms in self.tiempos.get(juego.lower(), []) if ahora - hora < 1.0]
+                        recientes = [ms for hora, ms in self.tiempos.get(pid, []) if ahora - hora < 1.0]
                     if recientes:
                         datos["fps"] = 1000.0 / (sum(recientes) / len(recientes))
             else:
@@ -741,6 +786,45 @@ class LectorFPS(QThread):
                     break
                 self.msleep(100)
         self.detener()
+
+
+def nombre_de_juego(programa):
+    """«RocketLeague.exe» → «Rocket League»."""
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", Path(programa).stem).replace("_", " ").strip() or programa
+
+
+def pantalla_exclusiva():
+    """¿Hay un juego en pantalla completa exclusiva? Ahí Windows manda la imagen del juego directo al monitor y ninguna
+    ventana se ve encima. Lo dice el mismo Windows (SHQueryUserNotificationState: 3 = Direct3D en pantalla completa)."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        estado = ctypes.c_int(0)
+        return ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(estado)) == 0 and estado.value == 3
+    except Exception:
+        return False
+
+
+class Partida:
+    """Lo que dejó una partida: sus FPS (sin los primeros 5 s, que son de carga) y si se jugó en pantalla completa
+    exclusiva. Si sales menos de 20 s (a Discord, por ejemplo) y vuelves, sigue siendo la misma partida."""
+    CARGA, VUELTA, MINIMO = 5, 20, 20                     # segundos de carga · segundos para volver · muestras para resumir
+
+    def __init__(self, juego, ahora):
+        self.juego, self.desde, self.fps, self.exclusiva, self.fin = juego, ahora, [], False, None
+
+    def anotar(self, fps, ahora):
+        if fps is not None and ahora - self.desde >= self.CARGA:
+            self.fps.append(fps)
+
+    def resumen(self):
+        """«Rocket League: 142 FPS de promedio, bajó hasta 96». Lo más bajo es el 5 % peor, no un tirón suelto."""
+        if len(self.fps) < self.MINIMO:
+            return None
+        orden = sorted(self.fps)
+        return (f"{nombre_de_juego(self.juego)}: {round(sum(orden) / len(orden))} FPS de promedio, "
+                f"bajó hasta {round(orden[len(orden) // 20])}")
 
 
 class BarraJuego(QWidget):
@@ -755,13 +839,14 @@ class BarraJuego(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         siempre_visible_en_mac(self)
+        nunca_activar(self)
         self.datos = {}
         self.visible = 0.0
+        self.revisar_en = None                         # para el registro: ¿el juego siguió adelante al salir la barra?
+        self.partida = None
         self.letras = {"fps": fuente("numero", 12, QFont.Bold), "valor": fuente("numero", 9.5, QFont.DemiBold),
                        "nombre": fuente("etiqueta", 6.5, QFont.DemiBold)}
         self.al_llegar({})
-        pantalla = QGuiApplication.primaryScreen().geometry()
-        self.move(pantalla.left() + 4, pantalla.top() + 4)
         self.reloj = QTimer(self)
         self.reloj.timeout.connect(self.paso)
         self.reloj.start(33)
@@ -770,6 +855,7 @@ class BarraJuego(QWidget):
         """Los números nuevos (dos veces por segundo). Solo se destaca lo que va mal: pocos FPS o algo casi al tope."""
         if datos.get("juego") != self.datos.get("juego"):
             registro.info("Modo juego: %s (%s)", datos.get("juego") or "sin juego", datos.get("estado"))
+        self.seguir_partida(datos.get("juego"), datos.get("fps"), time.monotonic())
         self.datos = datos
         fps, falta = datos.get("fps"), {"sin_permiso": "Falta permiso", "sin_presentmon": "Falta PresentMon"}
         color = COLOR_TEXTO if fps is None else COLOR_VERDE if fps >= 60 else QColor(240, 190, 70) if fps >= 30 else COLOR_ROJO
@@ -781,7 +867,52 @@ class BarraJuego(QWidget):
                                 COLOR_ROJO if (valor or 0) >= 90 else COLOR_TEXTO))
         ancho = sum(sum(self.anchos(*parte[:3])) for parte in self.partes) + self.AIRE * (len(self.partes) + 1)
         self.setFixedSize(math.ceil(ancho) + 2 * self.ORILLA, self.ALTO + 2 * self.ORILLA)
+        self.colocar()
         self.update()
+
+    def seguir_partida(self, juego, fps, ahora):
+        """Junta los FPS de la partida. Al salir del juego espera un poco por si regresas; si abres otro, cierra la de antes."""
+        p = self.partida
+        if p is not None and juego and juego != p.juego:
+            self.terminar_partida()
+            p = None
+        if juego and p is None:
+            p = self.partida = Partida(juego, ahora)
+        if p is None:
+            return
+        if juego:
+            p.fin = None
+            p.anotar(fps, ahora)
+        elif p.fin is None:
+            p.fin = ahora + Partida.VUELTA
+
+    def terminar_partida(self):
+        """Al dejar el juego: el resumen y, si jugabas en pantalla completa exclusiva, por qué no veías la barra
+        (una sola vez por juego)."""
+        p, self.partida = self.partida, None
+        if p is None or self.brooh is None:
+            return
+        resumen = p.resumen()
+        registro.info("Modo juego: partida terminada (%s, exclusiva: %s)", resumen or "sin datos", p.exclusiva)
+        avisados = self.brooh.config.setdefault("fps_avisados", [])
+        aviso = p.exclusiva and p.juego not in avisados
+        if aviso:
+            avisados.append(p.juego)
+            guardar_config(self.brooh.config)
+        if resumen:
+            QTimer.singleShot(1500, lambda: self.brooh.decir(resumen, 6, importante=True))
+        if aviso:
+            QTimer.singleShot(8500 if resumen else 1500, lambda: self.brooh.decir(
+                "En pantalla completa no puedo mostrar los FPS. Pon el juego en Sin bordes", 7, importante=True))
+
+    def colocar(self):
+        """En la esquina (o al centro) que elegiste en Ajustes → Islas → Barra de FPS."""
+        c = self.brooh.config if self.brooh is not None else {}
+        pantalla = QGuiApplication.primaryScreen().geometry()
+        x = {"izquierda": pantalla.left() + 4, "derecha": pantalla.right() + 1 - self.width() - 4,
+             "centro": pantalla.center().x() - self.width() // 2}.get(c.get("fps_lado"), pantalla.left() + 4)
+        y = pantalla.bottom() + 1 - self.height() - 4 if c.get("fps_alto") == "abajo" else pantalla.top() + 4
+        self.move(x, y)
 
     def anchos(self, letra, valor, nombre):
         """Lo que ocupan el número y su nombre. Se aparta lugar para tres cifras de las más anchas: así la línea no baila."""
@@ -793,8 +924,19 @@ class BarraJuego(QWidget):
     def paso(self):
         meta = 1.0 if self.datos.get("juego") else 0.0
         self.pasos = getattr(self, "pasos", 0) + 1
+        p = self.partida
+        if p is not None and self.pasos % 30 == 0:
+            if p.fin is not None and time.monotonic() >= p.fin:      # no regresaste al juego
+                self.terminar_partida()
+            elif p.fin is None and pantalla_exclusiva():
+                p.exclusiva = True
         if meta and self.pasos % 30 == 0:
-            self.raise_()                       # el juego también se pone encima de todo: cada segundo vuelve a subir
+            subir_sin_activar(self)             # el juego también se pone encima de todo: cada segundo vuelve a subir
+        if meta and not self.isVisible():
+            registro.info("Modo juego: barra a la vista; adelante está %s", programa_adelante() or "nadie")
+            self.revisar_en = self.pasos + 45
+        if self.revisar_en == self.pasos:              # 1.5 s después: si el juego se fue, aquí se ve por qué
+            registro.info("Modo juego: 1.5 s después, adelante está %s", programa_adelante() or "nadie")
         if abs(meta - self.visible) < 0.01:
             return
         self.visible += (meta - self.visible) * 0.15
@@ -830,9 +972,9 @@ class BarraJuego(QWidget):
         pintor.fillPath(camino, color)
 
     def separador(self, pintor, centro):
-        """Entre dato y dato, un detalle de la apariencia: raya de latón, rombo de plata, hojita o un punto."""
-        if MATERIAL_ACTUAL == "camara":
-            pintor.setPen(QPen(LATON, 1))
+        """Entre dato y dato, un detalle de la apariencia: raya de aluminio, rombo de plata, hojita o un punto."""
+        if MATERIAL_ACTUAL == "tela":
+            pintor.setPen(QPen(con_transparencia(ALUMINIO, 150), 1))
             pintor.drawLine(centro - QPointF(0, 5), centro + QPointF(0, 5))
         elif MATERIAL_ACTUAL == "abismo":
             rombo(pintor, centro, 2.2, PLATA)

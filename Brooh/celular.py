@@ -288,7 +288,7 @@ class VentanaCelular(VentanaPintada):
 
     def al_conectar(self):
         self.estado = "conectado"
-        self.brooh.sonar("encender")
+        self.brooh.sonar("listo")
         self.update()
 
     def al_llegar(self, ruta):

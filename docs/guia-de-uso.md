@@ -47,7 +47,7 @@ van si las enrollas (▴) o las guardas.
 
 ## Brooh dormido
 Brooh descansa arriba de tu pantalla, con los ojos cerrados, en el aparato de su apariencia: una consola portátil, el mando
-clásico, un control esculpido, una cámara, un bicho bolita o un guardián de piedra. Pasa el mouse **justo encima** para despertarlo (o haz clic, si desactivaste "Abrir al pasar el mouse").
+clásico, un control esculpido, una radio de tela, un bicho bolita o un guardián de piedra. Pasa el mouse **justo encima** para despertarlo (o haz clic, si desactivaste "Abrir al pasar el mouse").
 
 ### Botones rápidos (debajo de Brooh)
 Acerca el mouse a Brooh dormido y salen 3 botoncitos:
@@ -84,14 +84,17 @@ solas cuando quitas el mouse. Usarlas no despierta a Brooh. Se encienden o apaga
   de arriba; lleva el mouse al borde para verlas) o **Escondidas**.
 - **Pantalla completa:** mientras ves un video, juegas o presentas en pantalla completa, Brooh y sus islas se
   hacen a un lado y regresan al salir.
-- **Modo juego:** al jugar en pantalla completa aparece una línea delgada en la esquina de arriba con **FPS**, CPU, GPU y RAM.
-  Se pone en rojo lo que va mal. Si no la ves, pon el juego en **pantalla completa sin bordes**: la pantalla completa
-  exclusiva de algunos juegos tapa todo lo demás.
+- **Modo juego:** al jugar en pantalla completa aparece una línea delgada con **FPS**, CPU, GPU y RAM. En Ajustes → Islas
+  eliges dónde sale: arriba o abajo, a la izquierda, al centro o a la derecha.
+  Se pone en rojo lo que va mal. Si no la ves, pon el juego en **pantalla completa sin bordes**: en la pantalla completa
+  exclusiva Windows no deja ver nada encima del juego. Brooh te lo avisa la primera vez al salir de ese juego.
+  Al terminar de jugar, Brooh te dice el **resumen de la partida**: los FPS de promedio y hasta cuánto bajaron. Si sales
+  menos de 20 segundos, por ejemplo a Discord, y regresas, sigue contando la misma partida.
   Los clics la atraviesan. La primera vez Brooh ofrece descargar **PresentMon** (gratis, de Intel) y pedir a Windows
   el permiso de "registro de rendimiento" (una sola vez; luego hay que cerrar sesión y volver a entrar).
 
 ## Brooh despierto: la pantalla
-Al despertar, Brooh crece y se vuelve una pantalla con los ojos de Brooh. Abajo está la **barra de botones**:
+Al despertar, Brooh se abre como lo haría su material y se vuelve una pantalla. Su ambiente reacciona a tu mouse. Abajo está la **barra de botones**:
 | Botón | Qué hace |
 |---|---|
 | Cuatro cuadritos | Todas las herramientas: abre los comandos rápidos |
@@ -499,6 +502,9 @@ ofrece descargar su **oído** (Whisper, ~145 MB): entiende tu voz en tu PC, sin 
 pide permiso para el micrófono: en Mac toca **OK**; en Windows, si no te escucha, revisa **Configuración →
 Privacidad y seguridad → Micrófono** (ver [Instalar](instalacion.md)).
 
+¿No te entiende bien? En **Ajustes de Brooh IA → Voz** descarga el **Oído preciso** (486 MB): acierta más con nombres y
+frases, y tarda unos dos segundos más en contestar.
+
 **La voz de Brooh.** Por defecto responde en voz alta **cuando le hablas**; puedes elegir **Siempre** o **Nunca**.
 Usa la voz de tu sistema o, en Windows, una **voz natural** opcional (Piper, ~85 MB) que suena más humana. Todo
 está en **Ajustes de Brooh IA → Voz**, con la velocidad y un botón **Probar**.
@@ -628,10 +634,10 @@ El botón ⚙ abre la ventana de **Ajustes**. A la izquierda eliges la sección;
 
 | Sección | Qué hay |
 |---|---|
-| General | Iniciar con Windows/Mac, despertar al pasar el mouse, mover libremente, No molestar, Brooh habla, sonidos (tipo y volumen), saludo de Brooh y **📖 Manual** |
+| General | Iniciar con Windows/Mac, despertar al pasar el mouse, mover libremente, No molestar, Brooh habla, sonidos (y su volumen), saludo de Brooh y **📖 Manual** |
 | Comandos | Todo lo que hace Brooh, tocable; encender o apagar su tecla, y la lista de teclas |
-| Apariencia | **Estilo** (Original, Estándar, Relieve, Analógico, Abismo, Ruinas), **Tamaño de Brooh** (Pequeño, Estándar, Grande, Ultra), luz cálida de noche, Mini Brooh, su tamaño y su personaje |
-| Islas | Estilo de música (al ritmo o clásica), encender Música, Hoy y Rendimiento, avisarme de mi PC, qué pasa con ventanas arriba, ciudad del clima y Modo juego (Windows) |
+| Apariencia | **Estilo** (Original, Estándar, Relieve, Analógico, Abismo, Ruinas), **Tamaño de Brooh** (Pequeño, Estándar, Grande, Ultra), **Lugar de Brooh** (Arriba, Izquierda, Derecha), luz cálida de noche, Mini Brooh, su tamaño y su personaje |
+| Islas | Estilo de música (al ritmo o clásica), encender Música, Hoy y Rendimiento, avisarme de mi PC, qué pasa con ventanas arriba, ciudad del clima, Modo juego y el lugar de su barra (Windows) |
 | Personalizar islas | Poco / Normal / Mucho para Música, Hoy, Rendimiento y Enfoque, y cuáles se quedan a la vista con Brooh enrollado. La isla de música en Mucho trae su volumen |
 | Modo enfoque | Luz de la pantalla, intensidad, bordes de luz, cerrar distracciones y lado de la isla |
 | PDF | Dónde guardarlos (unir varios se elige al arrastrarlos a Brooh) |
@@ -647,9 +653,17 @@ Brooh siempre conserva sus dos ojos. Lo que cambia es el aparato donde duerme.
 | Original | El predeterminado: negro mate y azul, como una cocina moderna. Duerme en una consola portátil. Todo flota, con una tira de luz debajo. Los personajes llevan audífonos |
 | Estándar | El primero, en su mando clásico: oscuro con ojos azules y un reflejo que cruza el cristal |
 | Relieve | Negro mate en relieve, en un control esculpido: sobrio y formal; títulos altos en mayúsculas y una luz que se pasea |
-| Analógico | Carbón y latón. Duerme en una cámara de rollo, con un ojo en cada lente: tornillos, perillas, ojos ámbar y el visor con su aguja. Los personajes llevan cámara |
+| Analógico | Una radio de hoy con aire clásico: tela grafito, aluminio satinado, cuero caramelo y un toque naranja. Dormido, sus ojos brillan a través de la tela y su perilla gira con tu música. Los personajes llevan una radio de bolsillo |
 | Abismo | Azul noche con filo de plata, en un bicho bolita que sube su visera para verte: botones en rombo, rocas, rayos y motas de luz. Los personajes llevan capa |
 | Ruinas | Un guardián de piedra con glifos de oro: lianas, sol, ojos ámbar y luciérnagas. A los personajes les crece un brote |
+
+Todas llevan una luz en la orilla de abajo de Brooh, sus islas y su pantalla, que respira y se aviva con tu música: una
+tira azul en Original, el canto del vidrio en Estándar, un LED en una ranura en Relieve, la marca de un dial en Analógico, un
+rombo con hilos de luz en Abismo y una grieta dorada en Ruinas.
+
+Con Brooh despierto, cada una acompaña a tu mouse con su propia señal: una cruceta que se prende hacia donde vas en Original,
+puntos de luz que se prenden en el vidrio de Estándar, teclitas que se levantan del material en Relieve, un cuadrito que enfoca en Analógico, una
+estela de luz en Abismo y un sello de oro que gira en Ruinas. Si dejas quieto el mouse, se apaga.
 
 Al elegir otro estilo, Brooh avisa «Me reinicio para ponérmelo», se cierra y vuelve a abrir en un par de
 segundos, ya con el estilo nuevo y en Ajustes → Apariencia. En Windows, los accesos directos de Brooh del
@@ -664,6 +678,20 @@ estilo que ya tenía, no se reinicia.
 
 **Tamaño de Brooh:** al cambiarlo aparece **Reiniciar Brooh**; Brooh se cierra y vuelve a abrir con el
 tamaño nuevo (útil si la letra se ve chica).
+
+**Lugar de Brooh:** Arriba (al centro, como siempre), Izquierda o Derecha. En un costado:
+- Dormido tiene su propio aparato, del mismo estilo que el de arriba: en Relieve es un fader cuya perilla sigue tu
+  música, en Original su agarre azul se separa al acercarte, en Analógico es su radio parada. Acerca el mouse
+  para despertarlo.
+- Despierto, su pantalla sale de la orilla como un cajón, parada: los botones van en una columna junto a la orilla y
+  la herramienta a su lado. Al pasar el mouse por un botón sale su nombre. Mientras está despierto, las islas se guardan.
+- Sus islas van paradas junto a la orilla: el enfoque y la música arriba de él, la hora y el rendimiento debajo.
+- Las tres vistas funcionan igual que arriba. Pasa el mouse por una isla y a su lado salen Poco, Normal y Mucho, uno
+  debajo del otro. Con Mucho la isla crece a lo alto: la música trae sus botones y su volumen, y el rendimiento tres barras.
+- Si tu pantalla es baja y no caben todas, las demás islas bajan de vista y la última que cambiaste se queda como la pediste.
+- Arrástralo hacia arriba o abajo para cambiar su altura; la recuerda.
+- No se encima con la barra de tareas de Windows ni con el Dock de Mac.
+- Al abrir Brooh en un costado aparece directo en su lugar, sin la entrada con la maleta.
 
 Para volver a mostrar Brooh oculto: clic en su ícono de la bandeja del sistema.
 

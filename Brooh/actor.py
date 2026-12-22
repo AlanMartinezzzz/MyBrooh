@@ -12,7 +12,8 @@ from enfoque import trato
 from bienvenida import colores_de_estilo
 from presentador import Presentador, pintar_maleta, MALETA
 from recorrido import letras_de, medida_dialogo, pintar_dialogo, LETRAS_SEG
-from personajes import pintar_mini, personaje_elegido, transparente, CUADRITO
+from dibujos import _azar_fijo
+from personajes import pintar_mini, personaje_elegido, transparente
 from sistema import siempre_visible_en_mac
 registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
 
@@ -27,24 +28,62 @@ LETRA = 1.5                          # cuánto se agranda su caja de diálogo
 
 
 def pintar_puff(p, centro, k, tamano, luz):
-    """La nubecita: bolitas de cuadritos que salen, se encogen y se van, con unas chispas del color de tu estilo."""
-    sale = 1 - (1 - k) ** 3
-    q = CUADRITO * tamano
-    p.setRenderHint(QPainter.Antialiasing, False)      # sin rayitas entre un cuadrito y otro
-    for i in range(10):
-        giro = i * 0.628 + (i % 3) * 0.2
-        lejos = (9 + 4 * (i % 3)) * sale * tamano
-        punto = centro + QPointF(math.cos(giro) * lejos * 1.35, math.sin(giro) * lejos * 0.8 - 5 * k * tamano)
-        lado = round((4 - i % 2) * (1 - k ** 2)) * q
-        if lado > 0:
-            color = transparente("#ffffff" if i % 2 else "#dfe5ef", 245 * min(1, 2.4 * (1 - k)))
-            p.fillRect(QRectF(punto.x() - lado / 2 - q / 2, punto.y() - lado / 2, lado + q, lado), color)
-            p.fillRect(QRectF(punto.x() - lado / 2, punto.y() - lado / 2 - q / 2, lado, q / 2), color)
-            p.fillRect(QRectF(punto.x() - lado / 2, punto.y() + lado / 2, lado, q / 2), color)
-    for i in range(7):
-        giro, lejos = i * 0.9 + 0.3, 27 * sale * tamano
-        p.fillRect(QRectF(centro.x() + math.cos(giro) * lejos * 1.2, centro.y() + math.sin(giro) * lejos * 0.85, q * 0.7, q * 0.7),
-                   transparente(luz, 230 * (1 - k)))
+    """Por donde sale y entra de su casa: un destello breve, hecho de lo mismo que su apariencia. k va de 0 a 1."""
+    m, sale, queda = MATERIAL_ACTUAL, 1 - (1 - k) ** 3, (1 - k) ** 1.5
+    punto = lambda giro, lejos: centro + QPointF(math.cos(giro), math.sin(giro)) * lejos * tamano
+    p.setPen(Qt.NoPen)
+
+    def aro(radio, grosor, color, alfa, corre=0.0):
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(transparente(color, alfa * queda), grosor * tamano))
+        p.drawEllipse(centro + QPointF(corre, corre), radio * tamano, radio * tamano)
+        p.setPen(Qt.NoPen)
+
+    def mota(lugar, radio, color, alfa):
+        brillo = QRadialGradient(lugar, radio * 3 * tamano)
+        brillo.setColorAt(0, transparente(color, alfa))
+        brillo.setColorAt(0.3, transparente(color, alfa * 0.45))
+        brillo.setColorAt(1, transparente(color, 0))
+        p.setBrush(brillo)
+        p.drawEllipse(lugar, radio * 3 * tamano, radio * 3 * tamano)
+
+    if m == "laca":                                      # Original: la tira de luz se abre y se apaga
+        largo, alto = 46 * sale * tamano, 1.6 * tamano * (1 - k) + 0.4
+        tira = QLinearGradient(centro.x() - largo, 0, centro.x() + largo, 0)
+        for donde, alfa in ((0, 0), (0.5, 240), (1, 0)):
+            tira.setColorAt(donde, transparente(luz, alfa * queda))
+        p.setBrush(tira)
+        p.drawRoundedRect(QRectF(centro.x() - largo, centro.y() - alto, 2 * largo, 2 * alto), alto, alto)
+        mota(centro, 9 * (1 - k * 0.5), luz, 130 * queda)
+    elif m == "vidrio":                                  # Estándar: una burbuja que crece y se deshace en gotitas
+        aro(6 + 20 * sale, 1.3, "#dcebff", 210)
+        for i in range(6):
+            mota(punto(i * 1.047 + 0.4, 6 + 27 * sale), 1.1, "#dcebff", 200 * queda * limitar(k * 4))
+    elif m == "relieve":                                 # Relieve: una onda en el material, con su luz y su sombra
+        for atraso in (0.0, 0.25):
+            if k > atraso:
+                radio = 5 + 24 * (1 - (1 - (k - atraso) / (1 - atraso)) ** 2)
+                aro(radio, 2.2, "#000000", 120, 0.8 * tamano)
+                aro(radio, 1.2, "#ffffff", 110)
+    elif m == "tela":                                    # Analógico: las ondas de una radio, a los dos lados
+        p.setBrush(Qt.NoBrush)
+        for i in range(3):
+            aqui = limitar((k - i * 0.14) / 0.6)
+            p.setPen(QPen(transparente("#ff9254", 230 * math.sin(math.pi * aqui)), 1.7 * tamano, Qt.SolidLine, Qt.RoundCap))
+            radio = (8 + 7 * i + 3 * aqui) * tamano
+            caja = QRectF(centro.x() - radio, centro.y() - radio, 2 * radio, 2 * radio)
+            for hacia in (0, 180):
+                p.drawArc(caja, (hacia - 38) * 16, 76 * 16)
+        p.setPen(Qt.NoPen)
+    elif m == "abismo":                                  # Abismo: motas de luz que suben girando
+        for i in range(9):
+            giro = i * 0.698 + 2.4 * k
+            mota(punto(giro, (4 + 20 * sale) * (0.6 + 0.4 * _azar_fijo(i, 3))) - QPointF(0, 26 * k * k * tamano), 1.0 + 0.8 * _azar_fijo(i, 1),
+                 "#c8dcff", 230 * queda)
+    else:                                                # Ruinas: polvo de oro que se asienta
+        for i in range(12):
+            lejos, cae = (6 + 26 * _azar_fijo(i, 2)) * sale, 22 * k * k * (0.5 + _azar_fijo(i, 5))
+            mota(punto(i * 0.524 - 0.3, lejos) + QPointF(0, cae * tamano), 0.7 + 0.7 * _azar_fijo(i, 1), "#e8bd5c", 235 * queda)
 
 
 def rebote(x):
@@ -150,15 +189,14 @@ class Actor(QWidget):
         if not self.brooh.config.get("no_molestar"):
             self.brooh.sonar(nombre)
 
-    def puff(self, tamano, sonido):
+    def puff(self, tamano):
         self.nubes.append([QPointF(self.pos), 0.0, tamano])
-        self.sonar(sonido)
 
     # ---------- las escenas ----------
     def entrar(self, al_terminar, te_enseña=False):
         """Al abrir Brooh: llega con su maleta, saluda y se va a su casa. Con te_enseña no se va: sigue el recorrido (ir_a_enseñar)."""
         self.ocupado = self.fuera = True
-        self.brooh.sonidos.preparar("hola", "puffito", "clic", "tic", "letra")
+        self.brooh.sonidos.preparar("hola")
         self.cara, self.visible = Presentador(), 0.0
         casa = self.brooh.punto_ojos()
         pantalla = (QGuiApplication.screenAt(casa.toPoint()) or QGuiApplication.primaryScreen()).availableGeometry()
@@ -168,7 +206,6 @@ class Actor(QWidget):
     def _entrar(self, al_terminar, te_enseña):
         yield from self.durante(0.12)
         self.tam = GRANDE
-        self.sonar("puffito")
         yield from self.brincar(True)
         quien = trato(self.brooh.config)
         yield from self.saludar(f"¡Hola, {quien}!" if quien else "¡Hola!",
@@ -182,7 +219,7 @@ class Actor(QWidget):
         dia = None if te_enseña else self.brooh.saludo_del_dia()        # el saludo del día, ya con todo en su lugar
         if dia:
             self.prisa = False
-            yield from self.saludar(*dia, "tic", 1.6)
+            yield from self.saludar(*dia, None, 1.6)
             self.prisa = False
         self.enseña = te_enseña
         if not te_enseña:
@@ -205,7 +242,6 @@ class Actor(QWidget):
         else:
             nombres.insert(0, "consola")                   # primero su consola: ahí viven sus ojos
             casa.llevar_islas(nombres)                     # las que apenas vienen saldrán solas
-        self.sonar("puffito")
         self.cara.poner("lleva", mirar=(13, 5))
         traia = self.maleta is not None
         for k in self.durante(0.45):
@@ -231,7 +267,6 @@ class Actor(QWidget):
                         casa.llevar_islas(casa.islas_fuera | {isla})
                         if isla == "consola":
                             casa.setWindowOpacity(0)
-                        self.sonar("tic")
                 if isla in self.vuelan:
                     self.vuelan[isla][1] = avance if guardar else 1 - avance
                 if avance == 1 and not guardar and isla in casa.islas_fuera:
@@ -239,13 +274,11 @@ class Actor(QWidget):
                     if isla == "consola":
                         casa.setWindowOpacity(1)
                     self.destellos.append([casa.lugar_isla(isla), 0.0])
-                    self.sonar("clic")
                 if pasado >= VUELA + (0 if guardar else 0.07):         # al ponerla, espera a que se vea la de verdad
                     self.vuelan.pop(isla, None)
             yield
         self.vuelan = {}
         casa.setWindowOpacity(0 if guardar else 1)         # también si un clic se saltó la escena
-        self.sonar("clic")
         self.cara.poner("lleva", feliz=True, mirar=(13, 5))
         for k in self.durante(0.25):
             self.maleta = 1.0, 1 - suave(k), 0.0
@@ -354,8 +387,7 @@ class Actor(QWidget):
         for k in self.durante(0.1):                        # toma vuelo
             self.pose = {"aplasta": 0.22 * math.sin(math.pi * k / 2)}
             yield
-        if tam_0 <= EN_CASA:
-            self.puff(1.0, "puffito")
+        self.puff(1.0 if tam_0 <= EN_CASA else 1.4)
         quien = personaje_elegido(self.brooh.config)
         d = hasta() - desde
         for k in self.durante(limitar(math.hypot(d.x(), d.y()) / 900, 0.5, 0.8)):
@@ -372,17 +404,18 @@ class Actor(QWidget):
             yield
         self.pose = {}
         if tam <= EN_CASA:
-            self.puff(1.0, "puffito")
+            self.puff(1.0)
             self.fuera = False
             self.tam = 0.0
         elif mini is not None and not self.ocupado:
             mini.llegar_de_viaje()
+            self.puff(1.4)
             for _ in range(3):                             # la otra ventana tarda un par de cuadros en verse
                 yield
             self.tam = 0.0                                 # desde aquí lo dibuja mini_brooh.py
 
     def saludar(self, titulo, detalle, sonido, segundos):
-        """Lo dice en su caja de diálogo, letra por letra; su sonido suena al terminar (antes, las letras lo cortarían)."""
+        """Lo dice en su caja de diálogo, letra por letra; su sonido suena al terminar."""
         self.globo, self.escritas = letras_de(f"*{titulo}*", detalle), 0
         segundos = max(segundos, 0.2 + len(self.globo) / LETRAS_SEG + 1.2)        # siempre alcanza a leerse completo
         for k in self.durante(segundos):
@@ -392,8 +425,6 @@ class Actor(QWidget):
                 self.escritas = escritas
                 if escritas == len(self.globo):
                     self.sonar(sonido)
-                elif escritas % 2:
-                    self.sonar("letra")
             self.k_globo = suave(ya / 0.3) if ya < 0.3 else limitar((segundos - ya) / 0.2)
             if ya < segundos * 0.75:
                 self.cara.poner("despide", feliz=ya > 0.3, giro=-3)

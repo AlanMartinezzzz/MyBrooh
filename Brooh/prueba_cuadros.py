@@ -1,6 +1,7 @@
 """Revisa los cuadros de preguntas en todas las apariencias, sin tocar tu ~/.brooh:  python prueba_cuadros.py"""
 import json
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -84,4 +85,4 @@ contestar(llega)
 b.cambiar_ciudad()
 assert subidas, "al llegar el personaje, la pregunta quedó detrás"
 print("Cuadros: bien", flush=True)
-os._exit(0)
+sys.exit()                                                 # como sale Brooh: con os._exit, Windows a veces lo cierra mal

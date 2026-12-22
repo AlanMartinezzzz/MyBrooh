@@ -34,29 +34,33 @@ SIN_VENTANA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CARPETA_VOZ = Path.home() / ".brooh" / "voz"
 CARPETA_PIPER = CARPETA_VOZ / "piper"
 CARPETA_AUDIOS = CARPETA_VOZ / "audios"
-CARPETA_WHISPER = CARPETA_VOZ / "whisper-base"
+OIDOS = {"oido": CARPETA_VOZ / "whisper-base", "oido_preciso": CARPETA_VOZ / "whisper-small"}
 
 # Piper: voz neuronal en español de México (licencia MIT el programa; la voz viene de rhasspy/piper-voices).
 PIPER_PROGRAMA = "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip"
 PIPER_VOZ = "https://huggingface.co/rhasspy/piper-voices/resolve/7e394cbe8861b97c4b4bccbae60f2ce57dcd916f/es/es_MX/claude/high/es_MX-claude-high.onnx"
 ARCHIVO_VOZ = CARPETA_VOZ / "es_MX-claude-high.onnx"
-# Whisper «base» convertido para faster-whisper (MIT). ~145 MB.
+# Whisper «base» y «small» convertidos para faster-whisper (MIT). El preciso entiende más, pero tarda el triple.
 WHISPER_ARCHIVOS = ["config.json", "model.bin", "tokenizer.json", "vocabulary.txt"]
-WHISPER_URL = "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/"
+WHISPER_URL = {"oido": "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/",
+               "oido_preciso": "https://huggingface.co/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120/"}
 # Huellas SHA-256 de los archivos grandes: si lo descargado no coincide, Brooh lo tira y no lo usa.
 HUELLAS = {
     "piper.zip": "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea",     # si cambias PIPER_PROGRAMA, cambia esta
     "es_MX-claude-high.onnx": "3ef40a71ea63852cd8ab7e6fa7d2ecdcfa67a0b47c9c48e3f10e02ee02083ea0",
-    "model.bin": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+    "whisper-base/model.bin": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+    "whisper-small/model.bin": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
 }
 TOPE_PIPER_ZIP = 400 * 1048576           # el programa de voz no debería pesar más que esto
 
 DESCARGAS = {   # qué se descarga, cuánto pesa (aprox.) y para qué
     "voz": {"nombre": "Voz natural", "peso": "≈ 85 MB", "para": "Una voz humana, en español de México."},
     "oido": {"nombre": "Oído Whisper", "peso": "≈ 145 MB", "para": "Brooh entiende lo que le dices al micrófono."},
+    "oido_preciso": {"nombre": "Oído preciso", "peso": "≈ 486 MB", "para": "Entiende mejor nombres y frases, y tarda un poco más en contestar."},
 }
 
 
+from brooh_acciones import PISTA_OIDO, apps_instaladas, corregir_oido
 from seguridad import coincide_sha256
 
 
@@ -81,8 +85,17 @@ def oido_disponible():
     return importlib.util.find_spec("faster_whisper") is not None
 
 
+def oido_completo(que):
+    return oido_disponible() and all((OIDOS[que] / a).exists() for a in WHISPER_ARCHIVOS)
+
+
+def carpeta_oido():
+    """El oído que se usa: el preciso si lo descargaste; si no, el normal; None si no hay ninguno."""
+    return next((OIDOS[que] for que in ("oido_preciso", "oido") if oido_completo(que)), None)
+
+
 def oido_listo():
-    return oido_disponible() and all((CARPETA_WHISPER / a).exists() for a in WHISPER_ARCHIVOS)
+    return carpeta_oido() is not None
 
 
 def limpiar_para_voz(texto, tope=700):
@@ -356,6 +369,21 @@ class Voz(QObject):
 _MODELO_WHISPER = {}
 
 
+def preparar_audio(datos, frecuencia=16000):
+    """Lo que Whisper necesita para entenderte: solo tu voz (sin los silencios de los lados) y a buen volumen."""
+    import numpy
+    datos = datos - datos.mean() if len(datos) else datos
+    paso = frecuencia // 50                                                    # pedacitos de 20 ms
+    trozos = datos[:len(datos) // paso * paso].reshape(-1, paso)
+    if len(trozos):
+        fuerza = numpy.sqrt((trozos ** 2).mean(axis=1))
+        voz = numpy.flatnonzero(fuerza > max(fuerza.max() * 0.08, numpy.percentile(fuerza, 20) * 1.6))
+        if len(voz):
+            datos = datos[max(0, (voz[0] - 15) * paso):(voz[-1] + 20) * paso]   # deja 0.3 s antes y 0.4 s después
+    tope = numpy.abs(datos).max() if len(datos) else 0
+    return (datos * min(40.0, 0.9 / tope)).astype(numpy.float32) if tope else datos
+
+
 class HiloWhisper(QThread):
     """Whisper convierte tu voz en texto, en tu PC (la primera vez tarda un poco más: carga el modelo)."""
     listo = Signal(str)
@@ -369,12 +397,18 @@ class HiloWhisper(QThread):
         try:
             import numpy
             from faster_whisper import WhisperModel
-            if "base" not in _MODELO_WHISPER:
-                _MODELO_WHISPER["base"] = WhisperModel(str(CARPETA_WHISPER), device="cpu", compute_type="int8")
+            carpeta = str(carpeta_oido())
+            if carpeta not in _MODELO_WHISPER:
+                _MODELO_WHISPER.clear()                   # uno a la vez en la memoria
+                _MODELO_WHISPER[carpeta] = WhisperModel(carpeta, device="cpu", compute_type="int8")
             datos = numpy.frombuffer(self.audio, dtype=numpy.int16).astype(numpy.float32) / 32768.0
-            partes, _ = _MODELO_WHISPER["base"].transcribe(datos, language=self.idioma, beam_size=1,
+            en_espanol = self.idioma == "es"              # la pista son las palabras que más se le dicen a Brooh
+            partes, _ = _MODELO_WHISPER[carpeta].transcribe(preparar_audio(datos), language=self.idioma, beam_size=5,
+                                                           initial_prompt=PISTA_OIDO if en_espanol else None,
                                                            condition_on_previous_text=False)
             texto = " ".join(p.text.strip() for p in partes).strip()
+            if en_espanol:
+                texto = corregir_oido(texto, apps_instaladas())
             self.listo.emit(texto)
         except Exception:
             registro.exception("Voz: Whisper falló")
@@ -402,7 +436,7 @@ class Oido(QObject):
         self.oyendo = False
         self.hablo = False
         self.inicio = self.ultimo_sonido = 0.0
-        self.ruido = 350.0       # el ruido del cuarto (se mide al empezar)
+        self.piso = None         # el ruido del cuarto: lo más callado que se ha oído
         self.hilo = None
         self.hilos = set()
         self.idioma = "es"
@@ -443,7 +477,7 @@ class Oido(QObject):
         self.dispositivo.readyRead.connect(self._leer)
         self.oyendo, self.hablo = True, False
         self.inicio = self.ultimo_sonido = time.monotonic()
-        self.ruido = 350.0
+        self.piso = None
         self.reloj.start(100)
         self.estado.emit("escuchando")
 
@@ -481,13 +515,16 @@ class Oido(QObject):
         if not muestras:
             return
         rms = math.sqrt(sum(m * m for m in muestras[::2]) / max(1, len(muestras[::2])))
-        ahora = time.monotonic()
-        if ahora - self.inicio < 0.4:                       # el primer momento mide el ruido del cuarto
-            self.ruido = max(250.0, min(2500.0, rms * 1.8))
-        elif rms > self.ruido:
+        if self.hay_voz(rms):
             self.hablo = True
-            self.ultimo_sonido = ahora
+            self.ultimo_sonido = time.monotonic()
         self.nivel_actual = min(1.0, rms / 4000)
+
+    def hay_voz(self, rms):
+        """¿Este pedacito es voz? Se compara con lo más callado que se ha oído, así puedes hablar desde el primer instante:
+        entre palabra y palabra siempre hay un hueco que dice cómo suena tu cuarto."""
+        self.piso = min(400.0, rms) if self.piso is None else min(rms, self.piso * 1.01 + 0.5)     # sube despacio si llega más ruido
+        return rms > max(120.0, min(2500.0, self.piso * 2.5))
 
     def _revisar(self):
         ahora = time.monotonic()
@@ -580,7 +617,7 @@ class HiloDescargaVoz(QThread):
 
     def __init__(self, que):
         super().__init__()
-        self.que = que                   # "voz" u "oido"
+        self.que = que                   # "voz", "oido" u "oido_preciso"
         self.parar = False
 
     def _bajar(self, url, destino, texto, desde=0.0, hasta=1.0, tope=None):
@@ -603,7 +640,7 @@ class HiloDescargaVoz(QThread):
                     # los archivos chiquitos (menos de 1 MB) no dicen «0 de 0 MB»: solo «Terminando…»
                     medida = f"{bajado / 1048576:.0f} de {total / 1048576:.0f} MB" if total >= 1048576 else "terminando"
                     self.avance.emit(f"{texto} {medida}", desde + (hasta - desde) * bajado / total)
-        esperada = HUELLAS.get(destino.name)
+        esperada = HUELLAS.get(destino.name) or HUELLAS.get(f"{destino.parent.name}/{destino.name}")
         if esperada and not coincide_sha256(temporal, esperada):
             temporal.unlink(missing_ok=True)
             raise ValueError(f"huella SHA-256 distinta en {destino.name}")
@@ -628,14 +665,15 @@ class HiloDescargaVoz(QThread):
                 self._bajar(PIPER_VOZ, ARCHIVO_VOZ, "Voz:", 0.27, 1.0)
                 listo = voz_natural_lista()
             else:
-                CARPETA_WHISPER.mkdir(parents=True, exist_ok=True)
+                carpeta = OIDOS[self.que]
+                carpeta.mkdir(parents=True, exist_ok=True)
                 pesos = {"model.bin": 0.95}
                 hecho = 0.0
                 for nombre in WHISPER_ARCHIVOS:
                     parte = pesos.get(nombre, 0.0167)
-                    self._bajar(WHISPER_URL + nombre, CARPETA_WHISPER / nombre, "Oído:", hecho, hecho + parte)
+                    self._bajar(WHISPER_URL[self.que] + nombre, carpeta / nombre, "Oído:", hecho, hecho + parte)
                     hecho += parte
-                listo = oido_listo()
+                listo = oido_completo(self.que)
             self.terminado.emit(listo, "Listo." if listo else "Algo no quedó bien. Inténtalo otra vez.")
         except InterruptedError:
             self.terminado.emit(False, "Descarga cancelada.")
@@ -653,11 +691,11 @@ def borrar_descarga(que):
             archivo.unlink(missing_ok=True)
     else:
         _MODELO_WHISPER.clear()
-        shutil.rmtree(CARPETA_WHISPER, ignore_errors=True)
+        shutil.rmtree(OIDOS[que], ignore_errors=True)
 
 
 def tamano_descarga(que):
-    carpetas = [CARPETA_PIPER, ARCHIVO_VOZ] if que == "voz" else [CARPETA_WHISPER]
+    carpetas = [CARPETA_PIPER, ARCHIVO_VOZ] if que == "voz" else [OIDOS[que]]
     total = 0
     for ruta in carpetas:
         if ruta.is_file():

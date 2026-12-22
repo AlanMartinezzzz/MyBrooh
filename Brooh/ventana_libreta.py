@@ -491,9 +491,6 @@ class VentanaLibreta(VentanaPintada):
         return ("Abrir " if self.hoja.archivo.is_file() else "No encuentro ") + self.hoja.archivo.name
 
     # ---------- tocar ----------
-    def sonido_de(self, zona):
-        return "tic" if "=" in zona else "clic"
-
     def ayuda_de(self, zona):
         cual, _, valor = zona.partition("=")
         if cual == "modo":

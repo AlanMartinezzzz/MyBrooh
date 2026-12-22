@@ -35,6 +35,10 @@ jobs:
         if: always()
         working-directory: Brooh
         run: python prueba_mini_y_repisa.py
+      - name: Brooh en el costado
+        if: always()
+        working-directory: Brooh
+        run: python prueba_costado.py
       - name: Cuadros de preguntas
         if: always()
         working-directory: Brooh

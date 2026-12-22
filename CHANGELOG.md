@@ -10,6 +10,26 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ## [1.0.0-beta.4] - 2026-12-15
 
 ### Agregado
+- **Oído preciso.** En Ajustes de Brooh IA → Voz puedes descargar un segundo oído (Whisper small, 486 MB). Entiende mejor
+  nombres y frases, y tarda un poco más en contestar. Si lo borras, Brooh vuelve al de siempre.
+- **Brooh en un costado.** En Ajustes → Apariencia → Lugar de Brooh eliges Arriba, Izquierda o Derecha. En un costado
+  duerme en un aparato propio de su estilo (un fader de volumen en Relieve, su radio parada en Analógico, una estela
+  de piedra en Ruinas…), se abre como un cajón que sale de la orilla y lo arrastras hacia arriba o abajo. Todo va
+  parado: las islas crecen a lo alto con sus tres vistas (Poco, Normal y Mucho), el selector de vistas sale a su lado y la
+  pantalla despierta lleva los botones en una columna. Nada se encima: si no caben todas las islas, las demás bajan de
+  vista. Respeta la barra de tareas y el Dock. El cambio se aplica al momento.
+- **Una luz propia en cada apariencia.** La luz de la orilla de abajo, que solo tenía Original, ahora la llevan todas en
+  Brooh, sus islas y su pantalla, hecha a su manera: el canto encendido del vidrio en Estándar, un LED en una ranura en
+  Relieve, la marca de un dial en Analógico, un rombo con hilos de luz en Abismo y una grieta dorada en Ruinas. Respira
+  despacio y se aviva con la música.
+- **Una señal para tu mouse en cada apariencia.** Con Brooh despierto, algo hecho de lo mismo que él va pegado a tu mouse:
+  una cruceta que se prende hacia donde vas en Original, puntos de luz que se prenden en el vidrio de Estándar, teclitas
+  que se levantan del material en Relieve, un cuadrito de enfoque en Analógico, una estela de luz en Abismo y un sello de oro que gira en Ruinas.
+  Se apaga si dejas quieto el mouse.
+- **Lugar de la barra de FPS.** En Ajustes → Islas, con el modo juego prendido, eliges arriba o abajo e izquierda,
+  centro o derecha.
+- **Resumen de la partida.** Al dejar un juego, Brooh dice los FPS de promedio y hasta cuánto bajaron. Si jugabas en
+  pantalla completa exclusiva, donde Windows no deja ver la barra, te avisa una vez que uses Sin bordes.
 - **Islas con Brooh enrollado.** En Ajustes → Personalizar islas eliges qué islas se quedan a la vista aunque Brooh
   esté enrollado; por ejemplo, solo la música.
 - **Volumen en la isla grande de música.** El tamaño Mucho trae bocinita y barrita de volumen a la vista.
@@ -96,7 +116,8 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   - **Original:** una consola portátil. Sus lados azules se separan al acercarte, al despertar y con tu música.
   - **Estándar:** el mando clásico.
   - **Relieve:** un control esculpido, con su perilla y sus teclas.
-  - **Analógico:** una cámara de rollo. Cada ojo duerme en un lente y su foco respira.
+  - **Analógico:** una radio de tela y aluminio, con correa de cuero. Sus ojos brillan a través de la tela y su perilla
+    naranja gira con tu música.
   - **Abismo:** un bicho bolita agarrado de la orilla. Duerme dentro de su caparazón; al acercarte sube la visera y
     entreabre los ojos. Con tu música mueve las placas, las antenas y las patas.
   - **Ruinas:** un guardián de piedra con glifos de oro que se encienden.
@@ -138,9 +159,9 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - **Tu personaje se estira por toda la pantalla.** Agárralo y llévalo a donde quieras: su hilo lo sigue y al soltarlo
   regresa a su ventanilla. Se mueve con más cuadros por segundo.
 - **Cada apariencia es un lugar.** Detrás del texto, Estándar tiene un reflejo de cristal; Relieve, una lámpara que se pasea;
-  Analógico, el visor de una cámara con su aguja de luz; Abismo, una caverna con rayos y rocas; Ruinas, sol, lianas y
+  Analógico, el dial de una radio con su luz tibia y una aguja que busca emisora; Abismo, una caverna con rayos y rocas; Ruinas, sol, lianas y
   hojas que caen.
-- **Los personajes se visten para cada apariencia:** tallados en Relieve, con cámara en Analógico, con capa y una lucecita en
+- **Los personajes se visten para cada apariencia:** tallados en Relieve, con una radio de bolsillo en Analógico, con capa y una lucecita en
   Abismo, y con musgo y un brote en Ruinas. Conservan su forma y sus movimientos.
 - **Los FPS al jugar ocupan menos:** una línea delgada y traslúcida, con las letras y colores de tu apariencia. Solo se
   destaca lo que va mal.
@@ -240,10 +261,24 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   - Nunca te manda al chat sola: si falta algo, lo dice en la misma captura y puedes elegir otra acción.
 
 ### Cambiado
+- **Analógico, renovado.** Pasa de carbón y latón a una radio de hoy con aire clásico: tela grafito, aluminio satinado,
+  cuero color caramelo y un solo acento naranja. Las esquinas son redondas, la letra es Poppins, sin mayúsculas
+  corridas, y ya no hay costuras, tornillos ni marcos que crucen el texto. En Modo enfoque el reloj es un dial y la barra de
+  botones es una franja de cuero. También cambia su ícono.
+- **Cada apariencia despierta a su manera.** La pantalla ya no crece de golpe ni rebota: Original separa sus controles,
+  Estándar abre su vidrio, en Relieve sube la pieza, en Analógico se abre la tela de su radio, en Abismo se separan sus placas y en
+  Ruinas la piedra baja con peso mientras se enciende una grieta dorada. Los botones aparecen del centro hacia las orillas.
+- **Los ojos de Brooh viajan.** Al despertar, al dormirse y al abrir una ventanilla sus ojos van de un lugar a otro sin
+  apagarse. Cuando tu personaje sale o regresa, deja un destello hecho de lo mismo que su apariencia.
+- **El ambiente te hace caso.** Al mover el mouse, las motas de Abismo se apartan, las luciérnagas de Ruinas se acercan y en
+  las demás la luz te sigue. Si lo dejas quieto, todo se calma.
+- **Sonidos nuevos, y muchos menos.** Solo suena lo importante: al terminar algo, en un aviso, al encender algo y al
+  saludar. Ya no hay sonido en cada clic ni al escribir. Cada apariencia tiene su instrumento: sintetizador cálido, copa de
+  vidrio, tecla acolchada, perilla de radio, gota con eco y kalimba.
 - **Se duerme más rápido.** Al quitar el mouse, Brooh se esconde en unos 0.35 s (antes 0.6 s), sin rebote.
 - **Correo de escuela.** El cuadro para conectar dice que también sirve el correo de tu escuela si usa Gmail, y si
   Google lo rechaza Brooh pregunta si tu escuela lo permite. La guía explica qué hacer.
-- **Islas con el toque de su apariencia.** Musgo en Ruinas, costura de cuero en Analógico, plancton que brilla en
+- **Islas con el toque de su apariencia.** Musgo en Ruinas, canto de aluminio en Analógico, plancton que brilla en
   Abismo, ranura maquinada en Relieve, brillo de laca en Original y filo esmerilado en Estándar. Con música, todo el
   borde de cada isla late con los bajos.
 - Las luces de la música usan el color de tu apariencia, no el de la portada de la canción.
@@ -321,6 +356,7 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - El workflow de construcción recibe la etiqueta de versión por variable de entorno (no dentro del comando).
 
 ### Quitado
+- **Tipo de sonido** en Ajustes: ahora el sonido es el de tu apariencia.
 - **La Repisa.** La reemplaza **Del celular**. Al soltar algo sobre Brooh eliges Libreta o PDF; lo que no
   sirve para PDF va a la Libreta. Tu `repisa.json` no se toca. La cápsula ya no ofrece guardar lo copiado en la Repisa,
   y Preparar entrega ya no tiene el botón «A la Repisa».
@@ -333,7 +369,15 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - `Brooh/construir.bat` (lo reemplaza `actualizarBrooh.bat`) y la copia `docs/construir-brooh.yml`.
 
 ### Corregido
-- **Modo juego:** la barra de FPS vuelve a subir encima del juego cada segundo, y el registro anota qué juego detectó.
+- En Brooh IA, «Investigar» ya no sale cortado con las letras anchas de Relieve y Analógico.
+- **Brooh IA entiende mejor lo que le dices.** «Abre YouTube» ya no se vuelve otra cosa: limpia el ruido, sube tu voz si
+  hablas bajito, escucha desde el primer instante y corrige nombres de apps mal oídos con los que tienes instalados.
+- «Pon pausa» pausa la música en vez de buscar una canción con ese nombre.
+- Al volver de una captura o de minimizar una ventanilla, Brooh aparece suave y no de golpe.
+- **Modo juego:** la barra de FPS ya no le quita el primer plano al juego, que en pantalla completa se minimizaba.
+- **Modo juego: los FPS no salían.** PresentMon a veces no sabe el nombre del juego («<unknown>»); ahora Brooh busca sus
+  cuadros por número de proceso. La barra sube encima del juego sin quitarle el teclado, y un alt+tab de menos de 3 s ya
+  no apaga la medición.
 - Tocar un correo de una cuenta de escuela abría Gmail con «Temporary Error (404)». Ahora Gmail se abre con la cuenta
   correcta.
 - El personaje no bailaba si estaba paseando, y Brooh dejaba de oír los bajos al cambiar de bocinas a audífonos.

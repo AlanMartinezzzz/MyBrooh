@@ -101,7 +101,7 @@ COLOR_ISLA_ARRIBA = COLOR_ISLA_ABAJO = None
 #   original  → el de fábrica: negro mate y azul cobalto con una tira de luz, como una cocina moderna
 #   estandar  → el primer Brooh, gris oscuro con azul
 #   relieve   → negro en relieve (neumórfico): lo que tocas sobresale, lo elegido se hunde
-#   analogico → panel de cámara clásica: carbón, latón y ámbar
+#   analogico → radio de hoy con aire clásico: tela grafito, aluminio satinado, cuero caramelo y un naranja
 #   abismo    → caverna azul: marcos de plata con filigrana y motas de luz
 #   ruinas    → templo en el bosque: piedra tallada, oro, gemas y luciérnagas
 ESTILOS = [("original", "Original"), ("estandar", "Estándar"), ("relieve", "Relieve"), ("analogico", "Analógico"),
@@ -132,8 +132,8 @@ _LETRAS_SISTEMA = dict(texto=FUENTE_SISTEMA, titulo=FUENTE_SISTEMA, numero=FUENT
 #   texto    → texto, suave y tenue de esas ventanas (None = los del tema)
 #   papel    → las hojas del Manual
 #   cuerpo   → el cuerpo de Brooh en la ventana de la IA (arriba, abajo)
-#   ambiente → el lugar donde vive: cocina, cristal, taller, visor, caverna o selva (dibujos.py → AMBIENTES)
-#   material → cómo se pintan paneles, botones e islas (materiales.py): laca, vidrio, relieve, camara, abismo o piedra
+#   ambiente → el lugar donde vive: cocina, cristal, taller, radio, caverna o selva (dibujos.py → AMBIENTES)
+#   material → cómo se pintan paneles, botones e islas (materiales.py): laca, vidrio, relieve, tela, abismo o piedra
 #   letras   → sus letras (ver arriba)
 #   sufijo   → el de sus imágenes en frames/ (dormido_base{sufijo}.png...) y su ícono (iconos/icono{sufijo}.png)
 VARIANTES = {
@@ -171,21 +171,21 @@ VARIANTES = {
         letras=dict(texto="Poppins", titulo="Bebas Neue", numero="Bebas Neue", etiqueta="Poppins", frase="Poppins",
                     mayusculas=True, espacio=8, escala=0.92, escala_titulo=1.55, cursiva=False)),
     "analogico": dict(
-        colores={"luz": (226, 167, 64), "luz_encima": (240, 186, 90), "sobre_luz": (26, 20, 8),
-                 "ojo": (255, 223, 160), "brillo_ojos": (255, 186, 96), "texto": (233, 224, 204),
-                 "texto_suave": (170, 160, 140), "texto_gris": (120, 112, 98), "rojo": (214, 72, 58),
-                 "boton": (17, 18, 19), "boton_encima": (28, 29, 32), "activo_fondo": (40, 33, 22), "linea": (48, 49, 53),
-                 "barra_fondo": (16, 17, 18), "barra_borde": (184, 146, 90, 70), "etiqueta_fondo": (20, 21, 23),
-                 "etiqueta_borde": (184, 146, 90, 110), "resalte": (233, 224, 204, 10), "soltar_fondo": (233, 224, 204, 6),
-                 "interruptor_apagado": (12, 13, 14), "perilla": (233, 224, 204), "z": (233, 214, 170),
-                 "verde": (150, 200, 110), "ventanilla_fondo": (20, 21, 23), "ventanilla_panel": (12, 13, 14),
-                 "isla_arriba": (27, 28, 30), "isla_abajo": (17, 18, 19)},
-        ventanas=((27, 28, 30), (18, 19, 20)), texto={"texto": (233, 224, 204), "suave": (172, 162, 142),
-                                                      "tenue": (122, 114, 100)},
-        papel=((236, 228, 210), (222, 212, 190)), cuerpo=((44, 44, 46), (22, 22, 23)), ambiente="visor",
-        material="camara", sufijo="_analogico",
-        letras=dict(texto="Oswald", titulo="Oswald", numero="IBM Plex Mono", etiqueta="Oswald", frase="Libre Baskerville",
-                    mayusculas=True, espacio=14, escala=1.0, escala_titulo=1.0, cursiva=True)),
+        colores={"luz": (255, 146, 84), "luz_encima": (255, 168, 114), "sobre_luz": (36, 17, 6),
+                 "ojo": (255, 243, 226), "brillo_ojos": (255, 190, 140), "texto": (245, 241, 235),
+                 "texto_suave": (182, 176, 168), "texto_gris": (134, 129, 122), "rojo": (236, 92, 84),
+                 "boton": (30, 29, 28), "boton_encima": (62, 59, 57), "activo_fondo": (62, 45, 35), "linea": (66, 63, 61),
+                 "barra_fondo": (78, 48, 30), "barra_borde": (226, 222, 215, 40), "etiqueta_fondo": (38, 36, 35),
+                 "etiqueta_borde": (226, 222, 215, 60), "resalte": (245, 241, 235, 12), "soltar_fondo": (245, 241, 235, 8),
+                 "interruptor_apagado": (24, 23, 22), "perilla": (240, 237, 231), "z": (236, 226, 212),
+                 "verde": (150, 205, 150), "ventanilla_fondo": (38, 36, 35), "ventanilla_panel": (29, 28, 27),
+                 "isla_arriba": (50, 48, 46), "isla_abajo": (33, 31, 30)},
+        ventanas=((46, 44, 42), (31, 30, 29)), texto={"texto": (245, 241, 235), "suave": (182, 176, 168),
+                                                      "tenue": (134, 129, 122)},
+        papel=((250, 246, 239), (236, 229, 218)), cuerpo=((62, 59, 57), (33, 31, 30)), ambiente="radio",
+        material="tela", sufijo="_analogico",
+        letras=dict(texto="Poppins", titulo="Poppins", numero="IBM Plex Mono", etiqueta="Poppins", frase="Poppins",
+                    mayusculas=False, espacio=0, escala=0.92, escala_titulo=1.0, cursiva=False)),
     "abismo": dict(
         colores={"luz": (191, 227, 255), "luz_encima": (214, 238, 255), "sobre_luz": (6, 10, 20),
                  "ojo": (242, 248, 255), "brillo_ojos": (140, 195, 255), "texto": (227, 234, 247),

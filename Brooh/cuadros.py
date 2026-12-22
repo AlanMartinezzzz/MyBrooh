@@ -236,7 +236,7 @@ class Cuadro(QDialog):
             self.foto.fill(Qt.transparent)
             con_foto = QPainter(self.foto)
             con_foto.setRenderHint(QPainter.Antialiasing)
-            pintar_tarjeta(con_foto, t, MATERIAL_ACTUAL != "camara")       # el visor del Analógico cruzaría el título
+            pintar_tarjeta(con_foto, t)
             con_foto.end()
         pintor = QPainter(self)
         pintor.setRenderHint(QPainter.Antialiasing)

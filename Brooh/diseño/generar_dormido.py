@@ -17,8 +17,9 @@ Crea en la carpeta Frames/, para cada estilo (sufijo: "", "_abismo", "_ruinas"..
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
+import math
 import numpy as np
-from estilos_diseño import VARIANTES, LATON, pintar_musgo, pintar_brote, contorno
+from estilos_diseño import VARIANTES, pintar_musgo, pintar_brote, contorno
 
 AQUI = Path(__file__).resolve().parent.parent          # carpeta Broo/
 FRAMES = AQUI / "Frames"
@@ -224,37 +225,40 @@ def escultura(t):
     return base, viva, (8, 18.8)
 
 
-def camara(t):
-    """Analógico: una cámara de rollo de dos lentes, colgada de su correa. Cada ojo duerme en un lente con aro de latón."""
+def tela(img, m, y0, y1):
+    """La tela de una bocina: grafito con su tejido de puntitos, hundida en su marco."""
+    img.alpha_composite(degradado(m, (74, 71, 69), (46, 44, 43), px(y0), px(y1)))
+    ancho, alto = W / 2 / K, H / K
+    puntos = [(-ancho + i * 1.7 + (0.85 if j % 2 else 0), j * 1.5) for j in range(int(alto / 1.5) + 1) for i in range(int(2 * ancho / 1.7) + 1)]
+    pintar(img, ImageChops.multiply(m, forma(lambda d: [d.circulo(x, y, 0.42) for x, y in puntos])), (18, 17, 17), 0.8)
+    pintar(img, ImageChops.multiply(ImageChops.subtract(m, borrosa(mover(m, 0.6, 1.2), 1.2)), m), (0, 0, 0), 0.6)
+
+
+def perilla(base, viva, x, y, r):
+    """La perilla naranja con su escala de puntos. Su marca va en la capa viva: es la que gira."""
+    pintar(base, borrosa(mover(forma(lambda d: d.circulo(x, y, r + 0.6)), 0, 0.9), 0.7), (0, 0, 0), 0.45)
+    volumen(base, forma(lambda d: d.circulo(x, y, r)), (255, 166, 110), (222, 112, 54), y - r, y + r, (255, 255, 255), 0.7)
+    pintar(base, ImageChops.subtract(forma(lambda d: d.circulo(x, y, r * 0.74)), forma(lambda d: d.circulo(x, y, r * 0.74 - 0.35))), (0, 0, 0), 0.22)
+    hacia = lambda grados, lejos: (x + math.cos(math.radians(grados)) * lejos, y + math.sin(math.radians(grados)) * lejos)
+    pintar(base, forma(lambda d: [d.circulo(*hacia(-240 + i * 30, r + 2.6), 0.5) for i in range(11)]), (250, 236, 214), 0.9)
+    pintar(viva, forma(lambda d: d.linea([hacia(-90, r * 0.35), hacia(-90, r * 0.8)], 1.1)), (66, 34, 18))
+
+
+def radio(t):
+    """Analógico: una radio de tela con marco de aluminio, su correa de cuero y una perilla naranja. Sus ojos brillan a
+    través del tejido."""
     base, viva = (Image.new("RGBA", (W, H), (0, 0, 0, 0)) for _ in range(2))
-    correa = forma(lambda d: (d.linea([(-45, -2), (-45, 11)], 2.6), d.linea([(45, -2), (45, 11)], 2.6)))
-    volumen(base, correa, (96, 62, 38), (70, 44, 26), 0, 10, (170, 120, 80), 0.5, 0.4)
-    perillas = forma(lambda d: (d.caja(-38, 3.4, -26, 9, 1.2), d.caja(36, 2.6, 42, 9, 1.6)))
-    volumen(base, perillas, (214, 172, 98), (128, 92, 40), 3, 9, (255, 232, 180), 0.6, 0.4)
-    visor = forma(lambda d: d.poligono([(-12, 8), (-9, 1.2), (9, 1.2), (12, 8)]))
-    cuerpo = forma(lambda d: d.caja(-50, 6.5, 50, 38, 6.5))
+    correa = forma(lambda d: d.caja(-55, 13.5, -47, 26.5, 2.6))
+    volumen(base, correa, t["CUERPO"], t["CUERPO_ABAJO"], 13, 27, t["LUZ"], 0.5, 0.4)
+    cuerpo = forma(lambda d: d.caja(-50, 2, 50, 38, 14))
     al_piso(base, cuerpo, t)
-    volumen(base, visor, (112, 112, 116), (74, 74, 78), 1, 8, (200, 200, 204), 0.6)
-    volumen(base, cuerpo, (104, 104, 108), (66, 66, 70), 6.5, 13, (210, 210, 214), 0.6)
-    cuero = ImageChops.multiply(cuerpo, forma(lambda d: d.caja(-50, 12.4, 50, 34.6, 0)))
-    pintar(base, cuero, t["CUERPO"])
-    grano(base, cuero, 0.16, 4)
-    pintar(base, forma(lambda d: (d.caja(-50, 12, 50, 12.6, 0), d.caja(-50, 34.4, 50, 35, 0))), LATON, 0.8)
-    for x in (-12.5, 12.5):
-        aro = forma(lambda d: d.circulo(x, 23.3, 11))
-        volumen(base, aro, (226, 184, 108), (124, 88, 38), 12, 34, (255, 236, 190), 0.6, 0.7)
-        pintar(base, forma(lambda d: d.circulo(x, 23.3, 9.7)), (20, 18, 17))
-        vidrio = forma(lambda d: d.circulo(x, 23.3, 8.4))
-        base.alpha_composite(degradado(vidrio, (44, 40, 52), (12, 11, 14), px(15), px(31)))
-        pintar(base, ImageChops.multiply(borrosa(forma(lambda d: d.circulo(x - 2.8, 18.8, 2.4)), 0.7), vidrio), (190, 180, 235), 0.4)
-    ventanita = forma(lambda d: d.caja(30, 15.5, 43, 22.5, 1.6))
-    hueco(base, ventanita, (22, 22, 24), 0.8, t["LUZ"])
-    foco = forma(lambda d: d.circulo(36.5, 28.5, 1.9))
-    pintar(base, forma(lambda d: d.circulo(36.5, 28.5, 2.6)), (18, 18, 18))
-    pintar(base, foco, (92, 34, 24))
-    pintar(viva, borrosa(foco, 1.8), (255, 96, 56))
-    pintar(viva, foco, (255, 142, 96))
-    return base, viva, (12.5, 23.3)
+    volumen(base, cuerpo, (242, 239, 234), (178, 174, 167), 2, 38, (255, 255, 255), 0.8)
+    frente = forma(lambda d: d.caja(-47.4, 4.6, 47.4, 35.4, 11.6))
+    tela(base, frente, 4, 36)
+    pintar(base, ImageChops.multiply(frente, borrosa(forma(lambda d: [d.circulo(x, 20, 7) for x in (-13, 13)]), 4)), t["BRILLO"], 0.25)
+    volumen(base, forma(lambda d: d.caja(-41.2, 14.5, -39.6, 25.5, 0.8)), t["CUERPO"], t["CUERPO_ABAJO"], 14, 26, t["LUZ"], 0.3)
+    perilla(base, viva, 36, 20, 6.6)
+    return base, viva, (13, 20)
 
 
 def curva(*puntos, pasos=14):
@@ -369,7 +373,7 @@ def guardian(t):
     return base, viva, (8, 22.6)
 
 
-APARATOS = {"original": consola, "relieve": escultura, "analogico": camara, "abismo": bicho, "ruinas": guardian}
+APARATOS = {"original": consola, "relieve": escultura, "analogico": radio, "abismo": bicho, "ruinas": guardian}
 
 
 def generar_aparato(tema):

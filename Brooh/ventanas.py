@@ -308,7 +308,7 @@ class VentanaPintada(QWidget):
         return resorte[0]
 
     def sonido_de(self, zona):
-        return "tic" if zona.startswith("sec=") or "=" in zona else "clic"
+        """Tocar no suena; encender algo sí (ver Ajustes)."""
 
     def al_tocar(self, zona, punto):
         if zona == "cerrar":
@@ -775,16 +775,11 @@ class VentanaManual(VentanaPintada):
             self.close()
             self.brooh.ver_recorrido()
 
-    def sonido_de(self, zona):
-        return "tic"
-
     def keyPressEvent(self, evento):
         if evento.key() in (Qt.Key_Right, Qt.Key_PageDown, Qt.Key_Space):
             self.ir(self.pliego + 1)
-            self.brooh.sonar("tic")
         elif evento.key() in (Qt.Key_Left, Qt.Key_PageUp):
             self.ir(self.pliego - 1)
-            self.brooh.sonar("tic")
         else:
             super().keyPressEvent(evento)
 
@@ -950,12 +945,8 @@ class VentanaManual(VentanaPintada):
 
 class VentanaAjustes(VentanaPintada):
     def sonido_de(self, zona):
-        if zona.startswith(("sonido_estilo=", "volumen_sonidos=")):
-            return None                                   # suena el nuevo, después de cambiarlo (vista previa)
         fila = next((f for f in self.filas() if f[1] == zona), None)
-        if fila is not None and fila[0] == "interruptor":
-            return "apagar" if fila[4] else "encender"
-        return super().sonido_de(zona)
+        return "encender" if fila is not None and fila[0] == "interruptor" and not fila[4] else None
 
     """Todos los ajustes de Brooh en un solo lugar, ordenados por secciones."""
     ANCHO, ALTO, TITULO = 720, 608, "Ajustes"
@@ -990,10 +981,8 @@ class VentanaAjustes(VentanaPintada):
                      c["mover_libre"]),
                     ("interruptor", "no_molestar", "No molestar", "Sin avisos", c.get("no_molestar")),
                     ("interruptor", "habla", "Brooh habla", "Platica, te anima y te recuerda cosas", c.get("habla", True)),
-                    ("interruptor", "sonidos", "Sonidos", "Al tocar botones", c.get("sonidos", True)),
-                    ("segmentos", "sonido_estilo", "Tipo de sonido", "Tócalos para oírlos", c.get("sonido_estilo", "suave"),
-                     PAQUETES_SONIDO),
-                    ("segmentos", "volumen_sonidos", "Volumen de los sonidos", "",
+                    ("interruptor", "sonidos", "Sonidos", "Al terminar algo, en un aviso y al encender", c.get("sonidos", True)),
+                    ("segmentos", "volumen_sonidos", "Volumen de los sonidos", "Cada apariencia tiene los suyos",
                      c.get("volumen_sonidos", "medio"), [("bajo", "Bajo"), ("medio", "Medio"), ("alto", "Alto")]),
                     ("interruptor", "intro", "Saludo de Brooh", "Al abrir y al salir", c.get("intro", True)),
                     ("segmentos", "trato", "Cómo te llamo", "Al saludarte", c.get("trato", "nombre"), TRATOS),
@@ -1005,6 +994,8 @@ class VentanaAjustes(VentanaPintada):
 
                      ("segmentos", "escala", "Tamaño de Brooh", "Para leer mejor",
                       c.get("escala", "estandar"), [(cl, n) for cl, n, _ in ESCALAS]),
+                     ("segmentos", "lugar", "Lugar de Brooh", "Arriba o en un costado", c.get("lugar", "arriba"),
+                      [("arriba", "Arriba"), ("izquierda", "Izquierda"), ("derecha", "Derecha")]),
                      ("interruptor", "brooh_calido", "Luz cálida de noche", "Ojos más suaves para descansar",
                       c.get("brooh_calido", True)),
                      ("interruptor", "mini_brooh", "Mini Brooh", "Pasea por las ventanillas",
@@ -1042,6 +1033,11 @@ class VentanaAjustes(VentanaPintada):
                      ("boton", "ciudad", "Ciudad del clima", c.get("ciudad_clima") or ciudad_de_mi_zona(), "Cambiar")]
             if not mac:
                 filas.append(("interruptor", "modo_juego", "Modo juego", "Cuadros por segundo al jugar", c["modo_juego"]))
+                if c["modo_juego"]:
+                    filas += [("segmentos", "fps_alto", "Barra de FPS", "En el juego usa pantalla sin bordes",
+                               c.get("fps_alto", "arriba"), [("arriba", "Arriba"), ("abajo", "Abajo")]),
+                              ("segmentos", "fps_lado", "Lado de la barra", "", c.get("fps_lado", "izquierda"),
+                               [("izquierda", "Izquierda"), ("centro", "Centro"), ("derecha", "Derecha")])]
             return filas
         if self.seccion == "vistas":
             islas = (("musica", "Música", "Portada · canción · progreso"), ("hoy", "Hoy", "Hora · clima · día"),

@@ -321,7 +321,7 @@ class Correo(QObject):
         self.escena = {"correo": nuevos[0], "mas": len(nuevos) - 1, "desde": time.monotonic()}
         self.avisados += [c["id"] for c in nuevos]
         self.guardar()
-        b.sonar("encender")
+        b.sonar("aviso")
 
     def rect_aviso(self):
         """Dónde sale, debajo de Brooh dormido. None si no hay aviso (o si ya despertaste a Brooh)."""
@@ -330,6 +330,8 @@ class Correo(QObject):
         if time.monotonic() - self.escena["desde"] > DURA_AVISO or self.brooh.apertura > 0.05:
             self.escena = None
             return None
+        if self.brooh.al_lado():                        # Brooh en un costado: junto a él
+            return self.brooh.junto_a_pastilla(320, 70)
         return QRectF(VENTANA_ANCHO / 2 - 160, 20 if self.brooh.enrollado_k > 0.5 else 46, 320, 70)
 
     def pintar_aviso(self, p):
@@ -408,6 +410,14 @@ class Correo(QObject):
         if not self.conectado:
             return {"co_conectar": self.brooh.rect_soltar()}
         zonas = {}
+        if self.brooh.al_lado():                        # en un costado: tarjetas de dos renglones, y caben más
+            a = self.brooh.adentro
+            for i, _ in enumerate(self.correos[self.desde:self.desde + self.por_pagina()]):
+                y = 66 + i * 44
+                zonas[f"co_quitar_{self.desde + i}"] = a(158, y, 180, y + 20)
+                zonas[f"co_abrir_{self.desde + i}"] = a(0, y, 180, y + 40)
+            zonas["co_revisar"] = a(0, 310, 180, 332)
+            return zonas
         for i, _ in enumerate(self.correos[self.desde:self.desde + POR_PAGINA]):
             y = 35 + i * 20
             zonas[f"co_quitar_{self.desde + i}"] = rect_en_pantalla(PANTALLA_ANCHO - MARGEN - 20, y, PANTALLA_ANCHO - MARGEN, y + 18)
@@ -442,8 +452,11 @@ class Correo(QObject):
         self.rueda(0)
         self.guardar()
 
+    def por_pagina(self):
+        return 5 if self.brooh.al_lado() else POR_PAGINA
+
     def rueda(self, pasos):
-        self.desde = int(limitar(self.desde + pasos, 0, max(0, len(self.correos) - POR_PAGINA)))
+        self.desde = int(limitar(self.desde + pasos, 0, max(0, len(self.correos) - self.por_pagina())))
 
     def texto_de_abajo(self):
         if self.revisando:
@@ -451,8 +464,8 @@ class Correo(QObject):
         if self.estado:
             return self.estado
         total = len(self.correos)
-        if total > POR_PAGINA:
-            return f"{self.desde + 1}–{min(total, self.desde + POR_PAGINA)} de {total} · usa la rueda"
+        if total > self.por_pagina():
+            return f"{self.desde + 1}–{min(total, self.desde + self.por_pagina())} de {total} · usa la rueda"
         return f"Menos importantes, escondidos: {self.escondidos}" if self.escondidos else "Solo lo importante, sin leer"
 
     def pintar(self, p):
@@ -465,7 +478,8 @@ class Correo(QObject):
         claro = b.config["tema"] == "claro"
         tenue = lambda a: QColor(0, 0, 0, a) if claro else QColor(255, 255, 255, a)
         zonas, opacidad = self.zonas(), p.opacity()
-        for i, correo in enumerate(self.correos[self.desde:self.desde + POR_PAGINA]):
+        lado = b.al_lado()
+        for i, correo in enumerate(self.correos[self.desde:self.desde + self.por_pagina()]):
             n = self.desde + i
             caja = zonas[f"co_abrir_{n}"]
             quitar, encima = b.zona_bajo_mouse == f"co_quitar_{n}", b.zona_bajo_mouse in (f"co_abrir_{n}", f"co_quitar_{n}")
@@ -476,22 +490,24 @@ class Correo(QObject):
             p.setPen(Qt.NoPen)
             p.setBrush(tenue(26 if encima else 10))
             p.drawRoundedRect(caja, 7, 7)
-            pintar_sobre(p, QPointF(caja.left() + 14, caja.center().y() + 1), 1.0, 1.0 if encima else 0.0)
+            arriba = QRectF(caja.left(), caja.top() + 3, caja.width(), 17) if lado else caja      # parada: nombre y, debajo, asunto
+            pintar_sobre(p, QPointF(caja.left() + 14, arriba.center().y() + 1), 1.0, 1.0 if encima else 0.0)
             hora = hace_cuanto(correo["cuando"])
             p.setFont(b.fuente_negrita)
             nombre = p.fontMetrics().elidedText(correo["de"], Qt.ElideRight, 96)
             p.setPen(COLOR_TEXTO)
-            p.drawText(QRectF(caja.left() + 28, caja.top(), 100, caja.height()), Qt.AlignVCenter | Qt.AlignLeft, nombre)
+            p.drawText(QRectF(caja.left() + 28, arriba.top(), 100, arriba.height()), Qt.AlignVCenter | Qt.AlignLeft, nombre)
             p.setFont(b.fuente_texto)
             p.setPen(COLOR_TEXTO_SUAVE)
             fin = caja.right() - 10 - p.fontMetrics().horizontalAdvance(hora)
-            p.drawText(QRectF(caja.left() + 130, caja.top(), fin - 8 - caja.left() - 130, caja.height()), Qt.AlignVCenter | Qt.AlignLeft,
-                       p.fontMetrics().elidedText(correo["asunto"], Qt.ElideRight, int(fin - 8 - caja.left() - 130)))
+            asunto = QRectF(caja.left() + 8, caja.top() + 20, caja.width() - 16, 16) if lado else \
+                QRectF(caja.left() + 130, caja.top(), fin - 8 - caja.left() - 130, caja.height())
+            p.drawText(asunto, Qt.AlignVCenter | Qt.AlignLeft, p.fontMetrics().elidedText(correo["asunto"], Qt.ElideRight, int(asunto.width())))
             if encima:                                     # con el mouse encima, la hora se vuelve una ✕
                 pintar_icono(p, "close", zonas[f"co_quitar_{n}"].center(), 0.8, COLOR_ROJO if quitar else COLOR_TEXTO_GRIS)
             else:
                 p.setPen(COLOR_TEXTO_GRIS)
-                p.drawText(caja.adjusted(0, 0, -8, 0), Qt.AlignVCenter | Qt.AlignRight, hora)
+                p.drawText(arriba.adjusted(0, 0, -8, 0), Qt.AlignVCenter | Qt.AlignRight, hora)
             p.restore()
         if not self.conectado:
             return
@@ -504,7 +520,7 @@ class Correo(QObject):
         p.setPen(COLOR_TEXTO if encima else COLOR_TEXTO_SUAVE)
         p.drawText(boton, Qt.AlignCenter, "Revisar")
         p.setPen(COLOR_TEXTO_GRIS)
-        abajo = rect_en_pantalla(MARGEN + 2, 95, PANTALLA_ANCHO - 70, 109)
+        abajo = b.adentro(2, 288, 178, 306) if lado else rect_en_pantalla(MARGEN + 2, 95, PANTALLA_ANCHO - 70, 109)
         p.drawText(abajo, Qt.AlignVCenter | Qt.AlignLeft, p.fontMetrics().elidedText(self.texto_de_abajo(), Qt.ElideRight, int(abajo.width())))
 
     def pintar_vacio(self, p, ahora):
@@ -516,20 +532,22 @@ class Correo(QObject):
             p.setPen(QPen(COLOR_LUZ if encima else COLOR_LINEA, 1.2, Qt.DashLine))
             p.setBrush(con_transparencia(COLOR_LUZ, 30 if encima else 0))
             p.drawRoundedRect(b.rect_soltar().adjusted(1, 1, -1, -1), 12, 12)
-        izquierda = PANTALLA_X + 62
+        lado = b.al_lado()                                  # en un costado: tu personaje arriba y el texto debajo
+        izquierda, piso = (b.adentro(66, 0, 66, 0).x(), b.adentro(0, 176, 0, 176).y()) if lado else (PANTALLA_X + 62, 72)
         p.save()
-        p.translate(izquierda, 72)
+        p.translate(izquierda, piso)
         pintar_mini(p, c.get("mini_personaje", "brooh"), colores_de_estilo(c.get("estilo", "original"), c.get("tono", "claro")),
                     t=ahora, apertura=1.0 if encima or not self.conectado else 0.0, feliz=encima, voltea=0.5)
         p.restore()
-        pintar_sobre(p, QPointF(izquierda + 36, 80), 1.5, 0.0 if self.conectado else 0.5 + 0.5 * math.sin(ahora * 2))
+        pintar_sobre(p, QPointF(izquierda + 36, piso + 8), 1.5, 0.0 if self.conectado else 0.5 + 0.5 * math.sin(ahora * 2))
         primera, segunda = ("Nada importante por ahora", "Si llega algo, te lo traigo") if self.conectado else \
             ("Conecta tu Gmail", "Te enseño solo lo importante")
         if self.revisando and self.ultima_vez is None:
             primera, segunda = "Abriendo tu correo", "La primera vez tarda un poquito"
         p.setFont(b.fuente_negrita)
         p.setPen(COLOR_TEXTO)
-        p.drawText(rect_en_pantalla(128, 52, PANTALLA_ANCHO - MARGEN, 68), Qt.AlignVCenter | Qt.AlignLeft, primera)
+        como = Qt.AlignHCenter | Qt.AlignTop | Qt.TextWordWrap if lado else Qt.AlignVCenter | Qt.AlignLeft
+        p.drawText(b.adentro(8, 198, 172, 216) if lado else rect_en_pantalla(128, 52, PANTALLA_ANCHO - MARGEN, 68), como, primera)
         p.setFont(b.fuente_texto)
         p.setPen(COLOR_TEXTO_SUAVE)
-        p.drawText(rect_en_pantalla(128, 69, PANTALLA_ANCHO - MARGEN, 84), Qt.AlignVCenter | Qt.AlignLeft, segunda)
+        p.drawText(b.adentro(8, 217, 172, 260) if lado else rect_en_pantalla(128, 69, PANTALLA_ANCHO - MARGEN, 84), como, segunda)

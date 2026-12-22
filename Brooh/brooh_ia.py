@@ -1782,21 +1782,21 @@ def calcular_paleta(colores):
     letras = colores.get("letras") or {}
     principal = {
         "laca": ("qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #3e74ff, stop:1 #224edc)", "#ffffff", "none"),
-        "camara": ("qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #e6c27a, stop:1 #9c7a3c)", "#1b1508", "1px solid #6b5326"),
+        "tela": ("qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #ff9f68, stop:1 #e07d44)", "#241106", "none"),
         "piedra": ("qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #e3bd68, stop:1 #8f6a24)", "#20180a", "1px solid #5a4214"),
         "abismo": ("rgba(191,227,255,0.10)", "#e4eefc", "1px solid #c4d2eb"),
         "relieve": ("qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f4f4f5, stop:1 #cfd0d3)", "#141416", "none"),
     }.get(material)
     PALETA.update({"material": material,
-                   "radio": {"laca": 1.1, "relieve": 1.1, "camara": 0.45, "abismo": 0.25, "piedra": 0.45}.get(material, 1.0),
+                   "radio": {"laca": 1.1, "relieve": 1.1, "tela": 1.0, "abismo": 0.25, "piedra": 0.45}.get(material, 1.0),
                    "principal": principal, "fuente_titulo": letras.get("titulo"), "fuente_numero": letras.get("numero")})
     _CARAS.clear()
     return PALETA
 
 
 def _hoja_del_material(hoja):
-    """Ajusta la hoja de estilo al material: esquinas más rectas (cámara, abismo, piedra), el botón principal
-    de latón, oro o plata, y las letras de títulos y números del estilo."""
+    """Ajusta la hoja de estilo al material: esquinas más rectas (abismo, piedra), el botón principal
+    naranja, oro o plata, y las letras de títulos y números del estilo."""
     p = PALETA
     escala = p.get("radio", 1.0)
     if escala != 1.0:
@@ -3372,7 +3372,7 @@ class FilaDescargaVoz(QWidget):
         self.pintar()
 
     def listo(self):
-        return brooh_voz.voz_natural_lista() if self.que == "voz" else brooh_voz.oido_listo()
+        return brooh_voz.voz_natural_lista() if self.que == "voz" else brooh_voz.oido_completo(self.que)
 
     def pintar(self):
         datos = brooh_voz.DESCARGAS[self.que]
@@ -3471,6 +3471,7 @@ class PanelVoz(QWidget):
         interior.addWidget(etiqueta("Su oído", "subtitulo"))
         if brooh_voz.oido_disponible():
             interior.addWidget(FilaDescargaVoz(nucleo, "oido"))
+            interior.addWidget(FilaDescargaVoz(nucleo, "oido_preciso"))
         else:
             interior.addWidget(etiqueta("Esta copia no trae el oído. Viene en el instalador completo.",
                                         "aviso"))
@@ -4081,6 +4082,8 @@ class InterruptorModo(QWidget):
 
     def sizeHint(self):
         return QSize(sum(self.anchos()) + 6, 30)
+
+    minimumSizeHint = sizeHint               # con letras anchas la fila no lo aplasta: «Investigar» se lee completo
 
     def poner(self, investigar, animar=True):
         if investigar != self.investigar:

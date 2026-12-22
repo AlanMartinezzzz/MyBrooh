@@ -20,7 +20,8 @@ así que no hay importaciones circulares.
 | `config.py` | Sección 3: `cargar_config` (ignora valores de otro tipo, ver `tipo_correcto` y `TIPOS_SI_VACIO`), `guardar_config` (migra nombres viejos) y `escribir_json`, con la que se guarda todo: `.tmp`, `fsync` y cambio de nombre. `leer_texto` abre textos en UTF-8, UTF-16 o el formato viejo de Windows |
 | `herramientas_pdf.py` | Sección 6: `convertir_varios`, `dividir_pdf`, `rotar_pdf`, `pdf_a_imagenes`, `HiloTrabajo`... |
 | `dibujos.py` | Sección 6b: `pintar_icono`, `pintar_ojos` (los usan Brooh y la ventanilla) |
-| `sonidos.py` | `Sonidos`: los clics, hechos con matemáticas |
+| `despertar.py` | Cómo se arma la pantalla al despertar en cada material: `resorte_de()`, `medida()`, `pintar_cuerpo()` y `pintar_acento()` |
+| `sonidos.py` | `Sonidos`: un instrumento por apariencia, hecho con matemáticas |
 | `captura.py` | Captura inteligente: recorte de pantalla, OCR (`LectorTexto`, guarda cada línea con su caja en `lineas`) y `pintar_traduccion()` (pinta la traducción en el lugar de cada línea) |
 | `traduccion.py` | Traducir una captura: el system prompt (`INSTRUCCIONES_TRADUCTOR`) y los arreglos de antes (`preparar_textos`) y después (`terminar_traducciones`). Funciones puras; las usa `TraductorImagen` |
 | `enfoque.py` | Modo enfoque, distracciones y tu progreso |
@@ -45,6 +46,7 @@ así que no hay importaciones circulares.
 | `hoja.py` | `Mesa`: la hoja abierta (páginas, texto, tinta y `hacer_pdf()`) |
 | `ventana_libreta.py` | `VentanaLibreta`: materias, Tareas y Apuntes, barra con pestañas, soltar tareas, entregar y repasar |
 | `celular.py` | `Recibidor` (servidor HTTP de la red local que solo recibe) y `VentanaCelular` (el QR con segno y lo que llegó) |
+| `costado.py` | `Costado`: Brooh en un costado, todo parado (riel de islas, selector y pantalla despierta) |
 | `correo.py` | `Correo`: lee los importantes de Gmail por IMAP, la lista y el aviso animado |
 | `ventana_brooh.py` | Sección 7: clase `Brooh`, en sub-secciones 7.1 a 7.14 |
 | `main.py` | Índice, lista de módulos y arranque (`if __name__ == "__main__"`) |
@@ -73,7 +75,7 @@ Así la animación es fluida y no depende del sistema de ventanas.
 
 En cada `paso_de_animacion()`:
 1. Revisa si el mouse está sobre la isla y decide si debe estar abierta.
-2. Mueve `self.apertura` (0 = dormido, 1 = despierto) con un resorte: `velocidad_apertura`, atracción `0.32`, freno `0.68`.
+2. Mueve `self.apertura` (0 = dormido, 1 = despierto) con un resorte: `velocidad_apertura` y la atracción y el freno de su material (`despertar.resorte_de()`), casi sin rebote.
 3. Actualiza la **máscara** (`setMask`) para que los clics fuera de la isla pasen a las ventanas de abajo.
 4. Avanza el inventario (`inv_ms`), el brillo y las sacudidas de las casillas, y el parpadeo del mando.
 5. Pide redibujar con `update()`; dormido redibuja menos para ahorrar batería.
@@ -82,15 +84,16 @@ En cada `paso_de_animacion()`:
 
 ## Brooh dormido
 Cuando `self.apertura` es casi 0, `paintEvent` llama a `pintar_dormido()`:
-- `dormido_base{sufijo}.png`: el aparato de cada estilo, con su sombra (consola, mando, control, cámara, bicho o
+- `dormido_base{sufijo}.png`: el aparato de cada estilo, con su sombra (consola, mando, control, radio, bicho o
   guardián; tabla `APARATOS`). Las sombras ya vienen dibujadas en la imagen (se generan con `diseño/generar_dormido.py`), porque calcular desenfoques
   en cada cuadro sería lento.
 - `dormido_vivo{sufijo}.png`: lo que se mueve o alumbra. `pintar_cuerpo_dormido()` separa sus dos mitades en Original y en
   las demás cambia su opacidad con la respiración y con el golpe de la música. Estándar no tiene.
+  La de Analógico es la marca de su perilla: `pintar_perilla()` la gira (también en el costado).
   La de Abismo trae cinco piezas, una debajo de otra; `pintar_bicho()` las mueve por separado.
 - El reflejo del material: `luz_del_mouse(pintor, rect)` da la franja diagonal que sigue al mouse (pasado a las medidas
   del pintor con `worldTransform().inverted()`) y su opacidad: 0.05 lejos y hasta 0.25 cerca; ×0.55 en piedra y ×0.7 en
-  cámara. `pintar_brillo()` la recorta con la silueta de `img_dormido` (dos veces, para que su sombra medio transparente
+  tela. `pintar_brillo()` la recorta con la silueta de `img_dormido` (dos veces, para que su sombra medio transparente
   no brille); `pintar_reflejo()` la recorta con la forma de cada isla (`pintar_fondo_isla`) y de la pantalla despierta
   (×0.6, encima del contenido). Se pega con `CompositionMode_Screen`. Con el mouse cerca, `elegir_paso()` no baja el
   reloj, para que el reflejo no vaya a saltos.
@@ -104,8 +107,46 @@ La variable `sueño = 1 - limitar(apertura * 3)` hace la transición: el aparato
 - `despierto_base.png` (pre-generado): la pantalla de vidrio con su sombra, borde y reflejo.
 - `pintar_barra()` dibuja la barra (`BARRA`: zona, ícono, x, nombre) y `pintar_pantalla()` el contenido.
 - `rect_en_pantalla(x0, y0, x1, y1)` ubica rectángulos dentro de la pantalla (x = 0 es su borde izquierdo).
-- Al despertar, `paintEvent` escala todo desde arriba al centro (`escala_despierto()`).
+- **Despertar** (`despertar.py`): la imagen no se escala, se arma con sus piezas.
+  - `medida(a)` da el (ancho, alto) visible para una `apertura`; de ahí salen la máscara, el empuje de las islas y el dibujo.
+  - `pintar_cuerpo()` corta la imagen despierta y desliza cada parte: así las esquinas y la luz nunca se deforman.
+  - `pintar_acento()` pinta lo propio del material mientras se abre (tela, placas, grieta…), debajo de los ojos y botones.
+  - `pintar_botones_barra()` hace aparecer los botones del centro hacia las orillas.
+- **Ojos que viajan:** mientras `ojos_de_viaje()`, los ojos los pinta solo `pintar_ojos_de_viaje()`, entre
+  `lugar_ojos_dormido()` (sale de la imagen `dormido_ojos` o `lado_ojos` de cada estilo) y `ojos_despiertos()`. La
+  ventanilla empieza con los suyos en `ojos_en_tu_pantalla()`.
 - La máscara usa `despierto_silueta.png`: los clics fuera de la pantalla pasan a las ventanas de abajo.
+
+## Brooh en un costado
+`config["lugar"]` es `"arriba"`, `"izquierda"` o `"derecha"` (`lugar()` y `al_lado()`); `config["altura_lado"]` guarda el
+centro de Brooh en el monitor (`None` = a media altura). Todo lo de «Arriba» queda igual; en un costado cambia:
+- **Dónde está:** `costado.py` tiene la clase `Costado`, de la que hereda `Brooh`. Ahí viven las medidas (`MEDIDAS_LADO`,
+  `ABIERTAS_LADO`), los lugares y los dibujos parados. En `ventana_brooh.py` cada función pregunta primero `al_lado()`.
+- **La ventana** mide `ANCHO_LADO` (560) × `ALTO_LADO` (800, o lo que quepa) y va pegada a la orilla de `area_lado()`
+  (`availableGeometry`: sin barra de tareas ni Dock). `aplicar_posicion_lado()` guarda en `centro_lado` a qué altura de la
+  ventana duerme Brooh. `borde_lado()` es la orilla dentro de la ventana.
+- **Dormido:** cada estilo tiene un aparato hermano del de arriba, con otra función: mando de costado (Estándar),
+  pantalla con agarre azul (Original), fader de volumen (Relieve), la radio parada (Analógico), el bicho asomado (Abismo)
+  y una estela de piedra (Ruinas). Son imágenes `lado_base`, `lado_ojos` y `lado_vivo{sufijo}.png` de
+  `LADO_ANCHO × LADO_ALTO` (52 × 132), dibujadas para la orilla izquierda; `pintar_dormido_lado()` las voltea en la derecha.
+  La capa viva se mueve así: el agarre de Original se separa con `rapidos`, la perilla de Relieve sube con `golpe` y en
+  los demás respira su luz. `rect_pastilla()` (42 × 116) es lo que se ve: lo usan `mouse_sobre_trapecio()` y la máscara.
+- **El riel (`riel()`):** da el lugar de Brooh y de cada isla en una sola columna; cada pieza empieza donde termina la
+  anterior, así no se pueden encimar. Si no cabe a esa altura, sube o baja entero. Todos los `rect_isla_*` salen de ahí.
+- **Vistas:** `niveles_lado()` empieza con las que eligió el usuario y, si no caben en la ventana, baja una vista a las demás;
+  `ultima_vista` (la última que cambió) es la última en bajar. No toca `config`: en «Arriba» siguen como las eligió.
+  `encoger_islas()` no achica nada en un costado, porque ahí ya se miden a su tamaño.
+- **Selector:** `rect_vistas_lado()` (60 × 78) va al lado de la isla del mouse; `esquivar()` lo recorre si cae sobre otra cosa.
+- **Despertar como cajón:** no escala. La pantalla parada mide `DESPIERTO_LADO` (240 × 348) y usa `lado_despierto{sufijo}.png`.
+  `cajon()` dice cuántos píxeles salieron y `pintar_despierto_lado()` recorta lo que aún no sale. Las islas se van a la orilla.
+- **Contenido parado:** `adentro(x0, y0, x1, y1)` es el `rect_en_pantalla()` de un costado: x de 0 a `DENTRO_ANCHO` (180). La
+  barra de botones es la misma `BARRA`; `punto_barra()` la pone parada. `pintar_capa_pantalla(..., colgada=False)` la redondea
+  también arriba, y los ambientes guardan sus adornos de la orilla cuando la pantalla es angosta (`_parada()`).
+- **Junto a Brooh:** `junto_a_pastilla(ancho, alto)` pone la burbuja, los botones rápidos, el aviso del correo y la pista,
+  con la flecha hacia él. Las rayitas de las islas guardadas (`rayitas_lado()`) y la cejita (22 × 52) van en la orilla.
+- **Arrastrar:** en un costado se arrastra siempre, solo en vertical; al soltar se guarda `altura_lado`.
+- Sin alitas de música ni rodillo de enrollar. `main.arrancar()` no hace la entrada con maleta en un costado.
+- Pruebas: `prueba_costado.py`.
 
 ## Pantallas (`self.pantalla`)
 | Valor | Qué muestra | Se llega desde |
@@ -185,7 +226,7 @@ y `accion(zona)` hace lo que corresponde. En **modo depuración** todas las zona
   dibuja la bocinita (aro, cono que crece con `golpe` y ondita con `bombo`). El color de todo eso es `luz_musica()`:
   `COLOR_LUZ` de la apariencia, o `COLOR_TEXTO` en Relieve claro.
 - **Islas por apariencia:** `_pintar_superficie(tipo="isla")` en `materiales.py` agrega un detalle fijo por material
-  (laca: brillo arriba; relieve: ranura; cámara: costura; abismo: plancton; piedra: musgo con `hoja()`); Estándar lo
+  (laca: brillo arriba; relieve: ranura; tela: canto de aluminio; abismo: plancton; piedra: musgo con `hoja()`); Estándar lo
   pinta `pintar_fondo_isla`. `pintar_latido_isla` traza el borde con `luz_musica()` y alfa según `golpe`.
 - **Baile:** `Oido.golpes` guarda la hora de cada bombo. `Oido.baile()` saca el tempo (promedio de la mitad central de
   los intervalos) y si el bombo cae parejo: `tranquila` (sin bombo o menos de 75 por minuto), `urbana` (75 a 105),
@@ -273,7 +314,6 @@ y `accion(zona)` hace lo que corresponde. En **modo depuración** todas las zona
   cuánto se agranda y siempre da píxeles enteros de la pantalla. La demo (`Demo`) va encima. `letras_de()` acomoda el texto en celdas y `escribir()` lo va mostrando.
 - Para agregar un paso: una línea en `CAPITULOS` y, en `ayuda.py`, un método `demo_…` en `Demo`. El texto debe caber en
   tres renglones; lo revisa `prueba_mini_y_repisa.py`.
-- Los sonidos `letra` y `objeto` son ondas cuadradas suaves (`retro()` en `sonidos.py`).
 - Hay un solo Brooh. `fuera` dice si salió de casa y `con` a qué `MiniBrooh` fue. `MiniBrooh.revisar()` decide a quién le
   toca y llama a `ir_con(mini)`, o a `ir_con(None)` para volver a casa. Al llegar, `llegar_de_viaje()` le da el relevo.
 - Sus ojos: `Brooh.animar_ojos()` mueve `ojos_k` (0 = anda fuera, 1 = en casa) y `ojos_titulo` (0 = en el centro, 1 = junto
@@ -516,9 +556,9 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
   - `ventanas` y `texto`: el fondo y el texto de Ajustes, el Manual y la bienvenida;
   - `papel`: las hojas del Manual;
   - `cuerpo`: el cuerpo de Brooh en Brooh IA;
-  - `ambiente`: el lugar donde vive, una clave de `AMBIENTES` (`cocina`, `cristal`, `taller`, `visor`, `caverna` o `selva`);
+  - `ambiente`: el lugar donde vive, una clave de `AMBIENTES` (`cocina`, `cristal`, `taller`, `radio`, `caverna` o `selva`);
   - `sufijo`: el de sus imágenes y su ícono;
-  - `material`: `laca` (Original), `vidrio` (Estándar), `relieve`, `camara`, `abismo` o `piedra` (ver `materiales.py`);
+  - `material`: `laca` (Original), `vidrio` (Estándar), `relieve`, `tela`, `abismo` o `piedra` (ver `materiales.py`);
   - `letras`: la familia de cada papel (`texto`, `titulo`, `numero`, `etiqueta`, `frase`) y `mayusculas`,
     `espacio`, `escala`, `escala_titulo` y `cursiva`.
 - **Letras:** `cargar_fuentes()` (la llama `main.py` después de crear la `QApplication`) carga los `.ttf` de
@@ -539,7 +579,13 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
   `despierto_base{sufijo}.png`. Si falta alguna, usa la de Estándar (menos la viva, que es opcional).
 - `pintar_ambiente()` (`dibujos.py`) dibuja el lugar de cada estilo con su función de `AMBIENTES`, detrás del texto:
   - lo llaman `pintar_vidrio()` (Brooh despierto, ventanilla, isla de enfoque) y `VentanaPintada.paintEvent()`;
-  - cada partícula sale de `_azar_fijo(i)` y del tiempo, sin guardar listas.
+  - cada partícula sale de `_azar_fijo(i)` y del tiempo, sin guardar listas;
+  - `pintar_senal()` pinta lo que acompaña al mouse en cada apariencia (tabla `SENALES`, una función por ambiente). Va encima de la
+    pantalla despierta, salvo las de `SENALES_DETRAS` (Estándar y Relieve), que son del fondo y `fuerza_senal()` atenúa donde hay texto; siempre en el lugar exacto del mouse (`raton(..., exacto=True)`). `_RATON` guarda además su velocidad (`vel`), cuánto
+    ha recorrido (`giro`) y por dónde pasó en los últimos `ESTELA` segundos (`pasos`).
+    `mouseMoveEvent` la redibuja al instante, sin esperar al reloj, y como mucho cada 6 ms.
+  - `raton(pintor, rect)` les dice dónde está el mouse y cuánto caso hacerle (0 a 1): lo sigue con retraso y se olvida de él
+    a los 1.5 s quieto. Se calcula una vez por cuadro para todas las ventanas.
 - **Cambiar de estilo reinicia Brooh.** `aplicar_ajuste("estilo" | "tono")` guarda y llama a
   `cambiar_estilo_reiniciando()`:
   0. si `ocupado_para_reiniciar()` devuelve algo (sesión de enfoque viva, pantalla `enfoque_fin` o `respirar`, o
@@ -567,9 +613,10 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
 
 ## Materiales (`materiales.py`)
 Pinta las piezas con el material del estilo. Cada función devuelve `None` o `False` en Estándar (`vidrio`), y
-quien la llama dibuja lo de siempre; así Estándar no cambia.
+quien la llama dibuja lo de siempre; así Estándar no cambia, salvo por
+su luz de abajo.
 - `pintar_superficie(pintor, rect, radio, tipo)`: el cuerpo de una ventana, isla, tarjeta o barra
-  (relieve con sombras, cámara con tornillos y filete de latón, abismo con filo de plata y adornos en las esquinas,
+  (relieve con sombras, tela: grafito con canto de aluminio y la barra de cuero, abismo con filo de plata y adornos en las esquinas,
   piedra con grano, remaches, filo de oro y musgo). Devuelve la forma.
 - `pintar_capa_pantalla(...)`: el acabado de la pantalla de Brooh, la ventanilla y la isla de enfoque (en lugar de
   `pintar_vidrio`).
@@ -577,10 +624,14 @@ quien la llama dibuja lo de siempre; así Estándar no cambia.
   del texto.
 - `pintar_interruptor_material`, `pintar_pozo` + `pintar_opcion_elegida` (selector de segmentos),
   `pintar_eleccion_menu`, `pintar_fila_material` y `pintar_separador_material`.
-- `radio_isla(rect)`: compactas son una pastilla; extendidas, una tarjeta con `RADIO_ISLA`. `tira_de_luz(...)`: la luz de Original.
+- `radio_isla(rect)`: compactas son una pastilla; extendidas, una tarjeta con `RADIO_ISLA`.
+- `luz_de_abajo(pintor, rect, radio, fuerza, color)`: la luz de la orilla de abajo de Brooh, sus islas y su pantalla. Cada
+  material tiene la suya en `LUCES` (`_luz_tira`, `_luz_vidrio`, `_luz_ranura`, `_luz_nivel`, `_luz_plancton`,
+  `_luz_grieta`). `fuerza` sube con la música y se redondea de 0.04 en 0.04: cada nivel se dibuja una vez y se pega con
+  `dibujo_guardado`. `pintar_luz_dormido()` y `pintar_dormido_lado()` dicen dónde queda la orilla de cada aparato.
 - Tablas: `RADIO_VENTANA`, `RADIO_ISLA` y `RADIO_BOTON_MATERIAL` (qué tan redondas son las esquinas).
 - Brooh IA: `colores_ia()` le pasa `material` y `letras`; `_hoja_del_material()` (`brooh_ia.py`) ajusta las
-  esquinas, el botón principal (latón, oro, plata o blanco) y las letras de títulos y números.
+  esquinas, el botón principal (naranja, oro, plata o blanco) y las letras de títulos y números.
 
 ## Depuración
 - `probar.bat` define `BROOH_DEPURAR=1` → `MODO_DEPURACION = True`.
@@ -609,7 +660,11 @@ quien la llama dibuja lo de siempre; así Estándar no cambia.
 - **Modo juego:** `LectorFPS(QThread)` detecta un juego en pantalla completa (`juego_en_pantalla()`), corre PresentMon
   (`--output_stdout`) solo mientras hay juego y calcula FPS con `MsBetweenPresents`. `BarraJuego(QWidget)` es una ventana
   aparte, siempre encima y transparente a los clics, con las letras y colores del estilo. `DescargaPresentMon`, `tengo_permiso_fps()`, `pedir_permiso_fps()`
-  (grupo S-1-5-32-559) resuelven lo necesario.
+  (grupo S-1-5-32-559) resuelven lo necesario. `nunca_activar()` le pone `WS_EX_NOACTIVATE`: un juego en pantalla completa
+  se minimiza si otra ventana le quita el primer plano. `Partida` junta los FPS (sin los 5 s de carga) y `resumen()` da el
+  promedio y el 5 % más bajo; `BarraJuego.seguir_partida()` la sigue y `terminar_partida()` la dice 20 s después de dejar
+  el juego. `pantalla_exclusiva()` (`SHQueryUserNotificationState` = 3) marca si fue exclusiva: entonces avisa una vez por
+  juego (`config["fps_avisados"]`) que use Sin bordes.
 - **Botones rápidos:** `RAPIDOS`, `zonas_rapidos()`, `pintar_rapidos()` (salen con `rapidos` 0→1 al acercar el mouse).
   Enrollado: `config["enrollado"]` + `enrollado_k` (todo lo dormido se escala hacia arriba) y `pintar_ceja()` con los ojos (la cejita flota a `arriba_islas()` de la orilla);
   la máscara queda en `rect_ceja()`. `islas_guardadas` fuerza las rayitas; `no_molestar` = despertar con clic + sin avisos.
@@ -769,9 +824,12 @@ El archivo tiene 13 partes:
   no, usa `QTextToSpeech` (winrt / darwin, voz en español). `limpiar_para_voz()` quita Markdown y código.
 - `Oido(QObject)`: graba con `QAudioSource` (16 kHz, mono) y detecta el silencio (mide el ruido en los primeros
   0.4 s; termina tras 1.3 s callado, 7 s sin hablar o 25 s en total). `HiloWhisper` transcribe con
-  `faster-whisper` (modelo `base`, CPU, int8), cargado una sola vez.
+  `faster-whisper` (CPU, int8), cargado una sola vez. `preparar_audio()` limpia y nivela antes de transcribir.
+- Hay dos oídos (`OIDOS`): `oido` (modelo `base`) y `oido_preciso` (`small`). `carpeta_oido()` usa el preciso si está completo.
+- `PISTA_OIDO` y `corregir_oido()` (`brooh_acciones.py`): la pista le da a Whisper el vocabulario de tus órdenes, y después
+  se corrigen los nombres mal oídos comparándolos con tus apps.
 - `HiloDescargaVoz(que)`: descarga la voz (`voz`: Piper + `es_MX-claude-high`, ~85 MB, solo Windows) o el oído
-  (`oido`: `Systran/faster-whisper-base`, ~145 MB) a `~/.brooh/voz/`, escribe a `.parcial`, renombra al
+  (`Systran/faster-whisper-base`, ~145 MB, o `-small`, ~486 MB) a `~/.brooh/voz/`, escribe a `.parcial`, renombra al
   terminar y revisa que el zip no escriba fuera de su carpeta.
 ## Progreso y Brooh vivo (secciones 7 y 9)
 - `~/.brooh/progreso.json`: `enfoque` {día: minutos}, `hechas` {día: n, de versiones anteriores}, `xp`. `calcular_racha` cuenta días
@@ -885,12 +943,13 @@ El archivo tiene 13 partes:
   `pintar_boton_redondo()` (botón-esfera 3D).
 
 ## Sonidos (1.0 Beta 2)
-- `_timbre(paquete)` define el "instrumento" de cada paquete (`PAQUETES_SONIDO`: suave, burbuja, madera,
-  cristal, tecla); `_recetas(paquete, volumen)` arma `clic`, `tic`, `encender`, `apagar` y `exito`; `_onda()`
-  los convierte en WAV (con entrada y salida suaves) dentro de `~/.brooh/sonidos/`, uno por paquete y volumen.
-- `Sonidos.sonar(nombre)` reproduce con lo que ya trae el sistema: `winsound` (Windows) o `NSSound` (Mac). No
-  usa QtMultimedia. Respeta `config["sonidos"]` y No molestar.
-- `Brooh.accion()` y `VentanaPintada.mouseReleaseEvent()` suenan con `sonido_de(zona)`.
+- `_timbre(material)` define el instrumento de cada apariencia y `_recetas(material, volumen)` arma `encender`, `aviso`,
+  `listo`, `exito`, `hola`, `adios` y `objeto`; `_onda()` los convierte en WAV (con entrada y salida suaves y sin agudos)
+  dentro de `~/.brooh/sonidos/`, uno por material y volumen.
+- `Sonidos.sonar(nombre)` reproduce con `QSoundEffect` en Windows y `NSSound` en Mac. Respeta `config["sonidos"]`,
+  y dos sonidos a menos de 0.25 s suenan como uno. Con No molestar callan los avisos y saludos; lo que pediste tú sí suena.
+- `Brooh.accion()` y `VentanaPintada.mouseReleaseEvent()` preguntan a `sonido_de(zona)`: solo devuelve `encender`, al prender un interruptor.
+- Si cambian las recetas, sube `VERSION_SONIDOS`: los `.wav` anteriores se borran solos.
 
 ## Datos
 | Archivo | Uso |
@@ -901,7 +960,7 @@ El archivo tiene 13 partes:
 | `~/.brooh/correo.json` | Correo: cuenta, clave cifrada (o `llavero`), `avisados` y `quitados` |
 | `~/.brooh/brooh.log` | Registro: acciones, conversiones y errores |
 | `~/.brooh/ia/` | Brooh IA: `ajustes.json` (la clave va cifrada o en el Llavero), `conversaciones.json`, `perfil.json`, `recuerdos.json` y `documentos/` |
-| `~/.brooh/voz/` | Descargas opcionales de voz: `piper/` (programa y voz natural), `whisper-base/` (el oído) y `audios/` (los `.wav` que se generan al hablar) |
+| `~/.brooh/voz/` | Descargas opcionales de voz: `piper/` (programa y voz natural), `whisper-base/` y `whisper-small/` (los oídos) y `audios/` (los `.wav` que se generan al hablar) |
 | Registro `HKCU\...\Run\Brooh` | Inicio automático con Windows |
 
 ## Dependencias
@@ -923,7 +982,7 @@ El archivo tiene 13 partes:
 | certifi | Certificados HTTPS (clima) en la app empaquetada de Mac |
 | pyobjc (Cocoa, Vision, Quartz) | Mac: ventanas en todos los escritorios, OCR y permiso de grabación de pantalla |
 | LibreOffice, Microsoft Office, Pages/Keynote/Numbers | Convertir documentos (opcionales; se usan si están) |
-| faster-whisper (+ ctranslate2) | El oído de Brooh IA: voz a texto en tu PC (modelo `base`, MIT) |
+| faster-whisper (+ ctranslate2) | El oído de Brooh IA: voz a texto en tu PC (modelos `base` y `small`, MIT) |
 | PySide6 QtMultimedia / QtTextToSpeech | Micrófono, reproducir la voz natural y voz del sistema |
 | Piper (programa externo, opcional, Windows) | Voz natural de Brooh IA; se descarga desde Brooh. Voz `es_MX-claude-high` |
 | Ollama (programa externo, opcional) | Cerebro local de Brooh IA; el modelo se descarga desde Brooh. Modelos: `qwen2.5` 1.5b/14b y `qwen3.5:4b` (Apache 2.0) y `llama3.2:3b` (Llama 3.2 Community License) |

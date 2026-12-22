@@ -13,13 +13,14 @@ registrar_tema(globals())          # recibe los colores nuevos cuando cambias de
 
 # ==================================================================
 #  SONIDOS: notas cortas y limpias hechas con matemáticas (no hay archivos que descargar)
+#  Cada apariencia tiene su instrumento. Solo suena lo importante: al terminar algo, en un aviso, al encender algo y al saludar.
 #  Las reglas para que acompañen y no molesten: entran suave, no tienen agudos ásperos, todas las notas son de la misma
-#  escala y ninguno pasa de su tope de volumen, escojas el paquete que escojas.
+#  escala y ninguno pasa de su tope de volumen.
 # ==================================================================
 CARPETA_SONIDOS = CARPETA_DATOS / "sonidos"
-VERSION_SONIDOS = 3                     # si cambias la receta, sube este número para que se vuelvan a crear
+VERSION_SONIDOS = 5                     # si cambias la receta, sube este número para que se vuelvan a crear
 TOPE_SONIDO = 0.26                      # lo más fuerte que llega a sonar Brooh, con el volumen en Alto (1 = todo lo que da la bocina)
-AGUDO_MAXIMO = 2600                     # Hz: de aquí para arriba se va apagando
+AGUDO_MAXIMO = 2000                     # Hz: de aquí para arriba se va apagando
 
 
 def _onda(duracion, muestra, tope):
@@ -45,64 +46,58 @@ def _onda(duracion, muestra, tope):
     return cabecera + datos
 
 
-PAQUETES_SONIDO = [("suave", "Gota"), ("burbuja", "Burbuja"), ("madera", "Madera"), ("cristal", "Cristal"),
-                   ("tecla", "Tecla")]
 VOLUMENES_SONIDO = {"bajo": 0.5, "medio": 0.7, "alto": 1.0}
 
 
-def _timbre(paquete):
-    """Cada paquete es un 'instrumento': nota(frecuencia, t) → amplitud. Devuelve también cuánto dura y su nota base."""
+def _timbre(material):
+    """El instrumento de cada apariencia: nota(frecuencia, t) → amplitud. Devuelve también cuánto dura y su nota base."""
     def entra(t, en):                                    # sube como una ola, sin chasquido
         return 0.5 - 0.5 * math.cos(math.pi * min(1.0, t / en))
 
     def tono(f, t, resbala=0.0, en=0.02):                # 'resbala': empieza más arriba (+) o más abajo (−) y llega a su nota
         return math.sin(2 * math.pi * f * (t + resbala * en * (1 - math.exp(-t / en))))
 
-    if paquete == "burbuja":                             # una burbujita: el tono sube y se acomoda
-        return lambda f, t: entra(t, 0.007) * tono(f, t, -0.42, 0.03) * math.exp(-t * 26), 0.17, 523.25
-    if paquete == "madera":                              # marimba: cálida, con un golpecito cuatro notas arriba
-        return (lambda f, t: entra(t, 0.004) * (tono(f, t) * math.exp(-t * 24) + 0.16 * tono(f * 4, t) * math.exp(-t * 90)),
-                0.19, 392.0)
-    if paquete == "cristal":                             # campanita que se queda un momento
-        return (lambda f, t: entra(t, 0.009) * (tono(f, t) + 0.14 * tono(f * 2, t) * math.exp(-t * 8)) * math.exp(-t * 12),
-                0.36, 783.99)
-    if paquete == "tecla":                               # una tecla sobre tela: grave y cortita
-        return lambda f, t: entra(t, 0.005) * (tono(f, t, 0.5, 0.008) + 0.2 * tono(f * 2, t)) * math.exp(-t * 48), 0.11, 293.66
-    return lambda f, t: entra(t, 0.006) * tono(f, t, 0.3, 0.014) * math.exp(-t * 28), 0.16, 440.0      # gota: redonda
+    def gota(f, t):                                      # Abismo: una gota en una cueva, con su eco
+        def cae(t):
+            return entra(t, 0.01) * tono(f, t, -0.35, 0.03) * math.exp(-t * 17) if t > 0 else 0.0
+        return cae(t) + 0.3 * cae(t - 0.14) + 0.1 * cae(t - 0.28)
+
+    def perilla(f, t):                                   # Analógico: el clic de una perilla y la nota tibia de una radio
+        aire = math.sin(12345.678 * math.sin(t * 91234.5))
+        return entra(t, 0.006) * (tono(f, t) + 0.22 * tono(f * 2, t)) * math.exp(-t * 15) + 0.14 * aire * entra(t, 0.002) * math.exp(-t * 160)
+    return {
+        # Original: un sintetizador cálido, dos voces casi iguales
+        "laca": (lambda f, t: entra(t, 0.018) * (tono(f, t) + 0.5 * tono(f * 1.004, t) + 0.16 * tono(f * 2, t)) * math.exp(-t * 11), 0.38, 349.23),
+        # Estándar: el canto de una copa
+        "vidrio": (lambda f, t: entra(t, 0.014) * (tono(f, t) + 0.1 * tono(f * 2.76, t) * math.exp(-t * 22)) * math.exp(-t * 9), 0.48, 523.25),
+        # Relieve: una tecla acolchada
+        "relieve": (lambda f, t: entra(t, 0.007) * (tono(f, t, 0.4, 0.01) + 0.14 * tono(f * 2, t)) * math.exp(-t * 24), 0.2, 293.66),
+        "tela": (perilla, 0.32, 329.63),
+        "abismo": (gota, 0.52, 392.0),
+        # Ruinas: una kalimba, láminas de metal sobre madera
+        "piedra": (lambda f, t: entra(t, 0.005) * (tono(f, t) + 0.18 * tono(f * 2, t) * math.exp(-t * 14)
+                                                   + 0.1 * tono(f * 5.4, t) * math.exp(-t * 60)) * math.exp(-t * 12), 0.4, 392.0),
+    }[material]
 
 
-def _recetas(paquete="suave", volumen=0.75):
-    """{nombre: (cuánto dura, muestra, su tope)}. Lo que suena seguido es lo más bajito."""
-    nota, dur, f = _timbre(paquete)
+def _recetas(material, volumen=0.7):
+    """{nombre: (cuánto dura, muestra, su tope)}. Lo que suena más seguido es lo más bajito."""
+    nota, dur, f = _timbre(material)
 
-    def notas(*factores, cada=0.09):                     # una tras otra, como una palabrita
+    def notas(*factores, cada=0.1):                      # una tras otra, como una palabrita
         return (dur + cada * (len(factores) - 1) + 0.05,
                 lambda t: sum(nota(f * factor, t - i * cada) for i, factor in enumerate(factores) if t > i * cada))
-
-    def soplo(dura):                                     # «puff»: aire suave que se va
-        azar, aire = random.Random(7), 0.0
-
-        def muestra(t):
-            nonlocal aire
-            aire += (azar.uniform(-1, 1) - aire) * (0.02 + 0.1 * math.exp(-t * 14))
-            return aire * math.sin(math.pi * min(1.0, t / dura) ** 0.6) * math.exp(-t * 2 / dura)
-        return dura, muestra
-
-    sonidos = {"letra": ((0.045, lambda t: math.sin(2 * math.pi * 440 * t) * math.sin(math.pi * min(1.0, t / 0.045))), 0.2),
-               "tic": ((dur * 0.8, lambda t: nota(f * 1.25, t)), 0.42),
-               "clic": (notas(1.0), 0.6),
-               "encender": (notas(1.0, 1.5, cada=0.07), 0.6), "apagar": (notas(1.5, 1.0, cada=0.07), 0.6),
-               "puffito": (soplo(0.2), 0.35), "puff": (soplo(0.4), 0.5),
-               "hola": (notas(1.0, 1.25, 1.5), 0.75), "adios": (notas(1.5, 1.25, 1.0), 0.75),
-               "objeto": (notas(1.0, 1.125, 1.25, 1.5, 2.0, cada=0.085), 0.8),
-               "exito": (notas(1.0, 1.25, 1.5, 2.0), 0.9)}
+    sonidos = {"encender": (notas(1.0, 1.5, cada=0.08), 0.45), "aviso": (notas(1.5, 1.25, cada=0.13), 0.6),
+               "listo": (notas(1.0, 1.25, 1.5), 0.6), "objeto": (notas(1.0, 1.5, 2.0), 0.6),
+               "hola": (notas(1.0, 1.25, 1.5), 0.65), "adios": (notas(1.5, 1.25, 1.0), 0.6),
+               "exito": (notas(1.0, 1.25, 1.5, 2.0), 0.85)}
     return {nombre: (*receta, TOPE_SONIDO * volumen * parte) for nombre, (receta, parte) in sonidos.items()}
 
 
 class Sonidos:
     """Reproduce los sonidos de Brooh con lo que ya trae cada sistema (sin librerías extra):
     Windows → winsound · Mac → NSSound. Si algo falla, simplemente no suena (nunca traba a Brooh).
-    Los .wav se crean la primera vez que eliges un paquete y volumen (después se reutilizan)."""
+    Los .wav se crean la primera vez que se usan con una apariencia y volumen (después se reutilizan)."""
 
     def __init__(self, config):
         self.config = config
@@ -111,18 +106,17 @@ class Sonidos:
         self.ultimo = 0.0
 
     def archivo(self, nombre):
-        paquete = self.config.get("sonido_estilo", "suave")
         volumen = self.config.get("volumen_sonidos", "medio")
-        clave = (paquete, volumen, nombre)
+        clave = (MATERIAL_ACTUAL, volumen, nombre)
         if clave not in self.archivos:
             try:
                 CARPETA_SONIDOS.mkdir(parents=True, exist_ok=True)
-                destino = CARPETA_SONIDOS / f"v{VERSION_SONIDOS}_{paquete}_{volumen}_{nombre}.wav"
+                destino = CARPETA_SONIDOS / f"v{VERSION_SONIDOS}_{MATERIAL_ACTUAL}_{volumen}_{nombre}.wav"
                 if not destino.exists():
                     for viejo in CARPETA_SONIDOS.glob("v*_*.wav"):              # los de recetas pasadas, que Brooh mismo creó
                         if not viejo.name.startswith(f"v{VERSION_SONIDOS}_"):
                             viejo.unlink(missing_ok=True)
-                    destino.write_bytes(_onda(*_recetas(paquete, VOLUMENES_SONIDO.get(volumen, 0.7))[nombre]))
+                    destino.write_bytes(_onda(*_recetas(MATERIAL_ACTUAL, VOLUMENES_SONIDO.get(volumen, 0.7))[nombre]))
                 self.archivos[clave] = destino
             except Exception as error:
                 registro.debug("Sin sonido %s: %s", clave, error)
@@ -141,11 +135,11 @@ class Sonidos:
             if archivo is not None and sys.platform == "win32":
                 self.efecto(archivo)
 
-    def sonar(self, nombre="clic"):
+    def sonar(self, nombre):
         if not nombre or not self.config.get("sonidos", True):
             return
         ahora = time.monotonic()
-        if ahora - self.ultimo < 0.05:                # dos clics pegados suenan a uno
+        if ahora - self.ultimo < 0.25:                # dos cosas a la vez suenan a una
             return
         self.ultimo = ahora
         archivo = self.archivo(nombre)

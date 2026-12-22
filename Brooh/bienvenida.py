@@ -382,7 +382,7 @@ class VentanaPoliticas(VentanaPintada):
         config = self.config()
         descripciones = {"original": "Negro y azul, como una cocina moderna", "estandar": "Gris oscuro y cristal, el primero",
                          "relieve": "Negro mate en relieve, sobrio",
-                         "analogico": "Carbón y latón, como una cámara", "abismo": "Azul noche, plata y motas de luz",
+                         "analogico": "Tela, aluminio y cuero, como una radio", "abismo": "Azul noche, plata y motas de luz",
                          "ruinas": "Piedra, oro viejo y luciérnagas"}
         elegido_ahora = estilo_valido(config.get("estilo", "original"))
         for i, (estilo, nombre) in enumerate(ESTILOS):

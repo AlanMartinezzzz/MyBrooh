@@ -16,9 +16,9 @@ CUADRITO = 2.5
 MITAD, ARRIBA, ABAJO = 16, 18, 6     # la hoja: 32 cuadritos de ancho, 18 sobre el suelo y 6 debajo (el fuego del robot)
 COLORES = {"arana": "#8d6fd1", "pixel": "#4fae7b", "mochi": "#e58f86", "ninja": "#4a5578", "robot": "#8fa3bd"}      # los demás: piel_de()
 CABEZA = {"arana": -10, "fantasma": -12}                   # la fila de arriba del cuerpo (los demás: -11; el mochi la cambia al moverse)
-PECHO = {"brooh": -5, "pixel": -5, "fantasma": -4}         # donde les cuelga la cámara (los demás: -3)
+PECHO = {"brooh": -5, "pixel": -5, "fantasma": -4}         # donde les cuelga la radio (los demás: -3)
 ROJO, ROJO_OSCURO, METAL, NARANJA, ROSA = map(QColor, ("#e0583f", "#a83a2a", "#c3c9d6", "#ff9a4d", "#f08bab"))
-LATON_MINI, CUERO, CAMARA, LENTE, HOJA, HOJA_OSCURA = map(QColor, ("#d9a441", "#6b4a2b", "#4b4e57", "#5fa8e8", "#8fc45a", "#5c8a3a"))
+PERILLA, CUERO, CUERO_OSCURO, TELA, HOJA, HOJA_OSCURA = map(QColor, ("#ff9254", "#b07246", "#8a5633", "#3a3736", "#8fc45a", "#5c8a3a"))
 AUDIFONO = QColor("#39445f")
 
 
@@ -247,19 +247,22 @@ def vestir_original(h, dibujo):
 
 
 def vestir_analogico(h, dibujo):
-    """Su cámara al cuello, que de vez en cuando toma una foto."""
+    """Su radio de bolsillo al cuello, que de vez en cuando suelta una notita."""
     if h.espalda:
-        h(CUERO, -4, h.cabeza + 4, 8, 1)                   # por atrás solo se ve la correa
+        h(CUERO_OSCURO, -4, h.cabeza + 4, 8, 1)            # por atrás solo se ve la correa
         return
     x, y = h.mira - 3, min(h.pecho, -3 - int(h.p.transform().dy() - ARRIBA))        # al respirar no se hunde en el piso
-    h(METAL, x, y, 6, 1)
-    h(LATON_MINI, x, y)
-    h(CAMARA, x, y + 1, 6, 2)
-    h(LENTE, x + 2, y + 1, 2, 2)
-    h(METAL, x + 2, y + 1)
-    if h.t % 7 < 0.18:                                     # el flash
-        h(QColor("#fff6dc"), x + 6, y - 2, 3, 3)
-        h(transparente("#fff6dc", 110), x + 5, y - 3, 5, 5)
+    h(METAL, x, y, 6, 3)
+    h(TELA, x + 1, y + 1, 3, 2)
+    h(PERILLA, x + 4, y + 1)
+    h(CUERO, x, y + 2)
+    sube = h.t % 7
+    if sube < 1.2:                                         # la notita sube y se apaga
+        nota = transparente("#ff9254", int(255 * (1 - sube / 1.2)))
+        alto = y - 3 - int(sube * 4)
+        h(nota, x + 7, alto, 1, 3)
+        h(nota, x + 6, alto + 2)
+        h(nota, x + 8, alto)
 
 
 def vestir_abismo(h, dibujo):

@@ -5,7 +5,7 @@ Cada estilo tiene un MATERIAL (temas.py → VARIANTES[...]["material"]):
     laca    → Original: puertas negras sin orillas y, abajo, una tira de luz azul que alumbra lo que tiene debajo
     vidrio  → Estándar: lo pinta cada archivo como siempre (aquí las funciones devuelven False o None)
     relieve → negro en relieve: lo que tocas sobresale (sombra oscura abajo, luz arriba) y lo elegido se hunde
-    camara  → panel de cámara: carbón, filo y tornillos de latón, ámbar para lo elegido
+    tela    → radio de hoy: grafito cálido, canto de aluminio satinado, cuero caramelo en la barra y naranja para lo elegido
     abismo  → caverna: marco de plata con filigrana en las esquinas, luz pálida que brilla
     piedra  → templo: piedra con grano, filo de oro, remaches y gemas
 
@@ -20,6 +20,7 @@ from ajustes import *
 from utilidades import *
 from temas import *
 from dibujos import *
+from dibujos import _azar_fijo
 
 registrar_tema(globals())          # recibe MATERIAL_ACTUAL y los colores cuando cambias de estilo
 
@@ -38,16 +39,16 @@ def guardada(aire):
     return envolver
 
 
-# Colores fijos de cada material (los del tema viven en temas.py; estos son del «objeto»: latón, plata, oro...)
-LATON, LATON_OSCURO, AMBAR = QColor(184, 146, 90), QColor(110, 82, 41), QColor(226, 167, 64)
+# Colores fijos de cada material (los del tema viven en temas.py; estos son del «objeto»: aluminio, plata, oro...)
+ALUMINIO, ALUMINIO_OSCURO, NARANJA = QColor(226, 222, 215), QColor(150, 146, 139), QColor(255, 146, 84)
 PLATA, LUZ_PALIDA = QColor(196, 210, 235), QColor(191, 227, 255)
 COBALTO, COBALTO_HONDO, LED = QColor(62, 116, 255), QColor(34, 78, 220), QColor(206, 224, 255)
 ORO, ORO_OSCURO, MUSGO, PIEDRA_BORDE = QColor(217, 173, 79), QColor(107, 77, 22), QColor(143, 196, 90), QColor(31, 30, 26)
 
 # Qué tan redondas son las esquinas en cada material (None = la mitad del alto: una pastilla)
-RADIO_VENTANA = {"laca": 26, "vidrio": 22, "relieve": 26, "camara": 10, "abismo": 6, "piedra": 10}
-RADIO_BOTON_MATERIAL = {"laca": None, "vidrio": None, "relieve": None, "camara": 6, "abismo": 2, "piedra": 6}
-RADIO_ISLA = {"laca": 30, "vidrio": 28, "relieve": 28, "camara": 22, "abismo": 22, "piedra": 22}        # ya extendidas
+RADIO_VENTANA = {"laca": 26, "vidrio": 22, "relieve": 26, "tela": 22, "abismo": 6, "piedra": 10}
+RADIO_BOTON_MATERIAL = {"laca": None, "vidrio": None, "relieve": None, "tela": None, "abismo": 2, "piedra": 6}
+RADIO_ISLA = {"laca": 30, "vidrio": 28, "relieve": 28, "tela": 26, "abismo": 22, "piedra": 22}        # ya extendidas
 
 
 def material():
@@ -56,7 +57,7 @@ def material():
 
 def radio_isla(rect):
     """Las islas flotan: de chiquitas son una pastilla, como la del iPhone, y al crecer una tarjeta muy redonda."""
-    return min(rect.height() / 2, RADIO_ISLA[MATERIAL_ACTUAL])
+    return min(rect.width() / 2, rect.height() / 2, RADIO_ISLA[MATERIAL_ACTUAL])
 
 
 def _rgba(color, alfa):
@@ -118,22 +119,8 @@ def _colores_de(tipo):
 
 
 # ---------------------------------------------------------------------------------------------------------
-#  Adornos sueltos: tornillos, remaches, filigrana, rombos, gemas
+#  Adornos sueltos: remaches, filigrana, rombos, gemas
 # ---------------------------------------------------------------------------------------------------------
-def tornillo(pintor, centro, radio=3.2):
-    """Un tornillo de cámara (con su ranura)."""
-    pintor.save()
-    pintor.setPen(QPen(QColor(0, 0, 0, 140), 0.8))
-    cara = QRadialGradient(centro - QPointF(radio * 0.35, radio * 0.35), radio * 1.6)
-    cara.setColorAt(0, QColor(150, 146, 136))
-    cara.setColorAt(1, QColor(52, 51, 48))
-    pintor.setBrush(cara)
-    pintor.drawEllipse(centro, radio, radio)
-    pintor.setPen(QPen(QColor(20, 20, 20, 170), 0.8))
-    pintor.drawLine(centro + QPointF(-radio * 0.6, radio * 0.35), centro + QPointF(radio * 0.6, -radio * 0.35))
-    pintor.restore()
-
-
 def remache(pintor, centro, radio=3.6):
     """Un remache de oro (Ruinas)."""
     pintor.save()
@@ -223,18 +210,128 @@ def filigrana(pintor, esquina, tam, giro_x=1, giro_y=1, color=None):
     pintor.restore()
 
 
-def tira_de_luz(pintor, rect, radio, fuerza=1.0, color=None):
-    """Original: la luz que llevan debajo los muebles de cocina. Una línea fina en la orilla de abajo y lo que alumbra hacia
-    el piso. Se apaga antes de las esquinas."""
-    color, largo = color or COBALTO, max(7.0, min(rect.width() * 0.36, rect.width() / 2 - radio * 0.6))
+def luz_de_abajo(pintor, rect, radio, fuerza=1.0, color=None):
+    """La lucecita de la orilla de abajo (de Brooh, sus islas y su pantalla), hecha con el material de cada estilo. fuerza sube
+    con la música. Todas comparten centro y largo; lo que cambia es de dónde sale la luz.
+    Late todo el tiempo, así que cada nivel de fuerza se dibuja una vez y después se pega: de a 0.04 no se nota el escalón."""
+    fuerza = round(limitar(fuerza, 0, 1.6) / 0.04) * 0.04
+    franja = QRectF(rect.left(), rect.bottom() - 18, rect.width(), 18)       # solo se guarda la orilla, no toda la pieza
+    dibujo_guardado(pintor, ("luz", radio, rect.height(), round(fuerza, 2), color.rgba() if color else None), franja, 13,
+                    lambda p: _luz_de_abajo(p, rect, radio, fuerza, color))
+
+
+def _luz_de_abajo(pintor, rect, radio, fuerza, color):
+    largo = max(7.0, min(rect.width() * 0.36, rect.width() / 2 - radio * 0.6))
     pintor.save()
     pintor.setPen(Qt.NoPen)
+    if MATERIAL_ACTUAL == "vidrio":                              # sigue la curva del vidrio: necesita su forma completa
+        _luz_de_canto(pintor, rect, radio, color or COLOR_LUZ, fuerza)
     pintor.translate(rect.center().x(), rect.bottom())
+    LUCES[MATERIAL_ACTUAL](pintor, largo, color, fuerza)
+    pintor.restore()
+
+
+def _luz_de_canto(pintor, rect, radio, color, fuerza):
+    """Estándar: la luz viaja por dentro del vidrio y se le escapa por el canto de abajo, hasta donde empieza a subir la curva."""
+    pintor.save()
+    pintor.setClipRect(QRectF(rect.left(), rect.bottom() - min(16.0, rect.height() * 0.45), rect.width(), 20), Qt.IntersectClip)
+    canto = QLinearGradient(rect.left(), 0, rect.right(), 0)
+    for donde, alfa in ((0, 0), (0.14, 70), (0.5, 255), (0.86, 70), (1, 0)):
+        canto.setColorAt(donde, _rgba(color.lighter(125), alfa * min(1.0, fuerza)))
+    pintor.setPen(QPen(QBrush(canto), 1.5))
+    pintor.setBrush(Qt.NoBrush)
+    pintor.drawPath(forma_redondeada(rect.adjusted(0.8, 0.8, -0.8, -0.8), max(2.0, radio - 0.8)))
+    pintor.restore()
+
+
+def _luz_vidrio(pintor, largo, color, fuerza):
+    _resplandor(pintor, largo, color or COLOR_LUZ, fuerza, ((6.0, 50), (-17.0, 62)))   # se queda más adentro del vidrio que afuera
+
+
+def _luz_ranura(pintor, largo, color, fuerza):
+    """Relieve: un LED blanco al fondo de una ranura, como el de encendido de un equipo de sonido."""
+    color, medio = color or COLOR_LUZ, min(30.0, largo * 0.72)
+    _resplandor(pintor, medio * 1.3, color, fuerza, ((7.0, 42), (-9.0, 26)))
+    ranura = QRectF(-medio, -4.2, 2 * medio, 3.6)                # pegada a la orilla: no toca ni los ojos ni las letras
+    pintor.setBrush(QColor(255, 255, 255, 26))                   # el canto de abajo de la ranura recibe la luz
+    pintor.drawRoundedRect(ranura.translated(0, 0.8), 1.8, 1.8)
+    pintor.setBrush(QColor(8, 8, 10))
+    pintor.drawRoundedRect(ranura, 1.8, 1.8)
+    led = QLinearGradient(-medio, 0, medio, 0)
+    for donde, alfa in ((0, 60), (0.3, 190), (0.5, 255), (0.7, 190), (1, 60)):
+        led.setColorAt(donde, _rgba(color, alfa * min(1.0, fuerza)))
+    pintor.setBrush(led)
+    pintor.drawRoundedRect(ranura.adjusted(1.1, 1.1, -1.1, -1.1), 0.7, 0.7)
+
+
+def _luz_dial(pintor, largo, color, fuerza):
+    """Analógico: la marca encendida de un dial, una raya al centro y una más corta a cada lado, que se prenden con la música."""
+    color = color or NARANJA
+    _resplandor(pintor, largo, color, fuerza, ((8.0, 70), (-9.0, 26)))
+    for i, (desde, hasta) in enumerate(((-0.42, 0.42), (0.54, 0.7))):
+        vivo = limitar(1.0 - i * (0.6 - 0.35 * min(1.6, fuerza)))
+        pintor.setBrush(_rgba(mezclar_color(color, QColor(255, 246, 236), 0.55 * vivo), 255 * vivo * min(1.0, 0.35 + fuerza)))
+        for lado in (1, -1) if i else (1,):
+            x0, x1 = sorted((largo * desde * lado, largo * hasta * lado))
+            pintor.drawRoundedRect(QRectF(x0, -2.7, x1 - x0, 1.7), 0.85, 0.85)
+
+
+def _luz_plancton(pintor, largo, color, fuerza):
+    """Abismo: un rombo engarzado del que salen dos hilos de luz, con plancton que brilla a su alrededor."""
+    color = color or LUZ_PALIDA
+    _resplandor(pintor, largo, QColor(120, 176, 255), fuerza, ((12.0, 105), (-14.0, 44)))
+    hilo = QLinearGradient(-largo, 0, largo, 0)
+    for donde, alfa in ((0, 0), (0.5, 235), (1, 0)):
+        hilo.setColorAt(donde, _rgba(color, alfa * min(1.0, fuerza)))
+    pintor.setBrush(hilo)
+    pintor.drawPolygon(QPolygonF([QPointF(-largo, -0.6), QPointF(0, -1.9), QPointF(largo, -0.6), QPointF(0, 0.7)]))
+    for x, y, tam, alfa in ((-0.74, -3.4, 1.1, 90), (-0.5, -2.4, 0.7, 60), (-0.26, -3.6, 0.9, 75), (0.26, -2.4, 0.9, 75),
+                            (0.5, -3.6, 0.7, 60), (0.74, -2.4, 1.1, 90)):
+        pintor.setBrush(_rgba(color, alfa * min(1.6, fuerza)))
+        pintor.drawEllipse(QPointF(largo * x, y), tam, tam)
+    rombo(pintor, QPointF(0, -0.6), 2.7 if largo < 60 else 3.4, _rgba(color, 255 * min(1.0, 0.4 + fuerza)))
+
+
+def _luz_grieta(pintor, largo, color, fuerza):
+    """Ruinas: la piedra se rajó y por la grieta se escapa la luz dorada de adentro del templo."""
+    color, tramos, hondo = color or ORO, max(4, round(2 * largo / 8)), min(1.0, largo / 26)     # en lo chiquito, casi recta
+    _resplandor(pintor, largo, color, fuerza, ((9.0, 84), (-11.0, 40)))
+    puntos = [QPointF(-largo + 2 * largo * i / tramos + (5 * _azar_fijo(i, 31) - 2.5) * hondo * (0 < i < tramos),
+                      -1.9 + (3.2 * _azar_fijo(i, 32) - 1.6) * hondo) for i in range(tramos + 1)]
+    grieta = QPainterPath(puntos[0])
+    for i, punto in enumerate(puntos[1:], 1):
+        grieta.lineTo(punto)
+        if hondo == 1 and i % 4 == 2:                       # de vez en cuando se abre una ramita hacia arriba
+            grieta.lineTo(punto + QPointF(5 * _azar_fijo(i, 33) - 2.5, -1.8))
+            grieta.moveTo(punto)
+    pintor.setBrush(Qt.NoBrush)
+    for ancho, tono, alfa in ((3.0, QColor(18, 13, 5), 190), (2.0, color, 200), (0.9, QColor(255, 240, 190), 255)):
+        fuerte = 1.0 if ancho > 2.5 else min(1.0, fuerza)       # la raja siempre está; la luz de adentro es la que late
+        luz = QLinearGradient(-largo, 0, largo, 0)
+        for donde, cuanto in ((0, 0), (0.22, 0.75), (0.5, 1), (0.78, 0.75), (1, 0)):
+            luz.setColorAt(donde, _rgba(tono, alfa * cuanto * fuerte))
+        pintor.setPen(QPen(QBrush(luz), ancho, Qt.SolidLine, Qt.RoundCap, Qt.MiterJoin))
+        pintor.drawPath(grieta)
+
+
+def _luz_tira(pintor, largo, color, fuerza):
+    """Original: la luz que llevan debajo los muebles de cocina. Una línea fina en la orilla de abajo y lo que alumbra hacia
+    el piso. Se apaga antes de las esquinas."""
+    color = color or COBALTO
     linea = QLinearGradient(-largo, 0, largo, 0)
     for donde, tono, alfa in ((0, color, 0), (0.25, color, 170), (0.5, LED, 255), (0.75, color, 170), (1, color, 0)):
         linea.setColorAt(donde, _rgba(tono, alfa * min(1.0, fuerza)))
     pintor.fillRect(QRectF(-largo, -1.7, 2 * largo, 1.7), linea)
-    for alto, alfa in ((9.0, 120), (-13.0, 46)):                 # hacia abajo alumbra; hacia adentro solo se refleja
+    _resplandor(pintor, largo, color, fuerza, ((9.0, 120), (-13.0, 46)))     # hacia abajo alumbra; hacia adentro solo se refleja
+
+
+LUCES = {"laca": _luz_tira, "vidrio": _luz_vidrio, "relieve": _luz_ranura, "tela": _luz_dial, "abismo": _luz_plancton,
+         "piedra": _luz_grieta}
+
+
+def _resplandor(pintor, largo, color, fuerza, capas):
+    """Lo que alumbra una luz puesta en (0, 0). capas: (alto, alfa); alto negativo = hacia arriba."""
+    for alto, alfa in capas:
         luz = QRadialGradient(0, 0, largo)
         luz.setColorAt(0, _rgba(color, alfa * min(1.6, fuerza)))
         luz.setColorAt(0.5, _rgba(color, alfa * 0.35 * min(1.6, fuerza)))
@@ -243,7 +340,6 @@ def tira_de_luz(pintor, rect, radio, fuerza=1.0, color=None):
         pintor.scale(1, alto / largo)
         pintor.fillRect(QRectF(-largo, 0, 2 * largo, largo), luz)
         pintor.restore()
-    pintor.restore()
 
 
 def _filo(pintor, forma, rect, color, desde, hasta, ancho=1.0):
@@ -299,7 +395,7 @@ def _pintar_superficie(pintor, rect, radio, tipo):
             pintor.setPen(QPen(QColor(255, 255, 255, 34), 1.4, Qt.SolidLine, Qt.RoundCap))
             pintor.drawLine(QPointF(rect.left() + radio * 1.1, rect.top() + 2.2), QPointF(rect.right() - radio * 1.1, rect.top() + 2.2))
         if tipo != "tarjeta":
-            tira_de_luz(pintor, rect, radio)
+            luz_de_abajo(pintor, rect, radio)
     elif m == "relieve":
         if tipo == "barra":                                  # la barra de botones va hundida: los botones salen de ella
             pintor.setBrush(QColor(24, 24, 27))
@@ -322,34 +418,24 @@ def _pintar_superficie(pintor, rect, radio, tipo):
             pintor.drawPath(ranura)
             pintor.setPen(QPen(QColor(255, 255, 255, 16), 1))
             pintor.drawPath(ranura.translated(0, 1))
-    elif m == "camara":
-        if not isla:
-            pintor.setBrush(Qt.NoBrush)
-            pintor.setPen(QPen(QColor(11, 11, 12), 6))
+    elif m == "tela":
+        if tipo == "barra":                                  # la franja de cuero donde se apoyan los botones
+            cuero = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+            cuero.setColorAt(0, QColor(112, 71, 45))
+            cuero.setColorAt(1, QColor(84, 52, 33))
+            pintor.setBrush(cuero)
             pintor.drawPath(forma)
+            _sombra_interior(pintor, forma, QColor(0, 0, 0), QColor(255, 226, 200), 0.3)
+            pintor.restore()
+            return
         _halo(pintor, forma, QPointF(0, 6), QColor(0, 0, 0, 16), 4, 3)
         cuerpo = QLinearGradient(rect.topLeft(), rect.bottomLeft())
         cuerpo.setColorAt(0, arriba)
         cuerpo.setColorAt(1, abajo)
+        pintor.setPen(Qt.NoPen)
         pintor.setBrush(cuerpo)
-        pintor.setPen(QPen(QColor(46, 47, 51), 1))
         pintor.drawPath(forma)
-        if isla:                                             # un aro de latón, como el de una lente
-            _filo(pintor, forma_redondeada(rect.adjusted(2, 2, -2, -2), max(2.0, radio - 2)), rect, LATON, 30, 170, 1.3)
-            costura = QPen(QColor(205, 180, 140, 70), 0.9, Qt.CustomDashLine, Qt.RoundCap)   # la funda de cuero, cosida
-            costura.setDashPattern([2.5, 3])
-            pintor.setBrush(Qt.NoBrush)
-            pintor.setPen(costura)
-            pintor.drawPath(forma_redondeada(rect.adjusted(5, 5, -5, -5), max(2.0, radio - 5)))
-        elif tipo != "barra":
-            interior = forma_redondeada(rect.adjusted(5, 5, -5, -5), max(2.0, radio - 4))
-            pintor.setBrush(Qt.NoBrush)
-            pintor.setPen(QPen(_rgba(LATON, 70), 1))
-            pintor.drawPath(interior)
-        if grande:
-            for x, y in ((rect.left() + 9, rect.top() + 9), (rect.right() - 9, rect.top() + 9),
-                         (rect.left() + 9, rect.bottom() - 9), (rect.right() - 9, rect.bottom() - 9)):
-                tornillo(pintor, QPointF(x, y), 3.2 if tipo == "ventana" else 2.6)
+        _filo(pintor, forma, rect, ALUMINIO, 170 if isla else 130, 34)     # el canto de aluminio: la luz le cae de arriba
     elif m == "abismo":
         if not isla:
             pintor.setBrush(Qt.NoBrush)
@@ -370,13 +456,6 @@ def _pintar_superficie(pintor, rect, radio, tipo):
         pintor.setPen(Qt.NoPen)
         pintor.setBrush(brillo)
         pintor.drawPath(forma)
-        if isla:                                             # una lucecita engarzada en la orilla
-            rombo(pintor, QPointF(rect.center().x(), rect.bottom()), 2.6 if rect.height() < 70 else 3.4, LUZ_PALIDA)
-            pintor.setPen(Qt.NoPen)                          # y plancton que brilla a lo largo de la orilla de abajo
-            for i, (x, tam, alfa) in enumerate(((0.24, 1.1, 90), (0.33, 0.7, 60), (0.41, 0.9, 75), (0.59, 0.9, 75),
-                                                (0.67, 0.7, 60), (0.76, 1.1, 90))):
-                pintor.setBrush(_rgba(LUZ_PALIDA, alfa))
-                pintor.drawEllipse(QPointF(rect.left() + rect.width() * x, rect.bottom() - 2.2 - (i % 2) * 1.2), tam, tam)
         if grande:
             t = 30 if tipo == "ventana" else 22
             for x, gx in ((rect.left() - 4, 1), (rect.right() + 4, -1)):
@@ -421,41 +500,34 @@ def _pintar_superficie(pintor, rect, radio, tipo):
                                           (QPointF(rect.left() + 22, rect.bottom() + 1), 11, 15, QColor(143, 196, 90)),
                                           (QPointF(rect.right() - 12, rect.top() + 3), 14, 200, QColor(94, 138, 58))):
                 hoja(pintor, c, largo, giro, color)
+    if isla and m != "laca":                                  # la de Original ya va arriba: también la llevan sus ventanas
+        luz_de_abajo(pintor, rect, radio)
     pintor.restore()
 
 
-def pintar_capa_pantalla(pintor, forma, rect, tiempo, centro_luz=None):
+def pintar_capa_pantalla(pintor, forma, rect, tiempo, centro_luz=None, colgada=True):
     """Encima de la pantalla de Brooh (y de la ventanilla): el acabado del material, en vez del vidrio.
+    colgada: pegada a la orilla de arriba (en un costado no lo está).
     Devuelve False en Estándar (ahí se pinta el vidrio de siempre)."""
     if MATERIAL_ACTUAL == "vidrio":
+        luz_de_abajo(pintor, rect, 30)
         return False
     luz = centro_luz and (round(centro_luz.x() - rect.x(), 1), round(centro_luz.y() - rect.y(), 1))
-    dibujo_guardado(pintor, ("capa", luz), rect, 10, lambda p: _pintar_capa_pantalla(p, forma, rect, tiempo, centro_luz),
+    dibujo_guardado(pintor, ("capa", luz, colgada), rect, 10, lambda p: _pintar_capa_pantalla(p, forma, rect, tiempo, centro_luz, colgada),
                     int(tiempo * 10) if luz else 0)          # solo respira la luz, y despacio
     pintar_ambiente(pintor, rect, tiempo, forma)
     return True
 
 
-def _pintar_capa_pantalla(pintor, forma, rect, tiempo, centro_luz):
+def _pintar_capa_pantalla(pintor, forma, rect, tiempo, centro_luz, colgada):
     m = MATERIAL_ACTUAL
     if m == "laca":                                          # su tira de luz: alumbra hacia abajo, fuera de la pantalla
-        tira_de_luz(pintor, rect, 30)
+        luz_de_abajo(pintor, rect, 30)
     pintor.save()
     pintor.setClipPath(forma, Qt.IntersectClip)
     pintor.setPen(Qt.NoPen)
     if m == "relieve":                                       # un filo de luz arriba-izquierda, sombra abajo
         _sombra_interior(pintor, forma, QColor(0, 0, 0), QColor(255, 255, 255), 0.35)
-    elif m == "camara":                                      # una rejilla de visor, casi invisible
-        pintor.setPen(QPen(QColor(233, 224, 204, 9), 1))
-        for i in (1, 2):
-            x = rect.left() + rect.width() * i / 3
-            y = rect.top() + rect.height() * i / 3
-            pintor.drawLine(QPointF(x, rect.top()), QPointF(x, rect.bottom()))
-            pintor.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
-        pintor.setPen(QPen(_rgba(LATON, 90), 1.2))
-        interior = forma_redondeada(rect.adjusted(5, 4, -5, -5), 24, True)
-        pintor.setBrush(Qt.NoBrush)
-        pintor.drawPath(interior)
     elif m == "abismo":
         viñeta = QRadialGradient(rect.center(), max(rect.width(), rect.height()) * 0.65)
         viñeta.setColorAt(0.5, QColor(0, 0, 0, 0))
@@ -468,7 +540,7 @@ def _pintar_capa_pantalla(pintor, forma, rect, tiempo, centro_luz):
         pintor.drawTiledPixmap(rect, grano, QPointF(41, 23))
         pintor.setBrush(Qt.NoBrush)
         pintor.setPen(QPen(_rgba(ORO, 120), 1.2))
-        pintor.drawPath(forma_redondeada(rect.adjusted(6, 4, -6, -6), 22, True))
+        pintor.drawPath(forma_redondeada(rect.adjusted(6, 4 if colgada else 6, -6, -6), 22, colgada))
     if centro_luz is not None and COLOR_BRILLO_OJOS is not None:      # la luz que respira detrás de los ojos
         respira = 0.75 + 0.25 * math.sin(tiempo * 1.6)
         luz = QRadialGradient(centro_luz, min(rect.width(), rect.height()) * 0.75)
@@ -484,6 +556,8 @@ def _pintar_capa_pantalla(pintor, forma, rect, tiempo, centro_luz):
     elif m == "piedra":
         remache(pintor, QPointF(rect.left() + 9, rect.bottom() - 9), 3.4)
         remache(pintor, QPointF(rect.right() - 9, rect.bottom() - 9), 3.4)
+    if m != "laca":                                           # la luz de su orilla, encima del marco
+        luz_de_abajo(pintor, rect, 30)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -506,11 +580,10 @@ def pintar_pozo(pintor, rect, radio):
         pintor.setBrush(QColor(24, 24, 27))
         pintor.drawPath(forma)
         _sombra_interior(pintor, forma, QColor(0, 0, 0), QColor(255, 255, 255))
-    elif m == "camara":
-        pintor.setBrush(QColor(12, 13, 14))
-        pintor.setPen(QPen(QColor(42, 43, 46), 1))
+    elif m == "tela":
+        pintor.setBrush(QColor(24, 23, 22))
         pintor.drawPath(forma)
-        _sombra_interior(pintor, forma, QColor(0, 0, 0), None, 0.8)
+        _sombra_interior(pintor, forma, QColor(0, 0, 0), QColor(255, 246, 236), 0.7)
     elif m == "abismo":
         pintor.setBrush(QColor(4, 7, 13, 200))
         pintor.setPen(QPen(_rgba(PLATA, 58), 1))
@@ -593,34 +666,18 @@ def pintar_boton_material(pintor, rect, radio=None, encima=False, presionado=Fal
             pintor.setPen(QPen(QColor(255, 255, 255, 8), 0.8))
             pintor.drawPath(forma)
             color = COLOR_TEXTO if encima else COLOR_TEXTO_SUAVE
-    elif m == "camara":
-        if principal:
+    elif m == "tela":
+        if principal or activo:
             cuerpo = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-            cuerpo.setColorAt(0, QColor(232, 202, 146) if encima else QColor(221, 189, 131))
-            cuerpo.setColorAt(1, QColor(150, 116, 62) if presionado else QColor(163, 127, 69))
-            pintor.setBrush(QColor(58, 42, 18))
-            pintor.drawPath(forma.translated(0, 0 if presionado else 1.6))
+            cuerpo.setColorAt(0, NARANJA.darker(108) if presionado else NARANJA.lighter(112 if encima else 106))
+            cuerpo.setColorAt(1, NARANJA.darker(116))
             pintor.setBrush(cuerpo)
-            pintor.setPen(QPen(LATON_OSCURO, 1))
             pintor.drawPath(forma)
-            color = QColor(26, 20, 8)
-        else:
-            pintor.setBrush(QColor(28, 29, 32) if (encima or presionado) else QColor(15, 16, 17))
-            pintor.setPen(QPen(QColor(110, 88, 52) if activo else QColor(52, 53, 57), 1))
+            color = QColor(36, 17, 6)
+        else:                                                # sirve igual sobre el cuero que sobre el grafito
+            pintor.setBrush(QColor(255, 246, 236, 38) if encima or presionado else QColor(0, 0, 0, 74))
             pintor.drawPath(forma)
-            if redondo:
-                pintor.setBrush(Qt.NoBrush)
-                pintor.setPen(QPen(QColor(30, 31, 34), 1.6))
-                pintor.drawEllipse(centro, r - 2.4, r - 2.4)
-            if activo:
-                if redondo:
-                    pintor.setPen(QPen(_rgba(AMBAR, 200), 1.4))
-                    pintor.setBrush(Qt.NoBrush)
-                    pintor.drawEllipse(centro, r + 2.2, r + 2.2)
-                else:
-                    pintor.setPen(QPen(AMBAR, 2))
-                    pintor.drawLine(QPointF(rect.left() + radio, rect.bottom() - 3), QPointF(rect.right() - radio, rect.bottom() - 3))
-            color = AMBAR if activo else (COLOR_TEXTO if encima else QColor(189, 180, 160))
+            color = COLOR_TEXTO if encima else QColor(226, 220, 211)
     elif m == "abismo":
         if principal or activo:
             halo = QRadialGradient(centro, max(rect.width(), rect.height()) * 0.8)
@@ -727,19 +784,15 @@ def pintar_interruptor_material(pintor, pista, activo):
         if activo:
             pintor.setBrush(QColor(255, 255, 255))
             pintor.drawEllipse(c, d * 0.13, d * 0.13)
-    elif m == "camara":
-        if activo:                                           # foquito ámbar del lado vacío
-            luz = QPointF(pista.left() + radio, pista.center().y())
-            pintor.setBrush(_rgba(AMBAR, 70))
-            pintor.drawEllipse(luz, d * 0.32, d * 0.32)
-            pintor.setBrush(AMBAR)
-            pintor.drawEllipse(luz, d * 0.15, d * 0.15)
-        cara = QRadialGradient(c - QPointF(d * 0.2, d * 0.25), d * 0.8)
-        cara.setColorAt(0, QColor(241, 217, 166))
-        cara.setColorAt(0.5, LATON)
-        cara.setColorAt(1, LATON_OSCURO)
+    elif m == "tela":
+        if activo:
+            pintor.setBrush(NARANJA)
+            pintor.drawRoundedRect(pista, radio, radio)
+        cara = QLinearGradient(perilla.topLeft(), perilla.bottomLeft())
+        cara.setColorAt(0, QColor(252, 250, 246))
+        cara.setColorAt(1, ALUMINIO if activo else ALUMINIO_OSCURO)
         pintor.setBrush(cara)
-        pintor.setPen(QPen(QColor(11, 11, 12), 0.8))
+        pintor.setPen(QPen(QColor(0, 0, 0, 60), 0.8))
         pintor.drawEllipse(perilla)
     elif m == "abismo":
         if activo:
@@ -777,7 +830,7 @@ def pintar_opcion_elegida(pintor, celda):
         pintor.setBrush(cara)
         pintor.drawPath(forma)
         _filo(pintor, forma, celda, LED, 40, 10)
-        tira_de_luz(pintor, celda, radio, 0.8)
+        luz_de_abajo(pintor, celda, radio, 0.8)
         color = QColor(255, 255, 255)
     elif m == "relieve":
         forma = forma_redondeada(celda, radio)
@@ -789,12 +842,10 @@ def pintar_opcion_elegida(pintor, celda):
         pintor.setPen(QPen(QColor(255, 255, 255, 10), 0.8))
         pintor.drawPath(forma)
         color = QColor(255, 255, 255)
-    elif m == "camara":
-        pintor.setBrush(_rgba(AMBAR, 20))
-        pintor.drawRoundedRect(celda, 3, 3)
-        pintor.setPen(QPen(AMBAR, 1.6))
-        pintor.drawLine(QPointF(celda.center().x() - 7, celda.bottom() - 1.5), QPointF(celda.center().x() + 7, celda.bottom() - 1.5))
-        color = AMBAR
+    elif m == "tela":
+        pintor.setBrush(_rgba(NARANJA, 44))
+        pintor.drawPath(forma_redondeada(celda, radio))
+        color = NARANJA.lighter(114)
     elif m == "abismo":
         y = celda.bottom() - 2
         pintor.setPen(QPen(_rgba(LUZ_PALIDA, 220), 1))
@@ -834,12 +885,10 @@ def pintar_eleccion_menu(pintor, caja):
     elif m == "relieve":
         pintar_pozo(pintor, caja, 12)
         color = QColor(255, 255, 255)
-    elif m == "camara":
-        pintor.setBrush(_rgba(AMBAR, 18))
-        pintor.drawRect(caja)
-        pintor.setBrush(AMBAR)
-        pintor.drawRect(QRectF(caja.left(), caja.top() + 8, 2, caja.height() - 16))
-        color = AMBAR
+    elif m == "tela":
+        pintor.setBrush(_rgba(NARANJA, 34))
+        pintor.drawRoundedRect(caja, 12, 12)
+        color = NARANJA.lighter(114)
     elif m == "abismo":
         luz = QLinearGradient(caja.topLeft(), caja.topRight())
         luz.setColorAt(0, QColor(120, 170, 240, 46))
@@ -900,12 +949,10 @@ def pintar_separador_material(pintor, desde, hasta, sencillo=False):
         pintor.drawLine(desde, hasta)
         pintor.setPen(QPen(QColor(255, 255, 255, 12), 1))
         pintor.drawLine(desde + corre, hasta + corre)
-    elif m == "camara":
+    elif m == "tela":
         linea = QLinearGradient(desde, hasta)
-        linea.setColorAt(0, _rgba(LATON, 0))
-        linea.setColorAt(0.2, _rgba(LATON, 40 if sencillo else 130))
-        linea.setColorAt(0.8, _rgba(LATON, 40 if sencillo else 130))
-        linea.setColorAt(1, _rgba(LATON, 0))
+        for donde, alfa in ((0, 0), (0.2, 34 if sencillo else 80), (0.8, 34 if sencillo else 80), (1, 0)):
+            linea.setColorAt(donde, _rgba(ALUMINIO, alfa))
         pintor.setPen(QPen(QBrush(linea), 1))
         pintor.drawLine(desde, hasta)
     elif m == "abismo":

@@ -15,7 +15,7 @@ Y solo con Original, el de fábrica (el .exe siempre lleva el mismo):
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
 import numpy as np
-from estilos_diseño import VARIANTES, LATON, pintar_musgo, pintar_brote, pintar_motas, contorno, borde_superior
+from estilos_diseño import VARIANTES, ALUMINIO, pintar_musgo, pintar_brote, pintar_motas, contorno, borde_superior
 
 AQUI = Path(__file__).resolve().parent.parent
 FRAMES = AQUI / "Frames"
@@ -56,10 +56,10 @@ def logo(ojos_grandes=False):
     img.alpha_composite(Image.fromarray(grad))
     borde = ImageChops.subtract(caja, caja.filter(ImageFilter.MinFilter(9)))
     pintar(img, ImageChops.multiply(borde, Image.fromarray(np.linspace(255, 40, T).astype(np.uint8)[:, None].repeat(T, 1))), (255, 255, 255), 0.25)
-    if DETALLE == "laton":                                        # Analógico: aro de latón
+    if DETALLE == "aluminio":                                     # Analógico: aro de aluminio
         aro = Image.new("L", (T, T), 0)
         ImageDraw.Draw(aro).rounded_rectangle((78, 78, T - 78, T - 78), 196, fill=255)
-        pintar(img, contorno(aro, 7), LATON, 0.95)
+        pintar(img, contorno(aro, 7), ALUMINIO, 0.9)
     elif DETALLE == "motas" and not ojos_grandes:                 # Abismo: motas de luz en el fondo
         pintar_motas(img, caja, 26, 9)
     elif DETALLE == "led":                                        # Original: su tira de luz en la orilla de abajo
