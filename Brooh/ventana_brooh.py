@@ -31,7 +31,7 @@ from celular import VentanaCelular
 from correo import Correo
 import despertar
 from costado import Costado, DENTRO_ANCHO
-from piezas_lado import OJOS_QUIETOS, PASOS_OJOS, SUELTO, lugar_ojos
+from piezas_lado import OJOS_QUIETOS, PASOS_OJOS, SUELTO, lugar_ojos, pintar_ojos_cerrados
 from comandos import Comandos
 from ventana_libreta import VentanaLibreta
 from herramientas_pdf import _HILOS_VIVOS
@@ -1186,15 +1186,19 @@ class Brooh(Costado, QWidget):
         pintor.setOpacity(antes)
         pieza(4, -5 * abre)
 
-    def pintar_ojos_dormidos(self, pintor, destino, opacidad, dy=0.0):
-        """Sus ojos cerrados. El bicho de Abismo los entreabre cuando te acercas, para ver quién es."""
+    def pintar_ojos_dormidos(self, pintor, destino, opacidad):
+        """Sus ojos cerrados. Con tu música bailan (PASOS_OJOS), y al pausar vuelven a su lugar. El bicho de Abismo los entreabre cuando te acercas, para ver quién es."""
         asoma, opacidad = suave(limitar(self.rapidos)) if VARIANTE_ACTUAL == "abismo" else 0.0, opacidad * self.quedan_ojos()
         if asoma < 0.99:
-            pintor.setOpacity(opacidad * (1 - asoma))
-            pintor.drawPixmap(destino.translated(0, dy), self.img_dormido_ojos, QRectF(self.img_dormido_ojos.rect()))
+            if self.baila_k < 0.99:
+                pintor.setOpacity(opacidad * (1 - asoma) * (1 - self.baila_k))
+                pintor.drawPixmap(destino, self.img_dormido_ojos, QRectF(self.img_dormido_ojos.rect()))
+            if self.baila_k > 0.01:
+                pintor.setOpacity(self.quedan_ojos() * self.ojos_k * (1 - asoma) * self.baila_k)
+                pintar_ojos_cerrados(pintor, *self.lugar_ojos_dormido(), self.baila_k, self.pose_ojos, self.golpe)
         if asoma > 0.01:
             pintor.setOpacity(self.quedan_ojos() * self.ojos_k * asoma)
-            centro = QPointF(destino.center().x(), 17 + dy)
+            centro = QPointF(destino.center().x(), 17)
             pintar_ojos(pintor, centro, 6, 8.5, 0.2 + 0.75 * asoma * self.apertura_ojos_ceja(), self.mirada(centro, 0.6))
 
     def quedan_ojos(self):
@@ -1224,7 +1228,8 @@ class Brooh(Costado, QWidget):
             self.lugares_ojos[imagen.cacheKey()] = QPointF(caja.x() + caja.width() / 2, caja.y() + caja.height() / 2) / dpr, \
                 limitar((caja.width() / dpr - 13) / 3.35, 4, 11)        # 13: su resplandor
         centro, ancho = self.lugares_ojos[imagen.cacheKey()]
-        return centro + QPointF(VENTANA_ANCHO / 2 - 60, 0), ancho
+        baila = QPointF(*self.pose_ojos[:2]) * ancho * self.baila_k          # con tu música bailan, igual que en un costado
+        return centro + QPointF(VENTANA_ANCHO / 2 - 60, 0) + baila, mezclar(ancho, max(ancho, 6.0), self.baila_k)      # los más chicos crecen, para que se note
 
     def pintar_ojos_de_viaje(self, pintor):
         a = limitar(self.apertura)
@@ -1264,7 +1269,7 @@ class Brooh(Costado, QWidget):
         if nombre == "consola":
             return QRectF(self.rect_visible().adjusted(-12, 0, 12, 14))
         if self.al_lado():
-            return self.riel()["musica" if nombre == "iniciar" else nombre].adjusted(-14, -26, 14, 28).translated(self.pos())
+            return self.riel(entero=True)["musica" if nombre == "iniciar" else nombre].adjusted(-14, -26, 14, 28).translated(self.pos())
         return QRectF(self.con_su_sombra(getattr(self, self.ISLAS[nombre][2])()).translated(self.pos()))
 
     def foto_isla(self, nombre):
@@ -1280,7 +1285,7 @@ class Brooh(Costado, QWidget):
         pintor.translate(QPointF(self.pos()) - lugar.topLeft())
         pintor.setTransform(self.encoger_islas(), True)
         if self.al_lado():
-            ancho, _, tramos = self.acomodo_lado()
+            ancho, _, tramos = self.acomodo_lado(entero=True)
             suya = [t for t in tramos if t.nombre == ("musica" if nombre == "iniciar" else nombre)]
             self.pintar_pieza_lado(pintor, 1.0, ancho, (SUELTO[MATERIAL_ACTUAL],) * 2, suya)
         else:
@@ -1378,16 +1383,16 @@ class Brooh(Costado, QWidget):
         pintor.restore()
 
     def pintar_dormido_al_ritmo(self, pintor, sueño):
-        """Dormido con música: Brooh sigue dormido en su mando (ojos cerraditos que se mecen con el ritmo y
+        """Dormido con música: Brooh sigue dormido en su mando (ojos cerraditos que bailan con tu canción y
         notitas en vez de z) y a su izquierda la isla de música."""
         k = suave(self.mini)
         pintor.save()
         pintor.setOpacity(sueño)
         destino = QRectF(VENTANA_ANCHO / 2 - 60, 0, 120, 54)
         self.pintar_cuerpo_dormido(pintor, destino)
-        # los ojos cerraditos: se mecen con cada golpe (y respiran un poquito, como siempre)
+        # los ojos cerraditos: bailan según tu canción
         respira = 0.5 + 0.5 * math.sin(self.tiempo * 1.8)
-        self.pintar_ojos_dormidos(pintor, destino, sueño * self.ojos_k * (0.6 + 0.25 * respira + 0.15 * self.golpe), -2.5 * self.golpe * k)
+        self.pintar_ojos_dormidos(pintor, destino, sueño * self.ojos_k * (0.6 + 0.25 * respira + 0.15 * self.golpe))
         # notitas que suben en vez de las z (sueña con tu canción)
         pintor.setOpacity(sueño)
         centro_x = VENTANA_ANCHO / 2
@@ -3101,6 +3106,10 @@ class Brooh(Costado, QWidget):
         v = self.ventanilla
         if v is not None and v.isVisible() and not v.isMinimized() and not v.cerrando:
             return QPointF(v.mapToGlobal(v.posicion_ojos()))
+        return self.punto_casa()
+
+    def punto_casa(self):
+        """Donde están sus ojos en su lugar de siempre, aunque haya una ventanilla abierta."""
         dormido = self.rect_pastilla().center() if self.al_lado() else QPointF(VENTANA_ANCHO / 2, 22)
         centro = self.centro_ojos_inicio() if self.apertura > 0.5 and self.pantalla == "inicio" else dormido
         return QPointF(self.pos()) + centro
@@ -4772,6 +4781,8 @@ class Brooh(Costado, QWidget):
         elif clave == "lugar":                                  # arriba o en un costado: cambia al momento
             self.aplicar_posicion()
             self.actualizar_mascara()
+            if c.get("intro", True) and self.isVisible() and not self.en_pantalla_completa and not self.saliendo:
+                self.actor.mudarse()                           # llega con su maleta y se instala
         elif clave == "mover_libre":
             self.aplicar_posicion()
         elif clave == "mini_brooh":                           # aparece o se va ya, en todas las ventanillas abiertas
@@ -5847,6 +5858,8 @@ class Brooh(Costado, QWidget):
             dentro = mezclar(-4, 11, asomo)
             centro = QPointF(caja.left() + dentro if self.lugar() == "izquierda" else caja.right() - dentro, caja.center().y())
             centro += QPointF(self.pose_ojos[0] * 3, self.pose_ojos[1] * 9) * self.baila_k     # enrollado también baila
+        else:
+            centro += QPointF(self.pose_ojos[0] * 9, self.pose_ojos[1] * 3) * self.baila_k
         ojos = self.mirada(centro, 0.5)
         if self.ojos_k > 0.01 and self.quedan_ojos() > 0:
             pintar_ojos(pintor, centro, 5.5, 7 if encima else 6, self.apertura_ojos_ceja() * self.ojos_k, ojos)

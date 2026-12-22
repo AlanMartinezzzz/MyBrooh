@@ -123,8 +123,7 @@ if __name__ == "__main__":
 
     def arrancar():
         vivo["brooh"] = brooh = Brooh()
-        if config_inicial.get("intro", True) and not reinicio_de_estilo and ventana_en_pantalla_completa() is None \
-                and not brooh.al_lado():                       # en un costado aparece ya en su lugar, sin la maleta
+        if config_inicial.get("intro", True) and not reinicio_de_estilo and ventana_en_pantalla_completa() is None:
             if brooh.config.get("recorrido_visto"):
                 brooh.actor.entrar(ofrecer_ia)  # saluda y se va a su casa
             else:                              # la primera vez: saluda y de ahí mismo te enseña a usarlo

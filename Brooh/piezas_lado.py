@@ -545,15 +545,16 @@ def pintar_ojos_cerrados(pintor, centro, ancho, baila=0.0, pose=OJOS_QUIETOS, go
     color = color_ojos()
     if baila > 0.01:
         _, _, giro, curva, izq, der, desnivel, escala = pose
+        grueso = limitar(ancho * 0.34, 1.5, 2.6)                   # arriba hay ojos muy chicos: su rayita es más fina
         pintor.save()
         pintor.translate(centro)
         pintor.rotate(giro * baila)
         pintor.scale(mezclar(1, escala, baila), mezclar(1, escala, baila))
         for lado, abre in ((-1, izq * baila), (1, der * baila)):
-            x, y, medio = lado * 1.175 * ancho, lado * desnivel * ancho * baila, ancho / 2 - 1
+            x, y, medio = lado * 1.175 * ancho, lado * desnivel * ancho * baila, ancho / 2 - grueso * 0.38
             _mancha(pintor, x, y, ancho * (2.6 + 0.8 * golpe * baila), ancho * (1.5 + golpe * baila), color, 0.5 + 0.35 * golpe * baila)
             if abre > 0.12:                                        # abierto: la rayita crece a lo alto
-                alto = mezclar(2.6, ancho * 1.55, (abre - 0.12) / 0.88)
+                alto = mezclar(grueso, ancho * 1.55, (abre - 0.12) / 0.88)
                 pintor.setPen(Qt.NoPen)
                 pintor.setBrush(color.lighter(112))
                 redondo = min(ancho * 0.42, alto / 2)
@@ -563,7 +564,7 @@ def pintar_ojos_cerrados(pintor, centro, ancho, baila=0.0, pose=OJOS_QUIETOS, go
             ojo = QPainterPath(QPointF(x - medio, y + sube / 2))
             ojo.cubicTo(QPointF(x - medio * 0.7, y - sube * 0.85), QPointF(x + medio * 0.7, y - sube * 0.85), QPointF(x + medio, y + sube / 2))
             pintor.setBrush(Qt.NoBrush)
-            pintor.setPen(QPen(color.lighter(112), 2.6, Qt.SolidLine, Qt.RoundCap))
+            pintor.setPen(QPen(color.lighter(112), grueso, Qt.SolidLine, Qt.RoundCap))
             pintor.drawPath(ojo)
         pintor.restore()
         return

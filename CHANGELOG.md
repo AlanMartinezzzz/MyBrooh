@@ -12,7 +12,11 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ### Agregado
 - **Oído preciso.** En Ajustes de Brooh IA → Voz puedes descargar un segundo oído (Whisper small, 486 MB). Entiende mejor
   nombres y frases, y tarda un poco más en contestar. Si lo borras, Brooh vuelve al de siempre.
-- **Sus ojos siguen tu música en los costados.** Dormido y con una canción, sus ojos bailan según lo que suena, y en
+- **Brooh llega a su costado con la maleta.** Al abrir, saluda en el centro y se para junto a su orilla. Desde ahí lanza sus
+  cosas: primero encaja su lugar y luego cada isla se engancha a la anterior, hasta armar la pieza completa. En la izquierda
+  todo ocurre en espejo. Al salir la desarma al revés.
+- **Brooh se muda.** Al cambiar su lugar en Ajustes va al nuevo con su maleta y saca todo ahí. Se apaga con «Saludo de Brooh».
+- **Sus ojos bailan con tu música**, arriba y en los costados. Dormido y con una canción, sus ojos bailan según lo que suena, y en
   vez de z salen notas. Hay doce pasos, tres por tipo de música, y los va cambiando durante la canción: con la tranquila se
   mece y sueña, con la urbana cabecea y guiña, con el pop brinca y da vueltas, y con la electrónica se mueve como robot.
   Al pausar vuelve a dormir tranquilo.

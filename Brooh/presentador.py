@@ -156,7 +156,7 @@ class Presentador:
 
     def pintar(self, p):
         v = self.vida
-        escala = max(0.25, p.deviceTransform().m11()) * p.device().devicePixelRatioF()      # con zoom de pantalla, más puntos
+        escala = max(0.25, abs(p.deviceTransform().m11())) * p.device().devicePixelRatioF()      # con zoom de pantalla, más puntos
         fina = min(4.0, math.ceil(escala * 2) / 2)         # de mediana a grande no se vuelve a dibujar en cada cuadro
         p.save()
         if self.aplasta:                                   # desde los pies: no se hunde ni flota

@@ -145,7 +145,8 @@ centro de Brooh en el monitor (`None` = a media altura). Todo lo de «Arriba» q
   devuelve una pose: lugar, giro, curva, qué tanto abre cada ojo, desnivel y escala. `pega_bombo()` anota cada bombo y
   cambia de lado; `mover_ojos_con_musica()` elige el paso (otro cada 8 bombos u 8 segundos) y acerca `pose_ojos` a él.
   `baila_k` (0 a 1) dice qué tanto bailan. `lugar_ojos_dormido()` los mueve y `pintar_ojos_cerrados()` dibuja la pose.
-  Para agregar un paso basta otra función en la lista de su estilo.
+  Para agregar un paso basta otra función en la lista de su estilo. Arriba usa lo mismo: `pintar_ojos_dormidos()` cambia la
+  imagen de sus ojos por la pose mientras `baila_k` sube.
 - **Islas sueltas:** con Brooh enrollado, o cuando el personaje las lleva, cada isla cierra sus propias orillas; `SUELTO`
   es lo que sobresalen.
 - **Fluidez del cuerpo:** quieto, `dibujo_guardado()` lo conserva como imagen. Mientras una isla se abre o se guarda se arma
@@ -163,7 +164,7 @@ centro de Brooh en el monitor (`None` = a media altura). Todo lo de «Arriba» q
 - **Junto a Brooh:** `junto_a_pastilla(ancho, alto)` pone la burbuja, los botones rápidos, el aviso del correo y la pista,
   con la flecha hacia él. Las rayitas de las islas guardadas (`rayitas_lado()`) y la cejita (22 × 52) van en la orilla.
 - **Arrastrar:** en un costado se arrastra siempre, solo en vertical; al soltar se guarda `altura_lado`.
-- Sin alitas de música ni rodillo de enrollar. `main.arrancar()` no hace la entrada con maleta en un costado.
+- Sin alitas de música ni rodillo de enrollar.
 - Pruebas: `prueba_costado.py`.
 
 ## Pantallas (`self.pantalla`)
@@ -306,6 +307,11 @@ y `accion(zona)` hace lo que corresponde. En **modo depuración** todas las zona
   dibuja cada isla: una isla nueva se agrega en esa tabla. Pone primero las islas de la orilla y guarda primero las de
   junto, para que ninguna pase encima de otra. Al irse guarda al final la `"consola"`: `foto_isla()` la toma dormida o
   abierta, y la ventana queda con opacidad 0.
+- En un costado `puesto()` lo para a `PUESTO_LADO` píxeles de la orilla y `en_vuelo()` lanza cada pieza con una vuelta. Va de
+  la más cercana a él a la más lejana, y al guardar al revés. `acomodo_lado()` no les da lugar a las que están en
+  `islas_fuera`, así el cuerpo crece pieza por pieza sin mover las ya puestas; `lugar_isla()` usa `entero=True` para saber a
+  dónde va cada una. `lado` vale −1 en la izquierda y dibuja a Brooh y su maleta en espejo.
+- `mudarse()` es la escena de cambiar de lugar en Ajustes. Si lo cambias otra vez a medio camino, empieza de nuevo.
 - `brincar(entra)` lo trae o se lo lleva con su maleta; mientras brinca, `Presentador.aplasta` lo achata o estira desde
   los pies y `sombra` pinta su sombra en el piso. `saludar()` escribe letra por letra y toca su sonido al terminar.
 - Al terminar de poner las islas, `_entrar` pide `Brooh.saludo_del_dia()` (título y detalle, una vez al día) y lo dice.

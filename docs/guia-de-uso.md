@@ -687,7 +687,7 @@ tamaño nuevo (útil si la letra se ve chica).
   la herramienta a su lado. Al pasar el mouse por un botón sale su nombre. Mientras está despierto, las islas se guardan.
 - Sus islas van paradas junto a la orilla: el enfoque y la música arriba de él, la hora y el rendimiento debajo.
   En Analógico él es la cara del reloj, así que todas van debajo y tu música queda en el péndulo.
-- Con música, sus ojos bailan según lo que suena, y cambian de paso cada tantos golpes:
+- Con música, sus ojos bailan según lo que suena, y cambian de paso cada tantos golpes. Arriba bailan igual:
   - **Tranquila:** se mece, se arrulla y se asoma soñando.
   - **Urbana:** cabecea, se recarga a los lados y guiña un ojo y luego el otro.
   - **Pop:** brinca sonriendo, da vueltas y se sorprende.
@@ -698,7 +698,8 @@ tamaño nuevo (útil si la letra se ve chica).
 - Si tu pantalla es baja y no caben todas, las demás islas bajan de vista y la última que cambiaste se queda como la pediste.
 - Arrástralo hacia arriba o abajo para cambiar su altura; la recuerda.
 - No se encima con la barra de tareas de Windows ni con el Dock de Mac.
-- Al abrir Brooh en un costado aparece directo en su lugar, sin la entrada con la maleta.
+- Al abrir, te saluda en el centro, se para junto a la orilla y lanza sus cosas de la maleta: su lugar se arma pieza por pieza.
+  También se muda con su maleta cuando cambias su lugar en Ajustes. Se apaga en **Ajustes → General → Saludo de Brooh**.
 
 Para volver a mostrar Brooh oculto: clic en su ícono de la bandeja del sistema.
 

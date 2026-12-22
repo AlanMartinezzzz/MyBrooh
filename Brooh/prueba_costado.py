@@ -529,13 +529,64 @@ for lado in ("izquierda", "derecha"):
     b.actor.ocupado = b.actor.fuera = False
 print("Costado, despedida: bien", flush=True)
 
+# ---------- Llega con su maleta y arma su lugar pieza por pieza ----------
+import actor
+def escena(empieza):
+    """Corre una escena del actor con un reloj de mentira. Devuelve lo que se vio en cada cuadro."""
+    hora, vistos = [5000.0], []
+    with patch.object(actor, "time", type("Reloj", (), {"monotonic": staticmethod(lambda: hora[0])})), patch.object(b.actor, "reloj"):
+        empieza()
+        while b.actor.escena is not None:
+            hora[0] += 0.03
+            b.actor.cuadro()
+            brooh = next(t for t in b.acomodo_lado()[2] if t.nombre == "brooh") if b.al_lado() else None
+            vistos.append((set(b.islas_fuera), brooh and brooh.a, set(b.actor.vuelan), b.actor.pos.x()))
+            assert len(vistos) < 1500, "la escena no termina"
+        b.actor.nubes, b.actor.destellos = [], []
+    return vistos
+def en_casa():
+    assert not b.islas_fuera and b.windowOpacity() == 1 and b.actor.maleta is None and not b.actor.ocupado and not b.actor.fuera and not b.actor.mudando
+b.sesion, b.config["trato"], llego = None, None, []
+with patch.object(b, "sonar"), patch.object(b, "saludo_del_dia", lambda: None):
+    for lado in ("izquierda", "derecha"):
+        lugar(lado, app.primaryScreen().availableGeometry())
+        dormir()
+        b.show()
+        b.guardado = b.enrollado_k = b.oculto = b.mini = b.vis_iniciar = b.vis_enf = 0.0
+        b.vis_hoy = b.vis_rend = 1.0
+        for como in (lambda: b.actor.entrar(lambda: llego.append(lado)), b.actor.mudarse):
+            vistos = escena(como)
+            en_casa()
+            assert any("consola" in v[2] for v in vistos) and any("hoy" in v[2] for v in vistos), (lado, "no sacó sus cosas")
+            alturas = {v[1] for v in vistos if v[1] is not None}
+            assert len(alturas) == 1, (lado, "Brooh se movió mientras se armaba", alturas)
+            puestas = [len(fuera) for fuera, *_ in vistos if "consola" not in fuera and fuera]
+            assert puestas == sorted(puestas, reverse=True) and len(set(puestas)) > 1, (lado, "no fue pieza por pieza")
+    assert len(llego) == 2
+    # con la maleta a medias, sus tramos no ocupan lugar; y si cambias de lugar otra vez, empieza de nuevo sin perder nada
+    b.llevar_islas(b.ISLAS)
+    assert [t.nombre for t in b.acomodo_lado()[2] if t.peso > 0.01] == ["brooh"]
+    with patch.object(actor, "time", type("Reloj", (), {"monotonic": staticmethod(time.monotonic)})), patch.object(b.actor, "reloj"):
+        b.actor.mudarse()
+        for _ in range(12):
+            time.sleep(0.004)
+            b.actor.cuadro()
+    lugar("arriba")
+    escena(b.actor.mudarse)
+    en_casa()
+    b.actor.ocupado = True                                       # si está saludando o despidiéndose, no lo interrumpe
+    b.actor.mudarse()
+    assert not b.actor.mudando
+    b.actor.ocupado = False
+print("Costado, llega con su maleta: bien", flush=True)
+
 # ---------- Sus ojos siguen tu música ----------
 class Oido:
     bajo, bombos = 0.0, 0
     estilo = "pop"
     def baile(self):
         return self.estilo, 0
-for lado in ("izquierda", "derecha"):
+for lado in ("izquierda", "derecha", "arriba"):
     lugar(lado)
     dormir()
     b.enrollado_k, oido = 0.0, Oido()

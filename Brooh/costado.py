@@ -136,15 +136,21 @@ class Costado:
     def acomodo_lado(self, entero=False):
         """(ancho del cuerpo, remates, tramos): Brooh dormido y sus islas en una sola columna. Nunca se enciman, porque cada
         tramo empieza donde termina el anterior; si no caben a esa altura, todo sube o baja lo necesario. Las islas guardadas
-        encogen su tramo, y el cuerpo se cierra. entero: como si ninguna estuviera guardada."""
+        encogen su tramo, y el cuerpo se cierra; también las que Brooh trae en su maleta: así se arma pieza por pieza, sin que
+        las ya puestas se muevan. entero: como si ninguna estuviera guardada."""
         m, (arriba, abajo), niveles = MEDIDAS_PIEZA[MATERIAL_ACTUAL], self.islas_del_lado(), self.niveles_lado()
         medidas = {n: self.medida_isla_lado(n) for n in arriba + abajo}
         peso = {n: suave(limitar(self.visible_lado(n))) * (1 if entero else 1 - limitar(self.plegado(self.ISLAS[n][0]))) for n in medidas}
         remates = self.remates_lado(peso["musica"])
         ocupa = {n: (medidas[n][1] + m.hueco) * peso[n] for n in medidas}
+        todas = sum(ocupa[n] for n in arriba)
         brooh = mezclar(m.brooh, max(m.brooh, 56 + 2 * SUELTO[MATERIAL_ACTUAL]), limitar(self.enrollado_k))      # que quepa su ceja
         y = self.centro_lado - brooh / 2 - remates[0] - sum(ocupa[n] for n in arriba)
         y = round(max(4, min(y, self.height() - 4 - brooh - sum(remates) - sum(ocupa.values())))) + remates[0]
+        if self.islas_fuera and not entero:
+            fuera = {"musica" if n == "iniciar" else n for n in self.islas_fuera}
+            peso, ocupa = ({n: 0.0 if n in fuera else valor for n, valor in de.items()} for de in (peso, ocupa))
+            remates, y = self.remates_lado(peso["musica"]), y + todas - sum(ocupa[n] for n in arriba)
         tramos = []
         for nombre in arriba + ("brooh",) + abajo:
             if nombre == "brooh":
@@ -301,15 +307,13 @@ class Costado:
         tramos = [t for t in tramos if t.peso > 0.01]
         if not tramos:
             return
-        fuera = {"musica" if n == "iniciar" else n for n in self.islas_fuera} if con_brooh else ()      # las trae Brooh en su maleta
-        cuerpo = [t for t in tramos if t.nombre not in fuera]
         borde, sentido = self.borde_lado(), 1 if self.lugar() == "izquierda" else -1
         golpe, color = self.golpe if self.musica_sonando() else 0.0, self.luz_musica()
         y = tramos[0].a - remates[0]
         alto = tramos[-1].b + remates[1] - y
         pintor.save()
         pintor.setOpacity(opacidad)
-        forma = pintar_cuerpo(pintor, borde, sentido, ancho, y, alto, cuerpo, remates, con_brooh)
+        forma = pintar_cuerpo(pintor, borde, sentido, ancho, y, alto, tramos, remates, con_brooh)
         pintor.setBrush(Qt.NoBrush)
         if golpe > 0.03:                                         # con tu música, todo el borde late con los bajos
             pintor.setPen(QPen(con_transparencia(color, int(25 + 140 * limitar(golpe))), 1.3))
@@ -319,15 +323,15 @@ class Costado:
             pintor.setPen(QPen(con_transparencia(color, int(120 * self.bombo)), 3 + 8 * (1 - self.bombo)))
             pintor.drawPath(forma)
             pintor.setCompositionMode(QPainter.CompositionMode_SourceOver)
-        pintar_luces(pintor, borde, sentido, ancho, y, alto, cuerpo, remates, con_brooh, self.tiempo, golpe, color if golpe else None)
+        pintar_luces(pintor, borde, sentido, ancho, y, alto, tramos, remates, con_brooh, self.tiempo, golpe, color if golpe else None)
         brooh = next((t for t in tramos if t.nombre == "brooh"), None)
         if brooh is not None:
-            sigue = next((t for t in cuerpo if t.a >= brooh.b - 0.1 and t.peso > 0.5), None)
+            sigue = next((t for t in tramos if t.a >= brooh.b - 0.1 and t.peso > 0.5), None)
             pintar_vivo_detras(pintor, borde, sentido, brooh.a, brooh.b, self.tiempo, golpe, limitar(max(self.rapidos, self.apertura * 3)),
                                None if sigue is None else sigue.a + MEDIDAS_PIEZA[MATERIAL_ACTUAL].hueco / 2)
         self.pintar_reflejo(pintor, forma, forma.boundingRect())
         for t in tramos:
-            if t.nombre != "brooh" and t.nombre not in fuera:
+            if t.nombre != "brooh":
                 self.pintar_isla_lado(pintor, t, ancho, opacidad)
         if brooh is not None:
             self.pintar_ojos_lado(pintor, opacidad)
