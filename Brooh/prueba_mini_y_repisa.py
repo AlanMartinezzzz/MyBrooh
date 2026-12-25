@@ -301,13 +301,14 @@ esperar(lambda: hechos, "Ajustes se quedó en foto")        # y al llegar vuelve
 v.close()
 esperar(en_su_casa, "no regresó de Ajustes")
 b.abrir_ajustes()                                          # si la tocas antes de que llegue, te hace caso al momento
+b.actor.reloj.stop()                                       # él espera en el aire: en una compu lenta llegaba antes de que se abriera
 v, dibujar, hechos = b.ventana_ajustes, b.ventana_ajustes.pintar, []
 v.pintar = lambda p: (hechos.append(b.actor.escena is not None), dibujar(p))
 esperar(lambda: v.k >= 0.995, "no terminó de abrirse")
 v.encima = "sec=apariencia"
 v.update()
-esperar(lambda: hechos, "no se iluminó")
-assert hechos[0], "esperó a que llegara Brooh"
+esperar(lambda: hechos, "esperó a que llegara Brooh")
+b.actor.reloj.start()
 v.close()
 esperar(en_su_casa, "no regresó de Ajustes otra vez")
 b.abrir_manual()                                           # se arrepiente a medio camino
