@@ -9,8 +9,13 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Cambiado
 - Página web: los botones para descargar en Windows y en Mac van juntos y del mismo tamaño. El de tu computadora va primero.
+- Página web: «Preguntas frecuentes» ahora es «Cosas importantes»: lo que conviene saber antes de empezar, a la vista y sin
+  tener que abrir cada respuesta. Agrega que la IA se puede equivocar y cuándo se usa el micrófono.
 
 ### Corregido
+- Página web: decía que el internet solo se usa para el clima, las versiones nuevas y la nube; faltaban las búsquedas de la IA,
+  el correo y la agenda.
+- Página web: al actualizarla, quien había entrado minutos antes la veía mal, con los estilos anteriores.
 - Página web: después de publicar una versión, la copia que se usa cuando GitHub no responde se quedaba en la anterior.
 
 ## [1.0.0-beta.4] - 2026-12-24

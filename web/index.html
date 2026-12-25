@@ -58,7 +58,7 @@
     <a href="#funciones">Qué hace</a>
     <a href="#ia">Brooh IA</a>
     <a href="#apariencia">Estilos</a>
-    <a href="#preguntas">Preguntas</a>
+    <a href="#importante">Importante</a>
   </nav>
   <a class="marca" href="#inicio">
     <img src="img/logo.png" alt="" width="32" height="32">
@@ -515,7 +515,7 @@
       <li class="paso"><span class="paso-icono paso-brooh"><i></i><i></i></span><h4>Abre Brooh</h4><p>Ábrelo desde Aplicaciones. En Mac, su ícono también está en la barra de menús.</p></li>
     </ol>
 
-    <details class="ayuda-aviso aparece">
+    <details class="ayuda-aviso aparece" id="aviso">
       <summary><svg><use href="#i-escudo"/></svg>¿Te sale un aviso de seguridad la primera vez?</summary>
       <div class="ayuda-cuerpo">
         <p>Es normal: Brooh todavía no tiene la firma de pago de Microsoft o Apple. Solo pasa la primera vez.</p>
@@ -553,10 +553,10 @@
           <tr><th scope="row">Procesador</th><td>64 bits (x64)</td><td>Chip de Apple: M1, M2, M3, M4…</td></tr>
           <tr><th scope="row">Descarga</th><td data-tamano="windows">205 MB</td><td data-tamano="mac">151 MB</td></tr>
           <tr><th scope="row">Instalar algo más</th><td>No</td><td>No</td></tr>
-          <tr><th scope="row">Internet</th><td colspan="2">Solo para el clima, la nube de la IA y las descargas opcionales</td></tr>
+          <tr><th scope="row">Internet</th><td colspan="2">Para el clima, las versiones nuevas, las descargas y lo que enciendas: IA, correo o agenda</td></tr>
         </tbody>
       </table>
-      <p class="nota">Las Mac con procesador Intel todavía no son compatibles.</p>
+      <p class="nota">Las Mac con procesador Intel y Linux todavía no son compatibles.</p>
     </div>
 
     <div class="tabla-caja aparece">
@@ -576,57 +576,76 @@
   <p class="centrado aparece"><a class="enlace" href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/requisitos.md">Todos los requisitos</a></p>
 </section>
 
-<!-- ===================== 8. Preguntas frecuentes ===================== -->
-<section id="preguntas" class="seccion seccion-angosta">
+<!-- ===================== 8. Cosas importantes ===================== -->
+<section id="importante" class="seccion">
   <div class="encabezado aparece">
-    <p class="antetitulo">Preguntas frecuentes</p>
-    <h2 class="titulo-serif">Lo que más <em>nos preguntan.</em></h2>
+    <p class="antetitulo">Cosas importantes</p>
+    <h2 class="titulo-serif">Tenlo en cuenta <em>antes de empezar.</em></h2>
+    <p>Brooh es gratis, de código abierto y está pensado para estudiantes. También sirve para el trabajo y el día a día.</p>
   </div>
 
-  <div class="preguntas aparece">
-    <details>
-      <summary>¿Es gratis?<svg><use href="#i-flecha"/></svg></summary>
-      <div class="respuesta"><p>Sí. Brooh es gratis y de código abierto. No tiene cuentas, anuncios ni suscripciones. Brooh IA en tu PC
-        también es gratis; la nube es opcional y usa tu propia clave gratis de Google.</p></div>
-    </details>
-    <details>
-      <summary>¿Para quién es?<svg><use href="#i-flecha"/></svg></summary>
-      <div class="respuesta"><p>Está pensado para estudiantes universitarios: tareas, apuntes, enfoque y PDF en un solo lugar.
-        También sirve para el trabajo y el día a día. La nube de Brooh IA pide tener 18 años o más.</p></div>
-    </details>
-    <details>
-      <summary>¿Es seguro?<svg><use href="#i-flecha"/></svg></summary>
-      <div class="respuesta"><p>El código es público en GitHub y cualquiera lo puede revisar. El aviso de seguridad de la primera vez sale
-        porque Brooh todavía no tiene la firma de pago de Microsoft o Apple, no porque sea peligroso. Lo que apaga
-        la computadora o borra algo siempre te pregunta antes, y Brooh comprueba que cada programa que descarga sea el original antes de abrirlo.
-        <a href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/seguridad.md">Más sobre seguridad</a>.</p></div>
-    </details>
-    <details>
-      <summary>¿Qué hace con mis datos?<svg><use href="#i-flecha"/></svg></summary>
-      <div class="respuesta"><p>Tus ajustes, tu memoria y tus conversaciones se quedan en la carpeta <code>.brooh</code> de tu usuario.
-        Brooh no tiene servidores propios ni estadísticas de uso, y no envía tus archivos, capturas ni textos a ningún
-        lado. Solo usa internet para el clima (el nombre de tu ciudad), para avisarte de versiones nuevas (se puede
-        apagar) y, si tú pones una clave, para la nube de Brooh IA, siempre avisándote antes. Puedes borrarlo todo
-        eliminando la carpeta <code>.brooh</code>.
-        <a href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/politicas.md">Políticas completas</a>.</p></div>
-    </details>
-    <details>
-      <summary>¿Por qué dice «beta»?<svg><use href="#i-flecha"/></svg></summary>
-      <div class="respuesta"><p>Porque Brooh todavía está creciendo: puede tener errores. Guarda copia de tus archivos importantes antes de
-        convertirlos. Si algo falla, <a href="https://github.com/AlanMartinezzzz/MyBrooh/issues/new">cuéntanos aquí</a>
-        (qué pasó y en qué computadora). Tu ayuda vale mucho.</p></div>
-    </details>
-    <details>
-      <summary>¿Cómo actualizo a una versión nueva?<svg><use href="#i-flecha"/></svg></summary>
-      <div class="respuesta"><p>Brooh te avisa cuando hay una versión nueva. Abre Ajustes, Acerca de Brooh, y toca Actualizar: se descarga,
-        se cierra un momento y vuelve solo. Si tienes la Beta 3 o anterior, descarga el .zip nuevo desde esta página y
-        reemplaza la carpeta (o la app) vieja una última vez. Tus ajustes y conversaciones no se pierden.</p></div>
-    </details>
-    <details>
-      <summary>¿Funciona en Linux o en una Mac con Intel?<svg><use href="#i-flecha"/></svg></summary>
-      <div class="respuesta"><p>Todavía no. Por ahora Brooh funciona en Windows 10/11 y en Mac con chip de Apple. Linux está en los planes.</p></div>
-    </details>
-  </div>
+  <ul class="importante aparece">
+    <li>
+      <svg><use href="#i-escudo"/></svg>
+      <div>
+        <h3>La primera vez sale un aviso</h3>
+        <p>Brooh todavía no tiene la firma de pago de Microsoft o Apple, por eso tu computadora te avisa. Su código es público y cualquiera lo puede revisar.</p>
+        <a href="#aviso" onclick="document.getElementById('aviso').open = true">Cómo abrirlo</a>
+      </div>
+    </li>
+    <li>
+      <svg><use href="#i-engrane"/></svg>
+      <div>
+        <h3>Es una versión beta</h3>
+        <p>Puede tener errores. Guarda copia de tus archivos importantes antes de convertirlos y, si algo falla, dinos qué pasó y en qué computadora.</p>
+        <a href="https://github.com/AlanMartinezzzz/MyBrooh/issues/new">Reportar un error</a>
+      </div>
+    </li>
+    <li>
+      <svg><use href="#i-carpeta"/></svg>
+      <div>
+        <h3>Tus datos se quedan contigo</h3>
+        <p>Sin cuentas, servidores propios ni estadísticas de uso. Tus ajustes y conversaciones están en la carpeta <code>.brooh</code> de tu usuario, y tu Libreta en Documentos. Puedes borrarlas cuando quieras.</p>
+        <a href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/politicas.md">Políticas completas</a>
+      </div>
+    </li>
+    <li>
+      <svg><use href="#i-clima"/></svg>
+      <div>
+        <h3>Usa internet solo para algunas cosas</h3>
+        <p>Para el clima, los avisos de versión nueva, las descargas y lo que tú enciendas, como Brooh IA, el correo o la agenda.</p>
+        <a href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/politicas.md#2-cuándo-usa-internet">Qué se envía y a dónde</a>
+      </div>
+    </li>
+    <li>
+      <svg><use href="#i-chat"/></svg>
+      <div>
+        <h3>«Oye Brooh» usa tu micrófono</h3>
+        <p>Si lo activas, queda abierto para oír cuándo lo llamas. Mientras espera, nada se guarda ni sale de tu computadora. Lo apagas en Ajustes o diciéndole «ya no me escuches».</p>
+      </div>
+    </li>
+    <li>
+      <svg><use href="#i-ia"/></svg>
+      <div>
+        <h3>La nube de la IA es opcional</h3>
+        <p>Pide tu propia clave de Google y tener 18 años o más. Con una clave gratis, Google puede usar lo que envías, y tu voz si platicas con Gemini, para mejorar sus productos.</p>
+      </div>
+    </li>
+    <li>
+      <svg><use href="#i-check"/></svg>
+      <div>
+        <h3>La IA se puede equivocar</h3>
+        <p>Revisa los datos importantes antes de usarlos en una tarea. Apagar la computadora o borrar archivos siempre lo confirmas tú.</p>
+      </div>
+    </li>
+    <li>
+      <svg><use href="#i-bajar"/></svg>
+      <div>
+        <h3>Se actualiza desde Brooh</h3>
+        <p>Te avisa cuando hay versión nueva y la instalas en Ajustes, Acerca de Brooh. Si tienes la Beta 3 o anterior, descarga el .zip de esta página y reemplaza la carpeta o la app una última vez. Tus ajustes no se pierden.</p>
+      </div>
+    </li>
+  </ul>
 </section>
 
 <!-- Cierre: una última invitación -->

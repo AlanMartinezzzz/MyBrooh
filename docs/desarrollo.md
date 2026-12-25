@@ -223,6 +223,8 @@ para el README, están en `docs/img/`. Si cambia cómo se ve Brooh, hay que volv
 - **Publicarla:** `.github/workflows/pagina.yml` la sube a GitHub Pages cada vez que cambia algo en `web/`, cuando
   «Construir Brooh» termina. No se lanza con `release`: GitHub no permite publicar la página desde una etiqueta.
   Requiere una vez: **Settings → Pages → Source: GitHub Actions**.
+  Al publicarla agrega la versión a los enlaces de los `.css` y `.js` (`estilos.css?v=41361de`), para que el navegador no
+  junte la página nueva con archivos guardados de la anterior.
 - **Versión más nueva:** `descarga.js` consulta la lista de versiones de GitHub (incluye las *pre-release*) y, para
   cada sistema, usa la versión más nueva que ya tenga su `.zip`. Si GitHub no responde, usa `versiones.json`
   (lo guarda la acción) y, si no, la versión escrita en `RESPALDO` dentro de `descarga.js`.
