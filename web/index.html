@@ -435,27 +435,32 @@
   </div>
 
   <div class="descargar-columnas">
-    <!-- La caja de descarga: descarga.js elige Windows o Mac y pone siempre la versión más nueva -->
+    <!-- La caja de descarga: descarga.js pone primero el sistema del visitante y siempre la versión más nueva -->
     <div class="caja-descarga aparece" id="descarga">
       <p class="aviso-version">
         <span class="punto"></span>
         <span><span data-version>Brooh 1.0 Beta 4</span>, <span id="tipo-version">versión beta</span></span>
       </p>
-      <a class="boton boton-grande" id="boton-principal"
-         href="https://github.com/AlanMartinezzzz/MyBrooh/releases/download/v1.0.0-beta.4/Brooh-Windows.zip">
-        <span class="icono" id="icono-principal" aria-hidden="true"></span>
-        <span class="boton-textos">
-          <span class="boton-titulo" id="titulo-principal">Descargar para Windows</span>
-          <span class="boton-detalle" id="detalle-principal">Brooh 1.0 Beta 4 · Windows 10/11 · 205 MB</span>
-        </span>
-      </a>
-      <a class="otra-opcion" id="boton-secundario"
-         href="https://github.com/AlanMartinezzzz/MyBrooh/releases/download/v1.0.0-beta.4/Brooh-Mac.zip">
-        <span class="icono" id="icono-secundario" aria-hidden="true"></span>
-        <span id="titulo-secundario">¿Usas Mac con chip Apple? Descarga para Mac</span>
-      </a>
+      <div class="descargas">
+        <a class="boton boton-grande" id="boton-principal"
+           href="https://github.com/AlanMartinezzzz/MyBrooh/releases/download/v1.0.0-beta.4/Brooh-Windows.zip">
+          <span class="icono" id="icono-principal" aria-hidden="true"><svg><use href="#i-windows"/></svg></span>
+          <span class="boton-textos">
+            <span class="boton-titulo" id="titulo-principal">Descargar para <br>Windows</span>
+            <span class="boton-detalle" id="detalle-principal">Windows 10/11 · 205 MB</span>
+          </span>
+        </a>
+        <a class="boton boton-grande boton-otro" id="boton-secundario"
+           href="https://github.com/AlanMartinezzzz/MyBrooh/releases/download/v1.0.0-beta.4/Brooh-Mac.zip">
+          <span class="icono" id="icono-secundario" aria-hidden="true"><svg><use href="#i-mac"/></svg></span>
+          <span class="boton-textos">
+            <span class="boton-titulo" id="titulo-secundario">Descargar para <br>Mac</span>
+            <span class="boton-detalle" id="detalle-secundario">Con chip Apple · 151 MB</span>
+          </span>
+        </a>
+      </div>
       <p class="nota-celular" id="aviso-anterior" hidden>
-        La Beta 4 se está terminando de publicar. Mientras llega, este botón descarga <span data-version>la versión anterior</span>, que no trae todo lo de esta página.
+        La Beta 4 se está terminando de publicar. Mientras llega, aquí descargas <span data-version>la versión anterior</span>, que no trae todo lo de esta página.
       </p>
       <p class="nota-celular" id="nota-celular" hidden>
         Brooh es para computadora. Abre esta página en tu PC o Mac para instalarlo,

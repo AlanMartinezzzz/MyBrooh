@@ -110,18 +110,15 @@
     const vo = versiones[otro] || RESPALDO[otro];
     const $ = function (id) { return document.getElementById(id); };
 
-    const botonPrincipal = $("boton-principal");
-    botonPrincipal.href = vp.url;
-    $("icono-principal").innerHTML = ICONOS[principal];
-    $("titulo-principal").textContent = principal === "mac" ? "Descargar para Mac" : "Descargar para Windows";
-    $("detalle-principal").textContent = vp.version + " · " +
-      (principal === "mac" ? "Mac con chip Apple" : "Windows 10/11") + " · " + megas(vp.tamano);
-
-    $("boton-secundario").href = vo.url;
-    $("icono-secundario").innerHTML = ICONOS[otro];
-    $("titulo-secundario").textContent = otro === "mac"
-      ? "¿Usas Mac con chip Apple? Descarga para Mac"
-      : "¿Usas Windows? Descarga para Windows";
+    // Los dos botones juntos: primero y en claro, el de tu computadora
+    [["principal", principal, vp], ["secundario", otro, vo]].forEach(function (b) {
+      const lugar = b[0], esMac = b[1] === "mac", v = b[2];
+      $("boton-" + lugar).href = v.url;
+      $("icono-" + lugar).innerHTML = ICONOS[b[1]];
+      $("titulo-" + lugar).innerHTML = "Descargar para <br>" + (esMac ? "Mac" : "Windows");
+      $("detalle-" + lugar).textContent = (v.version === vp.version ? "" : v.version + " · ") +     // arriba ya dice la versión
+        (esMac ? "Con chip Apple" : "Windows 10/11") + " · " + megas(v.tamano);
+    });
 
     if (sistema === "movil") $("nota-celular").hidden = false;
     if (sistema === "otro") {

@@ -7,6 +7,9 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Cambiado
+- Página web: los botones para descargar en Windows y en Mac van juntos y del mismo tamaño. El de tu computadora va primero.
+
 ### Corregido
 - Página web: después de publicar una versión, la copia que se usa cuando GitHub no responde se quedaba en la anterior.
 
