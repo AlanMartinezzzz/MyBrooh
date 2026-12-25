@@ -17,7 +17,7 @@ así que no hay importaciones circulares.
 | `utilidades.py` | Secciones 2 y 5: `mezclar`, `limitar`, `suave`, posiciones (`rect_en_pantalla`, `BARRA`), `preparar_registro`, `sin_ligaduras` (para que el texto de un PDF se pueda buscar) |
 | `temas.py` | `TEMAS`, estilos, `aplicar_tema`, `color_ventana`, `aplicar_calidez`, `registrar_tema`, `publicar_tema` |
 | `sistema.py` | Ventanas en Mac y sección 4: iniciar con Windows (`winreg`) o Mac (LaunchAgent) |
-| `config.py` | Sección 3: `cargar_config` (ignora valores de otro tipo, ver `tipo_correcto` y `TIPOS_SI_VACIO`), `guardar_config` (migra nombres viejos) y `escribir_json`, con la que se guarda todo: `.tmp`, `fsync` y cambio de nombre. `leer_texto` abre textos en UTF-8, UTF-16 o el formato viejo de Windows |
+| `config.py` | Sección 3: `cargar_config` (ignora valores de otro tipo, ver `tipo_correcto` y `TIPOS_SI_VACIO`), `guardar_config` (migra nombres viejos) `leer_json` (da el valor de defecto si el archivo no existe, está dañado o trae otro tipo de dato) y `escribir_json`, con la que se guarda todo: `.tmp`, `fsync` y cambio de nombre. `leer_texto` abre textos en UTF-8, UTF-16 o el formato viejo de Windows |
 | `herramientas_pdf.py` | Sección 6: `convertir_varios`, `dividir_pdf`, `rotar_pdf`, `pdf_a_imagenes`, `HiloTrabajo`... |
 | `dibujos.py` | Sección 6b: `pintar_icono`, `pintar_ojos` (los usan Brooh y la ventanilla) |
 | `luces.py` | La luz de las islas: su orilla encendida y lo que se mueve abajo en cada material |
@@ -362,6 +362,7 @@ y `accion(zona)` hace lo que corresponde. En **modo depuración** todas las zona
   por la puerta de su material. Con `se_va` activo, su lugar se duerme antes de que guarde sus islas. `saludar()` escribe letra por letra y toca su sonido al terminar.
 - Al terminar de poner las islas, `_entrar` pide `Brooh.saludo_del_dia()` (título y detalle, una vez al día) y lo dice.
   El temporizador de 4.5 s de `Brooh` solo saluda si Brooh no está entrando (`actor.ocupado`).
+- Si una escena falla a medio camino, `cuadro()` lo anota en `brooh.log` y `a_casa()` lo deja en su lugar, con ojos y con sus islas.
 - `trato(config)` (`enfoque.py`) da cómo te llama: «señor Alan», «señora Alan» o «Alan», según `config["trato"]`.
 - La pantallita y los puñitos se guardan en caché a
   la escala real de la pantalla (`devicePixelRatioF`), hasta 4×.
@@ -1181,6 +1182,9 @@ El archivo tiene 13 partes:
   Es un candado del sistema (`msvcrt` o `fcntl`): se suelta solo aunque Brooh se cierre de golpe. Si está tomado, avisa
   y sale; con `--reinicio` espera hasta 30 s a que el anterior termine.
 - **Arranque:** se construye `Brooh()` y después saluda `actor.entrar(al_terminar)`, así la carga no traba la animación.
+  Lo que tarda en cargar (Brooh IA, sus atajos y los avisos de la agenda) pasa por `Brooh.sin_estorbar()`, que espera a que no haya ninguna escena.
+- **Cierre:** `marcar_salida()` es lo primero que corre en `aboutToQuit` y esconde todas las ventanas. Los hilos pueden tardar
+  varios segundos en acabar (un modelo de voz a medio cargar no se puede cortar) y así no se ve nada congelado.
 
 ## Manual, estilos y vistas (1.0 Beta 2)
 - `PAGINAS_MANUAL`: lista de páginas `(título, [párrafos])` («• » viñeta, «» » subtítulo). `VentanaManual`

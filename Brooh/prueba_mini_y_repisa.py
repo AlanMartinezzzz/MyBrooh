@@ -1,6 +1,7 @@
 """Revisa al mini Brooh y el soltar archivos sin abrir ventanas ni tocar tu ~/.brooh:  python prueba_mini_y_repisa.py
 Si le das una carpeta, ahí guarda fotos:  python prueba_mini_y_repisa.py C:/fotos estandar"""
 from types import SimpleNamespace
+from unittest.mock import patch
 import json
 import os
 import sys
@@ -8,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 casa = Path(tempfile.mkdtemp(prefix="brooh_prueba_"))
+assert "ajustes" not in sys.modules, "Brooh ya se cargó con tus datos de verdad: corre esta prueba sola"
 fotos = sys.argv[1] if len(sys.argv) > 1 else None
 estilo = sys.argv[2] if len(sys.argv) > 2 else "estandar"
 os.environ.update(USERPROFILE=str(casa), HOME=str(casa), QT_QPA_PLATFORM="offscreen", QT_QPA_FONTDIR=r"C:\Windows\Fonts",
@@ -318,6 +320,7 @@ ventana_brooh.ventana_en_pantalla_completa = lambda: None  # si tú ves un video
 b.progreso["saludo"], b.config["trato"] = None, "señora"   # el saludo del día, aún sin decir
 llego = []
 b.actor.entrar(lambda: llego.append("entrada"))            # abre una ventana mientras saluda: va en cuanto termina
+b.sin_estorbar(lambda: llego.append("pesado"))             # lo que tarda en cargar no congela la entrada
 b.abrir_ajustes()
 esperar(lambda: b.actor.globo and b.actor.escritas > 3, "no saludó")
 assert b.actor.maleta and b.actor.escritas < len(b.actor.globo) and not b.isVisible() and not llego      # letra por letra, con su maleta
@@ -328,10 +331,11 @@ assert b.actor.maleta and b.islas_fuera and not llego      # la que trae en el a
 foto("pone")
 dice = lambda: "".join(letra for letra, *_ in b.actor.globo or [])
 esperar(lambda: "señora" in dice(), "no dio el saludo del día")
-assert not b.islas_fuera and dice().startswith("Buen")      # lo dice ya con sus islas en su lugar, y como lo elegiste
+assert not llego and not b.islas_fuera and dice().startswith("Buen")      # lo dice ya con sus islas en su lugar, y como lo elegiste
 esperar(lambda: llego and b.isVisible(), "no terminó la entrada")
 assert not b.islas_fuera and b.actor.maleta is None and "hoy" in b.islas_a_la_vista()     # cada isla en su lugar
 esperar(lambda: b.actor.con is not None and b.actor.con.isVisible(), "no fue a la ventana que abriste al entrar")
+esperar(lambda: llego == ["entrada", "pesado"], "no cargó lo pesado al terminar")
 b.ver_recorrido()                                          # Brooh lo da en persona: deja la ventanilla y va a la tarjeta
 esperar(lambda: b.recorrido.isVisible(), "no llegó a dar el recorrido")
 esperar(lambda: b.actor.tam == 0, "se ve dos veces", 2)
@@ -356,6 +360,13 @@ QTest.keyClick(r, Qt.Key_Escape)
 esperar(lambda: not r.isVisible(), "no se cerró")
 assert b.config["recorrido_visto"]
 esperar(lambda: not b.actor.ocupado, "no regresó después del recorrido")
+with patch.object(b, "saludo_del_dia", side_effect=ValueError("de mentira")):       # algo falla a medio camino: no se queda sin ojos
+    b.actor.entrar(None)
+    esperar(lambda: b.actor.globo, "no saludó otra vez")
+    QTest.mouseClick(b.actor, Qt.LeftButton)
+    esperar(lambda: not b.actor.ocupado, "se quedó sin ojos")
+assert not b.islas_fuera and b.isVisible() and b.windowOpacity() == 1
+esperar(lambda: b.actor.escena is None and (not b.actor.fuera or b.actor.con), "no volvió a casa")       # o ya se fue a Ajustes, que sigue abierta
 b.actor.despedirse(lambda: llego.append("adios"))
 esperar(lambda: b.actor.vuelan, "no guardó sus islas")
 foto("guarda")
@@ -364,5 +375,11 @@ assert b.windowOpacity() == 0 and not b.actor.vuelan["consola"][0].foto.imagen.i
 esperar(lambda: "adios" in llego, "no terminó la despedida")
 assert "hoy" in b.islas_fuera and b.actor.maleta           # se fue con ellas
 assert b.windowOpacity() < 0.05
+b.show()
+b.marcar_salida()                                          # mientras acaban sus hilos ya no se ve nada: congelado parecía trabado
+assert not [v for v in app.topLevelWidgets() if v.isVisible()]
 print("Mini Brooh: bien", flush=True)
+if os.name == "nt":                                        # igual que en prueba_ventanas.py: os._exit a veces se queda esperando
+    import ctypes
+    ctypes.windll.kernel32.TerminateProcess(ctypes.c_void_p(-1), 0)
 os._exit(0)

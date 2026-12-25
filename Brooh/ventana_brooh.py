@@ -217,10 +217,10 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
         # --- Brooh IA (vive en brooh_ia.py; se carga la primera vez que la abres) ---
         self.ia = None
         self.atajo_ia = self.comandos = None
-        QTimer.singleShot(4000, self.preparar_atajo_ia)
+        QTimer.singleShot(4000, lambda: self.sin_estorbar(self.preparar_atajo_ia))
         self.correo = Correo(self)
         self.agenda = Agenda(self)
-        QTimer.singleShot(8000, self.agenda.paso)              # al abrir Brooh, cuando ya terminó de llegar
+        QTimer.singleShot(8000, lambda: self.sin_estorbar(self.agenda.paso))
         self.copiados = []                     # portapapeles con memoria (solo mientras Brooh está abierto)
         self.desde_copiado = 0
         self.ms_recopiado, self.recopiado = 0, None
@@ -3313,6 +3313,15 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
 
     def marcar_salida(self):
         self.saliendo = True
+        for ventana in QApplication.topLevelWidgets():       # sus hilos tardan en acabar: a la vista parecería trabado
+            ventana.hide()
+
+    def sin_estorbar(self, hacer):
+        """Lo que tarda en cargar espera a que Brooh acabe de moverse: a media animación la congela."""
+        if self.actor.escena is not None:
+            QTimer.singleShot(300, lambda: self.sin_estorbar(hacer))
+        else:
+            hacer()
 
     # ---------- isla Rendimiento ----------
     def encender_rendimiento(self, activar):
@@ -5908,7 +5917,7 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
                 self.atajo_ia = brooh_ia.AtajoGlobal(lambda: self.los_comandos().abrir() if rapidos else self.abrir_ia(),
                                                      (lambda: self.abrir_ia(escuchar=True)) if encender else None)
             if encender and (brooh_ia.espera_oye_brooh() or brooh_ia.quedo_a_medias()):
-                QTimer.singleShot(3000, self.cargar_ia)          # sin estorbar a la entrada de Brooh
+                QTimer.singleShot(1000, lambda: self.sin_estorbar(self.cargar_ia))
         except Exception:
             registro.exception("No pude preparar el atajo de Brooh IA")
 

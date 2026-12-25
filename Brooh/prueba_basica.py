@@ -2,11 +2,13 @@
 python prueba_basica.py"""
 import json
 import os
+import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
 casa = Path(tempfile.mkdtemp(prefix="brooh_prueba_"))
+assert "ajustes" not in sys.modules, "Brooh ya se cargó con tus datos de verdad: corre esta prueba sola"
 os.environ.update(USERPROFILE=str(casa), HOME=str(casa), QT_QPA_PLATFORM="offscreen", QT_QPA_FONTDIR=r"C:\Windows\Fonts")
 (casa / ".brooh").mkdir()
 from main import *
@@ -274,7 +276,10 @@ ia.guardar_json(ia.ARCHIVO_RECUERDOS, ["dos"])
 modulo_config.escribir_json(progreso, ["dos"])
 os.fsync, registro.disabled = fsync, False
 assert cargar_config()["estilo"] == "ruinas"                             # el archivo bueno sigue entero
-assert ia.leer_json(ia.ARCHIVO_RECUERDOS, 0) == enfoque.leer_json(progreso, 0) == ["uno"]
+assert ia.leer_json(ia.ARCHIVO_RECUERDOS, []) == enfoque.leer_json(progreso, []) == ["uno"]
+registro.disabled = True                                                # una lista donde va tu progreso: Brooh entraba sin ojos
+assert enfoque.leer_json(progreso, {"xp": 0}) == {"xp": 0} and ia.leer_json(ia.ARCHIVO_RECUERDOS, {}) == {}
+registro.disabled = False
 
 # ---------- el Llavero de Mac (de mentira) ----------
 import shlex

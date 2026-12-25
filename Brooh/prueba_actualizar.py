@@ -5,6 +5,7 @@ con un Brooh falso en una carpeta temporal.   python prueba_actualizar.py
 """
 import base64
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -13,6 +14,7 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from cryptography.hazmat.primitives import serialization
@@ -109,6 +111,28 @@ if sys.platform in ("win32", "darwin"):
     revisar("al cerrarse, la carpeta nueva toma su lugar", (instalada / "nueva.txt").exists())
     revisar("la vieja y la temporal se borran", not (instalada / "vieja.txt").exists()
             and not list(instalada.parent.glob("*.brooh-viejo-*")) and not (instalada.parent / ".brooh-nuevo").exists())
+
+# reemplazar una versión ya publicada: espera los .zip nuevos y nunca firma los que ya estaban
+import firmar
+pasos, vistas = [], iter(("viejo", "viejo", "nuevo"))
+
+
+def gh_de_mentira(*pide):
+    pasos.append(pide[1])
+    if pide[1] == "view":
+        cual = next(vistas)
+        return json.dumps({"assets": [{"id": cual + n, "name": n, "state": "uploaded"} for n in firmar.ARCHIVOS]})
+    if pide[1] == "download":
+        Path(pide[pide.index("-D") + 1], pide[pide.index("-p") + 1]).write_bytes(b"nuevo")
+
+
+(raiz / "llave.dat").write_bytes(b"cifrada")
+with patch.object(firmar, "gh", gh_de_mentira), patch.object(firmar, "LLAVE", raiz / "llave.dat"), patch.object(firmar.time, "sleep", lambda _: pasos.append("espera")), \
+        patch.object(firmar, "_dpapi", lambda *_: privada.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption())), \
+        patch.object(firmar.subprocess, "run", lambda orden, **_: pasos.append(orden[-1])):
+    firmar.reemplazar("v9.1.0")
+revisar("al reemplazar una versión, mueve su etiqueta, construye y firma solo los .zip nuevos",
+        pasos == ["view", "refs/remotes/origin/main:refs/tags/v9.1.0", "run", "view", "espera", "view", "download", "upload", "download", "upload"])
 
 shutil.rmtree(raiz, ignore_errors=True)
 print("\nTodo bien." if not fallos else f"\n{len(fallos)} fallaron.")

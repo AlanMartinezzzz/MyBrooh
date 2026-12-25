@@ -7,18 +7,10 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
-### Cambiado
-- Página web: los botones para descargar en Windows y en Mac van juntos y del mismo tamaño. El de tu computadora va primero.
-- Página web: «Preguntas frecuentes» ahora es «Cosas importantes»: lo que conviene saber antes de empezar, a la vista y sin
-  tener que abrir cada respuesta. Agrega que la IA se puede equivocar y cuándo se usa el micrófono.
-
-### Corregido
-- Página web: decía que el internet solo se usa para el clima, las versiones nuevas y la nube; faltaban las búsquedas de la IA,
-  el correo y la agenda.
-- Página web: al actualizarla, quien había entrado minutos antes la veía mal, con los estilos anteriores.
-- Página web: después de publicar una versión, la copia que se usa cuando GitHub no responde se quedaba en la anterior.
-
 ## [1.0.0-beta.4] - 2026-12-24
+
+El 2026-12-25 se volvieron a subir sus archivos con arreglos al abrir y al cerrar Brooh. Si la descargaste antes, descárgala otra vez:
+como se llama igual, Brooh no te avisa.
 
 ### Agregado
 - **Brooh IA se instala sola.** Dices **Sí, descargar todo** y Brooh baja Ollama, su cerebro, su oído y su voz. Antes te enseña cuánto pesa cada cosa y de dónde viene. Si se va el internet o cierras Brooh,
@@ -369,6 +361,9 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   - Nunca te manda al chat sola: si falta algo, lo dice en la misma captura y puedes elegir otra acción.
 
 ### Cambiado
+- Página web: los botones para descargar en Windows y en Mac van juntos y del mismo tamaño. El de tu computadora va primero.
+- Página web: «Preguntas frecuentes» ahora es «Cosas importantes»: lo que conviene saber antes de empezar, a la vista y sin
+  tener que abrir cada respuesta. Agrega que la IA se puede equivocar y cuándo se usa el micrófono.
 - **Brooh cierra lo que le pides, sin preguntar.** «Cierra Discord» o «quita el navegador» se hace al momento. Pregunta si no está seguro de qué app era, si cortaría un juego o una terminal, y antes de
   apagar la computadora o de borrar algo. Si un programa tiene algo sin guardar, él mismo te lo dice. ¿Prefieres que pregunte siempre? Está en **Ajustes de Brooh IA → Privacidad**.
 - **Página web al día**, con los seis estilos arriba y en la orilla, capturas de Agenda, Repasar y Del celular, lo nuevo de esta versión y los videos de ayuda. El Brooh del inicio ya tiene los diez botones de la app. Avisa si la descarga todavía no trae lo que se ve.
@@ -505,6 +500,14 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - `Brooh/construir.bat` (lo reemplaza `actualizarBrooh.bat`) y la copia `docs/construir-brooh.yml`.
 
 ### Corregido
+- Brooh se quedaba sin ojos y sin terminar de entrar si el archivo de tu progreso estaba dañado. Ahora, si un archivo suyo no sirve,
+  empieza de nuevo con ese archivo; y si algo falla mientras entra, aparece en su lugar con sus islas.
+- Se trababa al abrirse: Brooh IA cargaba mientras él sacaba sus islas de la maleta. Ahora espera a que termine de entrar.
+- Al cerrarlo podía quedarse congelado en la pantalla unos segundos. Ahora desaparece de inmediato y termina de apagarse sin que se vea.
+- Página web: decía que el internet solo se usa para el clima, las versiones nuevas y la nube; faltaban las búsquedas de la IA,
+  el correo y la agenda.
+- Página web: al actualizarla, quien había entrado minutos antes la veía mal, con los estilos anteriores.
+- Página web: después de publicar una versión, la copia que se usa cuando GitHub no responde se quedaba en la anterior.
 - En los PDF que hace Brooh, algunas letras juntaban «fi» o «ti» en un solo signo: se veía bien, pero al buscar o copiar «filas» o «título» no aparecía. En Mac pasaba con la letra normal.
 - Las pruebas automáticas en Mac se cerraban de golpe antes de terminar. Ahora usan una pantalla y un Llavero de mentira, y si algo se cierra dicen en qué línea.
 - Faltaban tres librerías en la lista de licencias que viaja con Brooh: `protobuf`, `flatbuffers` y `pyobjc-framework-CoreML`.

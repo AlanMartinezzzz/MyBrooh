@@ -155,7 +155,13 @@ class Actor(QWidget):
             nube[1] += self.dt / DURA_NUBE
         self.nubes = [nube for nube in self.nubes if nube[1] < 1]
         escena = self.escena
-        if escena is not None and next(escena, "fin") == "fin" and self.escena is escena:       # al terminar pudo empezar otra
+        try:
+            acabo = escena is not None and next(escena, "fin") == "fin"
+        except Exception:
+            registro.exception("Se cortó una escena de Brooh")
+            acabo = True
+            self.a_casa()
+        if acabo and self.escena is escena:                # al terminar pudo empezar otra
             self.escena = None
         self.cara.vivir(self.dt)
         if self.escena is None and not self.nubes:
@@ -331,6 +337,14 @@ class Actor(QWidget):
         yield from self.hecho_luz(lambda: aqui, self.tam, regresa=True)
         self.ocupado = self.fuera = self.mudando = False
         self.tam = 0.0
+
+    def a_casa(self):
+        """Ya en su lugar y con sus islas, sin animación: algo falló a medio camino y no puede quedarse sin ojos."""
+        self.ocupado = self.fuera = self.mudando = False
+        self.tam, self.con, self.globo, self.luz, self.puerta, self.maleta, self.vuelan = 0.0, None, None, None, None, None, {}
+        self.brooh.llevar_islas(set())
+        self.brooh.setWindowOpacity(1)
+        self.brooh.show()
 
     def ir_a_enseñar(self, recorrido):
         """Va a la tarjeta del recorrido y desde ahí sigue ella. Al cerrarla regresa a casa."""

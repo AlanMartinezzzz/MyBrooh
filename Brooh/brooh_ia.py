@@ -62,7 +62,7 @@ from estirar import BordesParaEstirar, pintar_agarradera
 import brooh_voz
 from hablando import pintar_enjambre
 from cuadros import cuadro_aviso, cuadro_si_no
-from config import escribir_json, leer_texto
+from config import escribir_json, leer_json, leer_texto
 from seguridad import (conectar_enlaces_seguros, abrir_enlace_seguro, guardar_clave_segura, leer_clave_segura,
                        borrar_clave_segura)
 from traduccion import (INSTRUCCIONES_TRADUCTOR, TEMPERATURA_TRADUCCION, idioma_destino,
@@ -119,16 +119,6 @@ AJUSTES_POR_DEFECTO = {
     "ventana_chat": None,      # dónde dejaste la ventana: [x, y, ancho, alto]
     "fijar_encima": False,     # la ventana se queda encima de las demás
 }
-
-
-def leer_json(ruta, por_defecto):
-    try:
-        return json.loads(ruta.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return por_defecto
-    except Exception:
-        registro.exception("IA: no pude leer %s", ruta.name)
-        return por_defecto
 
 
 def guardar_json(ruta, datos):

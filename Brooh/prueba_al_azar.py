@@ -23,6 +23,7 @@ semilla = int(sys.argv[1]) if len(sys.argv) > 1 else random.randrange(10000)
 segundos = float(sys.argv[2]) if len(sys.argv) > 2 else 60
 azar = random.Random(semilla)
 casa = Path(tempfile.mkdtemp(prefix="brooh_prueba_"))
+assert "ajustes" not in sys.modules, "Brooh ya se cargó con tus datos de verdad: corre esta prueba sola"
 (casa / "temporal").mkdir()                                # también los temporales: Brooh sabe borrarlos
 tempfile.tempdir = str(casa / "temporal")
 os.environ.update(USERPROFILE=str(casa), HOME=str(casa), TEMP=tempfile.tempdir, TMP=tempfile.tempdir, TMPDIR=tempfile.tempdir,

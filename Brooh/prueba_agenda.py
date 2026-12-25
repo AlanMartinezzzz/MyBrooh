@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 casa = Path(tempfile.mkdtemp(prefix="brooh_prueba_"))
+assert "ajustes" not in sys.modules, "Brooh ya se cargó con tus datos de verdad: corre esta prueba sola"
 fotos = sys.argv[1] if len(sys.argv) > 1 else None
 estilo = sys.argv[2] if len(sys.argv) > 2 else "estandar"
 os.environ.update(USERPROFILE=str(casa), HOME=str(casa), QT_QPA_PLATFORM="offscreen", QT_QPA_FONTDIR=r"C:\Windows\Fonts",

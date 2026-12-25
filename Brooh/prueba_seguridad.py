@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 casa = Path(tempfile.mkdtemp(prefix="brooh_prueba_"))
+assert "ajustes" not in sys.modules, "Brooh ya se cargó con tus datos de verdad: corre esta prueba sola"
 os.environ.update(USERPROFILE=str(casa), HOME=str(casa), QT_QPA_PLATFORM="offscreen", QT_QPA_FONTDIR=r"C:\Windows\Fonts")
 (casa / ".brooh").mkdir()
 from main import *

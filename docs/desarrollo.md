@@ -119,6 +119,9 @@ Si cambias colores o medidas del diseño, edita el script y vuelve a ejecutarlo.
 **Todas de una vez:** doble clic en `probarTodo.bat` (en Mac, `probarTodo.command`) o `python prueba_todo.py`. Corre varias a la vez con prioridad baja, tarda unos minutos y termina con una
 lista de lo que está bien y lo que falló. Una prueba nueva entra sola si se llama `prueba_algo.py`.
 
+**Una prueba nunca toca tus datos.** `~/.brooh` se decide en cuanto se importa cualquier archivo de Brooh, así que la carpeta temporal va antes. Copia las primeras líneas de otra
+prueba: incluyen un `assert` que la detiene si Brooh ya se había cargado con tus datos.
+
 Por separado, dentro de `Brooh/`, sin abrir ventanas ni tocar tu `~/.brooh`:
 - `python prueba_al_azar.py`: usa a Brooh sin orden durante un minuto: abre, toca, escribe, arrastra y cambia de apariencia. Dice qué falló, con qué toques, y dónde se trabó más de 0.4 s.
   Con el número que imprime repites el mismo recorrido (`python prueba_al_azar.py 1088`). Mientras corre no puede abrir programas ni páginas, usar internet, borrar archivos tuyos ni vaciar la
@@ -196,6 +199,10 @@ Esa es la única receta: si la cambias, hazlo ahí. Así no hace falta tener un 
    (`Brooh/firmar.py`) y sube `Brooh-Windows.zip.sig` y `Brooh-Mac.zip.sig`. Sin esa firma, «Actualizar con un clic» no
    instala la versión y Brooh ofrece **Descargar**. Si vuelves a construir los `.zip` de una versión ya firmada, corre
    otra vez `python Brooh/firmar.py firmar vX.Y.Z`.
+
+**Corregir una versión ya publicada, con el mismo nombre:** el mismo `publicarVersion.bat` lo nota, pregunta y corre `python Brooh/firmar.py reemplazar`: mueve la etiqueta a lo
+último de `main`, construye y firma los `.zip` nuevos. No borres la versión en GitHub: si su etiqueta se queda, se construiría el código anterior. Quien ya la tenía no recibe aviso,
+porque Brooh compara el número; si mucha gente la descargó, conviene una versión nueva.
 
 ### La llave de firma
 - Se crea una sola vez con `python Brooh/firmar.py crear`. La llave secreta queda en `~/.brooh-firma/llave.dat`,

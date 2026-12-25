@@ -136,6 +136,20 @@ def leer_texto(ruta):
         return ruta.read_text(encoding="utf-16" if utf16 else "cp1252", errors="replace")
 
 
+def leer_json(ruta, defecto):
+    """Lo que guarda ese archivo. Si no existe, está dañado o trae otra cosa (una lista donde va un diccionario), defecto."""
+    try:
+        datos = json.loads(ruta.read_text(encoding="utf-8"))
+        if defecto is None or isinstance(datos, type(defecto)):
+            return datos
+        registro.error("Lo que guarda %s no sirve: empieza de nuevo", ruta.name)
+    except FileNotFoundError:
+        pass
+    except Exception:
+        registro.exception("No pude leer %s", ruta.name)
+    return defecto
+
+
 def escribir_json(ruta, datos):
     """Así se guarda todo lo de Brooh: primero en otro archivo. Si se va la luz, el bueno sigue entero."""
     try:

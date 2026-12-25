@@ -450,16 +450,6 @@ def hace_cuanto(fecha):
     return "hoy" if dias <= 0 else ("ayer" if dias == 1 else f"hace {dias} días")
 
 
-def leer_json(ruta, defecto):
-    try:
-        return json.loads(ruta.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return defecto
-    except Exception:
-        registro.exception("No pude leer %s", ruta)
-        return defecto
-
-
 def hoy_iso(dias=0):
     return QDate.currentDate().addDays(dias).toString("yyyy-MM-dd")
 
