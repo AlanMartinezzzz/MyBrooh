@@ -35,6 +35,13 @@ def foto(nombre):
         b.grab().save(f"{fotos}/{estilo}_{nombre}.png")
 
 
+def esperar(listo, que, segundos=8):
+    limite = time.monotonic() + segundos
+    while not listo():
+        assert time.monotonic() < limite, que
+        QTest.qWait(10)
+
+
 # ---------- dormido: cada estilo tiene su aparato, y lo que tiene vivo cambia al acercarte o con la música ----------
 def dormido():
     imagen = QImage(VENTANA_ANCHO, 54, QImage.Format_ARGB32_Premultiplied)
@@ -153,7 +160,7 @@ print("Charla: bien", flush=True)
 b.abrir_ajustes()
 QTest.qWait(1000)
 mini = next(w for w in app.topLevelWidgets() if isinstance(w, MiniBrooh))
-assert mini.isVisible()
+esperar(mini.isVisible, "no llegó a Ajustes")
 mini.reloj.stop()
 camino, su_lugar = mini.camino()
 largo = camino.length()
@@ -267,13 +274,6 @@ assert not mini.isVisible()
 
 
 # ---------- Brooh en persona: es uno solo ----------
-def esperar(listo, que, segundos=8):
-    limite = time.monotonic() + segundos
-    while not listo():
-        assert time.monotonic() < limite, que
-        QTest.qWait(10)
-
-
 def en_su_casa():
     return b.ojos_k == 1 and not b.actor.fuera and not b.actor.isVisible()
 
@@ -282,8 +282,8 @@ esperar(en_su_casa, "no volvieron sus ojos")
 b.aplicar_ajuste("mini_brooh", True)
 assert b.actor.fuera and b.actor.isVisible()               # salió de viaje
 esperar(mini.isVisible, "no llegó a Ajustes")
-QTest.qWait(80)
-assert b.ojos_k == 0 and b.actor.con is mini and b.actor.tam == 0      # arriba no hay ojos, y no se ve dos veces
+esperar(lambda: b.ojos_k == 0 and b.actor.tam == 0, "se ve dos veces", 2)      # arriba no hay ojos, y el del viaje se quita
+assert b.actor.con is mini
 ajustes.close()
 assert not mini.isVisible() and b.actor.fuera
 esperar(en_su_casa, "no regresó al cerrar")
@@ -334,8 +334,8 @@ assert not b.islas_fuera and b.actor.maleta is None and "hoy" in b.islas_a_la_vi
 esperar(lambda: b.actor.con is not None and b.actor.con.isVisible(), "no fue a la ventana que abriste al entrar")
 b.ver_recorrido()                                          # Brooh lo da en persona: deja la ventanilla y va a la tarjeta
 esperar(lambda: b.recorrido.isVisible(), "no llegó a dar el recorrido")
-QTest.qWait(60)
-assert b.actor.ocupado and b.actor.fuera and b.actor.tam == 0 and b.actor.con is None         # no se ve dos veces
+esperar(lambda: b.actor.tam == 0, "se ve dos veces", 2)
+assert b.actor.ocupado and b.actor.fuera and b.actor.con is None
 assert b.recorrido.lugar_brooh() == b.actor.pos
 r = b.recorrido
 r.seguir()                                                 # el primer toque completa el texto; el segundo pasa a lo que sigue

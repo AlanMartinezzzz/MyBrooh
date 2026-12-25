@@ -1228,26 +1228,27 @@ assert quedo.cerrado and o.original is None and o.sin_original == "Laptop" and b
 o._cerrar_micro()
 assert brooh_voz.original_de(SimpleNamespace(id=lambda: QByteArray(b"no existe"))) is None
 # con la PC ocupada, el original empieza tarde: lo espera. Antes se rendía, y hasta reiniciar entendía la señal deformada
-from microfono_original import MicrofonoOriginal
-lento = MicrofonoOriginal("")
-assert lento.lee() == (b"", b"") and not lento.no_entrega()                    # todavía se está abriendo
-o, hechos, suena = vigilante(None)
-o.dispositivo, o.original, o.abierto = SimpleNamespace(readAll=lambda: QByteArray(VOZ_LIMPIA * 10)), lento, "Laptop"
-o._leer()
-assert o.voz_oida >= o.VOZ_MINIMA and o.original is lento and o.sin_original is None, "se rindió porque empezó tarde"
-lento.funciona = True
-lento.listo.set()
-lento.trozos.append((10_000_000, VOZ_ORIGINAL, time.monotonic() - 1))
-o._leer()
-assert bytes(o.datos).endswith(VOZ_ORIGINAL) and lento.suena
-lento.suena, lento.desde = False, time.monotonic() - 3
-o._leer()
-assert o.original is None and o.sin_original == "Laptop" and time.monotonic() < o.otra_vez < time.monotonic() + 301
-o._cerrar_micro()
-lento.funciona = False
-assert lento.lee() is None                                                     # se desconectó
-with patch.object(MicrofonoOriginal, "start", lambda self: None), patch.object(brooh_voz, "ES_WINDOWS", True):
-    assert brooh_voz.original_de(SimpleNamespace(id=lambda: QByteArray(b"lento"))) is not None, "tardó en abrir y lo descartó"
+if sys.platform == "win32":                                                    # ese módulo habla con Windows: en Mac no se usa
+    from microfono_original import MicrofonoOriginal
+    lento = MicrofonoOriginal("")
+    assert lento.lee() == (b"", b"") and not lento.no_entrega()                    # todavía se está abriendo
+    o, hechos, suena = vigilante(None)
+    o.dispositivo, o.original, o.abierto = SimpleNamespace(readAll=lambda: QByteArray(VOZ_LIMPIA * 10)), lento, "Laptop"
+    o._leer()
+    assert o.voz_oida >= o.VOZ_MINIMA and o.original is lento and o.sin_original is None, "se rindió porque empezó tarde"
+    lento.funciona = True
+    lento.listo.set()
+    lento.trozos.append((10_000_000, VOZ_ORIGINAL, time.monotonic() - 1))
+    o._leer()
+    assert bytes(o.datos).endswith(VOZ_ORIGINAL) and lento.suena
+    lento.suena, lento.desde = False, time.monotonic() - 3
+    o._leer()
+    assert o.original is None and o.sin_original == "Laptop" and time.monotonic() < o.otra_vez < time.monotonic() + 301
+    o._cerrar_micro()
+    lento.funciona = False
+    assert lento.lee() is None                                                     # se desconectó
+    with patch.object(MicrofonoOriginal, "start", lambda self: None), patch.object(brooh_voz, "ES_WINDOWS", True):
+        assert brooh_voz.original_de(SimpleNamespace(id=lambda: QByteArray(b"lento"))) is not None, "tardó en abrir y lo descartó"
 
 
 # ---------- un video hablando no reemplaza lo que dices: se resta lo que salía por las bocinas ----------
@@ -1281,13 +1282,14 @@ for conoce in (True, False):
     hilo.run()
     assert (hilo.resultado, hilo.ajena) == ("", conoce), "contestó a un video"
 # el micrófono y las bocinas llegan en pedazos y a destiempo: se acomodan por su hora
-from microfono_original import Bocinas
-bocinas, hora_de = Bocinas(), lambda muestra: muestra * 10_000_000 // 16000
-bocinas.anotar(hora_de(1000), b"\1\0" * 160)
-bocinas.anotar(hora_de(1165), b"\2\0" * 160)                                    # el reloj brincó cinco muestras: va seguido
-assert bocinas.entre(990, 20) == bytes(20) + b"\1\0" * 10 and bocinas.entre(1155, 10) == b"\1\0" * 5 + b"\2\0" * 5
-bocinas.anotar(hora_de(5320), b"\3\0" * 160)                                    # un rato sin sonar nada
-assert bocinas.entre(1315, 10) == b"\2\0" * 5 + bytes(10) and bocinas.entre(5475, 10) == b"\3\0" * 5 + bytes(10) and bocinas.entre(9000, 3) == bytes(6)
+if sys.platform == "win32":
+    from microfono_original import Bocinas
+    bocinas, hora_de = Bocinas(), lambda muestra: muestra * 10_000_000 // 16000
+    bocinas.anotar(hora_de(1000), b"\1\0" * 160)
+    bocinas.anotar(hora_de(1165), b"\2\0" * 160)                                    # el reloj brincó cinco muestras: va seguido
+    assert bocinas.entre(990, 20) == bytes(20) + b"\1\0" * 10 and bocinas.entre(1155, 10) == b"\1\0" * 5 + b"\2\0" * 5
+    bocinas.anotar(hora_de(5320), b"\3\0" * 160)                                    # un rato sin sonar nada
+    assert bocinas.entre(1315, 10) == b"\2\0" * 5 + bytes(10) and bocinas.entre(5475, 10) == b"\3\0" * 5 + bytes(10) and bocinas.entre(9000, 3) == bytes(6)
 o = brooh_voz.Oido()
 for _ in range(100):
     o.datos.extend(b"\5\0" * 640)
@@ -1675,7 +1677,7 @@ def sin_definir(codigo, espacio):
             yield from sin_definir(otro, espacio)
 faltan = {}
 for archivo in Path(__file__).parent.glob("*.py"):
-    if not archivo.name.startswith(("prueba_", "main", "firmar", "juntar_")):
+    if not archivo.name.startswith(("prueba_", "main", "firmar", "juntar_", *(() if sys.platform == "win32" else ("microfono_original",)))):
         faltan[archivo.name] = set(sin_definir(compile(archivo.read_text(encoding="utf-8"), archivo.name, "exec"), vars(importlib.import_module(archivo.stem))))
 assert len(faltan) > 40 and not any(faltan.values()), {k: v for k, v in faltan.items() if v}
 # el registro cuenta qué pasó, nunca con qué archivo tuyo (los errores sí dicen cuál, para poder arreglarlo)
