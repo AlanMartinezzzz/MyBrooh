@@ -386,7 +386,7 @@ def _escribir_pdf_html(html, destino, base=None, horizontal=False):
     pdf.setPageMargins(QMarginsF(MARGEN_HOJA_MM, MARGEN_HOJA_MM, MARGEN_HOJA_MM, MARGEN_HOJA_MM), QPageLayout.Millimeter)
     pdf.setResolution(96)
     documento = QTextDocument()
-    documento.setDefaultFont(QFont(FUENTE_UI, 10))
+    documento.setDefaultFont(sin_ligaduras(QFont(FUENTE_UI, 10)))
     if base:
         documento.setBaseUrl(QUrl.fromLocalFile(str(base) + "/"))
     documento.setHtml(html)
@@ -518,7 +518,7 @@ def _pptx_a_pdf(archivo, destino):
                         y += 8
                         continue
                     tamano = next((r.font.size.pt for r in parrafo.runs if r.font.size), 36 if es_titulo else 20)
-                    fuente = QFont(FUENTE_UI)
+                    fuente = sin_ligaduras(QFont(FUENTE_UI))
                     fuente.setPixelSize(max(8, int(tamano * 12700 * escala)))   # 1 punto = 12700 EMU
                     fuente.setBold(any(r.font.bold for r in parrafo.runs))
                     pintor.setFont(fuente)

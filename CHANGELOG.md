@@ -494,6 +494,7 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - `Brooh/construir.bat` (lo reemplaza `actualizarBrooh.bat`) y la copia `docs/construir-brooh.yml`.
 
 ### Corregido
+- En los PDF que hace Brooh, algunas letras juntaban «fi» o «ti» en un solo signo: se veía bien, pero al buscar o copiar «filas» o «título» no aparecía. En Mac pasaba con la letra normal.
 - Las pruebas automáticas en Mac se cerraban de golpe antes de terminar. Ahora usan una pantalla y un Llavero de mentira, y si algo se cierra dicen en qué línea.
 - Faltaban tres librerías en la lista de licencias que viaja con Brooh: `protobuf`, `flatbuffers` y `pyobjc-framework-CoreML`.
 - «Quita el enfoque», «quita el navegador» o «cierra la Libreta» no cerraban nada, y «quita el modo enfoque» empezaba uno nuevo. Ahora Brooh cierra apps, pestañas, juegos y sus propias ventanas, y solo dice que

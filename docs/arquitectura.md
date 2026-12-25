@@ -14,7 +14,7 @@ así que no hay importaciones circulares.
 |---|---|
 | `comun.py` | Librerías de Python y Qt, `CARPETA` (imágenes) y `ARCHIVO_PRINCIPAL` (ruta de `main.py`) |
 | `ajustes.py` | Sección 1: tamaños, tiempos, `VERSION`, archivos de datos, `FORMATOS`, `INVENTARIO` |
-| `utilidades.py` | Secciones 2 y 5: `mezclar`, `limitar`, `suave`, posiciones (`rect_en_pantalla`, `BARRA`), `preparar_registro` |
+| `utilidades.py` | Secciones 2 y 5: `mezclar`, `limitar`, `suave`, posiciones (`rect_en_pantalla`, `BARRA`), `preparar_registro`, `sin_ligaduras` (para que el texto de un PDF se pueda buscar) |
 | `temas.py` | `TEMAS`, estilos, `aplicar_tema`, `color_ventana`, `aplicar_calidez`, `registrar_tema`, `publicar_tema` |
 | `sistema.py` | Ventanas en Mac y sección 4: iniciar con Windows (`winreg`) o Mac (LaunchAgent) |
 | `config.py` | Sección 3: `cargar_config` (ignora valores de otro tipo, ver `tipo_correcto` y `TIPOS_SI_VACIO`), `guardar_config` (migra nombres viejos) y `escribir_json`, con la que se guarda todo: `.tmp`, `fsync` y cambio de nombre. `leer_texto` abre textos en UTF-8, UTF-16 o el formato viejo de Windows |

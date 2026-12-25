@@ -404,12 +404,13 @@ for _ in range(10):
 assert chat.vivo.sonando(), "su eco lo calló"
 quien[0] = True
 llego.clear()
-for _ in range(20):
+for _ in range(40):
     chat.vivo._al_oir(FUERTE)
     pasan(0.05)
     if not chat.vivo.cola:
         break
-assert not chat.vivo.cola and any(any(base64.b64decode(m["realtimeInput"]["audio"]["data"])) for m in llego), "no te oyó encima"
+assert not chat.vivo.cola, "no se calló"
+espera(lambda: any(any(base64.b64decode(m["realtimeInput"]["audio"]["data"])) for m in llego))      # y a Google le llega lo que le dijiste encima
 dice("esto ya no se oye", 1, fin=False)
 pasan(0.2)
 assert not chat.vivo.cola, "siguió con lo que ya le habías cortado"

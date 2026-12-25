@@ -551,7 +551,7 @@ class Mesa(QGraphicsView):
         f = QFont(FUENTE_SISTEMA)
         f.setPixelSize(alto)
         f.setWeight(peso)
-        return f
+        return sin_ligaduras(f)
 
     def datos(self):
         """Lo que hay en la hoja, listo para guardar."""

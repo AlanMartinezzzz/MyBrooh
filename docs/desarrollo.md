@@ -158,6 +158,7 @@ Por separado, dentro de `Brooh/`, sin abrir ventanas ni tocar tu `~/.brooh`:
 Al subir cambios, `.github/workflows/probar.yml` las corre todas en una Windows y en una Mac de GitHub
 (**Actions → Probar Brooh**). Espera la palomita verde antes de publicar una versión. Las pruebas que guardan claves llaman a
 `llavero_de_mentira.poner(modulo)`: en Mac usan una carpeta de usuario de mentira, donde macOS no encuentra ningún Llavero.
+Una prueba espera a que algo pase, nunca un tiempo fijo: la Mac de GitHub es más lenta.
 
 ## Flujo de trabajo
 1. Antes de un cambio grande, guardar lo que funciona: `git add -A` y `git commit -m "..."`.

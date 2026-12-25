@@ -39,6 +39,12 @@ def suave(x):
     return 1 - (1 - x) ** 3
 
 
+def sin_ligaduras(fuente):
+    """Para lo que termina en un PDF: algunas letras juntan «fi» o «ti» en un solo signo, y al buscar «filas» no aparece."""
+    fuente.setFeature(QFont.Tag("liga"), 0)
+    return fuente
+
+
 # --- Posiciones dentro de la pantalla despierta ---
 PANTALLA_X = (VENTANA_ANCHO - TAMANO_DESPIERTO[0]) / 2   # dónde empieza la pantalla dentro de la ventana
 PANTALLA_ANCHO, PANTALLA_ALTO = TAMANO_DESPIERTO

@@ -203,7 +203,9 @@ assert v.lado == "calendarios" and not b.dialogo_abierto
 ventana_agenda.cuadro_si_no = lambda *cosas, **mas: True
 tocar("quitar=1")
 assert len(a.calendarios) == 1 and not any(e["de"] == "Moodle" for e in a.eventos())
-QTest.qWait(700)                                           # que termine de abrirse
+while v.k < 0.995 or v.espera_a_brooh():                   # mientras se abre enseña una foto: que termine
+    assert v.isVisible()
+    QTest.qWait(20)
 for nombre, *_ in ventana_agenda.GUIAS:                    # cada guía cabe entera, sin meterse bajo los botones
     v.lado = nombre
     fin = []

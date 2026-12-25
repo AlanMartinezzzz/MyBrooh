@@ -187,6 +187,7 @@ assert v.materia == "Cálculo" and v.hoja is not None and m.isVisible() and m.sc
 QTest.keyClicks(m.viewport(), "Regla")
 QTest.keyClick(m.viewport(), Qt.Key_Return)                # Enter en el título pasa al apunte
 assert m.scene().focusItem() is m.cuerpo
+assert m.cuerpo.font().isFeatureSet(QFont.Tag("liga")), "el PDF juntaría «fi» en un signo y no se podría buscar"
 QTest.keyClicks(m.viewport(), "uno ")
 QTest.keyClick(m.viewport(), Qt.Key_B, Qt.ControlModifier)
 QTest.keyClicks(m.viewport(), "dos")

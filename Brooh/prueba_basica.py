@@ -17,6 +17,7 @@ import herramientas_pdf as hp
 import llavero_de_mentira
 import ventanas as modulo_ventanas
 from brooh_acciones import entender, sacar_duracion
+import pptx
 import shiboken6
 from pypdf import PdfReader
 
@@ -538,6 +539,14 @@ for formato in ("utf-8", "utf-8-sig", "cp1252", "utf-16"):
     texto = "Mañana es el año".encode(formato)
     assert como_pdf("nota.txt", texto) == "Mañana es el año" == ia.leer_documento(casa / "nota.txt"), formato
     assert como_pdf("lista.csv", "Niño;Nota\r\nMuñoz;9,5\r\n".encode(formato)) == "lista Niño Nota Muñoz 9,5", formato
+hp.FUENTE_UI, letra_de_siempre = QFontDatabase.applicationFontFamilies(
+    QFontDatabase.addApplicationFont(str(CARPETA / "fuentes" / "AlegreyaSans-Regular.ttf")))[0], hp.FUENTE_UI      # una que junta «fi»
+assert como_pdf("nota.txt", "filas y oficina".encode()) == "filas y oficina", "esas palabras no se podrían buscar en el PDF"
+diapositivas = pptx.Presentation()
+diapositivas.slides.add_slide(diapositivas.slide_layouts[5]).shapes.title.text = "filas y oficina"
+diapositivas.save(casa / "clase.pptx")
+assert "filas y oficina" in como_pdf("clase.pptx", (casa / "clase.pptx").read_bytes())
+hp.FUENTE_UI = letra_de_siempre
 for texto, separador in {"a,b": ",", "a\tb,c\td": "\t", "solo uno": ",", "Notas\na;b": ";", '"Ventas, enero, 2024";Total': ";"}.items():
     assert hp.separador_csv(texto) == separador, texto
 hoja = SimpleNamespace(title="Datos", iter_rows=lambda **_: [(f"fila{i}",) for i in range(1, cuantas + 1)])

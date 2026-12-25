@@ -120,12 +120,12 @@ assert len(list(carpeta.iterdir())) == 3 and len(llegaron) == 3
 # un envío cortado no deja archivos a medias
 s = socket.create_connection((partes.hostname, partes.port))
 s.sendall(f"POST /{codigo}/subir HTTP/1.1\r\nHost: x\r\nX-Nombre: cortado.jpg\r\nContent-Length: 1000\r\n\r\nsolo un poco".encode())
+s.shutdown(socket.SHUT_WR)                                                      # se cortó; cuando contesta, ya limpió
+s.settimeout(10)
+assert s.recv(200).split()[1] == b"500"
 s.close()
-for _ in range(100):
-    QTest.qWait(20)
-    if not list(carpeta.glob(".llegando-*")):
-        break
-assert not list(carpeta.glob(".llegando-*")) and not (carpeta / "cortado.jpg").exists()
+quedo = [a.name for a in carpeta.iterdir() if a.name.startswith((".llegando-", "cortado"))]
+assert not quedo, quedo
 
 # se duerme sin uso y al apagar el código deja de servir
 assert not r.sin_uso()
