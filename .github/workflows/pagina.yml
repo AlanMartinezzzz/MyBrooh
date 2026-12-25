@@ -44,7 +44,7 @@ jobs:
       - name: Poner la versión en los enlaces a los estilos y programas
         run: sed -i -E "s/(href|src)=\"([a-z]+\.(css|js))\"/\1=\"\2?v=${GITHUB_SHA::7}\"/g" web/index.html
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: web
       - name: Publicar
