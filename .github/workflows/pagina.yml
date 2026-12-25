@@ -37,7 +37,7 @@ jobs:
       name: github-pages
       url: ${{ steps.publicacion.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Guardar la lista de versiones (copia de respaldo)
         env:
           GH_TOKEN: ${{ github.token }}
