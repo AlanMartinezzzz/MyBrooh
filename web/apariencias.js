@@ -21,7 +21,7 @@
     abismo: ["Abismo", "Azul noche, plata y motas de luz."],
     ruinas: ["Ruinas", "Piedra, oro viejo y luciérnagas."]
   };
-  // Las imágenes son capturas reales de Brooh en cada estilo (img/app/despierto_*.webp y dormido_*.webp)
+  // Las imágenes son capturas reales de Brooh en cada estilo (img/app/despierto_*.webp, dormido_*.webp y lado_*.webp)
   function vista(estilo) {
     const v = document.createElement("div");
     v.className = "apariencia-vista";
@@ -34,7 +34,8 @@
     }
     v.innerHTML = '<div class="ambiente">' + ambiente + '</div>' +
       '<div class="mini-pantalla"><img src="img/app/despierto_' + estilo + '.webp" width="744" height="360" alt="Brooh despierto en el estilo ' + ESTILOS[estilo][0] + '"></div>' +
-      '<p class="estados"><img src="img/app/dormido_' + estilo + '.webp" width="440" height="210" alt="">Así se ve dormido</p>';
+      '<p class="estados"><img src="img/app/dormido_' + estilo + '.webp" width="440" height="210" alt=""><span>Así se ve dormido.<br>En la orilla, cambia de forma.</span></p>' +
+      '<img class="de-lado" src="img/app/lado_' + estilo + '.webp" width="280" height="1000" alt="Brooh en la orilla de la pantalla en el estilo ' + ESTILOS[estilo][0] + '">';
     return v;
   }
 

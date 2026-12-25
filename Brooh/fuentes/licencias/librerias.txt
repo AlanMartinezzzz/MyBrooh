@@ -738,7 +738,7 @@ EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 ====================================================================================================
-certifi 2026.7.22
+certifi 2026.11.20
 ====================================================================================================
 
 This package contains a modified version of ca-bundle.crt:
@@ -5938,7 +5938,7 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 ====================================================================================================
-pyobjc-framework-cocoa, pyobjc-framework-quartz, pyobjc-framework-vision, pyobjc-core
+pyobjc-framework-cocoa, pyobjc-framework-quartz, pyobjc-framework-vision, pyobjc-core, pyobjc-framework-coreml
 ====================================================================================================
 
 MIT · https://github.com/ronaldoussoren/pyobjc
@@ -7402,3 +7402,17 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+====================================================================================================
+protobuf
+====================================================================================================
+
+BSD 3-Clause · https://github.com/protocolbuffers/protobuf
+
+
+====================================================================================================
+flatbuffers
+====================================================================================================
+
+Apache 2.0 · https://github.com/google/flatbuffers

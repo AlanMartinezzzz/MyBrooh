@@ -55,7 +55,8 @@ for carga in ['"; do shell script "rm -rf ~"; "', 'a\\"b', "uno\ndos\rtres"]:
 
 # 4) Archivos comprimidos: nada escribe fuera de su carpeta («zip slip»)
 carpeta = casa / "voz"
-for nombre in ["../fuera.txt", "voz/../../fuera.txt", "/Windows/fuera.txt", "C:/Windows/fuera.txt", "..\\fuera.txt"]:
+de_windows = ["C:/Windows/fuera.txt", "..\\fuera.txt"] if sys.platform == "win32" else []       # en Mac son nombres normales: se quedan dentro
+for nombre in ["../fuera.txt", "voz/../../fuera.txt", "/Windows/fuera.txt", *de_windows]:
     debe(not _dentro(carpeta, nombre), f"zip slip: {nombre!r}")
 debe(_dentro(carpeta, "voz/voice.bin"), "zip normal rechazado")
 

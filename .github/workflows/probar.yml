@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 20
     env:
       PYTHONUTF8: "1"
+      PYTHONFAULTHANDLER: "1"      # si Python se cierra de golpe, dice en qué línea
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

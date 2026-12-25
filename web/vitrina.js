@@ -1,7 +1,7 @@
 /*
   Brooh · la vitrina de la app y el movimiento de "Qué hace"
 
-  1. "Así se ve en tu computadora": cuatro capturas reales de Brooh que cambian solas cada 7 segundos.
+  1. "Así se ve en tu computadora": siete capturas reales de Brooh que cambian solas cada 7 segundos.
      Una barrita llena el tiempo que falta. Si pasas el mouse se pausa; si tocas una, se queda en ella.
      Con el teclado: flechas para moverte entre las pestañas.
   2. La captura se inclina un poquito hacia el mouse (como si la tuvieras en la mano).
@@ -34,9 +34,11 @@
         paneles[j].setAttribute("aria-hidden", String(!si));
       });
       if (conFoco) pestanas[actual].focus();
+      // en el celular la lista va de lado: acercar la que se ve, sin mover la página
+      lista.scrollTo({ left: pestanas[actual].offsetLeft - lista.offsetLeft - 16, behavior: menos ? "auto" : "smooth" });
       // la luz del fondo cambia de lugar con cada captura
-      marco.style.setProperty("--lx", [50, 30, 70, 45][actual] + "%");
-      marco.style.setProperty("--ly", [35, 55, 40, 60][actual] + "%");
+      marco.style.setProperty("--lx", [50, 30, 70, 45, 60, 35, 55][actual] + "%");
+      marco.style.setProperty("--ly", [35, 55, 40, 60, 35, 55, 40][actual] + "%");
       reiniciarBarra();
     }
     function reiniciarBarra() {

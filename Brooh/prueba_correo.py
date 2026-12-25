@@ -22,6 +22,7 @@ os.environ.update(USERPROFILE=str(casa), HOME=str(casa), QT_QPA_PLATFORM="offscr
 from main import *
 import ssl
 import correo
+import llavero_de_mentira
 from PySide6.QtTest import QTest
 
 
@@ -86,11 +87,7 @@ def conexion_de_mentira(host, ssl_context, timeout):
 correo.imaplib.IMAP4_SSL = conexion_de_mentira
 abiertos = []
 correo.abrir_enlace_seguro = abiertos.append
-if ES_MAC:                                                 # en la prueba no se toca el Llavero de verdad
-    llavero = {}
-    correo.guardar_clave_segura = lambda clave, servicio: llavero.update({servicio: clave}) or "llavero"
-    correo.leer_clave_segura = lambda guardada, servicio: llavero.get(servicio, "")
-    correo.borrar_clave_segura = lambda servicio: llavero.pop(servicio, None)
+llavero_de_mentira.poner(correo)
 app = QApplication(sys.argv)
 cargar_fuentes()
 aplicar_tema(estilo=estilo)

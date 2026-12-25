@@ -156,7 +156,8 @@ Por separado, dentro de `Brooh/`, sin abrir ventanas ni tocar tu `~/.brooh`:
   al final, Brooh cree que está en una Mac: encuentra errores de ese código, pero no reemplaza una Mac de verdad.
 
 Al subir cambios, `.github/workflows/probar.yml` las corre todas en una Windows y en una Mac de GitHub
-(**Actions → Probar Brooh**).
+(**Actions → Probar Brooh**). Espera la palomita verde antes de publicar una versión. Las pruebas que guardan claves llaman a
+`llavero_de_mentira.poner(modulo)`: en Mac usan una carpeta de usuario de mentira, donde macOS no encuentra ningún Llavero.
 
 ## Flujo de trabajo
 1. Antes de un cambio grande, guardar lo que funciona: `git add -A` y `git commit -m "..."`.
@@ -213,7 +214,8 @@ Los mismos archivos sirven para la página y para Brooh: los `.bat`, los `.comma
 La página de descarga es HTML, CSS y JavaScript sin dependencias: `web/index.html`, `web/estilos.css`,
 `web/descarga.js`, `web/capas.js`, `web/apariencias.js` y `web/vitrina.js`. Las imágenes están en `web/img/`:
 el logo (copia de `Brooh/diseño/logo_512.png`) y, en `web/img/app/`, capturas reales de Brooh en `.webp`
-(Brooh despierto y dormido en cada estilo, Ajustes, Apariencia, Brooh IA y la ventana PDF). Las mismas capturas,
+(Brooh despierto, dormido y en la orilla en cada estilo, su maleta, Ajustes, Apariencia, Brooh IA, Agenda, Repasar, Del celular
+y la ventana PDF). Las mismas capturas,
 para el README, están en `docs/img/`. Si cambia cómo se ve Brooh, hay que volver a sacarlas.
 - **Íconos:** son de línea y están dibujados una sola vez como `<symbol>` al principio de `index.html`; se usan con
   `<svg><use href="#i-doc"/></svg>`. La página no usa emojis.
@@ -223,6 +225,8 @@ para el README, están en `docs/img/`. Si cambia cómo se ve Brooh, hay que volv
 - **Versión más nueva:** `descarga.js` consulta la lista de versiones de GitHub (incluye las *pre-release*) y, para
   cada sistema, usa la versión más nueva que ya tenga su `.zip`. Si GitHub no responde, usa `versiones.json`
   (lo guarda la acción) y, si no, la versión escrita en `RESPALDO` dentro de `descarga.js`.
+- **Aviso de versión:** `PAGINA`, en `descarga.js`, es la versión que describe la página. Mientras la descarga sea anterior,
+  se muestra `#aviso-anterior`. Al sacar otra versión, cambia `PAGINA`, el texto de ese aviso y la tarjeta «También es nuevo».
 - **El inicio (`capas.js`):** `#inicio` mide `340svh` y dentro tiene `.historia-escena`, fija (`sticky`) a la
   altura de la pantalla. `meta()` calcula qué tanto has bajado (0 a 1); lo que se ve camina hacia esa meta con un
   tope de velocidad, así nunca brinca. `pintar(p)` gira la `.pila` y separa cada `.capa` con `translateZ`
@@ -230,13 +234,15 @@ para el README, están en `docs/img/`. Si cambia cómo se ve Brooh, hay que volv
   cambian en 0.28 y 0.70. Con `prefers-reduced-motion` salta directo a cada capítulo. Brooh llega con la clase
   `dormido`, parpadea con `parpadeo`, sonríe con `feliz` al tocarlo y en el capítulo 3 sus `.boton-h` se encienden
   uno por uno.
+- **Sus botones:** `.fila-h`, en `index.html`, copia a mano los de la app y su orden (`INVENTARIO`, en `Brooh/ajustes.py`, más
+  el de ver todo, Ajustes y Apagar). Si allá cambia una herramienta, hay que cambiarla aquí.
 - **Las capturas (`vitrina.js`):** pestañas accesibles (`role="tab"`) que cambian cada 7 s; el tiempo se pausa con el
   mouse y se detiene al tocar una. También mueve la luz de las tarjetas de «Qué hace», la charla de Brooh IA y el
   reloj del modo enfoque.
 - **El tamaño de la descarga:** `descarga.js` lo toma del `.zip` en GitHub y lo pone en `#peso-brooh`,
   `[data-tamano-principal]` y `[data-tamano="windows|mac"]`. Los tamaños opcionales (voz, oído, cerebros, Ollama)
   están escritos en `index.html`: si cambian en `Brooh/brooh_ia.py`, hay que cambiarlos ahí.
-- **Los estilos (`apariencias.js`):** muestra `img/app/despierto_<estilo>.webp` y `dormido_<estilo>.webp`; los colores de cada estilo están en `estilos.css` como variables
+- **Los estilos (`apariencias.js`):** muestra `img/app/despierto_<estilo>.webp`, `dormido_<estilo>.webp` y `lado_<estilo>.webp`; los colores de cada estilo están en `estilos.css` como variables
   (`[data-estilo="ruinas"] { --c-a: ... }`), copiados de `Brooh/temas.py`. Si se cambia un color allá, hay que
   cambiarlo aquí también. El estilo nuevo se pone encima del anterior y, al terminar su animación, se quita el viejo.
 - **Probarla en tu PC:** en la carpeta `web`, `python -m http.server 8765` y abre `http://localhost:8765`.

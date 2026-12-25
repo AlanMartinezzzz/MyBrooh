@@ -14,6 +14,7 @@ import brooh_ia as ia
 import config as modulo_config
 import enfoque
 import herramientas_pdf as hp
+import llavero_de_mentira
 import ventanas as modulo_ventanas
 from brooh_acciones import entender, sacar_duracion
 import shiboken6
@@ -914,6 +915,7 @@ for frase in ("gracias a Dios", "cómo se dice adiós en francés", "nada más q
     assert not ia.despedida(frase), frase
 
 # ---------- solo tu voz ----------
+llavero_de_mentira.poner(brooh_voz)
 with tempfile.TemporaryDirectory() as carpeta, patch.object(brooh_voz, "MI_VOZ", Path(carpeta) / "mi_voz.dat"), \
         patch.object(brooh_voz, "descarga_lista", lambda que: True), patch.dict(brooh_voz._QUIEN, clear=True), \
         patch.object(brooh_voz, "huella_de_voz", lambda datos: numpy.array([1.0, 0.0] if abs(datos).max() > 0.5 else [0.0, 1.0])), \

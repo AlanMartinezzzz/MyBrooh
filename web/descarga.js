@@ -15,6 +15,7 @@
 
   const REPO = "AlanMartinezzzz/MyBrooh";
   const ARCHIVOS = { windows: "Brooh-Windows.zip", mac: "Brooh-Mac.zip" };
+  const PAGINA = "v1.0.0-beta.4";   // la versión que describe la página: si la descarga es anterior, se avisa
   const MINUTOS_GUARDADO = 15; // cuánto tiempo recordar la respuesta de GitHub (para no preguntarle a cada rato)
 
   // Solo se usa si GitHub no responde y tampoco existe versiones.json
@@ -129,6 +130,7 @@
       nota.hidden = false;
     }
 
+    $("aviso-anterior").hidden = !(vp.beta && vp.notas.split("/").pop().localeCompare(PAGINA, "en", { numeric: true }) < 0);
     $("enlace-novedades").href = vp.notas;
     document.querySelectorAll("[data-version]").forEach(function (el) { el.textContent = vp.version; });
     $("tipo-version").textContent = vp.beta ? "versión beta" : "versión estable";

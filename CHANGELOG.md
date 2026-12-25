@@ -360,7 +360,7 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 ### Cambiado
 - **Brooh cierra lo que le pides, sin preguntar.** «Cierra Discord» o «quita el navegador» se hace al momento. Pregunta si no está seguro de qué app era, si cortaría un juego o una terminal, y antes de
   apagar la computadora o de borrar algo. Si un programa tiene algo sin guardar, él mismo te lo dice. ¿Prefieres que pregunte siempre? Está en **Ajustes de Brooh IA → Privacidad**.
-- **Página web al día**, con los seis estilos, lo nuevo de esta versión y los videos de ayuda.
+- **Página web al día**, con los seis estilos arriba y en la orilla, capturas de Agenda, Repasar y Del celular, lo nuevo de esta versión y los videos de ayuda. El Brooh del inicio ya tiene los diez botones de la app. Avisa si la descarga todavía no trae lo que se ve.
 - **Brooh IA contesta antes.** La primera palabra sale unas tres veces más rápido con el cerebro Estándar, y empieza a hablar en la primera pausa natural de la frase.
 - **Mejores datos.** Si le preguntas una fecha, un autor o un número, te da el dato sin adornos, y así se equivoca menos.
 - **«Oye Brooh» confunde menos.** Una segunda lectura descarta frases parecidas, como «oye, ven», y reconoce el nombre aunque suene pegado.
@@ -494,6 +494,8 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 - `Brooh/construir.bat` (lo reemplaza `actualizarBrooh.bat`) y la copia `docs/construir-brooh.yml`.
 
 ### Corregido
+- Las pruebas automáticas en Mac se cerraban de golpe antes de terminar. Ahora usan una pantalla y un Llavero de mentira, y si algo se cierra dicen en qué línea.
+- Faltaban tres librerías en la lista de licencias que viaja con Brooh: `protobuf`, `flatbuffers` y `pyobjc-framework-CoreML`.
 - «Quita el enfoque», «quita el navegador» o «cierra la Libreta» no cerraban nada, y «quita el modo enfoque» empezaba uno nuevo. Ahora Brooh cierra apps, pestañas, juegos y sus propias ventanas, y solo dice que
   cerró algo cuando de verdad se cerró.
 - «Continúa el video» no lo ponía otra vez si Spotify estaba abierto, y tampoco entendía «que siga el video» o «ahora sí, continúa». Si dices «el video», Brooh ya no toca tu música.

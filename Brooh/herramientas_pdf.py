@@ -90,12 +90,13 @@ def unir_pdfs(pdfs, destino: Path):
 def nombre_libre(ruta: Path, apartados=()) -> Path:
     """Si ya existe un archivo con ese nombre, agrega (2), (3)... para no borrar nada.
     apartados: nombres que ya repartimos aunque el archivo todavía no exista."""
-    if not ruta.exists() and ruta not in apartados:
+    apartados = {str(a).casefold() for a in apartados}      # en Mac, «Informe.pdf» e «informe.pdf» también son el mismo archivo
+    if not ruta.exists() and str(ruta).casefold() not in apartados:
         return ruta
     numero = 2
     while True:
         nueva = ruta.with_name(f"{ruta.stem} ({numero}){ruta.suffix}")
-        if not nueva.exists() and nueva not in apartados:
+        if not nueva.exists() and str(nueva).casefold() not in apartados:
             return nueva
         numero += 1
 

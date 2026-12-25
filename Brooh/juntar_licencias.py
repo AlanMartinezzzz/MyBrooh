@@ -20,10 +20,13 @@ SIN_TEXTO = {
     "tokenizers": "Apache 2.0 · https://github.com/huggingface/tokenizers",
     "sherpa-onnx-core": "Apache 2.0 · https://github.com/k2-fsa/sherpa-onnx",
     "onnxruntime": "MIT · https://github.com/microsoft/onnxruntime",
+    "protobuf": "BSD 3-Clause · https://github.com/protocolbuffers/protobuf",
+    "flatbuffers": "Apache 2.0 · https://github.com/google/flatbuffers",
     "pyobjc-core": "MIT · https://github.com/ronaldoussoren/pyobjc",
     "pyobjc-framework-cocoa": "MIT · https://github.com/ronaldoussoren/pyobjc",
     "pyobjc-framework-vision": "MIT · https://github.com/ronaldoussoren/pyobjc",
     "pyobjc-framework-quartz": "MIT · https://github.com/ronaldoussoren/pyobjc",
+    "pyobjc-framework-coreml": "MIT · https://github.com/ronaldoussoren/pyobjc",
 }
 
 
@@ -66,7 +69,7 @@ def juntar():
             sin_licencia.append(nombre)
         for texto in textos:
             partes.setdefault(texto, []).append(f"{nombre} {paquete.version}" if paquete else nombre)
-    for nombre in ("onnxruntime", "pyobjc-core"):          # una va dentro de sherpa-onnx; la otra solo se instala en Mac
+    for nombre in SIN_TEXTO:                               # las que esta computadora no instala, pero sí las de GitHub, que arman Brooh
         quienes = partes.setdefault(SIN_TEXTO[nombre], [])
         if not any(q.startswith(nombre) for q in quienes):
             quienes.append(nombre)

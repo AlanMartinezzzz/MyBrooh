@@ -104,7 +104,7 @@ def traer_brooh_al_frente():
 
 def en_todos_los_escritorios(ventana):
     """Mac: que la ventana aparezca en todos los escritorios (Spaces) y sobre apps en pantalla completa."""
-    if not ES_MAC:
+    if not ES_MAC or QGuiApplication.platformName() != "cocoa":      # sin pantalla de verdad (en las pruebas), winId no es una ventana de Mac
         return
     try:
         import objc

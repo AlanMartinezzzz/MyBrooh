@@ -20,6 +20,8 @@
 <!-- Íconos de línea (se usan con <svg><use href="#i-..."/></svg>) -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
+    <symbol id="i-cuadricula" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></symbol>
+    <symbol id="i-libreta" viewBox="0 0 24 24"><rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M9 3.5v17 M12.5 8.5h3.5 M12.5 12.5h3.5"/></symbol>
     <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z M14 3v5h5 M10 13h6 M10 17h6"/></symbol>
     <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8 M9.5 3h5"/></symbol>
     <symbol id="i-tijera" viewBox="0 0 24 24"><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/><path d="M9 15 18 4 M15 15 6 4"/></symbol>
@@ -38,6 +40,7 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-zip" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M10 3v2 M10 7v2 M10 11v2 M8.5 15h3v3h-3z"/></symbol>
     <symbol id="i-carpeta" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-maleta" viewBox="0 0 24 24"><path d="M5 8h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z M9 8V5h6v3 M8 8v12 M16 8v12"/></symbol>
     <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6z M9 12l2 2 4-4"/></symbol>
     <symbol id="i-bajar" viewBox="0 0 24 24"><path d="M12 4v11 M7 10.5l5 5 5-5 M5 20h14"/></symbol>
     <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
@@ -86,9 +89,13 @@
             <span class="mini-isla"><svg><use href="#i-cpu"/></svg>18 %</span>
           </div><span class="capa-nombre">Islas</span></div>
           <div class="capa capa-herramientas"><div class="cara"><div class="fila-h">
+            <i class="boton-h"><svg><use href="#i-cuadricula"/></svg></i>
             <i class="boton-h"><svg><use href="#i-doc"/></svg></i>
             <i class="boton-h"><svg><use href="#i-reloj"/></svg></i>
             <i class="boton-h"><svg><use href="#i-tijera"/></svg></i>
+            <i class="boton-h"><svg><use href="#i-celular"/></svg></i>
+            <i class="boton-h"><svg><use href="#i-libreta"/></svg></i>
+            <i class="boton-h"><svg><use href="#i-sobre"/></svg></i>
             <i class="boton-h"><svg><use href="#i-chat"/></svg></i>
             <i class="sep"></i>
             <i class="boton-h"><svg><use href="#i-engrane"/></svg></i>
@@ -129,7 +136,7 @@
   <div class="encabezado aparece">
     <p class="antetitulo">La app, de verdad</p>
     <h2 class="titulo-serif">Así se ve en tu <em>computadora.</em></h2>
-    <p class="subtitulo">Capturas de Brooh 1.0 Beta 4, sin retoques. Cambian solas; toca una para quedarte en ella.</p>
+    <p class="subtitulo">Capturas de Brooh 1.0 Beta 4 con datos de ejemplo. Cambian solas; toca una para quedarte en ella.</p>
   </div>
 
   <div class="vistazo-cuerpo">
@@ -144,12 +151,27 @@
         <span><b>Brooh IA</b><small>Antes de activarse te dice qué descarga, cuánto pesa y de dónde viene. Tú decides.</small></span>
         <i class="avance"></i>
       </button>
-      <button role="tab" id="vt-ajustes" aria-controls="vp-ajustes" aria-selected="false" data-vista="2" tabindex="-1">
+      <button role="tab" id="vt-agenda" aria-controls="vp-agenda" aria-selected="false" data-vista="2" tabindex="-1">
+        <svg><use href="#i-agenda"/></svg>
+        <span><b>Agenda</b><small>Tus tareas y tus entregas de Classroom, Teams o Moodle en un calendario.</small></span>
+        <i class="avance"></i>
+      </button>
+      <button role="tab" id="vt-repasar" aria-controls="vp-repasar" aria-selected="false" data-vista="3" tabindex="-1">
+        <svg><use href="#i-chat"/></svg>
+        <span><b>Repasar</b><small>Escribes preguntas en la Libreta y Brooh las vuelve tarjetas para estudiar.</small></span>
+        <i class="avance"></i>
+      </button>
+      <button role="tab" id="vt-celular" aria-controls="vp-celular" aria-selected="false" data-vista="4" tabindex="-1">
+        <svg><use href="#i-celular"/></svg>
+        <span><b>Del celular</b><small>Escaneas un código y tus fotos llegan a la compu, por tu propia red.</small></span>
+        <i class="avance"></i>
+      </button>
+      <button role="tab" id="vt-ajustes" aria-controls="vp-ajustes" aria-selected="false" data-vista="5" tabindex="-1">
         <svg><use href="#i-engrane"/></svg>
         <span><b>Ajustes</b><small>Inicio con Windows, sonidos, islas, modo enfoque y privacidad, en un solo lugar.</small></span>
         <i class="avance"></i>
       </button>
-      <button role="tab" id="vt-apariencia" aria-controls="vp-apariencia" aria-selected="false" data-vista="3" tabindex="-1">
+      <button role="tab" id="vt-apariencia" aria-controls="vp-apariencia" aria-selected="false" data-vista="6" tabindex="-1">
         <svg><use href="#i-foco"/></svg>
         <span><b>Apariencia</b><small>Elige su estilo, su tamaño, su lugar en la pantalla y su mini personaje.</small></span>
         <i class="avance"></i>
@@ -163,6 +185,15 @@
       </figure>
       <figure role="tabpanel" id="vp-ia" aria-labelledby="vt-ia" hidden>
         <img src="img/app/brooh-ia.webp" width="1140" height="960" loading="lazy" alt="Primer paso de Brooh IA: explica que piensa en tu computadora y lista lo que descarga con su tamaño">
+      </figure>
+      <figure role="tabpanel" id="vp-agenda" aria-labelledby="vt-agenda" hidden>
+        <img src="img/app/agenda.webp" width="1377" height="893" loading="lazy" alt="Agenda de Brooh: un calendario del mes con tareas y entregas de ejemplo">
+      </figure>
+      <figure role="tabpanel" id="vp-repasar" aria-labelledby="vt-repasar" hidden>
+        <img src="img/app/repasar.webp" width="1479" height="944" loading="lazy" alt="La Libreta de Brooh en modo repaso, con la pregunta ¿Qué hace la mitocondria?">
+      </figure>
+      <figure role="tabpanel" id="vp-celular" aria-labelledby="vt-celular" hidden>
+        <img src="img/app/celular.webp" width="816" height="660" loading="lazy" alt="Ventana Del celular: un código para escanear y mandar fotos a la computadora">
       </figure>
       <figure role="tabpanel" id="vp-ajustes" aria-labelledby="vt-ajustes" hidden>
         <img src="img/app/ajustes.webp" width="1020" height="827" loading="lazy" alt="Ventana de Ajustes de Brooh en la sección General, con interruptores y opciones de sonido">
@@ -217,7 +248,7 @@
       </div>
       <div class="tarjeta-texto">
         <h3><svg><use href="#i-musica"/></svg>Islas</h3>
-        <p>Junto a Brooh dormido: tu música con controles, la hora y el clima, y tu CPU, GPU, RAM y red.</p>
+        <p>Junto a Brooh dormido: tu música con controles, la hora y el clima, y tu CPU, GPU, RAM y red. Cuando suena algo, sus ojos bailan.</p>
       </div>
     </article>
 
@@ -284,6 +315,28 @@
         <h3><svg><use href="#i-sobre"/></svg>Correo</h3>
         <p>Solo lo importante de tu Gmail, sin spam ni promociones. Brooh lee quién escribe y el asunto; nunca borra ni responde.</p>
       </div>
+    </article>
+
+    <article class="tarjeta t-maleta aparece">
+      <div class="demo"><img src="img/app/maleta.webp" width="686" height="487" loading="lazy" alt="Brooh guarda sus cosas en su maleta azul"></div>
+      <div class="tarjeta-texto">
+        <h3><svg><use href="#i-maleta"/></svg>Viaja con su maleta</h3>
+        <p>Al llegar saca sus cosas y al despedirse las guarda, una por una y con su sonido.</p>
+      </div>
+    </article>
+
+    <article class="tarjeta t-nuevo aparece">
+      <h3>También es nuevo en la Beta 4</h3>
+      <ul class="trae">
+        <li><svg><use href="#i-check"/></svg>Aprende tu voz para hacerte caso solo a ti.</li>
+        <li><svg><use href="#i-check"/></svg>Eliges con qué micrófono te oye.</li>
+        <li><svg><use href="#i-check"/></svg>Pausa y volumen para casi cualquier video o canción.</li>
+        <li><svg><use href="#i-check"/></svg>Vive arriba, a la izquierda o a la derecha de tu pantalla.</li>
+        <li><svg><use href="#i-check"/></svg>Sus ojos bailan y, en Windows, sus luces sienten los bajos.</li>
+        <li><svg><use href="#i-check"/></svg>El doctor revisa por qué tu PC va lenta.</li>
+        <li><svg><use href="#i-check"/></svg>Anota tareas y recordatorios con tu voz.</li>
+        <li><svg><use href="#i-check"/></svg>Se actualiza con un clic desde Ajustes.</li>
+      </ul>
     </article>
   </div>
 </section>
@@ -356,7 +409,7 @@
     <p class="antetitulo">Los estilos</p>
     <h2 class="titulo-serif" id="apariencia-titulo">Un Brooh.<em>Seis estilos.</em></h2>
     <p class="apariencia-intro">Los mismos ojos y las mismas herramientas. Sus colores, islas, ventanas y letras
-      los cambias cuando quieras en Ajustes → Apariencia.</p>
+      los cambias cuando quieras en Ajustes, Apariencia.</p>
     <div class="apariencia-elegido" aria-live="polite">
       <h3 id="apariencia-nombre">Original</h3>
       <p id="apariencia-desc">Negro mate y azul, con una tira de luz.</p>
@@ -386,7 +439,7 @@
     <div class="caja-descarga aparece" id="descarga">
       <p class="aviso-version">
         <span class="punto"></span>
-        <span data-version>Brooh 1.0 Beta 3</span>, <span id="tipo-version">versión beta</span>
+        <span><span data-version>Brooh 1.0 Beta 3</span>, <span id="tipo-version">versión beta</span></span>
       </p>
       <a class="boton boton-grande" id="boton-principal"
          href="https://github.com/AlanMartinezzzz/MyBrooh/releases/download/v1.0.0-beta.3/Brooh-Windows.zip">
@@ -401,6 +454,9 @@
         <span class="icono" id="icono-secundario" aria-hidden="true"></span>
         <span id="titulo-secundario">¿Usas Mac con chip Apple? Descarga para Mac</span>
       </a>
+      <p class="nota-celular" id="aviso-anterior" hidden>
+        La Beta 4 se está terminando de publicar. Mientras llega, este botón descarga <span data-version>la versión anterior</span>, que no trae todo lo de esta página.
+      </p>
       <p class="nota-celular" id="nota-celular" hidden>
         Brooh es para computadora. Abre esta página en tu PC o Mac para instalarlo,
         o descárgalo aquí y pásalo después.

@@ -28,6 +28,7 @@ import brooh_acciones
 import brooh_ia
 import brooh_voz
 import en_vivo
+import llavero_de_mentira
 
 
 def fallo(*error):
@@ -45,6 +46,7 @@ logging.getLogger().setLevel(logging.INFO)
 hechas = []
 brooh_acciones.hacer = lambda accion: hechas.append(accion.titulo) or (True, accion.hecho)
 brooh_voz.oido_listo = lambda *a: True
+llavero_de_mentira.poner(brooh_voz)
 brooh_voz.voz_natural_disponible = lambda: False
 oido_abre = brooh_voz.Oido._abrir_micro
 brooh_voz.Oido._abrir_micro = lambda self: True

@@ -21,6 +21,7 @@ import libreta
 libreta.CARPETA_LIBRETA = casa / "Libreta"                 # nunca en los Documentos de verdad
 from main import *
 import agenda
+import llavero_de_mentira
 import ventana_agenda
 from agenda import cuando_es, enlace_de_calendario, juntar, leer_ics
 from PySide6.QtCore import QDate, QDateTime, QPointF, QTime, QTimeZone
@@ -33,6 +34,7 @@ def fallo(*error):                                         # también los que pa
 
 
 sys.excepthook = fallo
+llavero_de_mentira.poner(agenda)
 hoy = date.today()
 en = lambda dias: (hoy + timedelta(days=dias)).strftime("%Y%m%d")
 iso = lambda dias: (hoy + timedelta(days=dias)).isoformat()
