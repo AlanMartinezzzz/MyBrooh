@@ -21,10 +21,13 @@ if "mac" in sys.argv:
     import subprocess
     subprocess.run = subprocess.Popen = lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("no hay programas de Mac aquí"))
 from main import *
+import brooh_acciones
 from estirar import Borde
 from mini_brooh import MiniBrooh
 from personajes import pintar_mini
 from bienvenida import colores_de_estilo, VentanaPoliticas
+from primeros_pasos import PASOS
+from unittest.mock import patch
 from PySide6.QtTest import QTest
 
 assert ES_MAC or "mac" not in sys.argv
@@ -166,6 +169,10 @@ for estilo in ("original", "estandar", "relieve", "analogico", "abismo", "ruinas
         for zona, caja in zonas.items():
             assert isla.adjusted(-0.01, -0.01, 0.01, 0.01).contains(caja), zona
             assert zona.endswith("cerrar") or b.zona_en(caja.center().toPoint()) == zona, zona
+    clima_de_antes, b.clima = b.clima, {**b.clima, "ok": True}       # con clima a la vista, su crédito se puede tocar
+    credito = b.zonas_isla_hoy()["hoy_credito"]
+    assert hoy.contains(credito) and b.zona_en(credito.center().toPoint()) == "hoy_credito"
+    b.clima = clima_de_antes
     b.vis_rend, b.mini, b.extension = 0.0, 0.0, 0.0
     b.hoy_abierta = False
     b.accion("volver")
@@ -175,9 +182,65 @@ for estilo in ("original", "estandar", "relieve", "analogico", "abismo", "ruinas
     for i in range(len(politicas.pasos)):
         politicas.indice = i
         assert not politicas.grab().isNull()
-    politicas.al_tocar("google=gemini", QPointF())                # la nube de Google es parte de Brooh IA
-    assert politicas.google == {"gemini"} and politicas.quiere_ia is True
+    politicas.pasos = VentanaPoliticas.PASOS_PRIMERA_VEZ          # cada paso, como lo ve alguien nuevo
+    for i, paso in enumerate(politicas.pasos):
+        politicas.indice, politicas.k_paso = i, 1.0
+        assert not politicas.grab().isNull() and politicas.texto_boton()
+        zonas = politicas.zonas()
+        for zona, caja in zonas.items():
+            assert politicas.tarjeta().contains(caja), (paso, zona)
+            assert politicas.zona_en(caja.center()) == zona, (paso, zona, politicas.zona_en(caja.center()))
+    politicas.al_tocar("lugar=derecha", QPointF())                # dónde vive y qué deja listo
+    assert b.config["lugar"] == "derecha"
+    politicas.al_tocar("lugar=arriba", QPointF())
+    politicas.al_tocar("listo=ia", QPointF())
+    politicas.al_tocar("listo=correo", QPointF())
+    politicas.al_tocar("listo=ia", QPointF())
+    assert politicas.elegidos == {"correo"}, "se elige y se quita"
     politicas.hide()
+    b.config["pasos_elegidos"], b.config["pasos_hechos"] = ["correo"], []             # «Primeros pasos»
+    b.config.get("fijadas", {}).pop("VentanaPrimerosPasos", None)
+    b.abrir_primeros_pasos()
+    pasos = b.ventana_pasos
+    assert not pasos.fijada, "las herramientas se abren encima, no detrás"
+    pasos.fijar()                                                 # si la fijas, se porta como las demás
+    revisar_pintada(pasos)
+    assert pasos.pasos[0][0] == "correo" and len(pasos.pasos) == len(PASOS), "lo que elegiste va primero"
+    assert pasos.hechos() == []
+    for clave, abre in (("libreta", "ventana_libreta"), ("agenda", "ventana_agenda"), ("celular", "ventana_celular")):
+        pasos.al_tocar(f"paso={clave}", QPointF())
+        assert getattr(b, abre).isVisible() and b.paso_hecho(clave), clave
+        getattr(b, abre).hide()
+    b.abrir_libreta()                                             # usarla dos veces no la cuenta dos veces
+    b.ventana_libreta.hide()
+    pasos.al_tocar("paso=enfoque", QPointF())
+    assert b.pantalla == "enfoque" and not b.paso_hecho("enfoque"), "abrirlo no es usarlo"
+    b.accion("volver")
+    pasos.al_tocar("paso=comandos", QPointF())
+    b.los_comandos().close()
+    assert cargar_config()["pasos_hechos"] == ["libreta", "agenda", "celular", "comandos"], cargar_config()["pasos_hechos"]
+    with patch.object(type(b.correo), "pedir_cuenta", lambda self: pedidas.append("correo")):
+        pedidas = []
+        pasos.al_tocar("paso=correo", QPointF())
+    assert pedidas == ["correo"] and not b.paso_hecho("correo"), "conectar no es haber abierto la ventana"
+    b.config["pasos_elegidos"], abiertas = ["ia"], []             # la marcaste en la bienvenida: igual ves cuánto pesa, y con un sí se descarga todo
+    b.cargar_ia()
+    with patch.object(type(b.ia), "abrir_asistente", lambda self: abiertas.append(bool(self.nucleo.activada))):
+        b.dar_paso("ia")
+    assert abiertas == [False], "se activó sin enseñar qué se descarga, y así no empezaba la descarga"
+    dile = lambda texto: b.herramienta_desde_ia(brooh_acciones.entender_todo(texto)[0].datos)      # «quita el enfoque», «cierra la libreta»
+    b.empezar_enfoque("Prueba", 25)
+    assert b.sesion is not None and dile("quita el enfoque") == "Listo, terminé el enfoque." and b.sesion is None
+    assert dile("quita el enfoque") == "No estás en modo enfoque."
+    for frase, abrir, ventana in (("cierra la libreta", b.abrir_libreta, "ventana_libreta"), ("quita la agenda", b.abrir_agenda, "ventana_agenda")):
+        abrir()
+        assert getattr(b, ventana).isVisible() and dile(frase).startswith("Listo, cerré"), frase
+        assert not getattr(b, ventana).isVisible() and dile(frase).startswith("No veo"), frase
+    b.accion("volver")
+    b.config["pasos_hechos"] = [clave for clave, *_ in PASOS]
+    assert not pasos.grab().isNull()                              # y con casi todo hecho también se pinta
+    b.config["pasos_elegidos"], b.config["pasos_hechos"] = [], []
+    pasos.hide()
     b.agregar_archivos([])                                  # Herramientas PDF
     pdf = b.ventanilla
     if pdf is not None:

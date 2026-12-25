@@ -13,6 +13,7 @@ from captura import *
 from enfoque import *
 from islas import *
 from materiales import *
+import recados
 from comandos import COMANDOS, INTERRUPTORES, icono_comando
 from actualizaciones import se_puede_actualizar
 from estirar import BordesParaEstirar, pintar_agarradera
@@ -23,7 +24,7 @@ registrar_tema(globals())          # recibe los colores nuevos cuando cambias de
 #  VENTANAS DE BROOH: Ajustes y Políticas (mismo estilo de vidrio 3D)
 # ==================================================================
 ESCALAS = [("pequeno", "Pequeño", 0.85), ("estandar", "Estándar", 1.0), ("grande", "Grande", 1.25), ("ultra", "Ultra", 1.5)]
-POLITICAS_VERSION = "2026-12-17"                 # Brooh IA busca en internet (se piden otra vez)
+POLITICAS_VERSION = "2026-12-24"                 # Brooh instala Ollama si dices que sí, y cierra sin preguntar (se piden otra vez)
 URL_POLITICAS = "https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/politicas.md"
 URL_REPORTAR = "https://github.com/AlanMartinezzzz/MyBrooh/issues/new"
 URL_PAGINA_DESCARGA = "https://alanmartinezzzz.github.io/MyBrooh/#descargar"
@@ -86,10 +87,11 @@ class VentanaPintada(QWidget):
     El botón junto a la ✕, F11 o doble clic arriba la amplían a toda la pantalla. La chincheta la deja encima de todo
     o la vuelve una ventana normal, con su lugar en la barra de tareas; cada ventana recuerda cómo la dejaste."""
     ANCHO, ALTO, TITULO = 600, 420, ""
+    FIJADA = True                                     # cómo se abre la primera vez: encima de todo, o como una ventana normal
     ZOOM_MAXIMO = None                                # con un número, sus letras no crecen más que eso: el resto es espacio para trabajar
 
     def __init__(self, brooh):
-        self.fijada = brooh.config.get("fijadas", {}).get(type(self).__name__, True) is not False
+        self.fijada = brooh.config.get("fijadas", {}).get(type(self).__name__, self.FIJADA) is not False
         super().__init__(None, self.banderas())
         self.setWindowTitle(f"{self.TITULO} - Brooh" if self.TITULO and "Brooh" not in self.TITULO else self.TITULO or "Brooh")   # lo que dice la barra de tareas
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -526,6 +528,8 @@ class VentanaPintada(QWidget):
             if pintor.fontMetrics().horizontalAdvance(texto) > celda.width() - 6:   # no cabe (p. ej. «Analógico»)
                 chica = QFont(self.fuente_chica)
                 chica.setBold(valor == elegida)
+                if (sobra := QFontMetricsF(chica).horizontalAdvance(texto) / (celda.width() - 8)) > 1:   # «Madrugada»
+                    chica.setStretch(int(100 / sobra))
                 pintor.setFont(chica)
             pintor.setPen(color_elegida if valor == elegida and abs(va - i) < 0.5 else color_ventana("texto" if valor == elegida else "suave"))
             pintor.drawText(celda, Qt.AlignCenter, texto)
@@ -540,12 +544,14 @@ ENLACES_CORREO = {"correo_pasos": "https://myaccount.google.com/signinoptions/tw
 BOTONES_GUIA = {"correo_pasos": "1. Verificar", "correo_claves": "2. Crear", "correo_conectar": "3. Pegar"}
 PAGINAS_MANUAL = [
     ("Hola, soy Brooh", [
-        "Vivo arriba, en el centro de tu pantalla.",
+        "Vivo arriba de tu pantalla, o en un costado si lo eliges en Ajustes, Apariencia.",
         "• Pasa el mouse por encima y despierto.",
         "• Abajo está mi barra con todo lo que sé hacer.",
         "• Aléjate y me vuelvo a dormir.",
         "» Este manual",
         "Pasa las hojas con las flechas. Esc lo cierra.",
+        "» ¿Por dónde empiezo?",
+        "Toca Primeros pasos, abajo: una lista corta que te lleva a cada herramienta.",
     ]),
     ("Las islas", [
         "Tarjetitas a mis lados:",
@@ -598,7 +604,7 @@ PAGINAS_MANUAL = [
         "Solo leo quién escribe, el asunto y la hora. Nunca borro, muevo ni respondo.",
     ]),
     (GUIA_CORREO, [                              # va en hoja izquierda: «Si Gmail no conecta» queda a su lado
-        "Son 5 minutos, una sola vez. Usa los botones de abajo.",
+        "Son 5 minutos, una sola vez. Los botones están aquí abajo y en Ajustes → Correo.",
         "» 1. Verificación en dos pasos",
         "Actívala con tu teléfono. ¿Ya la tienes? Pasa al 2.",
         "» 2. Contraseña de aplicación",
@@ -622,19 +628,49 @@ PAGINAS_MANUAL = [
         "• Deja quieta la pluma: la figura sale perfecta.",
         "• Suelta una tarea: adivino su materia y la guardo.",
         "• Si es PDF o foto, escribe encima.",
+        "• Ponle fecha y te aviso un día antes.",
         "• Preparar entrega te da el PDF para enviar.",
-        "» ¿Más opciones?",
-        "Clic derecho en una materia, un tema o una hoja.",
+        "• Clic derecho en tus listas: más opciones.",
         "» Tus archivos",
         "Guardo una copia en Documentos, Brooh, Libreta. El tuyo no lo toco.",
     ]),
+    ("Agenda", [
+        "Tus fechas en un calendario. Ábrela desde la Libreta o con los comandos rápidos.",
+        "• Toca un día para ver qué tienes.",
+        "• Toca una tarea y abro su hoja.",
+        "• Junto Classroom, Teams, Moodle, Canvas y Blackboard.",
+        "• Si sale una tarea nueva, te aviso.",
+        "» Para conectar",
+        "Toca Conectar, elige tu plataforma y pega el enlace de su calendario.",
+    ]),
     ("Brooh IA", [
-        f"Toca su botón, o escríbeme en los comandos rápidos. Para hablarme: {ATAJO_IA_HABLAR}.",
+        f"Toca mi botón, di «Oye Brooh» o usa {ATAJO_IA_HABLAR}. Con «adiós» dejo de oírte.",
         "• Pídeme cosas: «Ábreme YouTube».",
+        "• «Avísame en 10 minutos», «anota el ensayo para el lunes» o «¿qué tengo mañana?».",
         "• Pienso en tu PC, gratis. La nube es opcional.",
         "• Antes de borrar o cerrar algo, te pregunto.",
         "» Memoria",
-        "Escribe «recuerda que mi examen es el lunes». Lo ves y lo borras en «Lo que sé de ti».",
+        "Cuéntame de ti y me acuerdo. Lo ves y lo borras en «Lo que sé de ti».",
+    ]),
+    ("Qué puedes decirme", [
+        "Dilo como te salga. Estos son ejemplos:",
+        "• «Pausa el video», «súbele», «volumen al 30».",
+        "• «Pon Spotify», «la siguiente», «¿qué canción es?».",
+        "• «Abre Word», «cierra el navegador», «quita el enfoque».",
+        "• «¿Por qué va lenta mi compu?»",
+        "• «Explícame las derivadas», «cuéntame un chiste».",
+        "» Si me equivoco",
+        "Di «no, espera» y me callo. Luego dímelo otra vez.",
+    ]),
+    ("Si no te oigo", [
+        "• Di «Oye Brooh» de corrido y espera a que te mire.",
+        "• Elige tu micrófono en Ajustes → Brooh IA → Voz.",
+        "• Con audífonos te oigo mejor si hay un video.",
+        "• Si activaste «Solo mi voz», enséñamela otra vez donde sueles estar.",
+        "» ¿Contesto a otros?",
+        "Activa «Solo mi voz» en ese mismo lugar.",
+        "» ¿Y si no puedes hablar?",
+        f"{ATAJO_COMANDOS} hace lo mismo, escrito.",
     ]),
     ("Comandos rápidos", [
         f"{ATAJO_COMANDOS} los abre desde cualquier app.",
@@ -662,7 +698,8 @@ PAGINAS_MANUAL = [
     ("Ajustes", [
         "Cámbiame a tu gusto:",
         "• Estilo: seis para elegir.",
-        "• Tamaño: de Pequeño a Ultra.",
+        "• Tamaño: más grande o más chico, de Pequeño a Ultra.",
+        "• Lugar: arriba, a la izquierda o a la derecha.",
         "• Personaje: siete, cada uno con su habilidad. Agárralo y estíralo por tu pantalla.",
         "• Sonidos, islas y avisos.",
     ]),
@@ -676,7 +713,7 @@ PAGINAS_MANUAL = [
         "• Tus archivos: solo los que me das.",
         "» Permisos",
         "Automatización, Grabación de pantalla y Micrófono. Se cambian en Ajustes del Sistema." if ES_MAC else
-        "Solo el micrófono, si me hablas.",
+        "Solo el micrófono: para hablarme y para oír «Oye Brooh». Se apaga en Ajustes → Brooh IA.",
     ]),
     ("Lo que NUNCA hago", [
         "• No subo tus datos: no tengo servidores.",
@@ -693,7 +730,7 @@ PAGINAS_MANUAL = [
         "• Un documento nunca me da órdenes.",
         "• Reviso todo lo que descargo.",
         "» Actualizaciones",
-        "Una vez al día miro si hay versión nueva y te aviso.",
+        "Una vez al día miro si hay versión nueva y te aviso. También puedes buscarla en Ajustes → Acerca de Brooh.",
         "» Reportar un fallo",
         "GitHub → Security → Report a vulnerability.",
     ]),
@@ -703,10 +740,42 @@ PAGINAS_MANUAL = [
         "• La flechita me enrolla.",
         "• F11 amplía una ventana.",
         f"• ¿Me perdiste? Estoy {DONDE_ESTA_EL_ICONO}.",
+        "• Para cerrarme del todo: clic derecho en ese ícono y Salir.",
         "» ¿Algo falló?",
         "Cuéntame en Ajustes → Acerca de Brooh → Reportar. ¡Gracias por usarme!",
     ]),
 ]
+
+
+_PIDE_AYUDA = re.compile(r"\b(?:como|donde|para que|por que no|que es (?:la|el)|no (?:me |te |se )?(?:deja|conecta|jala|funciona|abre|sale|aparece)|how|where)\b")
+_DE_BROOH = re.compile(r"\b(?:brooh|te (?:cambio|muevo|hago|quito|apago|cierro|configuro|actualizo|pongo)|islas?|libreta|agenda|gmail|mi correo|modo enfoque|captura inteligente|del celular|"
+                       r"comandos rapidos|manual|personaje)\b")
+
+
+# Dudas que no usan las palabras de su hoja
+_SU_HOJA = [(re.compile(p), hoja) for p, hoja in (
+    (r"\bme (?:oyes?|escuchas?|entiendes?|contestas?|respondes?|hagas caso|haces caso)\b|\b(?:tu|cambio (?:el|de|tu)) microfono\b|solo (?:a )?mi voz", "Si no te oigo"),
+    (r"\bte (?:muevo|cambio|pongo|hago)\b|\bpersonaje\b", "Ajustes"),
+    (r"\b(?:quito|apago|callo|silencio) (?:los|tus) avisos\b", "Trucos y ayuda"),
+    (r"\bmis datos\b", "Lo que NUNCA hago"),
+    (r"\bte actualizo\b|\bactualizo (?:a )?brooh\b", "Seguridad"))]
+
+
+def ayuda_del_manual(dicho):
+    """La hoja del Manual que contesta «¿cómo conecto mi correo?», o "". Sin ella, el cerebro se inventa los pasos.
+    Pesan más las palabras que salen en pocas hojas, y las del título."""
+    if not _PIDE_AYUDA.search(dicho):
+        return ""
+    for patron, hoja in _SU_HOJA:
+        if patron.search(dicho):
+            return f"{hoja}: " + " ".join(dict(PAGINAS_MANUAL)[hoja])[:700]
+    if not _DE_BROOH.search(dicho):
+        return ""
+    hojas = [(recados.raices(titulo), recados.raices(" ".join(lineas)), titulo, lineas) for titulo, lineas in PAGINAS_MANUAL]
+    busca = recados.raices(re.sub(r"te (?:apago|cierro)", "salir cerrarme", dicho.replace("correo", "correo gmail"))) - {"brooh"}
+    puntos = [sum((3 if r in t else 1) / sum(r in a | b for a, b, *_ in hojas) for r in busca if r in t | l) for t, l, *_ in hojas]
+    mejor = max(range(len(hojas)), key=lambda i: puntos[i])
+    return f"{hojas[mejor][2]}: " + " ".join(hojas[mejor][3])[:700] if puntos[mejor] >= 0.5 else ""
 
 
 class VentanaManual(VentanaPintada):
@@ -752,6 +821,7 @@ class VentanaManual(VentanaPintada):
         zonas["atras"] = QRectF(t.center().x() - 90, t.bottom() - 42, 34, 30)
         zonas["adelante"] = QRectF(t.center().x() + 56, t.bottom() - 42, 34, 30)
         zonas["recorrido"] = QRectF(t.right() - 182, t.bottom() - 42, 160, 30)
+        zonas["pasos"] = QRectF(t.left() + 22, t.bottom() - 42, 160, 30)
         if self.pliego == 0:                                      # índice: cada capítulo es tocable
             paso = self.renglon_indice()
             for n in range(1, len(self.paginas)):
@@ -786,6 +856,9 @@ class VentanaManual(VentanaPintada):
         elif zona == "recorrido":
             self.close()
             self.brooh.ver_recorrido()
+        elif zona == "pasos":
+            self.close()
+            self.brooh.abrir_primeros_pasos()
 
     def keyPressEvent(self, evento):
         if evento.key() in (Qt.Key_Right, Qt.Key_PageDown, Qt.Key_Space):
@@ -869,19 +942,20 @@ class VentanaManual(VentanaPintada):
         pintor.restore()
         return y                                                  # hasta dónde llegó el texto
 
-    def pintar_boton_recorrido(self, pintor):
-        caja = self.zonas()["recorrido"]
+    def pintar_boton_abajo(self, pintor, zona, texto):
+        caja = self.zonas()[zona]
         pintor.save()
         pintor.setPen(Qt.NoPen)
-        pintor.setBrush(con_transparencia(COLOR_LUZ, 70 if self.encima == "recorrido" else 40))
+        pintor.setBrush(con_transparencia(COLOR_LUZ, 70 if self.encima == zona else 40))
         pintor.drawRoundedRect(caja, caja.height() / 2, caja.height() / 2)
         pintor.setPen(color_ventana("texto"))
         pintor.setFont(QFont(FUENTE_UI, 9, QFont.DemiBold))
-        pintor.drawText(caja, Qt.AlignCenter, "▶  Ver el recorrido")
+        pintor.drawText(caja, Qt.AlignCenter, texto)
         pintor.restore()
 
     def pintar_contenido(self, pintor):
-        self.pintar_boton_recorrido(pintor)
+        self.pintar_boton_abajo(pintor, "recorrido", "▶  Ver el recorrido")
+        self.pintar_boton_abajo(pintor, "pasos", "Primeros pasos")
         libro = self.libro()
         abre = suave(limitar(self.abre))
         mitad = libro.width() / 2
@@ -944,7 +1018,7 @@ class VentanaManual(VentanaPintada):
         if not volteando:
             for zona, texto in BOTONES_GUIA.items():
                 if zona in zonas:
-                    self.boton(pintor, zonas[zona], texto, zona, color=COLOR_LUZ.darker(125))
+                    self.boton(pintor, zonas[zona], texto, zona, principal=True)
         for zona, flecha, activa in (("atras", "‹", self.pliego > 0), ("adelante", "›", self.pliego < self.pliegos() - 1)):
             if activa:
                 self.boton(pintor, zonas[zona], flecha, zona, principal=zona == "adelante")
@@ -961,8 +1035,8 @@ class VentanaAjustes(VentanaPintada):
         return "encender" if fila is not None and fila[0] == "interruptor" and not fila[4] else None
 
     """Todos los ajustes de Brooh en un solo lugar, ordenados por secciones."""
-    ANCHO, ALTO, TITULO = 720, 608, "Ajustes"
-    SECCIONES = [("general", "◎", "General"), ("comandos", "chat", "Comandos"), ("apariencia", "◐", "Apariencia"), ("islas", "▭", "Islas"),
+    ANCHO, ALTO, TITULO = 760, 608, "Ajustes"
+    SECCIONES = [("general", "◎", "General"), ("ia", "✦", "Brooh IA"), ("comandos", "chat", "Comandos"), ("apariencia", "◐", "Apariencia"), ("islas", "▭", "Islas"),
                  ("vistas", "▤", "Personalizar islas"), ("enfoque", "◷", "Modo enfoque"), ("pdf", "▣", "PDF"), ("correo", "sobre", "Correo"),
                  ("privacidad", "◈", "Privacidad"), ("acerca", "ℹ", "Acerca de Brooh")]
 
@@ -971,10 +1045,33 @@ class VentanaAjustes(VentanaPintada):
         self.seccion = "general"
         self.cambio_seccion = 1.0
         self.escala_al_abrir = brooh.config.get("escala", "estandar")
+        self.panel_ia = None                              # los ajustes de Brooh IA: controles de verdad, no pintados
 
     def paso(self):
+        antes = self.cambio_seccion
         self.cambio_seccion += (1.0 - self.cambio_seccion) * 0.25
+        if antes < 0.995 <= self.cambio_seccion:
+            self.repartir()
         super().paso()
+
+    def con_ia(self):
+        return self.seccion == "ia" and self.brooh.ia is not None and self.brooh.ia.nucleo.activada
+
+    def repartir(self, *_):
+        """Los ajustes de Brooh IA van debajo de su interruptor. Mientras algo se mueve no se ven: se mueve el dibujo."""
+        se_ve = self.k >= 0.995 and self.cambio_seccion >= 0.995 and self.vuelo is None and self.con_ia()
+        if se_ve and self.panel_ia is None:
+            self.panel_ia = self.brooh.ia.ajustes_para(self)
+            self.brooh.ia.nucleo.activacion.connect(self.repartir)      # con lambda, le seguía llegando a una ventana ya cerrada
+        if self.panel_ia is None:
+            return
+        if se_ve:
+            t, z = self.tarjeta(), self.escala_ventana()
+            caja = QRectF(t.left() + 214, t.top() + 114, t.width() - 236, t.height() - 134)
+            self.panel_ia.setGeometry(QRectF(caja.x() * z, caja.y() * z, caja.width() * z, caja.height() * z).toRect())
+            if self.panel_ia.isHidden():
+                self.panel_ia.setStyleSheet(self.brooh.ia.estilo_para(self.brooh.colores_ia()))
+        self.panel_ia.setVisible(se_ve)
 
     def animando(self):
         return super().animando() or self.cambio_seccion < 0.995 or (self.encima or "").startswith("mini_personaje=")
@@ -998,7 +1095,14 @@ class VentanaAjustes(VentanaPintada):
                      c.get("volumen_sonidos", "medio"), [("bajo", "Bajo"), ("medio", "Medio"), ("alto", "Alto")]),
                     ("interruptor", "intro", "Saludo de Brooh", "Al abrir y al salir", c.get("intro", True)),
                     ("segmentos", "trato", "Cómo te llamo", "Al saludarte", c.get("trato", "nombre"), TRATOS),
-                    ("boton", "manual", "Manual de Brooh", "Todo lo que puedo hacer", "Abrir")]
+                    ("boton", "manual", "Manual de Brooh", "Todo lo que puedo hacer", "Abrir"),
+                    ("segmentos", "video", "Videos de ayuda", "Paso a paso, menos de un minuto", "", [("gmail", "Tu Gmail"), ("nube", "La nube")])]
+        if self.seccion == "ia":
+            if not self.con_ia():
+                return [("boton", "ia_activar", "Brooh IA", "Te ayuda con tareas, textos y dudas, gratis y en tu PC", "Activar")]
+            from brooh_voz import oido_listo
+            return [("interruptor", "oye_brooh", "«Oye Brooh»", "Llámalo cuando quieras" if oido_listo() else "Primero descarga su oído, en Voz",
+                     b.ia.nucleo.ajustes.get("oye_brooh"))]
         if self.seccion == "apariencia":
             filas = [("segmentos", "estilo", "Estilo", "Reinicia Brooh",
                       estilo_valido(c.get("estilo", "original")), ESTILOS)]
@@ -1006,8 +1110,7 @@ class VentanaAjustes(VentanaPintada):
 
                      ("segmentos", "escala", "Tamaño de Brooh", "Para leer mejor",
                       c.get("escala", "estandar"), [(cl, n) for cl, n, _ in ESCALAS]),
-                     ("segmentos", "lugar", "Lugar de Brooh", "Arriba o en un costado", c.get("lugar", "arriba"),
-                      [("arriba", "Arriba"), ("izquierda", "Izquierda"), ("derecha", "Derecha")]),
+                     ("segmentos", "lugar", "Lugar de Brooh", "Arriba o en un costado", c.get("lugar", "arriba"), LUGARES),
                      ("interruptor", "brooh_calido", "Luz cálida de noche", "Ojos más suaves para descansar",
                       c.get("brooh_calido", True)),
                      ("interruptor", "mini_brooh", "Mini Brooh", "Pasea por las ventanillas",
@@ -1038,6 +1141,8 @@ class VentanaAjustes(VentanaPintada):
                      ("interruptor", "rendimiento", "Isla Rendimiento", "CPU, GPU, RAM, red y disco", c["rendimiento"]),
                      ("interruptor", "avisar_pc_lenta", "Avisarme de mi PC", "Si va lenta, se llena el disco o algo se abre solo",
                       c.get("avisar_pc_lenta", True)),
+                     ("interruptor", "avisar_entregas", "Avisarme de mis entregas", "Nuevas, un día antes y el mismo día",
+                      c.get("avisar_entregas", True)),
                      ("segmentos", "islas_vista", "Cuándo se ven", "Al acercar: salen al llevar el mouse arriba",
                       c.get("islas_vista", "siempre"), ISLAS_VISTA),
                      ("segmentos", "islas_arriba", "Con ventanas arriba", "Si una ventana ocupa su lugar",
@@ -1053,14 +1158,14 @@ class VentanaAjustes(VentanaPintada):
             return filas
         if self.seccion == "vistas":
             islas = (("musica", "Música", "Portada · canción · progreso"), ("hoy", "Hoy", "Hora · clima · día"),
-                     ("rend", "Rendimiento", "CPU · CPU, GPU y RAM"), ("enf", "Enfoque", "Tiempo · tema · próxima pausa"))
+                     ("rend", "Rendimiento", "Anillo · CPU · GPU y RAM"), ("enf", "Enfoque", "Tiempo · tema · próxima pausa"))
             sueltas = c.get("islas_sueltas", [])
             return ([("segmentos", f"vista_{isla}", nombre, desc, vista(isla), tres) for isla, nombre, desc in islas] +
                     [("texto", "", "Con Brooh enrollado", "Elige cuáles se quedan a la vista")] +
                     [("segmentos", f"suelta_{isla}", nombre, "", "queda" if isla in sueltas else "enrolla",
                       [("enrolla", "Se enrolla"), ("queda", "Se queda")]) for isla, nombre, _ in islas])
         if self.seccion == "enfoque":
-            luces = [("auto", "Auto")] + [(f[0], f[1][:4] + ".") if len(f[1]) > 6 else (f[0], f[1]) for f in FRANJAS[1:]] + [("madrugada", "Madr.")]
+            luces = [("auto", "Auto")] + [(f[0], f[1]) for f in FRANJAS[1:] + FRANJAS[:1]]
             return [("segmentos", "luz_enfoque", "Luz de la pantalla", "Auto o la que prefieras",
                      c.get("luz_enfoque", "auto"), luces),
                     ("segmentos", "intensidad_enfoque", "Intensidad de la luz", "",
@@ -1087,6 +1192,7 @@ class VentanaAjustes(VentanaPintada):
                         ("boton", "correo_claves", "Anular la contraseña", "Bórrala también en Google", "Abrir Google")]
             return [("texto", "", "Tus correos importantes, sin spam ni promociones", correo.estado or "Conecta tu Gmail en 3 pasos"),
                     ("boton", "correo_guia", "¿No sabes cómo? Mira la guía", "Son unos 5 minutos", "Ver la guía"),
+                    ("boton", "video=gmail", "O míralo en video", "Dura menos de un minuto", "Ver el video"),
                     ("boton", "correo_pasos", "1. Activa la verificación en 2 pasos", "", "Abrir Google"),
                     ("boton", "correo_claves", "2. Crea una contraseña de aplicación", "Ponle de nombre Brooh", "Abrir Google"),
                     ("boton", "correo_conectar", "3. Pégala aquí", "Se guarda con candado", "Conectar"),
@@ -1113,6 +1219,7 @@ class VentanaAjustes(VentanaPintada):
                  "Solo aviso, no instalo nada", c.get("avisar_actualizaciones", True)),
                 *versiones,
                 ("boton", "seguridad", "Seguridad de Brooh", "Cómo cuidamos tu computadora", "Leer"),
+                ("boton", "creditos", "Créditos y licencias", "Lo que hace posible a Brooh", "Leer"),
                 ("boton", "reportar", "Reportar un problema", "Abre un reporte en GitHub", "Reportar")]
 
     def personajes(self, pintor, fila):
@@ -1210,6 +1317,9 @@ class VentanaAjustes(VentanaPintada):
         elif zona.startswith("sec="):
             if zona[4:] != self.seccion:
                 self.seccion, self.cambio_seccion = zona[4:], 0.0
+                if self.seccion == "ia":
+                    self.brooh.cargar_ia()
+                self.repartir()
         elif "=" in zona:
             clave, valor = zona.split("=", 1)
             self.brooh.aplicar_ajuste(clave, valor)
@@ -1221,6 +1331,8 @@ class VentanaAjustes(VentanaPintada):
             QDesktopServices.openUrl(QUrl(URL_REPORTAR))
         elif zona == "seguridad":
             QDesktopServices.openUrl(QUrl(URL_SEGURIDAD))
+        elif zona == "creditos":
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(CARPETA / "fuentes" / "licencias" / "creditos.txt")))
         elif zona == "correo_guia":
             self.brooh.abrir_manual(GUIA_CORREO)
         elif zona in ENLACES_CORREO:

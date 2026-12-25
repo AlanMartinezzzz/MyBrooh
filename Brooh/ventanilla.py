@@ -254,7 +254,7 @@ class Ventanilla(QWidget):
         self.ms_vista = 0
         if self.modo == "un_pdf":
             self.paginas, self.protegido = info_pdf(self.archivos[0])
-            self.peso = self.archivos[0].stat().st_size
+            self.peso = self.archivos[0].stat().st_size if self.archivos[0].is_file() else 0     # lo borraste con la ventanilla abierta
             if self.protegido:
                 self.accion = "contrasena"            # con contraseña solo se puede quitársela
             else:
@@ -262,7 +262,7 @@ class Ventanilla(QWidget):
             self.orden = list(range(self.paginas))
         self.pedir_vistas_previas()
         self.elegir_vista_inicial()
-        registro.info("Ventanilla: %s (%s)", [a.name for a in self.archivos], self.modo)
+        registro.info("Ventanilla: %s (%s)", [a.suffix for a in self.archivos], self.modo)
 
     def elegir_vista_inicial(self):
         """Muchas páginas: modo lectura con la hoja completa (una a la vez, bajando con la rueda).
@@ -316,7 +316,7 @@ class Ventanilla(QWidget):
         hilo.termino.connect(self.al_terminar_vistas)
         self.hilo_vista = hilo
         hilo.start()
-        registro.info("Preparando vista previa de %s", [a.name for a in faltan])
+        registro.info("Preparando %d vistas previas", len(faltan))
 
     def al_terminar_vistas(self, creados, errores):
         self.miniaturas = {c: v for c, v in self.miniaturas.items() if v is not None}

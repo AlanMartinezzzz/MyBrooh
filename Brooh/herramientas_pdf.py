@@ -84,7 +84,7 @@ def unir_pdfs(pdfs, destino: Path):
         unido.append(str(pdf))
     with open(destino, "wb") as archivo:
         unido.write(archivo)
-    registro.info("PDF unido: %s (%d archivos)", destino, len(pdfs))
+    registro.info("PDF unido (%d archivos)", len(pdfs))
 
 
 def nombre_libre(ruta: Path, apartados=()) -> Path:
@@ -636,7 +636,7 @@ def convertir_varios(archivos, carpeta_destino, unir, ya_convertidos=None, mapa=
         hechos[0] += 1
         siguiente = archivos[min(hechos[0], total - 1)].name
         avanzar(siguiente, hechos[0] + 1, total)          # numero - 1 = cuántos van listos
-        registro.info("Convertido: %s", archivo.name)
+        registro.info("Convertido: %s", archivo.suffix)
 
     avanzar(archivos[0].name, 1, total)
     documentos = []

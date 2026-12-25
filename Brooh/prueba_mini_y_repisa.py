@@ -40,7 +40,7 @@ def dormido():
     imagen = QImage(VENTANA_ANCHO, 54, QImage.Format_ARGB32_Premultiplied)
     imagen.fill(Qt.transparent)
     pintor = QPainter(imagen)
-    b.pintar_cuerpo_dormido(pintor, QRectF(VENTANA_ANCHO / 2 - 60, 0, 120, 54))
+    b.pintar_cuerpo_dormido(pintor)
     pintor.end()
     return imagen
 
@@ -100,6 +100,8 @@ assert a_la_libreta[-1] == [zip_] and len(entregados) == 1
 soltar(con(texto="hola"), a_pdf)                                      # texto suelto: no se recibe
 assert len(a_la_libreta) == 2 and len(entregados) == 1
 del b.abrir_libreta, b.agregar_archivos
+b.agregar_archivos([casa / "ya no existe.pdf"])                  # lo borraste justo antes de soltarlo: avisa, no se cae
+assert b.ventanilla is None and b.pantalla == "aviso", b.pantalla
 b.ventana_libreta = None
 print("Soltar: bien", flush=True)
 
@@ -238,20 +240,24 @@ b.config["mini_personaje"] = "no existe"
 assert not mini.grab().isNull()                            # un nombre raro: se dibuja Brooh
 
 
-def a_la_vista():
+def a_la_vista(ventana):
+    """¿Quedó solo en esa ventana? El viaje toma medio segundo, y más si la compu está ocupada."""
     QTest.qWait(800)
-    return [m.anfitriona for m in app.topLevelWidgets() if isinstance(m, MiniBrooh) and m.isVisible()]
+    for _ in range(50):
+        if [m.anfitriona for m in app.topLevelWidgets() if isinstance(m, MiniBrooh) and m.isVisible()] == [ventana]:
+            return True
+        QTest.qWait(100)
 
 
 b.abrir_manual()                                           # dos ventanas: sigue solo en la primera
-assert a_la_vista() == [ajustes]
+assert a_la_vista(ajustes)
 ajustes.close()                                            # se cierra la primera: pasa a la otra
-assert a_la_vista() == [b.ventana_manual]
+assert a_la_vista(b.ventana_manual)
 b.abrir_ajustes()                                          # y no regresa a Ajustes, que ahora es la segunda
 ajustes = b.ventana_ajustes
-assert a_la_vista() == [b.ventana_manual]
+assert a_la_vista(b.ventana_manual)
 b.ventana_manual.showMinimized()                           # minimizada tampoco cuenta
-assert a_la_vista() == [ajustes]
+assert a_la_vista(ajustes)
 b.ventana_manual.close()
 ajustes.seccion = "apariencia"
 mini = next(m for m in app.topLevelWidgets() if isinstance(m, MiniBrooh) and m.anfitriona is ajustes)
@@ -354,7 +360,7 @@ b.actor.despedirse(lambda: llego.append("adios"))
 esperar(lambda: b.actor.vuelan, "no guardó sus islas")
 foto("guarda")
 esperar(lambda: "consola" in b.actor.vuelan, "dejó su consola")
-assert b.windowOpacity() == 0 and not b.actor.vuelan["consola"][0].isNull()          # la trae en el aire: no se ve dos veces
+assert b.windowOpacity() == 0 and not b.actor.vuelan["consola"][0].foto.imagen.isNull()          # la trae en el aire: no se ve dos veces
 esperar(lambda: "adios" in llego, "no terminó la despedida")
 assert "hoy" in b.islas_fuera and b.actor.maleta           # se fue con ellas
 assert b.windowOpacity() < 0.05

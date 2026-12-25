@@ -163,6 +163,12 @@ def _pintar_icono(pintor, tipo, centro, tamano, color):
         pintor.drawLine(P(-2.2, -7), P(-2.2, 7))
         for y in (-3, 0.5):
             pintor.drawLine(P(0.8, y), P(3.4, y))
+    elif tipo == "calendario":                              # una hoja del mes con sus anillas y un día marcado
+        pintor.drawRoundedRect(QRectF(P(-6.5, -5.5), P(6.5, 6.5)), 1.8 * tamano, 1.8 * tamano)
+        pintor.drawLine(P(-6.5, -2), P(6.5, -2))
+        for x in (-3, 3):
+            pintor.drawLine(P(x, -7.5), P(x, -4.5))
+        pintor.drawEllipse(P(2.8, 2.6), 0.7 * tamano, 0.7 * tamano)
     elif tipo == "sobre":
         pintor.drawRoundedRect(QRectF(P(-6.5, -4.8), P(6.5, 4.8)), 1.5, 1.5)
         pintor.drawPolyline([P(-6, -3.8), P(0, 1), P(6, -3.8)])
@@ -467,6 +473,85 @@ def _pintar_vidrio(pintor, forma, rect, tiempo, centro_luz):
         pintor.setBrush(luz)
         pintor.drawRect(rect)
     pintor.restore()
+
+
+def _encendido(pintor, trazo, grosor, color, luz, brilla=0.0):
+    """Un trazo con su resplandor detrás. La sombra lo separa del metal y de los fondos claros."""
+    pintor.setBrush(Qt.NoBrush)
+    pintor.setPen(QPen(QColor(0, 0, 0, 90), grosor * 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    pintor.drawPath(trazo.translated(0, grosor * 0.5))
+    for ancho, fuerza in ((grosor * 3.4, 0.12 + 0.2 * brilla), (grosor * 2, 0.2 + 0.2 * brilla)):
+        pintor.setPen(QPen(con_transparencia(luz, int(255 * fuerza)), ancho, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        pintor.drawPath(trazo)
+    pintor.setPen(QPen(color, grosor, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+    pintor.drawPath(trazo)
+
+
+_ICONOS = {}
+
+
+def _pegar_icono(pintor, centro, tamano, giro, clave, dibujar):
+    """Un icono que flota en cada cuadro: se dibuja una vez por tamaño, con dibujar(pintor, tamano), y después solo se pega."""
+    de = max(2, round(tamano * 2)) / 2                         # de medio píxel en medio píxel
+    lado, fino = de * 2.4 + 8, 2 * pintor.device().devicePixelRatioF()
+    llave = clave, de, fino
+    foto = _ICONOS.get(llave)
+    if foto is None:
+        if len(_ICONOS) > 300:
+            _ICONOS.clear()
+        foto = _ICONOS[llave] = QPixmap(math.ceil(lado * fino), math.ceil(lado * fino))
+        foto.setDevicePixelRatio(fino)
+        foto.fill(Qt.transparent)
+        p = QPainter(foto)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.translate(lado / 2, lado / 2)
+        dibujar(p, de)
+        p.end()
+    pintor.save()
+    pintor.setRenderHint(QPainter.SmoothPixmapTransform)
+    pintor.translate(centro)
+    pintor.rotate(giro)
+    pintor.scale(tamano / de, tamano / de)
+    pintor.drawPixmap(QPointF(-lado / 2, -lado / 2), foto)
+    pintor.restore()
+
+
+def pintar_zeta(pintor, centro, tamano, giro, color, luz):
+    """Una z de sueño."""
+    def dibujar(p, tamano):
+        m = tamano / 2
+        trazo = QPainterPath(QPointF(-m * 0.86, -m))
+        for x, y in ((0.86, -1), (-0.86, 1), (0.86, 1)):
+            trazo.lineTo(x * m, y * m)
+        _encendido(p, trazo, max(1.1, tamano * 0.2), color, luz)
+    _pegar_icono(pintor, centro, tamano, giro, ("z", color.rgba(), luz.rgba()), dibujar)
+
+
+def pintar_nota(pintor, centro, tamano, giro, color, brilla=0.0, doble=False):
+    """Una nota de música. doble: dos corcheas unidas. brilla: con cada bajo se enciende (0 a 1)."""
+    brilla = round(brilla * 6) / 6                             # en siete pasos: así se guarda
+    def dibujar(p, tamano):
+        m, claro = tamano / 2, mezclar_color(color, QColor(255, 255, 255), 0.35 + 0.4 * brilla)
+        palos, cabezas = QPainterPath(), ((-0.75, 0.72), (0.62, 0.52)) if doble else ((-0.3, 0.72),)
+        for x, y in cabezas:
+            palos.moveTo((x + 0.36) * m, y * m)
+            palos.lineTo((x + 0.36) * m, (y - 1.62) * m)
+        if doble:                                              # la barra que las une
+            for baja in (0, 0.42):
+                palos.moveTo(-0.39 * m, (-0.9 + baja) * m)
+                palos.lineTo(0.98 * m, (-1.1 + baja) * m)
+        else:                                                  # su colita
+            palos.cubicTo(QPointF(0.2 * m, -0.42 * m), QPointF(0.95 * m, -0.5 * m), QPointF(0.62 * m, 0.25 * m))
+        _encendido(p, palos, max(0.9, tamano * 0.13), claro, color, brilla)
+        p.setPen(Qt.NoPen)
+        p.setBrush(claro)
+        for x, y in cabezas:
+            p.save()
+            p.translate(x * m, y * m)
+            p.rotate(-22)
+            p.drawEllipse(QPointF(0, 0), 0.44 * m, 0.33 * m)
+            p.restore()
+    _pegar_icono(pintor, centro, tamano, giro, ("nota", doble, brilla, color.rgba()), dibujar)
 
 
 def _azar_fijo(i, sal):

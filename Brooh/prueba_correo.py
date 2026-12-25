@@ -114,7 +114,7 @@ def foto(nombre, caja=None):
 
 def despierto(pantalla, despues=0.0):
     b.reloj.stop()
-    b.apertura, b.velocidad_apertura, b.pantalla, b.abierto = 1.0, 0.0, pantalla, True
+    b.apertura, b.pantalla, b.abierto = 1.0, pantalla, True
     b.grab()
     c.abierta_desde -= 2                                   # que ya hayan entrado los sobres
 

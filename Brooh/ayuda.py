@@ -22,6 +22,18 @@ TEXTOS_AYUDA = {
 PANTALLA_A_DEMO = {"pdf": "pdf", "enfoque": "enfoque", "captura": "captura", "islas": "islas", "celular": "celular"}
 
 
+# Los videos paso a paso: están una sola vez, en la página web, y el instalador lleva una copia para verlos sin internet.
+VIDEOS = {"gmail": "conecta-tu-gmail.mp4", "nube": "activa-la-nube.mp4"}
+
+
+def ver_video(cual):
+    """Abre un video de ayuda en tu reproductor. Si esta copia de Brooh no lo trae, lo abre en la página."""
+    for carpeta in (CARPETA / "videos", CARPETA.parent / "web" / "videos"):
+        if (carpeta / VIDEOS[cual]).exists() and QDesktopServices.openUrl(QUrl.fromLocalFile(str(carpeta / VIDEOS[cual]))):
+            return
+    QDesktopServices.openUrl(QUrl("https://alanmartinezzzz.github.io/MyBrooh/#videos"))
+
+
 def _cursor(p, punto, apretado=False):
     """Una flechita de mouse."""
     x, y = punto.x(), punto.y()

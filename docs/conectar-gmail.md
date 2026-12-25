@@ -1,6 +1,7 @@
 # Conectar tu Gmail a Brooh
 
-Esta guía también está dentro de Brooh: **Ajustes → Correo → Ver la guía**.
+Esta guía también está dentro de Brooh: **Ajustes → Correo → Ver la guía**. Si prefieres verlo, ahí mismo toca **Ver el video**, o míralo
+[en la página](https://alanmartinezzzz.github.io/MyBrooh/#videos).
 
 Tarda unos 5 minutos y se hace una sola vez. Al terminar, Brooh te enseña solo tus correos importantes.
 

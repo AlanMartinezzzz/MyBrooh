@@ -47,6 +47,10 @@ jobs:
         if: always()
         working-directory: Brooh
         run: python prueba_libreta.py
+      - name: Agenda
+        if: always()
+        working-directory: Brooh
+        run: python prueba_agenda.py
       - name: Herramientas de la Libreta
         if: always()
         working-directory: Brooh
@@ -63,10 +67,38 @@ jobs:
         if: always()
         working-directory: Brooh
         run: python prueba_celular.py
+      - name: Brooh arriba
+        if: always()
+        working-directory: Brooh
+        run: python prueba_arriba.py
+      - name: Platicar desde su lugar
+        if: always()
+        working-directory: Brooh
+        run: python prueba_hablando.py
+      - name: Plática en vivo
+        if: always()
+        working-directory: Brooh
+        run: python prueba_en_vivo.py
+      - name: Cerrar lo que le pides
+        if: always()
+        working-directory: Brooh
+        run: python prueba_cerrar.py
+      - name: Descargar todo con un sí
+        if: always()
+        working-directory: Brooh
+        run: python prueba_descargas.py
       - name: Privacidad, ajustes, PDF y órdenes
         if: always()
         working-directory: Brooh
         run: python prueba_basica.py
+      - name: Seguridad
+        if: always()
+        working-directory: Brooh
+        run: python prueba_seguridad.py
+      - name: Uso al azar
+        if: always()
+        working-directory: Brooh
+        run: python prueba_al_azar.py
       - name: Actualizar con un clic
         if: always()
         working-directory: Brooh

@@ -5,27 +5,35 @@ La primera vez aparece la **bienvenida**: pasos cortos que avanzas con **Siguien
 revisar con **Atrás**:
 1. **Hola, soy Brooh:** qué hace Brooh.
 2. **¿Cómo quieres verme?** Elige uno de los 6 estilos: Original, Estándar, Relieve, Analógico, Abismo o Ruinas. Se aplica al instante para que veas cómo queda; lo cambias cuando quieras en Ajustes → Apariencia.
-3. **¿Cuándo ves tus islas?** **Siempre a la vista** o **Al acercar el mouse**: se guardan en rayitas y salen al llevar
-   el mouse a la parte de arriba. Lo cambias en Ajustes → Islas → **Cuándo se ven**.
-4. **Tu privacidad:** lo importante en 3 tarjetas.
-5. **Lo que te pedirá:** los permisos (en Mac: Automatización, Grabación de pantalla y Micrófono; en Windows,
-   ninguno especial) y el escudo del modo enfoque.
-6. **Brooh IA (opcional):** elige **Sí, quiero probarla** (se abre su asistente al terminar) o **Ahora no**.
-7. **Tus cosas de Google (opcional):** marca **Correo de Gmail**, **Nube de Brooh IA** o las dos. Al terminar el
-   recorrido, Brooh abre lo que elegiste con su guía: primero Gmail y luego el asistente de Brooh IA, que incluye la
-   clave de Gemini. Google pide que tú crees la contraseña de aplicación y la clave; Brooh no ve tu contraseña.
-8. **Último paso:** marca «Leí y acepto» y toca **Aceptar y empezar**. Las políticas completas están en
+3. **¿Dónde vivo?** Elige si Brooh vive **arriba**, a la **izquierda** o a la **derecha**, y cómo ves sus islas: **Siempre a la
+   vista** o **Al acercar el mouse**. Lo cambias en Ajustes → Apariencia y en Ajustes → Islas.
+4. **¿Cómo te llamo?** Señor, señora o solo tu nombre.
+5. **Tu privacidad, primero:** qué se queda en tu PC, para qué sirve el micrófono y qué hace el escudo del modo enfoque. En
+   Mac, también los permisos que te pedirá: Automatización y Grabación de pantalla.
+6. **¿Qué dejamos listo?** (opcional): marca **Brooh IA**, **Tu Gmail** y **Tus entregas**. En este paso no se descarga ni se
+   conecta nada: lo que elijas sale primero en la lista **Primeros pasos**.
+7. **Último paso:** marca «Leí y acepto» y toca **Aceptar y empezar**. Las políticas completas están en
    [politicas.md](politicas.md).
 
 Solo se pide una vez. Si las políticas cambian, Brooh muestra únicamente lo nuevo y te pide aceptarlas de nuevo.
 
-Después Brooh llega brincando con su maleta y te saluda en una caja de diálogo que se escribe letra por letra. Primero saca
+Después Brooh entra por una puerta con su maleta y te saluda en una caja de diálogo que se escribe letra por letra. Primero saca
 su consola, el lugar donde viven sus ojos, y después sus islas una por una, cada una en su lugar. Con todo listo, te da el saludo del día y sube al suyo. Tócalo para ir más rápido.
 En la bienvenida eliges cómo te llama: señor, señora o solo tu nombre. Se cambia en **Ajustes → General → Cómo te llamo**.
 La primera vez, antes de irse te da un recorrido rápido de cómo se usa todo. Al terminar se queda unos segundos y te dice
 dónde vive. Cuando se duerme, una flechita debajo de él dice **Acerca el mouse aquí** (o **Toca mis ojitos** si está
 enrollado). Se queda hasta que lo despiertas por primera vez.
-Al salir con ⏻ guarda sus islas y su consola en la maleta, y se despide. Toca a Brooh para ir más rápido; si alcanzas a
+Después se abre **Primeros pasos**, una lista corta para conocerlo a tu ritmo:
+
+- Toca un renglón y Brooh te lleva: despertarlo, los comandos rápidos, la Libreta, la Agenda, mandar una foto desde el
+  celular, el modo enfoque, Brooh IA y tu Gmail.
+- Cada uno se marca solo cuando lo usas, desde ahí o desde cualquier otro lugar. Brooh IA se marca cuando está lista para
+  responder, y Gmail, cuando queda conectado.
+- No hay orden ni prisa: ciérrala y vuelve desde **Manual → Primeros pasos**, desde el ícono de Brooh en la bandeja o
+  escribiendo «primeros pasos» en los comandos rápidos.
+
+Su maleta suena: cada cosa que saca toca una nota más alta, y al guardarlas van bajando. Si prefieres silencio, apaga **Ajustes → General → Sonidos**.
+Al salir con ⏻ sale de sus ojos, dobla sus islas, las guarda en la maleta, se despide y se va por su puerta. Toca a Brooh para ir más rápido; si alcanzas a
 tocar ⏻ otra vez, se cierra en ese momento. El saludo y la despedida se apagan en
 **Ajustes → General → Saludo de Brooh**.
 
@@ -46,19 +54,20 @@ Se guarda. Las islas **no desaparecen** cuando Brooh despierta: se hacen a un la
 van si las enrollas (▴) o las guardas.
 
 ## Brooh dormido
-Brooh descansa arriba de tu pantalla, con los ojos cerrados, en el aparato de su apariencia: una consola portátil, el mando
-clásico, un control esculpido, una radio de tela, un bicho bolita o un guardián de piedra. Pasa el mouse **justo encima** para despertarlo (o haz clic, si desactivaste "Abrir al pasar el mouse").
+Brooh descansa arriba de tu pantalla, con los ojos cerrados. Él y sus islas forman un solo objeto, distinto en cada apariencia: una
+mesa de arcade, un control remoto, un reloj de pulsera, un reloj de madera, un farol con su cadena o un dintel de piedra. Sus **z** salen al ritmo de su respiración;
+con tu música salen notas que brincan con los bajos. Pasa el mouse **justo encima** para despertarlo (o haz clic, si desactivaste "Abrir al pasar el mouse").
 
 ### Botones rápidos (debajo de Brooh)
 Acerca el mouse a Brooh dormido y salen 3 botoncitos:
 | Botón | Qué hace |
 |---|---|
-| ▴ Enrollar | Brooh se enrolla y solo se asoman sus ojitos. Tócalos para mostrarlo. En **Ajustes → Personalizar islas** eliges qué islas se quedan a la vista |
+| ▴ Enrollar | Brooh recoge sus islas y solo se asoman sus ojitos. Tócalos para mostrarlo. En **Ajustes → Personalizar islas** eliges qué islas se quedan a la vista |
 | Islas | Guarda las islas en rayitas (o las vuelve a mostrar) |
 | 🌙 No molestar | Brooh solo despierta con clic y no manda avisos |
 
 ### Las islas (junto a Brooh dormido)
-Alrededor del mando aparecen **islas**: pastillas que flotan. Tócalas para **extenderlas**; se encogen
+A los lados de Brooh están sus **islas**, sobre la misma barra. Tócalas para **extenderlas**; se encogen
 solas cuando quitas el mouse. Usarlas no despierta a Brooh. Se encienden o apagan en **Ajustes → Islas**.
 
 | Isla | Compacta | Extendida |
@@ -76,7 +85,7 @@ solas cuando quitas el mouse. Usarlas no despierta a Brooh. Se encienden o apaga
   rodillas con el reggaetón o el hip hop, da saltitos con el pop y rebota y gira con la electrónica. No graba nada.
   La isla toma el color de la portada. La rueda del mouse encima sube o baja el volumen.
 - **Hoy:** el clima viene de Open-Meteo (gratis) cada 20 minutos; la ciudad sale de la zona horaria de Windows.
-  Para usar otra, extiende la isla y toca el nombre de la ciudad (✎).
+  Para usar otra, extiende la isla y toca el nombre de la ciudad (✎). Abajo, **Clima: Open-Meteo.com** abre su página.
 - **Cuándo se ven:** en Ajustes → Islas, **Siempre** o **Al acercar el mouse** (rayitas que se abren al llevar el mouse
   arriba).
 - **Con pestañas arriba (opcional):** por defecto las islas siempre se ven. Si prefieres que no tapen tus pestañas,
@@ -326,7 +335,40 @@ carpeta y arrastrarla a tu correo. Si no le escribiste nada, tu archivo original
 **Ordenar**
 
 - Abajo de la hoja: toca el lugar para moverla, o **Poner fecha** para ver cuándo se entrega.
+- **Avisos de entregas:** Brooh te recuerda cada tarea con fecha, también las de la Agenda, un día antes y el mismo día. Toca el aviso y se abre la tarea.
+  Si no lo tocas, lo repite una vez desde las 5 de la tarde. Lo que ya entregaste no se avisa. Brooh debe estar abierto, y
+  espera si estás en enfoque, en pantalla completa o con No molestar. Se apaga en **Ajustes → Islas → Avisarme de mis entregas**.
 - Clic derecho en una materia, un tema o una hoja: cambiar nombre, color, fecha o borrar. Lo borrado va a la papelera.
+
+## Agenda
+Tus tareas de la Libreta y las fechas de tu universidad en un solo calendario. Ábrela con el botón del calendario en la
+**Libreta**, o escribe «agenda» en los comandos rápidos.
+
+- A la izquierda está el mes. A la derecha, **Lo que sigue**: primero lo más próximo. Toca un día para ver solo lo suyo.
+- Toca una tarea para abrir su hoja. Si viene de tu universidad, Brooh le crea una hoja en la Libreta con su materia y su fecha.
+- Toca el círculo para marcarla como hecha. Solo cambia en Brooh: en tu plataforma la entregas tú.
+- **Tarea nueva** anota una con su materia y su día.
+
+**Conectar tu universidad**
+
+Toca **Conectar**, elige tu plataforma, copia el enlace de su calendario y toca **Pegar enlace**. Puedes conectar hasta 12.
+
+| Plataforma | Dónde está el enlace |
+|---|---|
+| Google Classroom | Google Calendar en la compu → los tres puntos del calendario de tu clase → Configuración y uso compartido → Integrar el calendario → **Dirección secreta en formato iCal**. Es un enlace por clase |
+| Teams | Outlook en internet → Configuración → Calendario → Calendarios compartidos → Publicar un calendario → **ICS** |
+| Moodle | Calendario → Exportar calendario → Todos los eventos → Recientes y próximos 60 días → **Obtener URL del calendario** |
+| Canvas | Calendario → abajo a la derecha, **Feed del calendario** |
+| Blackboard | Calendario → Configuración → los tres puntos → **Compartir calendario** |
+
+- Ese enlace es secreto: no lo compartas. Brooh lo guarda cifrado.
+- Brooh revisa cada 30 minutos, y te avisa cuando aparece una fecha nueva. **Actualizar** revisa en ese momento. Tu plataforma puede
+  tardar varias horas en poner una tarea en su calendario.
+- Si tu profesor cambia la fecha, la hoja también cambia.
+- **Límites:** solo llegan tareas con fecha. Lo que se repite, como un horario de clases, no se muestra. Tu universidad puede
+  tener apagado el enlace; en ese caso no aparece en su página y solo ella puede activarlo.
+- **¿Tu plataforma no da un enlace?** Anota la fecha con **Tarea nueva**. Si sus avisos llegan a un Gmail que puedas conectar,
+  también te los enseña el [Correo](#correo).
 
 ## Del celular
 Manda fotos y archivos de tu celular a tu compu, sin cables, sin internet y sin instalar nada en el celular.
@@ -356,7 +398,7 @@ La primera vez, Windows pregunta si Brooh puede usar la red: elige **Redes priva
 una escuela o un café, los aparatos muchas veces no se ven entre sí; usa el wifi de tu casa.
 
 ## Correo
-Brooh revisa tu Gmail y te enseña **solo los correos importantes sin leer de los últimos 7 días**. Es opcional.
+Brooh revisa tu Gmail y te enseña **solo los correos importantes sin leer de los últimos 7 días**, y los avisos de Classroom y Teams. Es opcional.
 
 **Conectarlo** (en **Ajustes → Correo**; si es tu primera vez, toca **Ver la guía**: se abre
 en el Manual, con un botón para cada paso; también está [aquí](conectar-gmail.md)):
@@ -444,19 +486,22 @@ una charla.
 
 En ventanas angostas se esconden el nombre, el estado y el alfiler, y el botón del cerebro muestra solo su color.
 
-**Ajustes de Brooh IA** se abren dentro de la misma ventana: **Cerebro**, **Nube**, **Voz**, **Tu PC**,
+**Ajustes de Brooh IA** se abren dentro de la misma ventana, o en **Ajustes → Brooh IA**: **Cerebro**, **Nube**, **Voz**, **Tu PC**,
 **Privacidad** y **Lo que sé de ti**. **Volver al chat** (o **Esc**) regresa a la conversación. Si la ventana es
 chica, crece lo necesario mientras estás en Ajustes y vuelve a su tamaño al regresar.
 
-**Es opcional.** La primera vez aparece un asistente de 3 pasos:
-1. **¿Quieres activar Brooh IA?** Con **No, gracias** Brooh no descarga nada, no registra el atajo y sigue igual.
+**Es opcional.** La primera vez aparece un asistente de 4 pasos:
+1. **¿Quieres activar Brooh IA?** Te enseña qué descarga, cuánto pesa y de dónde viene. Con **Sí, descargar todo** Brooh baja e instala lo que
+   le falta y te avisa cuando está lista. Si se va el internet o cierras Brooh, sigue donde se quedó. Con **No, gracias** no descarga nada, no registra el atajo y sigue igual.
    Puedes activarla después desde el mismo botón.
 2. **Tu PC y su cerebro.** Brooh revisa tu memoria (RAM), el espacio libre, tu tarjeta gráfica y tu sistema, y te
-   recomienda un cerebro. Si no tienes [Ollama](https://ollama.com/download) (gratis), te guía para instalarlo y lo
-   detecta solo. Luego toca **Descargar cerebro** (una sola vez). Si prefieres no instalar nada, elige **Usaré
-   solo la nube**.
-3. **La nube (opcional).** Una guía paso a paso para sacar tu clave gratis de Google AI Studio: **Abrir Google AI
-   Studio**, entrar con tu cuenta de Google, **Create API key**, copiarla y luego **Pegar** y **Probar y guardar**
+   recomienda un cerebro. En Windows, si dijiste **Sí, descargar todo**, [Ollama](https://ollama.com/download) (gratis) y el cerebro
+   ya se están descargando: puedes cerrar la ventana y seguir en lo tuyo. En Mac te guía para instalar Ollama y luego descarga el cerebro solo.
+   Si prefieres no instalar nada, elige **Usaré solo la nube** antes de que empiece el cerebro.
+3. **Habla con Brooh.** Enseña cómo van su oído (145 MB), que **«Oye Brooh»** necesita, su voz natural (123 MB), el oído preciso (466 MB, si tu PC tiene memoria) y
+   **Reconocer tu voz** (27 MB). También están en **Voz**, en Ajustes de Brooh IA.
+4. **La nube (opcional, desde los 18 años).** Marca **Tengo 18 años o más** para usarla; Google lo pide. Una guía paso a paso para sacar tu clave gratis de Google AI Studio: **Abrir Google AI
+   Studio**, entrar con tu cuenta de Google, usar la clave que ya sale o tocar **Create API key**, copiarla y luego **Pegar** y **Probar y guardar**
    en Brooh.
 
 **Requisitos de cada cerebro**
@@ -502,12 +547,146 @@ ofrece descargar su **oído** (Whisper, ~145 MB): entiende tu voz en tu PC, sin 
 pide permiso para el micrófono: en Mac toca **OK**; en Windows, si no te escucha, revisa **Configuración →
 Privacidad y seguridad → Micrófono** (ver [Instalar](instalacion.md)).
 
-¿No te entiende bien? En **Ajustes de Brooh IA → Voz** descarga el **Oído preciso** (486 MB): acierta más con nombres y
-frases, y tarda unos dos segundos más en contestar.
+**Elegir el micrófono.** En **Ajustes de Brooh IA → Voz → Su oído**, abre **Micrófono** y elige con cuál te oye. Vale para Brooh IA y para Gemini, desde lo siguiente que
+le digas; si ya hablas con Gemini, desde la próxima plática. **El que usa tu PC** sigue al que tengas puesto en tu sistema. Si desconectas el que elegiste, Brooh usa el de tu PC y
+regresa al tuyo cuando lo conectes.
+
+- En cada micrófono tu voz suena distinta. Si usas **Reconocer tu voz**, enséñasela una vez con cada uno: elige el micrófono, baja a esa parte y toca **Enseñarle mi voz**.
+  Brooh las guarda por separado, usa la del que tengas puesto y ahí mismo te dice si te falta alguna.
+- Los audífonos inalámbricos bajan la calidad de la música mientras su micrófono está abierto, y con «Oye Brooh» lo está casi siempre. Para oír música, conviene el de la computadora.
+
+**Oye Brooh.** Con Brooh IA activada y su oído descargado, siempre puedes llamarlo. La primera vez que escucha, te avisa. Se apaga y se enciende en
+**Ajustes → Brooh IA**, con el interruptor de arriba. Puedes:
+
+- decir **«Oye Brooh»**, esperar a que te conteste, por ejemplo **Dime**, y pedirle algo;
+- o decirlo de corrido: **«Oye Brooh, abre YouTube»**.
+
+Te contesta desde su lugar, sin abrir el chat. Mientras espera tiene sus ojos de siempre. Al hablarle se vuelven una
+esfera de luces, y una corona sigue tu voz y la suya. Lees lo que entendió y lo que va diciendo: en una placa que baja de él si vive arriba, a su lado si vive en un costado, o dentro de su
+pantalla si está despierto. Enrollado, sus ojitos se estiran como una cápsula con lo mismo. Ahí tienes:
+
+| Botón | Qué hace |
+|---|---|
+| **×** | Lo calla y termina la plática. Vuelven sus ojos de siempre y sigue ahí para cuando lo llames |
+| **Globito** | Abre la plática en el chat. También puedes decir «vamos al chat» |
+| **Sí** y **No** | Aparecen cuando necesita tu permiso, por ejemplo para apagar la PC. Se tocan, no se dicen |
+| **Micrófono** | Sale al acercar el mouse. Le hablas sin decir «Oye Brooh» |
+
+Después de llamarlo tienes 7 segundos para empezar a hablar. Si no te entiende, te pide que lo repitas.
+
+**Sigan platicando.** Lo llamas una vez y ya no hace falta repetir su nombre. Mientras el aro de luz está completo, te oye. La plática termina:
+
+- con la **×**, o si te despides como te salga: **«adiós»**, **«hasta luego»**, **«nos vemos al rato»**, **«ya me retiro»**, **«eso es todo»**, **«bye»**. Se va aunque lo digas mientras habla, y solo
+  vuelve si dices «Oye Brooh»;
+- si le dices **«ya no me escuches»**: además apaga el micrófono hasta que lo enciendas otra vez;
+- tras 5 minutos callados si conoce tu voz, o 40 segundos si no. Con música o un video sonando dura 12 segundos si conoce tu voz; si no, llámalo cada
+  vez, porque una canción también le suena a voz.
+
+**Con un video o música de fondo.** En Windows, Brooh baja el volumen de lo demás mientras platican y lo regresa al terminar. Si le pides música o
+volumen, lo deja sonar. También le quita a tu voz lo que sale por las bocinas, así que puedes llamarlo sin pausar nada. Una televisión o una persona junto a ti no salen
+de tu computadora: para esas, enséñale tu voz.
+
+¿Prefieres llamarlo siempre? Quita **Seguir platicando sin repetir «Oye Brooh»** en **Ajustes de Brooh IA → Voz**.
+
+**Interrúmpelo.** ¿Te equivocaste o ya no quieres esa respuesta? Háblale aunque esté pensando o hablando. Se calla en cuanto reconoce tu voz, más o menos un segundo y medio después:
+
+| Dices | Qué hace |
+|---|---|
+| **«Espera»**, **«para»**, **«olvídalo»** | Se calla y te escucha |
+| **«No, mejor abre Spotify»** | Deja lo anterior y hace lo nuevo |
+| **«No, perdón, ¿cuál es la capital de Italia?»** | Contesta la pregunta nueva |
+
+Si fue un ruido, su propia voz u otra persona, sigue hablando. Lo que ya hizo, como abrir una página, no lo deshace. Si no conoce tu voz, empieza con «no», «espera» u «Oye Brooh»,
+o pídele algo directo como «abre YouTube». En el primer par de segundos de su primera respuesta todavía aprende cómo suena su voz en tu cuarto. Con las bocinas muy
+fuertes le cuesta oírte: baja el volumen, usa audífonos o toca la **×**.
+
+**Que solo te haga caso a ti.** En **Ajustes de Brooh IA → Voz**, descarga **Reconocer tu voz** (≈ 27 MB), toca **Enseñarle mi voz** y lee
+las tres frases con tu tono de siempre. Desde ahí ignora la televisión y a otras personas;
+lo único que atiende de otra voz es una despedida corta, y entonces se va. Puede confundirse con una voz muy parecida a la
+tuya, así que no lo uses como contraseña. «Oye Brooh» es muy corto para saber quién habla: si duda,
+lo comprueba con lo que digas después, y si no se parece a ti, no se abre. Si no aparece, llámalo otra vez; si sigue igual, hazlo más cerca. Mientras platican se acostumbra a cómo suenas ese día; si no reconoce una frase, te lo dice para que la repitas o la digas más fuerte. Si le pasa seguido,
+enséñasela de nuevo desde donde te sientas. Si hay mucho ruido, como un ventilador fuerte, la tele o gente platicando, acércate o habla un poco más alto que el fondo. El micrófono de sus botones siempre te oye. **Olvidar mi voz** la borra en todos los micrófonos.
+
+**¿Con quién quieres hablar?** Arriba de **Ajustes de Brooh IA → Voz** eliges quién te contesta. A los dos los llamas con «Oye Brooh»:
+
+| | **Brooh IA** | **Gemini** |
+|---|---|---|
+| Dónde está | En tu PC | En internet, en vivo |
+| Cómo contesta | Piensa y luego habla | Casi al momento, como en una llamada |
+| Tu voz | No sale de tu PC. En **Investigar**, el texto de lo que pides sí puede salir | La recibe Google mientras platican |
+| Qué necesita | Su cerebro y su oído, descargados | Internet y tu clave gratis de Gemini |
+
+Viene elegido Brooh IA. Mientras hablas con Gemini, la luz de Brooh se vuelve morada y el chat dice **Hablas con Gemini**.
+
+**Plática en vivo con Gemini.** Para usarla:
+
+1. Pon tu clave de Gemini en **Ajustes de Brooh IA → Nube** y confirma que tienes 18 años o más. Usa una clave gratis: si la tuya tiene pagos activados, Google te
+   cobra, y Brooh no puede saberlo.
+2. En **Ajustes de Brooh IA → Voz**, toca **Gemini** y elige su voz. Si falta tu clave, ahí mismo sale **Poner mi clave**; mientras, te contesta Brooh IA.
+3. Di **«Oye Brooh»** y platica. Despídete con **«adiós»** o como te salga: deja de mandarle tu voz a Google y cuelga.
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Qué recibe Google? | Lo que oye tu micrófono, solo mientras platican, y tu nombre si lo escribiste en tu perfil. Con una clave gratis puede usarlo para mejorar sus productos y alguien podría revisarlo. No digas nada privado |
+| ¿Hace cosas en mi PC? | Sí: abre y cierra programas, pone música, cambia volumen y brillo, minimiza todo, dice la batería, anota en tu Agenda y abre las herramientas de Brooh. Apagar la PC, cerrar un juego y lo que no quedó claro te lo pregunta en la pantalla |
+| ¿Y mis tareas y avisos? | Te los enseña escritos. A Google no se le dice qué decían |
+| ¿Lo puedo interrumpir? | Sí, háblale encima. Necesita **Reconocer tu voz**, descargada en ese mismo lugar |
+| ¿Cuánto dura? | Termina sola tras un minuto callados, 12 segundos si suena música, o 10 minutos en total. También si bloqueas la PC o abres un juego |
+| ¿Y si no hay internet o se acaba mi límite? | Te avisa y sigue el Brooh de tu PC |
+
+**En español o en inglés.** Háblale en cualquiera de los dos y te contesta en el mismo. Las órdenes también valen en inglés: «open YouTube», «next song»,
+«take a screenshot». Si prefieres un solo idioma, elígelo en **Lo que sé de ti**.
+
+**Su personalidad.** Brooh platica como un compañero de clase y le gusta bromear. Si le cuentas algo triste o serio, deja las bromas. Pídele **«cuéntame un chiste»**
+si te hace falta. No es un psicólogo: si hablas de hacerte daño, te dice a quién llamar.
+
+**Qué le puedes pedir.** Dilo como te salga:
+
+| Para | Por ejemplo |
+|---|---|
+| Sus herramientas | «quiero mandar una foto a la computadora», «pasa una imagen a PDF», «abre la Libreta», «qué tareas tengo para mañana», «revisa mi correo», «toma una captura», «quiero respirar» |
+| Música y videos | «pon música», «pon la canción Despacito», «otra canción», «pausa todo», «sigue», «súbele al video», «¿qué estoy viendo?» |
+| Tareas | «anota que mañana entrego el ensayo de historia», «¿qué tengo para mañana?», «¿cuándo es mi examen de física?» |
+| Avisos | «recuérdame en 10 minutos sacar la ropa», «avísame mañana a las 7», «¿qué avisos tengo?», «quita mis avisos» |
+| Tu día | «¿qué clima hace?», «¿qué canción es esta?», «¿cuánta batería tengo?», «¿cuántos días faltan para Navidad?» |
+| Cuentas | «cuánto es 17 por 24», «el 15 % de 1,250» |
+| Tu PC | «minimiza todo», «sube el volumen y pon música», «apaga la computadora» (siempre pregunta antes) |
+| Ayuda | «¿cómo conecto mi correo?», «¿cómo te cambio de lugar?» |
+| Juegos y apps | «juega Rocket League», «dale clic a Steam», «abre Word» |
+| Sus opciones | «no me molestes», «enróllate», «esconde las islas», «muestra la isla del clima», «ponte a la izquierda», «cambia al estilo ruinas» |
+
+Las tareas quedan en tu **Agenda**. Los avisos salen aunque esté **No molestar**, y si Brooh estaba cerrado a esa hora, te lo dice al abrir. No hay avisos que se repitan
+cada día. Si te falta decir el día o la hora, te lo pregunta.
+
+**Si no te entiende.** Brooh ignora lo que suena a que hablas con otra persona y te pide repetir lo que no tiene sentido. No siempre acierta. También puede equivocarse
+en datos: revisa los importantes.
+
+**No hace falta decir el nombre perfecto.** Brooh conoce tus programas, tus juegos y las carpetas de tu escritorio, y busca el que suena igual: «blog de notas»,
+«estim», «abre la carpeta Universidad». Si no está seguro, te pregunta. En **Mi PC** también puedes describirlo: «abre el juego de los carritos». Los ve al
+arrancar y los repasa cada 10 minutos.
+
+Al abrir una herramienta te dice cómo se usa. Una canción la busca en Spotify si lo tienes, o en YouTube: toca la primera para que suene.
+«Dale clic a» abre juegos y apps; no toca botones dentro de otros programas.
+
+Si le dijiste «ya no me escuches», acerca el mouse a Brooh dormido y toca
+el micrófono para volver. Cuando la respuesta trae botones o fuentes, o Brooh está escondido, se abre el chat.
+
+Mientras está encendido, el micrófono queda abierto y tu sistema lo indica con su ícono. Todo pasa en tu PC y lo que no es para
+Brooh no se guarda. Suelta el micrófono si bloqueas la PC, en un juego a pantalla completa, tras 10 minutos sin usarla y mientras él habla.
+Como pudo decirlo otra persona o un video, por esta vía siempre pregunta lo importante, aunque hayas elegido «No preguntar». Usa unos 130 MB
+de memoria. Si tu PC está enchufada y el cerebro cabe en su tarjeta gráfica, lo deja listo para contestar en 2 o 3 segundos; lo suelta en
+un juego o si te vas.
+
+Cuando le hablas, contesta en una o dos frases cortas. Si quieres más detalle, pídeselo o escríbelo en el chat.
+
+¿No te entiende bien? En **Ajustes de Brooh IA → Voz** descarga el **Oído preciso** (466 MB): se equivoca
+menos, también si hablas de lejos, y contesta antes. Ocupa unos 680 MB de memoria: conviene con 8 GB de RAM o más.
 
 **La voz de Brooh.** Por defecto responde en voz alta **cuando le hablas**; puedes elegir **Siempre** o **Nunca**.
-Usa la voz de tu sistema o, en Windows, una **voz natural** opcional (Piper, ~85 MB) que suena más humana. Todo
-está en **Ajustes de Brooh IA → Voz**, con la velocidad y un botón **Probar**.
+Habla mientras escribe la respuesta; con **Esc** se calla. Usa la voz de tu sistema o una **voz natural** opcional
+(123 MB) que suena como una persona y funciona sin internet. Te la ofrece la primera vez que le hablas: al terminar de
+descargarse, toca **Alma** o **Leo** para oírlos y quédate con quien más te guste. En **Ajustes de Brooh IA → Voz** hay ocho
+voces más en **Quién habla**, la velocidad y un botón **Probar**.
 
 **Mi PC o Investigar.** Junto al cuadro de escribir eliges cómo trabaja Brooh IA:
 
@@ -538,10 +717,10 @@ o tu Mac. Tócalos y lo hace. Debajo eliges cuándo te pregunta. Para volver a v
 | Opción | Qué hace |
 |---|---|
 | **Preguntar siempre** | Todo lo que hace en tu PC espera tu toque, hasta abrir YouTube |
-| **Solo lo que cierra o cambia** | Recomendado. Abrir, buscar, volumen y música al instante; cerrar programas, quitarlos del inicio y lo que propone el cerebro, con tu toque |
+| **Solo si es importante o duda** | Recomendado. Abrir, buscar, volumen, música y cerrar lo que le pides, al instante. Espera tu toque si no está seguro de qué app era, para cerrar un juego o una terminal, quitar algo del inicio y lo que propone el cerebro |
 | **No preguntar** | Lo hace directo, también lo que propone el cerebro. Si la conversación tiene documentos, lo que propone el cerebro pregunta igual |
 
-Vaciar la papelera o borrar algo siempre lo confirmas tú, con su propio botón.
+Apagar la PC, vaciar la papelera o borrar algo siempre lo confirmas tú. Al cerrar un programa, Brooh nunca lo fuerza: si tiene algo sin guardar, él mismo te pregunta.
 
 **Habla mientras escribe.** Cuando Brooh responde con voz, empieza a hablar en cuanto termina la primera frase, sin
 esperar a que termine toda la respuesta.
@@ -554,19 +733,22 @@ esperar a que termine toda la respuesta.
 | «Abre Spotify», «abre la calculadora» | Abre la app (busca también en el menú Inicio) |
 | «Abre descargas» | Abre la carpeta |
 | «Busca recetas de pasta», «pon lofi en YouTube» | Busca en Google o en YouTube |
-| «Sube el volumen», «volumen al 30», «silencio» | Cambia el volumen |
-| «Pausa la música», «siguiente canción» | Controla la música |
+| «Sube el volumen», «súbele al video», «volumen al 30», «silencio», «regresa el sonido» | Cambia el volumen |
+| «Pausa la música», «pausa todo», «continúa el video», «siguiente video» | Controla lo que suene. Si dices «el video», no toca Spotify: Spotify, YouTube, una película… En Mac, solo Spotify y Música |
+| «¿Qué estoy viendo?» | Te dice el video, la canción o la página que tienes puesta |
 | «Modo enfoque de 45 minutos», «haz una captura», «abre las herramientas PDF» | Usa las herramientas de Brooh |
 | «Qué hora es», «qué día es hoy» | Te lo dice |
 | «Bloquea la PC» | Bloquea la sesión |
 | «¿Cómo va mi PC?», «limpia la memoria» | Muestra la memoria y qué se puede liberar |
 | «Mi compu va lenta», «optimiza mi PC» | Abre el doctor de tu PC |
-| «Cierra Discord», «quita Steam del inicio» | Cierra el programa o hace que ya no se abra solo. Pregunta antes |
+| «Cierra Discord», «quita el navegador», «cierra esta pestaña», «ciérralo» | Lo cierra. Si no pudo, te lo dice |
+| «Quita el enfoque», «cierra la Libreta» | Termina tu enfoque o cierra esa ventana de Brooh |
+| «Quita Steam del inicio» | Hace que ya no se abra solo al prender. Pregunta antes |
 | «Sube el brillo», «brillo al 40» | Cambia el brillo (pantallas de laptop en Windows) |
 | «Pon el modo oscuro», «pon el modo claro» | Cambia el modo de todo el sistema |
 | «Abre los ajustes del wifi» | Abre esa parte de la configuración: wifi, bluetooth, pantalla, sonido, almacenamiento, actualizaciones, inicio, energía y más |
 
-Abrir y buscar se hace al momento. Lo que **cierra o borra** algo siempre pregunta con un botón. Si el cerebro
+Lo sencillo se hace al momento; lo importante pregunta con un botón. Si el cerebro
 propone una acción, aparece una tarjeta y solo se hace si tocas **Hacerlo**. Para apagarlo: **Ajustes de Brooh IA →
 Privacidad → Acciones en tu PC**.
 
@@ -604,7 +786,8 @@ tiene cerebro, te enseña lo que encontró.
 **Lo que sé de ti.** Todo se guarda solo en tu computadora y lo ves en una pantalla:
 - **Sobre ti:** cómo quieres que te llame, si prefieres respuestas breves o detalladas, el idioma y lo que
   quieras contarle.
-- **Recuerdos:** lo que le pediste recordar («recuerda que …»). Doble clic para editarlos.
+- **Recuerdos:** lo que le pediste recordar («recuerda que …») y lo que aprendió al platicar: tu nombre, tu carrera, tus gustos y tus exámenes. Doble clic para editarlos.
+  Lo que aprendió solo no va a la nube. Se apaga con **Recordar lo que cuento de mí al platicar**. También puedes decir **«¿qué sabes de mí?»** u **«olvida que me llamo Luis»**.
 - **Conversaciones:** el historial; puedes renombrarlas, seguir una o borrarla.
 - **Documentos:** los archivos adjuntos (solo su texto).
 - **Exportar todo** guarda una copia en un archivo JSON y **Borrar todo** lo elimina.
@@ -614,7 +797,7 @@ texto plano.
 
 **Memoria del equipo:** el cerebro solo ocupa memoria mientras lo usas. Se carga con la primera pregunta (las
 órdenes como «ábreme YouTube» no lo necesitan) y se libera 2 minutos después de la última respuesta, o 30
-segundos después de cerrar el chat. Por eso la primera respuesta puede tardar unos segundos («Despertando»). Para
+segundos después de cerrar el chat (con «Oye Brooh» encendido, se queda más tiempo). Por eso la primera respuesta puede tardar unos segundos («Despertando»). Para
 apagar la IA: **Ajustes de Brooh IA → Privacidad → Desactivar Brooh IA**.
 ## Ayuda y recorrido
 - En cada pantalla (PDF, enfoque, captura, islas, opciones) hay un **«?»** pequeño junto a la ✕:
@@ -622,11 +805,16 @@ apagar la IA: **Ajustes de Brooh IA → Privacidad → Desactivar Brooh IA**.
 - La primera vez, Brooh te da un **recorrido** por todo. Es como un juego retro: consigue cada
   herramienta y te la explica. Un clic o **Enter** sigue, **←** regresa y **Saltar** o **Esc** lo termina. Para verlo otra vez: Manual →
   **▶ Ver el recorrido**, o el ícono de Brooh en la bandeja → **Ver el recorrido**.
+- **Primeros pasos** es la lista que te lleva a cada herramienta y marca las que ya usaste. Está en el Manual, en la bandeja y
+  en los comandos rápidos.
 
 ## Manual (📖)
 Ajustes → General → **Manual de Brooh** abre un librito con todo explicado en orden: cómo despertar a Brooh, las
 islas, cada herramienta, **qué usa Brooh de tu computadora y por qué**, y lo que nunca hace. Pasa las hojas con
 ‹ ›, las flechas del teclado o la rueda del mouse; en el índice, toca un capítulo para ir a él.
+
+Las hojas **Qué puedes decirme** y **Si no te oigo** traen ejemplos listos para decirle a Brooh y qué revisar si no te oye. También puedes preguntarle a Brooh IA,
+por ejemplo «¿cómo cambio el micrófono?», y te contesta con la hoja del Manual que lo explica.
 
 ## Ajustes (⚙)
 El botón ⚙ abre la ventana de **Ajustes**. A la izquierda eliges la sección; a la derecha cambias cada opción
@@ -635,6 +823,7 @@ El botón ⚙ abre la ventana de **Ajustes**. A la izquierda eliges la sección;
 | Sección | Qué hay |
 |---|---|
 | General | Iniciar con Windows/Mac, despertar al pasar el mouse, mover libremente, No molestar, Brooh habla, sonidos (y su volumen), saludo de Brooh y **📖 Manual** |
+| Brooh IA | El interruptor de **«Oye Brooh»** y todos sus ajustes: cerebro, nube, voz, tu PC, privacidad y lo que sabe de ti |
 | Comandos | Todo lo que hace Brooh, tocable; encender o apagar su tecla, y la lista de teclas |
 | Apariencia | **Estilo** (Original, Estándar, Relieve, Analógico, Abismo, Ruinas), **Tamaño de Brooh** (Pequeño, Estándar, Grande, Ultra), **Lugar de Brooh** (Arriba, Izquierda, Derecha), luz cálida de noche, Mini Brooh, su tamaño y su personaje |
 | Islas | Estilo de música (al ritmo o clásica), encender Música, Hoy y Rendimiento, avisarme de mi PC, qué pasa con ventanas arriba, ciudad del clima, Modo juego y el lugar de su barra (Windows) |
@@ -643,7 +832,7 @@ El botón ⚙ abre la ventana de **Ajustes**. A la izquierda eliges la sección;
 | PDF | Dónde guardarlos (unir varios se elige al arrastrarlos a Brooh) |
 | Correo | Conectar tu Gmail, revisar ahora, cambiar de cuenta y desconectar |
 | Privacidad | Qué datos guarda Brooh, tu carpeta de datos y las políticas |
-| Acerca de Brooh | Versión, buscar versiones nuevas y cómo reportar un problema. Si hay una nueva, aparece ahí con el botón **Actualizar**: Brooh se descarga, se cierra un momento y vuelve ya actualizado. Si no se puede actualizar ahí, el botón dice Descargar y abre la página de descarga de Brooh |
+| Acerca de Brooh | Versión, buscar versiones nuevas y cómo reportar un problema. Si hay una nueva, aparece ahí con el botón **Actualizar**: Brooh se descarga, se cierra un momento y vuelve ya actualizado. Si no se puede actualizar ahí, el botón dice Descargar y abre la página de descarga de Brooh. **Créditos y licencias** dice qué proyectos usa Brooh |
 
 **Estilos:** cada uno cambia todo (Brooh, islas, ventanas, botones, letras, Brooh IA, el Manual y el ícono), pero
 Brooh siempre conserva sus dos ojos. Lo que cambia es el aparato donde duerme.
@@ -656,6 +845,17 @@ Brooh siempre conserva sus dos ojos. Lo que cambia es el aparato donde duerme.
 | Analógico | Una radio de hoy con aire clásico: tela grafito, aluminio satinado, cuero caramelo y un toque naranja. Dormido, sus ojos brillan a través de la tela y su perilla gira con tu música. Los personajes llevan una radio de bolsillo |
 | Abismo | Azul noche con filo de plata, en un bicho bolita que sube su visera para verte: botones en rombo, rocas, rayos y motas de luz. Los personajes llevan capa |
 | Ruinas | Un guardián de piedra con glifos de oro: lianas, sol, ojos ámbar y luciérnagas. A los personajes les crece un brote |
+
+También se mueve como lo que es, al enrollarse, al despertar y al irse:
+
+| Estilo | Cómo se guarda |
+|---|---|
+| Original | Se apaga como una tele antigua: queda una línea de luz |
+| Estándar | Se bebe sus islas como gotas de vidrio |
+| Relieve | Dobla su correa, eslabón por eslabón |
+| Analógico | Se pliega como un acordeón de madera |
+| Abismo | La cadena recoge las piezas y sube el farol |
+| Ruinas | La piedra sube por bloques, con oro y polvo |
 
 Todas llevan una luz en la orilla de abajo de Brooh, sus islas y su pantalla, que respira y se aviva con tu música: una
 tira azul en Original, el canto del vidrio en Estándar, un LED en una ranura en Relieve, la marca de un dial en Analógico, un
@@ -698,7 +898,7 @@ tamaño nuevo (útil si la letra se ve chica).
 - Si tu pantalla es baja y no caben todas, las demás islas bajan de vista y la última que cambiaste se queda como la pediste.
 - Arrástralo hacia arriba o abajo para cambiar su altura; la recuerda.
 - No se encima con la barra de tareas de Windows ni con el Dock de Mac.
-- Al abrir, te saluda en el centro, se para junto a la orilla y lanza sus cosas de la maleta: su lugar se arma pieza por pieza.
+- Al abrir, te saluda en el centro, se para junto a la orilla y saca sus cosas de la maleta: su lugar se arma pieza por pieza.
   También se muda con su maleta cuando cambias su lugar en Ajustes. Se apaga en **Ajustes → General → Saludo de Brooh**.
 
 Para volver a mostrar Brooh oculto: clic en su ícono de la bandeja del sistema.
@@ -710,6 +910,7 @@ Para volver a mostrar Brooh oculto: clic en su ícono de la bandeja del sistema.
 | Brooh IA (conversaciones, recuerdos, perfil, documentos y ajustes) | `C:\Users\<tu usuario>\.brooh\ia\` |
 | Libreta (hojas, tareas y PDF de entrega) | `Documentos\Brooh\Libreta\Materia\Tema` |
 | Del celular (lo que mandaste) | `Documentos\Brooh\Del celular` |
+| Agenda (tus calendarios con su enlace cifrado y sus fechas) | `C:\Users\<tu usuario>\.brooh\agenda.json` |
 | Correo (tu cuenta, la contraseña cifrada y qué ya se avisó) | `C:\Users\<tu usuario>\.brooh\correo.json` |
 | Registro (lo que pasa y errores) | `C:\Users\<tu usuario>\.brooh\brooh.log` |
 | PresentMon (Modo juego) | `C:\Users\<tu usuario>\.brooh\PresentMon` |

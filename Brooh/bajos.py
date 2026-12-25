@@ -94,21 +94,10 @@ class LectorBajos(QThread):
     def run(self):
         try:
             import comtypes
-            from comtypes import GUID, COMMETHOD, HRESULT, IUnknown
-            from ctypes import POINTER, c_ubyte, c_uint32, c_uint64, c_ulong
+            from microfono_original import IAudioCaptureClient
             from pycaw.api.audioclient import IAudioClient
             from pycaw.api.mmdeviceapi import IMMDeviceEnumerator
             from pycaw.constants import CLSID_MMDeviceEnumerator
-
-            class IAudioCaptureClient(IUnknown):
-                _iid_ = GUID("{C8ADBD64-E71E-48a0-A4DE-185C395CD317}")
-                _methods_ = (
-                    COMMETHOD([], HRESULT, "GetBuffer", (["out"], POINTER(POINTER(c_ubyte)), "datos"),
-                              (["out"], POINTER(c_uint32), "cuadros"), (["out"], POINTER(c_ulong), "banderas"),
-                              (["out"], POINTER(c_uint64), "posicion"), (["out"], POINTER(c_uint64), "reloj")),
-                    COMMETHOD([], HRESULT, "ReleaseBuffer", (["in"], c_uint32, "cuadros")),
-                    COMMETHOD([], HRESULT, "GetNextPacketSize", (["out"], POINTER(c_uint32), "cuadros")),
-                )
 
             comtypes.CoInitialize()
             oyo = False

@@ -36,6 +36,7 @@ registrar_tema(globals())
 MAXIMO_ARCHIVO = 50 * 1024 * 1024
 MAXIMO_POR_VEZ = 300
 MINUTOS_SIN_USO = 10
+SEGUNDOS_AL_DESPEDIRSE = 10                                    # lo más que se espera a que el celular termine de mandar algo rechazado
 RESERVADOS = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 
 
@@ -94,10 +95,11 @@ input{display:none}#lista{margin-top:24px;text-align:left}.f{padding:10px 4px;bo
 const a=document.getElementById('a'),lista=document.getElementById('lista');
 a.onchange=async()=>{for(const f of a.files){const d=document.createElement('div');d.className='f';
 d.textContent=f.name+': mandando';lista.prepend(d);
+if(f.size>MAXIMO){d.textContent=f.name+': es más grande que 50 MB';d.className='f no';continue}
 try{const r=await fetch(location.pathname+'/subir',{method:'POST',headers:{'X-Nombre':encodeURIComponent(f.name)},body:f});
 const t=await r.text();d.textContent=f.name+': '+t;d.className='f '+(r.ok?'ok':'no')}
 catch(e){d.textContent=f.name+': no llegó. Revisa que sigas en el mismo wifi';d.className='f no'}}a.value=''};
-</script></body></html>"""
+</script></body></html>""".replace("MAXIMO", str(MAXIMO_ARCHIVO))
 
 
 class Recibidor(QObject):
@@ -144,6 +146,19 @@ class Recibidor(QObject):
                     self.end_headers()
                     self.wfile.write(cuerpo)
                 except OSError:                                   # el celular ya se fue: nada que contestar
+                    pass
+
+            def finish(self):
+                """Al terminar, tira lo que el celular siga mandando. Si se cuelga antes, el celular pierde la respuesta."""
+                super().finish()
+                limite = time.monotonic() + SEGUNDOS_AL_DESPEDIRSE
+                try:
+                    self.connection.shutdown(socket.SHUT_WR)      # «ya contesté»: el celular lee la respuesta y cuelga
+                    while (queda := limite - time.monotonic()) > 0:
+                        self.connection.settimeout(queda)
+                        if not self.connection.recv(65536):
+                            break
+                except OSError:                                   # ya colgó, o tardó demasiado
                     pass
 
             def es_suyo(self, ruta):
@@ -197,7 +212,7 @@ class Recibidor(QObject):
                     temporal.unlink(missing_ok=True)
                     return self.contestar(500, "no llegó completo, intenta otra vez")
                 recibidor.recibidos += 1
-                registro.info("Del celular: llegó %s", destino.name)
+                registro.info("Del celular: llegó %s", destino.suffix)
                 recibidor.llego.emit(str(destino))
                 self.contestar(200, "listo, ya está en tu compu")
 

@@ -26,7 +26,7 @@ ANCHO_PESTANA = 68
 ATAJOS = {"titulo": "Un encabezado dentro de la hoja  o escribe # y espacio", "negrita": "Negrita  Ctrl+B", "cursiva": "Cursiva  Ctrl+I",
           "subrayado": "Subrayado  Ctrl+U", "tachado": "Tachar lo elegido", "resaltar": "Resaltar lo elegido",
           "lista": "Lista  o escribe - y espacio", "pendiente": "Pendiente  o escribe [] y espacio"}
-AYUDAS = {"listas": "Mostrar u ocultar tus listas  Ctrl+L", "deshacer": "Deshacer  Ctrl+Z", "rehacer": "Rehacer  Ctrl+Y",
+AYUDAS = {"listas": "Mostrar u ocultar tus listas  Ctrl+L", "agenda": "Tus fechas en un calendario", "deshacer": "Deshacer  Ctrl+Z", "rehacer": "Rehacer  Ctrl+Y",
           "fondo": "Cambiar el papel", "zoom": "Ver la hoja a lo ancho  Ctrl+0", "menos": "Alejar", "mas": "Acercar",
           "fecha_hoy": "Escribe la fecha de hoy donde estás", "abrir_tarea": "Elige un archivo y lo guardo como tarea",
           "exportar": "Guarda esta hoja como PDF donde quieras", "ver_carpeta": "Abre la carpeta de esta hoja"}
@@ -97,11 +97,11 @@ class VentanaLibreta(VentanaPintada):
         listas = suave(self.listas_k)
         a = t.left() - 430 * (1 - listas)                    # escondidas, tus listas quedan afuera por la izquierda
         boton = t.left() + 38 + QFontMetricsF(self.fuente_titulo).horizontalAdvance(self.TITULO)      # cada estilo tiene su letra
-        x, barra = a + 446, mezclar(boton + 46, t.left() + 446, listas)
+        x, barra = a + 446, mezclar(boton + 80, t.left() + 446, listas)
         alto_globo = 104 if self.globo else 0
         chips = self.chips(QPointF(a + 216, arriba + 78), 214)
         alto_temas = chips[-1][2].bottom() - arriba - 78 + 4 if chips else 0
-        return {"listas": QRectF(boton, t.top() + 14, 28, 28),
+        return {"listas": QRectF(boton, t.top() + 14, 28, 28), "agenda": QRectF(boton + 34, t.top() + 14, 28, 28),
                 "materias": QRectF(a + 16, arriba, 184, abajo - arriba - 130),
                 "nueva_materia": QRectF(a + 16, abajo - 122, 184, 30),
                 "soltar": QRectF(a + 16, abajo - 82, 184, 82),
@@ -375,7 +375,7 @@ class VentanaLibreta(VentanaPintada):
 
     def calcular_zonas(self):
         zonas, p = super().zonas(), self.partes()
-        zonas["listas"] = p["listas"]
+        zonas["listas"], zonas["agenda"] = p["listas"], p["agenda"]
         if not self.con_listas or self.fotos:
             return zonas | self.zonas_hoja(p)
         for i, (_, r) in enumerate(self.filas_materias()):
@@ -548,6 +548,9 @@ class VentanaLibreta(VentanaPintada):
             self.mesa.escalar(1.0)
         elif zona in ("menos", "mas"):
             self.mesa.escalar(self.mesa.zoom * (1.2 if zona == "mas" else 1 / 1.2))
+        elif zona == "agenda":
+            self.guardar()
+            self.brooh.abrir_agenda(self.hoja.datos.get("entrega") if self.hoja else None)
         elif zona == "listas":
             self.mostrar_listas()
         elif zona == "fondo":
@@ -737,7 +740,8 @@ class VentanaLibreta(VentanaPintada):
     def poner_fecha(self):
         dia = QDate.fromString(str(self.hoja.datos.get("entrega")), Qt.ISODate)
         dias = Calendario(dia if dia.isValid() else QDate.currentDate())
-        cuadro = Cuadro("¿Para cuándo es?", botones=(("Quitar fecha", 2), ("Cancelar", 0), ("Guardar", 1)), cosas=[("", dias)], padre=self)
+        cuadro = Cuadro("¿Para cuándo es?", "Te aviso un día antes y el mismo día" if self.brooh.config.get("avisar_entregas", True) else "",
+                        botones=(("Quitar fecha", 2), ("Cancelar", 0), ("Guardar", 1)), cosas=[("", dias)], padre=self)
         dias.activated.connect(lambda _: cuadro.responder(1))
         self.brooh.dialogo_abierto = True
         respuesta = abrir_cuadro(cuadro)
@@ -1004,6 +1008,7 @@ class VentanaLibreta(VentanaPintada):
                 pintor.setRenderHint(QPainter.SmoothPixmapTransform)
                 pintor.drawPixmap(p[parte], foto, QRectF(foto.rect()))
         self.icono_redondo(pintor, "listas", "panel", self.con_listas)
+        self.icono_redondo(pintor, "agenda", "calendario")
         if self.hoja is None:
             self.pintar_vacia(pintor, p["hoja"])
         else:

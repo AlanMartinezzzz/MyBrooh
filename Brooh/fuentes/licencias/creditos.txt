@@ -1,0 +1,49 @@
+CRÉDITOS Y LICENCIAS DE BROOH
+
+Brooh está hecho por Alan Martínez. Funciona gracias al trabajo de estas personas y proyectos.
+Los textos completos están en esta misma carpeta:
+  librerias.txt   Python y las librerías
+  LGPL-3.0.txt    Qt y PySide6
+  GPL-3.0.txt     La licencia en la que se apoya la LGPL
+  OFL-*.txt       Las letras
+
+
+DATOS DE INTERNET
+  Clima: Weather data by Open-Meteo.com
+    https://open-meteo.com
+    Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+    Brooh redondea las temperaturas.
+  Monedas: Rates By Exchange Rate API
+    https://www.exchangerate-api.com
+  Artículos: Wikipedia, licencia CC BY-SA 4.0
+    https://es.wikipedia.org
+    https://creativecommons.org/licenses/by-sa/4.0/
+  Titulares: Google Noticias. Cada titular pertenece a su medio.
+    https://news.google.com
+
+
+QT Y PYSIDE6
+  Las ventanas de Brooh usan Qt y PySide6, de The Qt Company, con licencia LGPL 3.0.
+  Brooh no los modifica. Van en archivos aparte, dentro de la carpeta PySide6 de Brooh, y puedes
+  cambiarlos por otra versión compatible.
+  Código fuente: https://code.qt.io
+
+
+LETRAS
+  Alegreya, Alegreya Sans, Alegreya SC, Bebas Neue, Cinzel, IBM Plex Mono, Libre Baskerville,
+  Oswald, Poppins y Uncial Antiqua, con licencia SIL Open Font License 1.1.
+
+
+LO QUE SE DESCARGA SOLO SI TÚ LO ACEPTAS
+  Voz natural: Supertonic 3, de Supertone, con licencia Open RAIL-M. Su licencia se descarga con
+    ella y pone límites de uso, como no imitar a una persona sin su permiso.
+  Oído: Whisper, de OpenAI, preparado por Systran, con licencia MIT.
+  Oído preciso: Parakeet TDT 0.6B v3, de NVIDIA, convertido a int8 por el proyecto sherpa-onnx, con licencia CC BY 4.0.
+  Reconocer tu voz: WeSpeaker, modelo ResNet34-LM entrenado con VoxCeleb, con licencia CC BY 4.0.
+  Cuadros por segundo: PresentMon, de Intel, con licencia MIT.
+  Cerebros en tu computadora: Ollama, con licencia MIT.
+    Qwen, de Alibaba Cloud, con licencia Apache 2.0.
+    Llama 3.2, de Meta, con la licencia Llama 3.2 Community. Built with Llama.
+
+
+Los nombres y marcas de otras empresas pertenecen a sus dueños. Brooh no tiene relación con ellas.

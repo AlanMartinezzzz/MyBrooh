@@ -364,7 +364,8 @@ class Costado:
 
     def pintar_ojos_lado(self, pintor, opacidad):
         """Sus ojos cerrados, que respiran, y sus z. Con tu música siguen el ritmo y en vez de z salen notas. En Abismo los entreabre cuando te acercas, para ver quién es."""
-        (centro, ancho), pastilla = self.lugar_ojos_dormido(), self.rect_pastilla()
+        self.pintar_suenos(pintor, opacidad)
+        centro, ancho = self.lugar_ojos_dormido()
         asoma, opacidad = suave(limitar(self.rapidos)) if MATERIAL_ACTUAL == "abismo" else 0.0, opacidad * self.ojos_k
         if asoma < 0.99:
             pintor.setOpacity(opacidad * self.quedan_ojos() * (1 - asoma) * mezclar(0.78 + 0.22 * math.sin(self.tiempo * 1.8), 1.0, self.baila_k))
@@ -372,19 +373,6 @@ class Costado:
         if asoma > 0.01:
             pintor.setOpacity(opacidad * self.quedan_ojos() * asoma)
             pintar_ojos(pintor, centro, ancho * 0.8, ancho * 1.15, 0.2 + 0.75 * asoma * self.apertura_ojos_ceja(), self.mirada(centro, 0.6))
-        if self.config.get("no_molestar"):                       # en ese lugar va su lunita
-            return
-        pintor.setOpacity(opacidad * (1 - asoma))
-        izquierda = self.lugar() == "izquierda"
-        for i, (dx, dy) in enumerate(((1, 16), (7, 7))):         # salen de su esquina, hacia el centro de la pantalla
-            lugar = QPointF(pastilla.right() + dx if izquierda else pastilla.left() - dx - 7, pastilla.top() + dy)
-            alfa = int(255 * (0.35 + 0.45 * (0.5 + 0.5 * math.sin(self.tiempo * 2 + i))) * (1 - self.baila_k))
-            pintor.setFont(self.fuente_z[i])
-            pintor.setPen(con_transparencia(COLOR_Z, alfa))
-            pintor.drawText(lugar, "z")
-            fase = (self.tiempo * 0.6 + i * 0.5) % 1.0            # las notas suben y se desvanecen
-            pintor.setPen(con_transparencia(self.luz_musica(), int(230 * self.baila_k * math.sin(fase * math.pi))))
-            pintor.drawText(lugar + QPointF((3 if izquierda else -3) * math.sin(fase * 6), 4 - fase * 12), "♪")
 
     def letra_lado(self, papel, pixeles, peso=None):
         """Una letra de tu apariencia con el tamaño exacto que pide el dibujo."""
@@ -675,7 +663,8 @@ class Costado:
         filas = [("Ahora", c["temp"], c["codigo"], c["es_dia"])]
         filas += [(hora_corta(h["hora"], self.doce_horas), h["temp"], h["codigo"], h["es_dia"]) for h in c["horas"]]
         filas = filas[:5]
-        alto = 128 / len(filas)
+        self.pintar_credito_clima(pintor, QRectF(izquierda, isla.top() + 239, derecha - izquierda, 14))
+        alto = 116 / len(filas)
         for i, (cuando, grados, codigo, es_dia) in enumerate(filas):
             fila = QRectF(izquierda + 6, isla.top() + 123 + i * alto, derecha - izquierda - 12, alto)
             pintor.setFont(self.fuente_texto)
@@ -825,7 +814,8 @@ class Costado:
         if nombre == "musica":
             return {**self.zonas_musica_grande(isla), "isla_cerrar": isla}
         if nombre == "hoy":
-            return {"hoy_ciudad": QRectF(isla.left() + 14, isla.top() + 53, isla.width() - 28, 20), "hoy_cerrar": isla}
+            credito = {"hoy_credito": QRectF(isla.left() + 14, isla.top() + 238, isla.width() - 28, 17)} if self.clima.get("ok") else {}
+            return {"hoy_ciudad": QRectF(isla.left() + 14, isla.top() + 53, isla.width() - 28, 20), **credito, "hoy_cerrar": isla}
         return {"rend_cerrar": isla} if nombre == "rend" else self.zonas_enf_grande(isla)
 
     # ---------- el selector de vistas, parado ----------
@@ -872,49 +862,35 @@ class Costado:
     # ======================================================
     #  Despierto: la pantalla parada
     # ======================================================
-    def pintar_despierto_lado(self, pintor, sueño):
-        """Sale de la orilla como un cajón, con su barra de botones parada."""
-        izquierda, caja = self.lugar() == "izquierda", self.rect_despierto()
-        fuera = self.cajon()
-        lienzo_ancho, lienzo_alto = LIENZO_LADO
-        # Lo que todavía está detrás de la orilla no se ve
-        pintor.setClipRect(QRectF(caja.left() if izquierda else caja.right() - fuera - 28, caja.top() - LIENZO_LADO_Y, fuera + 28, lienzo_alto))
-        pintor.translate((fuera - caja.width()) * (1 if izquierda else -1), 0)
-        pintor.setOpacity(limitar(self.apertura * 10))
-        if not self.img_lado_despierto.isNull():
-            pintor.save()
-            pintor.translate(self.borde_lado(), caja.top() - LIENZO_LADO_Y)
-            pintor.scale(1 if izquierda else -1, 1)              # la imagen es la de la orilla izquierda
-            pintor.drawPixmap(QRectF(0, 0, lienzo_ancho, lienzo_alto), self.img_lado_despierto, QRectF(self.img_lado_despierto.rect()))
-            pintor.restore()
+    def pintar_despierto_lado(self, pintor):
+        """Se arma desde la orilla con los gestos de su material (despertar.py), con su barra de botones parada."""
+        izquierda, caja, a = self.lugar() == "izquierda", self.rect_despierto(), limitar(self.apertura)
         orilla = 0 if self.flota() else 30                       # redonda, y plana del lado de la orilla
         entera = caja.adjusted(-orilla, 0, 0, 0) if izquierda else caja.adjusted(0, 0, orilla, 0)
         forma = QPainterPath()
         forma.addRoundedRect(entera, 30, 30)
-        luz = self.centro_ojos_inicio() if self.pantalla == "inicio" else None
-        if not pintar_capa_pantalla(pintor, forma, entera, self.tiempo, luz, colgada=False):
-            pintar_vidrio(pintor, forma, entera, self.tiempo, luz)
-        pintar_senal(pintor, entera, forma, detras=True, fuerza=self.fuerza_senal())
-        if self.apertura < 0.985:
+
+        def vacia(p):
+            p.save()
+            p.translate(self.borde_lado(), caja.top() - LIENZO_LADO_Y)
+            p.scale(1 if izquierda else -1, 1)                   # la imagen es la de la orilla izquierda
+            p.drawPixmap(QRectF(0, 0, *LIENZO_LADO), self.img_lado_despierto, QRectF(self.img_lado_despierto.rect()))
+            p.restore()
+            luz = self.centro_ojos_inicio() if self.pantalla == "inicio" else None
+            if not pintar_capa_pantalla(p, forma, entera, self.tiempo, luz, colgada=False):
+                pintar_vidrio(p, forma, entera, self.tiempo, luz)
+            pintar_senal(p, entera, forma, detras=True, fuerza=self.fuerza_senal())
+        pintor.setOpacity(limitar(a * 10))
+        if a >= despertar.ARMADA:
+            vacia(pintor)
+        else:
+            foto, lleva = self.foto_despierto(self.rect_lienzo_lado(), vacia), self.a_lo_largo()
             pintor.save()
-            pintor.setClipPath(forma, Qt.IntersectClip)
-            pintor.setOpacity(1 - sueño)
-            despertar.pintar_acento(pintor, caja, self.apertura)
+            pintor.setTransform(lleva, True)
+            despertar.pintar_abrirse(pintor, a, foto, lleva.inverted()[0].mapRect(caja))
             pintor.restore()
-        detalles = limitar((self.apertura - 0.55) / 0.35)
-        if detalles > 0.01:
-            pintor.save()
-            pintor.setClipPath(forma, Qt.IntersectClip)
-            pintor.setOpacity(detalles)
-            self.pintar_barra(pintor, detalles)
-            pintor.setOpacity(detalles)
-            self.pintar_pantalla(pintor)
-            self.pintar_nombre_boton_lado(pintor, detalles)
-            pintar_senal(pintor, entera, forma)
-            pintor.restore()
-        pintor.setOpacity(1 - sueño)
-        self.pintar_reflejo(pintor, forma, entera, 0.6)
-        self.pintar_onda(pintor, entera, 30)
+            self.pintar_viva(pintor, a, forma, vacia)
+        self.pintar_contenido(pintor, forma, entera)
 
     def pintar_nombre_boton_lado(self, pintor, opacidad):
         """El nombre del botón bajo el mouse, junto a la barra y encima de lo que haya."""

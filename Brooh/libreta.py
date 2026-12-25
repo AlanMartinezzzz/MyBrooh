@@ -13,6 +13,8 @@ from config import escribir_json
 from enfoque import leer_json
 from PySide6.QtCore import QFile
 
+registro = logging.getLogger("brooh")
+
 CARPETA_LIBRETA = Path(QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation) or Path.home() / "Documents") / "Brooh" / "Libreta"
 COLORES_MATERIA = ["#5b8def", "#d98a3d", "#3fae7c", "#c9659b", "#8d6fd1", "#d8574a", "#3aa5b5", "#b59a3c"]
 TEMA_GENERAL = "General"

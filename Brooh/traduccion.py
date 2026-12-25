@@ -119,7 +119,10 @@ def leer_traducciones(texto, cuantas):
 PALABRAS_ESPANOL = {"el", "la", "los", "las", "de", "del", "que", "y", "en", "un", "una", "es", "por", "para", "con",
                     "tu", "tus", "se", "al", "lo", "como", "su", "sus", "este", "esta", "pero", "más", "también"}
 PALABRAS_INGLES = {"the", "of", "and", "to", "in", "is", "you", "your", "for", "on", "with", "it", "this", "that",
-                   "are", "be", "as", "at", "by", "an", "or", "not", "from", "will", "can", "have", "was"}
+                   "are", "be", "as", "at", "by", "an", "or", "not", "from", "will", "can", "have", "was", "what", "how", "why",
+                   "when", "where", "who", "my", "i", "we", "they", "he", "she", "do", "does", "did", "don", "yes", "hello", "hi",
+                   "please", "thanks", "goodbye", "bye", "done", "opening", "see", "just", "ll", "here", "if", "some", "about", "good",
+                   "tell", "joke", "another", "make", "laugh", "get", "got", "am", "so", "let", "which", "there", "help", "need", "want", "right", "now"}
 
 
 def idioma_destino(textos):

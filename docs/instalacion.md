@@ -96,7 +96,7 @@ macOS te pide permiso la primera vez que Brooh necesita algo. Toca **Permitir** 
 |---|---|---|
 | **Automatización** (Spotify, Música, tu navegador) | Al poner música o usar el modo enfoque | Ver la canción y cerrar la pestaña que te distrae |
 | **Grabación de pantalla** | La primera vez que usas **Captura → Recortar** | Tomar la foto de la pantalla. **Después de darlo, cierra Brooh y ábrelo otra vez.** |
-| **Micrófono** | La primera vez que le hablas a Brooh IA | Escuchar tu voz. El audio no sale de tu Mac |
+| **Micrófono** | La primera vez que le hablas a Brooh IA | Escuchar tu voz. El audio solo sale de tu Mac si tú activas la plática en vivo |
 
 Si dijiste que no por error: **Ajustes del Sistema → Privacidad y seguridad →** el permiso (**Micrófono**,
 **Grabación de pantalla** o **Automatización**) → activa **Brooh**.
@@ -146,7 +146,8 @@ Tus ajustes, tu memoria y tus conversaciones **no se pierden** (viven en la carp
 | Leer el manual | ⚙ Ajustes → General → **Manual de Brooh** | Igual |
 | Cerrar Brooh | Lo despierto → **⏻** | Igual |
 
-Brooh IA es opcional: la primera vez te pregunta si la quieres y te guía en 3 pasos.
+Al terminar la bienvenida se abre **Primeros pasos**, una lista que te lleva a cada herramienta. Brooh IA es opcional: la primera
+vez te pregunta si la quieres y te guía en 4 pasos.
 Guía completa: **[Cómo usar Brooh](guia-de-uso.md)**.
 
 ## Tus datos

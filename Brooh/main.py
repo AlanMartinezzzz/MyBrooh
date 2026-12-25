@@ -30,9 +30,12 @@ MODO DEPURACIÓN: abre Brooh con probar.bat (o con la variable BROOH_DEPURAR=1).
 #   sonidos.py             Los sonidos de Brooh (clics hechos con matemáticas).
 #   captura.py             Captura inteligente: recortar la pantalla y leer su texto (OCR).
 #   enfoque.py             Modo enfoque (luz por hora, sesión, distracciones) y tu progreso.
+#   medios.py              Lo que suena o se ve en tu computadora: qué es, pausa, sigue y volumen.
+#   sin_video.py           Le quita a tu voz lo que sale por las bocinas, para que un video no reemplace lo que dices.
 #   islas.py               Sección 9: las islas (música, clima, rendimiento, modo juego).
 #   ventanas.py            Las ventanas de vidrio de Brooh: la base (VentanaPintada), el Manual y los Ajustes.
 #   bienvenida.py          La bienvenida (primera vez y políticas).
+#   primeros_pasos.py      «Primeros pasos»: la lista que lleva a alguien nuevo a cada herramienta.
 #   ventanilla.py          Sección 8: la ventanilla, el 3er modo de Brooh.
 #   ventana_brooh.py       Sección 7: la ventana de Brooh (clase Brooh).
 #   presentador.py         La pantallita de Brooh con sus puñitos: saluda, se despide y da el recorrido.
@@ -40,6 +43,7 @@ MODO DEPURACIÓN: abre Brooh con probar.bat (o con la variable BROOH_DEPURAR=1).
 #   actor.py               Brooh en persona: saluda al entrar, viaja a las ventanillas y se despide.
 #   main.py                arranque: bienvenida, saludo y Brooh
 
+import medios
 from comun import *
 from ajustes import *
 from utilidades import *
@@ -104,33 +108,28 @@ if __name__ == "__main__":
             pass
     vivo = {}                                  # aquí queda Brooh cuando termina de construirse
 
-    def ofrecer_ia(espera=1800):
-        quiere_ia = getattr(vivo.get("politicas"), "quiere_ia", False)   # en la bienvenida dijo «Sí» a Brooh IA
-        gmail = "gmail" in getattr(vivo.get("politicas"), "google", ())  # y eligió conectar su Gmail
-
-        def conectar():                                                # primero Gmail (espera tu respuesta), luego la IA
-            if gmail:
-                vivo["brooh"].correo.pedir_cuenta()
-            if quiere_ia:
-                vivo["brooh"].abrir_ia()
-        if not vivo["brooh"].config.get("recorrido_visto"):            # la primera vez: el recorrido (y luego la IA)
-            recorrer = lambda: vivo["brooh"].ver_recorrido(conectar if quiere_ia or gmail else None)
+    def acompañar(espera=1800):
+        """La primera vez, el recorrido y luego la lista de primeros pasos. Después de una versión con novedades, solo la lista."""
+        pasos = vivo["brooh"].abrir_primeros_pasos
+        if not vivo["brooh"].config.get("recorrido_visto"):
+            recorrer = lambda: vivo["brooh"].ver_recorrido(lambda: QTimer.singleShot(5000, pasos))   # antes te dice dónde vive
             QTimer.singleShot(espera, recorrer) if espera else recorrer()
-        elif quiere_ia or gmail:
-            QTimer.singleShot(2200, conectar)
+        elif "politicas" in vivo:
+            QTimer.singleShot(2200, pasos)
         if reinicio_de_estilo:
             QTimer.singleShot(500, vivo["brooh"].abrir_apariencia)
 
     def arrancar():
         vivo["brooh"] = brooh = Brooh()
+        medios.empezar()
         if config_inicial.get("intro", True) and not reinicio_de_estilo and ventana_en_pantalla_completa() is None:
             if brooh.config.get("recorrido_visto"):
-                brooh.actor.entrar(ofrecer_ia)  # saluda y se va a su casa
+                brooh.actor.entrar(acompañar)  # saluda y se va a su casa
             else:                              # la primera vez: saluda y de ahí mismo te enseña a usarlo
-                brooh.actor.entrar(lambda: ofrecer_ia(0), te_enseña=True)
+                brooh.actor.entrar(lambda: acompañar(0), te_enseña=True)
         else:
             brooh.show()
-            ofrecer_ia()
+            acompañar()
 
     if config_inicial.get("politicas") != POLITICAS_VERSION:    # la primera vez: aceptar las políticas (una sola vez)
         from types import SimpleNamespace

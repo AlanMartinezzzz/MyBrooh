@@ -55,11 +55,6 @@ def material():
     return MATERIAL_ACTUAL
 
 
-def radio_isla(rect):
-    """Las islas flotan: de chiquitas son una pastilla, como la del iPhone, y al crecer una tarjeta muy redonda."""
-    return min(rect.width() / 2, rect.height() / 2, RADIO_ISLA[MATERIAL_ACTUAL])
-
-
 def _rgba(color, alfa):
     c = QColor(color)
     c.setAlpha(max(0, min(255, int(alfa))))

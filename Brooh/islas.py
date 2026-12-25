@@ -24,17 +24,7 @@ CARPETA_ALARMAS = Path(tempfile.gettempdir()) / "brooh_alarmas"
 
 from seguridad import aps, ps_comilla, coincide_sha256
 
-def modulos_de_medios():
-    """El control de medios de Windows (el panel de música de Windows). None si no está instalado.
-    Se instala con: pip install winrt-Windows.Media.Control winrt-Windows.Storage.Streams winrt-Windows.Foundation"""
-    import importlib
-    for paquete in ("winrt", "winsdk"):
-        try:
-            return (importlib.import_module(f"{paquete}.windows.media.control"),
-                    importlib.import_module(f"{paquete}.windows.storage.streams"))
-        except ImportError:
-            continue
-    return None
+from medios import modulos_de_medios
 
 
 APPS_DE_MUSICA = {        # parte del nombre de la app en Windows -> parte del nombre de su programa (para el volumen)
@@ -405,10 +395,10 @@ class LectorClima(QThread):
                 espera = 6 * 3600                     # la ciudad no existe: esperar a que la cambies
             else:
                 espera = 120                          # sin internet: reintenta en 2 min
-            for _ in range(espera * 2):
+            for _ in range(espera * 10):                  # de a poquito: al apagarlo, Brooh espera a que termine
                 if not self.seguir:
                     return
-                self.msleep(500)
+                self.msleep(100)
 
 
 # ---------- Isla Rendimiento ----------
@@ -467,7 +457,9 @@ class LectorRendimiento(QThread):
         red_antes, hora_antes = psutil.net_io_counters(), time.monotonic()
         disco = Path.home().anchor or "/"
         while self.seguir:
-            self.msleep(1000)
+            for _ in range(10):                           # un segundo, de a poquito: si no, apagarla congelaba a Brooh
+                if self.seguir:
+                    self.msleep(100)
             if not self.seguir:
                 break
             try:
@@ -515,7 +507,7 @@ def tengo_permiso_fps():
         import ctypes
         if ctypes.windll.shell32.IsUserAnAdmin():
             return True
-        salida = subprocess.run(["whoami", "/groups", "/fo", "csv", "/nh"], capture_output=True, text=True,
+        salida = subprocess.run(["whoami", "/groups", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace",
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=10).stdout
         return "S-1-5-32-559" in salida
     except Exception:
@@ -730,7 +722,7 @@ class LectorFPS(QThread):
         self.proceso = subprocess.Popen(
             [str(ruta), "--output_stdout", "--session_name", "BroohFPS", "--stop_existing_session",
              "--no_track_display", "--no_track_input", "--no_track_gpu"],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace",
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         threading.Thread(target=self.leer_salida, args=(self.proceso,), daemon=True).start()
 

@@ -65,7 +65,7 @@ sola vez.
 | **Máximo** | Pro (`qwen2.5:14b`) + voz + oído | 18 GB | 32 GB | 12 GB | 9 GB + 0.23 GB | ≈ 11.2 GB |
 
 \* Descarga del cerebro **más 2 GB de margen** que Brooh pide libres. En **Windows**, Ollama también ocupa unos
-**4 GB** al instalarse (una sola vez): suma eso al espacio libre.
+**4 GB** al instalarse (una sola vez): suma eso al espacio libre. Mientras se instala, Brooh pide **6 GB** libres para él.
 
 **Qué significa cada columna**
 - **RAM mínima:** con menos, el cerebro no cabe y Brooh no te deja elegirlo.
@@ -84,8 +84,8 @@ sola vez.
 
 ### Lo que pide Ollama (el programa que corre el cerebro)
 
-Brooh usa [Ollama](https://ollama.com/download) (gratis) para el cerebro en tu computadora, y te guía para
-instalarlo.
+Brooh usa [Ollama](https://ollama.com/download) (gratis) para el cerebro en tu computadora. En Windows lo descarga (2 GB) y lo instala
+solo cuando dices que sí; en Mac te guía para instalarlo.
 - **Windows:** Windows 10 22H2 o más nuevo. Si tienes tarjeta **NVIDIA**, controladores 551.61 o más nuevos; si
   es **AMD**, un controlador Radeon reciente.
 - **Mac:** macOS 14 (Sonoma) o más nuevo.
@@ -93,6 +93,9 @@ instalarlo.
 - Para liberar espacio, puedes borrar los cerebros que no uses desde Brooh IA.
 
 ### La nube (Gemini, opcional)
+- Debes tener **18 años o más**: lo pide Google.
+- En la Unión Europea, Islandia, Liechtenstein, Noruega, Suiza y el Reino Unido, Google pide una **clave de pago** para usar Gemini desde un programa como Brooh.
+  Ahí la clave gratis no se debe usar. Brooh IA en tu PC funciona igual en todas partes.
 - Necesitas internet y una **clave gratis** de [Google AI Studio](https://aistudio.google.com/apikey).
 - **No gasta memoria** de tu computadora, así que sirve para equipos modestos.
 - Lo que le preguntas lo recibe Google (en el plan gratis puede usarlo para mejorar sus productos). Brooh te
@@ -102,7 +105,7 @@ instalarlo.
 ### Voz y oído (opcional)
 | Función | Qué necesita | Descarga |
 |---|---|---|
-| **Que Brooh te hable** | La voz de tu sistema (sin descarga) o una voz natural en español | ≈ 85 MB (solo la natural) |
+| **Que Brooh te hable** | La voz de tu sistema (sin descarga) o una voz natural con diez voces. La natural usa unos 280 MB de memoria mientras habla | ≈ 123 MB (solo la natural) |
 | **Que Brooh te escuche** | Micrófono y el permiso de tu sistema. Funciona sin internet | ≈ 145 MB |
 
 ## 4. Preguntas frecuentes

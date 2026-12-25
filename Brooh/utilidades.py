@@ -28,6 +28,11 @@ def resorte(valor, velocidad, meta, fuerza=0.03, freno=0.84, minimo=-0.25, maxim
     return valor, velocidad
 
 
+def acercar(valor, meta, paso):
+    """El valor camina hacia la meta, un paso a la vez y sin pasarse."""
+    return min(meta, valor + paso) if meta > valor else max(meta, valor - paso)
+
+
 def suave(x):
     """Empieza rápido y frena al final (ease-out). Recibe y devuelve de 0 a 1."""
     x = limitar(x)
@@ -137,11 +142,6 @@ def guardar_de_una():
         yield
     finally:
         _DE_UNA.pop()
-
-
-def guardando_dibujo():
-    """¿Esto se está dibujando para guardarse? Si no, está en movimiento: conviene lo ligero."""
-    return bool(_HACIENDO)
 
 
 def dibujo_guardado(pintor, clave, rect, aire, dibujar, cuadro=0):

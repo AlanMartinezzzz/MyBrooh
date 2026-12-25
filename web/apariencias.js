@@ -1,7 +1,7 @@
 /*
-  Los estilos de Brooh · la sección "Un Brooh. Cinco estilos."
+  Los estilos de Brooh · la sección "Un Brooh. Seis estilos."
 
-  Los mismos 5 estilos de Ajustes → Apariencia (Brooh/temas.py), con capturas reales de Brooh.
+  Los mismos 6 estilos de Ajustes → Apariencia (Brooh/temas.py), con capturas reales de Brooh.
   Al elegir uno, el Brooh nuevo aparece ENCIMA del anterior (se desvanece y se acomoda);
   cuando termina, el de abajo se quita. Así nunca se ve un hueco.
 */
@@ -14,9 +14,10 @@
   const menos = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const ESTILOS = {
-    estandar: ["Estándar", "El original, oscuro con azul."],
+    original: ["Original", "Negro mate y azul, con una tira de luz."],
+    estandar: ["Estándar", "Vidrio oscuro con brillo azul."],
     relieve: ["Relieve", "Negro mate en relieve, sobrio."],
-    analogico: ["Analógico", "Carbón y latón, como una cámara."],
+    analogico: ["Analógico", "Crema, nogal y naranja, como una radio."],
     abismo: ["Abismo", "Azul noche, plata y motas de luz."],
     ruinas: ["Ruinas", "Piedra, oro viejo y luciérnagas."]
   };
@@ -32,12 +33,12 @@
       }
     }
     v.innerHTML = '<div class="ambiente">' + ambiente + '</div>' +
-      '<div class="mini-pantalla"><img src="img/app/despierto_' + estilo + '.webp" width="744" height="359" alt="Brooh despierto en el estilo ' + ESTILOS[estilo][0] + '"></div>' +
-      '<p class="estados"><img src="img/app/dormido_' + estilo + '.webp" width="210" height="97" alt="">Así se ve dormido</p>';
+      '<div class="mini-pantalla"><img src="img/app/despierto_' + estilo + '.webp" width="744" height="360" alt="Brooh despierto en el estilo ' + ESTILOS[estilo][0] + '"></div>' +
+      '<p class="estados"><img src="img/app/dormido_' + estilo + '.webp" width="440" height="210" alt="">Así se ve dormido</p>';
     return v;
   }
 
-  let actual = "estandar";
+  let actual = "original";
   marco.appendChild(vista(actual));
 
   function elegir(estilo) {

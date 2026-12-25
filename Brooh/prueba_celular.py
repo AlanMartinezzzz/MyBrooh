@@ -3,6 +3,7 @@ Intenta entrar sin el código, subir programas, nombres con carpetas, archivos g
 import http.client
 import json
 import os
+import socket
 import sys
 import tempfile
 import time
@@ -94,13 +95,29 @@ assert pedir("POST", f"/{codigo}/subir", b"", {"X-Nombre": "a.jpg", "Content-Len
 assert pedir("POST", f"/{codigo}/subir", b"", {"X-Nombre": "a.jpg", "Content-Length": "tres"})[0] == 411
 grande = str(celular.MAXIMO_ARCHIVO + 1)
 assert pedir("POST", f"/{codigo}/subir", b"", {"X-Nombre": "a.jpg", "Content-Length": grande})[0] == 413
+# el motivo llega aunque el celular siga mandando el archivo rechazado
+for _ in range(5):
+    estado, motivo, _r = subir("instalar grande.exe", b"M" * 4 * 1024 * 1024)
+    assert estado == 415 and "programas" in motivo.decode("utf-8")
+assert f"f.size>{celular.MAXIMO_ARCHIVO}" in celular.PAGINA                    # la página avisa antes de mandar uno enorme
+celular.SEGUNDOS_AL_DESPEDIRSE = 0.5                                           # y quien no cuelga no deja a Brooh esperando
+with socket.create_connection((partes.hostname, partes.port), timeout=5) as terco:
+    terco.sendall(f"PUT /{codigo}/subir HTTP/1.1\r\nHost: x\r\nContent-Length: 9\r\n\r\n".encode())
+    empezo, colgo = time.monotonic(), False
+    while time.monotonic() - empezo < 4 and not colgo:
+        time.sleep(0.1)
+        try:
+            terco.sendall(b"x")
+        except OSError:
+            colgo = True
+    assert colgo, "Brooh sigue escuchando a quien no cuelga"
+celular.SEGUNDOS_AL_DESPEDIRSE = 10
 r.recibidos = celular.MAXIMO_POR_VEZ
 assert subir("uno mas.jpg", b"x")[0] == 429
 r.recibidos = 3
 assert len(list(carpeta.iterdir())) == 3 and len(llegaron) == 3
 
 # un envío cortado no deja archivos a medias
-import socket
 s = socket.create_connection((partes.hostname, partes.port))
 s.sendall(f"POST /{codigo}/subir HTTP/1.1\r\nHost: x\r\nX-Nombre: cortado.jpg\r\nContent-Length: 1000\r\n\r\nsolo un poco".encode())
 s.close()

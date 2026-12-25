@@ -136,7 +136,6 @@ class Presentador:
     def __init__(self, pose="guardados"):
         self.t, self.feliz, self.saluda = 0.0, False, None
         self.k_feliz = 0.0                                 # de ojos abiertos (0) a ojos ^ ^ (1), pasando por un parpadeo
-        self.aplasta = 0.0                                 # + se achata (al caer de un brinco) · − se estira (en el aire)
         self.vida = dict(zip(PARTES, (*POSES[pose], 0.0, 0.0, 0.0)))
         self.metas, self.rapidez = dict(self.vida), dict.fromkeys(PARTES, 0.0)
 
@@ -159,10 +158,6 @@ class Presentador:
         escala = max(0.25, abs(p.deviceTransform().m11())) * p.device().devicePixelRatioF()      # con zoom de pantalla, más puntos
         fina = min(4.0, math.ceil(escala * 2) / 2)         # de mediana a grande no se vuelve a dibujar en cada cuadro
         p.save()
-        if self.aplasta:                                   # desde los pies: no se hunde ni flota
-            p.translate(0, CUERPO.bottom())
-            p.scale(1 + self.aplasta, 1 - self.aplasta)
-            p.translate(0, -CUERPO.bottom())
         p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         puño = QRectF(-PUÑO, -PUÑO, 2 * PUÑO, 2 * PUÑO)
 

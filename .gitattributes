@@ -1,0 +1,4 @@
+# Los .command y .sh no abren en Mac con saltos de línea de Windows; los .bat, al revés
+*.command text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf

@@ -16,7 +16,7 @@ registrar_tema(globals())          # recibe los colores nuevos cuando cambias de
 COMANDOS = [(h["id"], h["icono"], h["nombre"], h["descripcion"]) for h in INVENTARIO if h.get("listo")] + [
     ("hablar", "micro", "Hablarle a Brooh", "voz micrófono escuchar"),
     ("md_respirar", "ligero", "Respirar", "calma pausa descanso"),
-    ("di:pausa", "play", "Pausar o seguir", "música canción play"),
+    ("di:pausa o sigue", "play", "Pausar o seguir", "música canción video play"),
     ("di:anterior", "prev", "Canción anterior", "música regresar"),
     ("di:siguiente", "next", "Canción siguiente", "música saltar próxima"),
     ("di:baja el volumen", "menos", "Bajar volumen", "sonido audio"),
@@ -30,7 +30,9 @@ COMANDOS = [(h["id"], h["icono"], h["nombre"], h["descripcion"]) for h in INVENT
     ("t_rendimiento", "pulso", "Isla Rendimiento", "cpu ram gpu mostrar"),
     ("di:bloquea la pc", "candado", "Bloquear pantalla", "computadora pc sesión"),
     ("opciones", "gear", "Ajustes", "configuración opciones"),
+    ("agenda", "calendario", "Agenda", "calendario tareas entregas fechas classroom teams moodle canvas"),
     ("manual", "doc", "Manual", "ayuda guía cómo"),
+    ("pasos", "check", "Primeros pasos", "ayuda empezar nuevo tutorial aprender"),
     ("salir", "power", "Salir de Brooh", "cerrar apagar"),
 ]
 INTERRUPTORES = {"r_nomolestar": "no_molestar", "r_islas": "islas_guardadas", "r_enrollar": "enrollado", "t_musica": "musica",
@@ -99,6 +101,7 @@ class Comandos(QWidget):
         if self.isVisible():
             self.close()
             return
+        self.brooh.hecho("comandos")
         pantalla = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         area = pantalla.availableGeometry()
         self.move(area.center().x() - self.width() // 2, area.top() + SEPARACION + TRAPECIO_ALTO + 8 - ORILLA)
@@ -192,6 +195,8 @@ class Comandos(QWidget):
             b.abrir_ia(escuchar=True)
         elif clave == "manual":
             b.abrir_manual()
+        elif clave == "pasos":
+            b.abrir_primeros_pasos()
         elif clave == "captura":
             b.iniciar_recorte()                                     # directo a recortar, sin pasar por su pantalla
         elif clave == "r_enrollar" and b.config.get("enrollado"):
@@ -204,8 +209,11 @@ class Comandos(QWidget):
                 b.ms_mantener_abierto = max(b.ms_mantener_abierto, 6000)
 
     def ordenar(self, orden, texto):
-        if orden.tipo == "herramienta":
-            self.brooh.herramienta_desde_ia(orden.datos)
+        if orden.datos.get("cual") == "falta":                      # no dijiste cuándo: te lo pregunta en su chat
+            self.brooh.abrir_ia(texto, enviar=True)
+        elif orden.tipo == "herramienta":
+            if respuesta := self.brooh.herramienta_desde_ia(orden.datos):       # «qué tengo para mañana» se contesta con palabras
+                self.brooh.decir(respuesta, segundos=10, importante=True)
         elif orden.tipo == "limpieza" or orden.permiso:             # eso se decide viendo los detalles, en su chat
             self.brooh.abrir_ia(texto, enviar=True)
         else:                                                       # aparte: buscar una app tarda

@@ -34,8 +34,7 @@ ATAJO_IA_HABLAR = "Option + Shift + Espacio" if ES_MAC else "Ctrl + Alt + Espaci
 DONDE_ESTA_EL_ICONO = ("junto al reloj, arriba a la derecha" if ES_MAC else
                        "junto al reloj, en la flechita ^")
 FUENTE_UI = "Helvetica Neue" if ES_MAC else "Segoe UI"   # la letra del sistema en cada uno
-TRAPECIO_ARRIBA, TRAPECIO_ABAJO, TRAPECIO_ALTO = 100, 76, 38   # forma de Brooh dormido (ancho arriba, ancho abajo, alto)
-# (Si cambias estos tamaños, cambia también los scripts de la carpeta diseño/ y vuelve a ejecutarlos)
+TRAPECIO_ARRIBA, TRAPECIO_ALTO = 64, 38         # el lugar de Brooh dormido entre sus islas (ancho, alto)
 ESCALA_ISLAS = 0.85              # las islas junto a Brooh: 1 es igual de altas que él dormido
 
 # --- Tiempos ---

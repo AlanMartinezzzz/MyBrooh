@@ -33,7 +33,7 @@ if errorlevel 1 (
 git add -A
 if errorlevel 1 goto :no_guardo
 rem Los scripts de Mac (.command) se marcan como ejecutables para que abran con doble clic en el Mac
-git update-index --chmod=+x Brooh/probar.command Brooh/actualizarBrooh.command Brooh/subirGitHub.command >nul 2>&1
+git update-index --chmod=+x Brooh/probar.command Brooh/actualizarBrooh.command Brooh/subirGitHub.command Brooh/probarTodo.command >nul 2>&1
 rem Si no hay nada nuevo no hace falta guardar, pero si subir (quiza quedo algo de la vez pasada)
 git diff --cached --quiet || git commit -m "%MENSAJE%"
 if errorlevel 1 goto :no_guardo

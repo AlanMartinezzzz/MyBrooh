@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brooh · Tu compañero de escritorio</title>
-  <meta name="description" content="Brooh es una pequeña isla que vive arriba de tu pantalla y guarda tus herramientas: PDF, captura con OCR, modo enfoque, islas de música, clima y rendimiento, y una IA que piensa en tu PC. Gratis para Windows y Mac.">
+  <meta name="description" content="Brooh es una pequeña isla que vive arriba de tu pantalla y guarda tus herramientas: PDF, captura con OCR, modo enfoque, islas de música, clima y rendimiento, y una IA que piensa en tu PC y te oye cuando dices «Oye Brooh». Gratis para Windows y Mac.">
   <meta name="theme-color" content="#0c0e15">
   <meta property="og:title" content="Brooh · Tu compañero de escritorio">
   <meta property="og:description" content="Una pequeña isla que vive arriba de tu pantalla y guarda tus herramientas. Gratis para Windows y Mac.">
-  <meta property="og:image" content="img/app/despierto_estandar.webp">
+  <meta property="og:image" content="https://alanmartinezzzz.github.io/MyBrooh/img/app/despierto_original.webp">
   <link rel="icon" type="image/png" href="img/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,6 +32,9 @@
     <symbol id="i-foco" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/></symbol>
     <symbol id="i-juego" viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 0 1 4 4.5l-.6 4a2.5 2.5 0 0 1-4.4 1.2L14.5 16h-5L8 17.7a2.5 2.5 0 0 1-4.4-1.2l-.6-4A4 4 0 0 1 7 8z M8 11v3 M6.5 12.5h3 M15.5 12h.01 M17.5 13.5h.01"/></symbol>
     <symbol id="i-ia" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="4"/><path d="M9.5 10.5v3 M14.5 10.5v3"/></symbol>
+    <symbol id="i-agenda" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M4 10.5h16 M8.5 3v4 M15.5 3v4 M8.5 15l2.2 2.2 4.3-4.3"/></symbol>
+    <symbol id="i-celular" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M12 7v6 M9.6 10.8 12 13.2l2.4-2.4 M11 18.5h2"/></symbol>
+    <symbol id="i-sobre" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-zip" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M10 3v2 M10 7v2 M10 11v2 M8.5 15h3v3h-3z"/></symbol>
     <symbol id="i-carpeta" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
@@ -126,7 +129,7 @@
   <div class="encabezado aparece">
     <p class="antetitulo">La app, de verdad</p>
     <h2 class="titulo-serif">Así se ve en tu <em>computadora.</em></h2>
-    <p class="subtitulo">Capturas de Brooh 1.0 Beta 3, sin retoques. Cambian solas; toca una para quedarte en ella.</p>
+    <p class="subtitulo">Capturas de Brooh 1.0 Beta 4, sin retoques. Cambian solas; toca una para quedarte en ella.</p>
   </div>
 
   <div class="vistazo-cuerpo">
@@ -138,7 +141,7 @@
       </button>
       <button role="tab" id="vt-ia" aria-controls="vp-ia" aria-selected="false" data-vista="1" tabindex="-1">
         <svg><use href="#i-ia"/></svg>
-        <span><b>Brooh IA</b><small>Antes de activarse te explica todo: piensa en tu PC y la nube es opcional.</small></span>
+        <span><b>Brooh IA</b><small>Antes de activarse te dice qué descarga, cuánto pesa y de dónde viene. Tú decides.</small></span>
         <i class="avance"></i>
       </button>
       <button role="tab" id="vt-ajustes" aria-controls="vp-ajustes" aria-selected="false" data-vista="2" tabindex="-1">
@@ -148,7 +151,7 @@
       </button>
       <button role="tab" id="vt-apariencia" aria-controls="vp-apariencia" aria-selected="false" data-vista="3" tabindex="-1">
         <svg><use href="#i-foco"/></svg>
-        <span><b>Apariencia</b><small>Elige su estilo, su tamaño y la luz cálida de noche.</small></span>
+        <span><b>Apariencia</b><small>Elige su estilo, su tamaño, su lugar en la pantalla y su mini personaje.</small></span>
         <i class="avance"></i>
       </button>
     </div>
@@ -159,13 +162,13 @@
         <img src="img/app/ventanilla-pdf.webp" width="1254" height="1044" alt="Ventana de herramientas PDF de Brooh con un documento de seis páginas y la lista de acciones">
       </figure>
       <figure role="tabpanel" id="vp-ia" aria-labelledby="vt-ia" hidden>
-        <img src="img/app/brooh-ia.webp" width="1140" height="960" loading="lazy" alt="Primer paso de Brooh IA: explica que piensa en tu computadora y que la nube es opcional">
+        <img src="img/app/brooh-ia.webp" width="1140" height="960" loading="lazy" alt="Primer paso de Brooh IA: explica que piensa en tu computadora y lista lo que descarga con su tamaño">
       </figure>
       <figure role="tabpanel" id="vp-ajustes" aria-labelledby="vt-ajustes" hidden>
-        <img src="img/app/ajustes.webp" width="1140" height="900" loading="lazy" alt="Ventana de Ajustes de Brooh en la sección General, con interruptores y opciones de sonido">
+        <img src="img/app/ajustes.webp" width="1020" height="827" loading="lazy" alt="Ventana de Ajustes de Brooh en la sección General, con interruptores y opciones de sonido">
       </figure>
       <figure role="tabpanel" id="vp-apariencia" aria-labelledby="vt-apariencia" hidden>
-        <img src="img/app/ajustes-apariencia.webp" width="1140" height="900" loading="lazy" alt="Ajustes de Brooh en Apariencia: estilo, tamaño de Brooh y luz cálida de noche">
+        <img src="img/app/ajustes-apariencia.webp" width="1020" height="827" loading="lazy" alt="Ajustes de Brooh en Apariencia: estilo, tamaño, lugar y siete mini personajes">
       </figure>
     </div>
   </div>
@@ -194,15 +197,15 @@
 
     <article class="tarjeta t-ia aparece">
       <div class="demo demo-chat" aria-hidden="true">
-        <span class="burbuja tu">Ábreme YouTube</span>
+        <span class="burbuja tu">Oye Brooh, ábreme YouTube</span>
         <span class="burbuja brooh">Listo, ya está abierto.<i class="sello">LOCAL</i></span>
         <span class="burbuja tu">Modo enfoque de 25 minutos</span>
         <span class="burbuja brooh escribiendo"><i></i><i></i><i></i></span>
       </div>
       <div class="tarjeta-texto">
         <h3><svg><use href="#i-ia"/></svg>Brooh IA</h3>
-        <p>Escríbele o háblale. Abre páginas, sube el volumen o empieza un modo enfoque. Opcional y privada: piensa en
-          tu PC. <a href="#ia">Saber más</a></p>
+        <p>Di «Oye Brooh» o escríbele. Abre y cierra apps, pone música, anota tareas y te avisa. Opcional y privada:
+          piensa en tu PC. <a href="#ia">Saber más</a></p>
       </div>
     </article>
 
@@ -249,6 +252,39 @@
         <p>Recorta la pantalla, copia su texto sin internet o tradúcelo al momento.</p>
       </div>
     </article>
+
+    <article class="tarjeta t-agenda aparece">
+      <div class="demo demo-agenda" aria-hidden="true">
+        <span class="mes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="entrega"></i><i></i><i></i><i></i><i></i></span>
+        <span class="aviso-entrega"><svg><use href="#i-agenda"/></svg>Mañana: ensayo de historia</span>
+      </div>
+      <div class="tarjeta-texto">
+        <h3><svg><use href="#i-agenda"/></svg>Agenda y Libreta</h3>
+        <p>Tus tareas y las fechas de Classroom, Teams, Moodle, Canvas o Blackboard en un calendario. Te avisa un día antes.</p>
+      </div>
+    </article>
+
+    <article class="tarjeta t-celular aparece">
+      <div class="demo demo-celular" aria-hidden="true">
+        <span class="telefono"><i></i></span><span class="foto"></span><span class="compu"></span>
+      </div>
+      <div class="tarjeta-texto">
+        <h3><svg><use href="#i-celular"/></svg>Del celular</h3>
+        <p>Escanea un código y manda fotos y archivos a tu computadora por tu propia red, sin instalar nada en el celular.</p>
+      </div>
+    </article>
+
+    <article class="tarjeta t-correo aparece">
+      <div class="demo demo-correo" aria-hidden="true">
+        <span class="carta"><b>Universidad</b>Cambio de horario</span>
+        <span class="carta"><b>Classroom</b>Nueva tarea</span>
+        <span class="carta tenue"><b>Promociones</b>50 % de descuento</span>
+      </div>
+      <div class="tarjeta-texto">
+        <h3><svg><use href="#i-sobre"/></svg>Correo</h3>
+        <p>Solo lo importante de tu Gmail, sin spam ni promociones. Brooh lee quién escribe y el asunto; nunca borra ni responde.</p>
+      </div>
+    </article>
   </div>
 </section>
 
@@ -259,14 +295,19 @@
       <p class="antetitulo">Brooh IA</p>
       <h2 class="titulo-serif">Una IA que vive <em>en tu computadora.</em></h2>
       <ul class="lista-puntos">
-        <li><b>Opcional.</b> Está apagada hasta que dices que sí. Si eliges «No, gracias», no descarga nada.</li>
-        <li><b>Privada.</b> Piensa en tu PC con <a href="https://ollama.com" rel="noopener">Ollama</a>: gratis y sin enviar tus datos. Tu voz se convierte en texto ahí mismo y no se guarda.</li>
-        <li><b>Hace cosas por ti.</b> «Ábreme YouTube», «sube el volumen», «modo enfoque de 25 minutos». Lo que cierra o borra algo siempre te pregunta antes.</li>
+        <li><b>Dile «Oye Brooh».</b> Te oye, te contesta con su voz y se va cuando le dices «adiós». En español o en inglés, con humor, y también puedes escribirle.</li>
+        <li><b>Se instala sola.</b> Con un «Sí, descargar todo», Brooh trae el programa, su cerebro, su oído y su voz. Antes te dice cuánto pesa y de dónde viene. Si eliges «No, gracias», no descarga nada. En Mac, el programa lo instalas tú con su guía.</li>
+        <li><b>Privada.</b> Piensa en tu PC con <a href="https://ollama.com" rel="noopener">Ollama</a>: gratis y sin enviar tus datos. Tu voz se convierte en texto ahí mismo y no se guarda. Solo sale si tú eliges hablar con Gemini en vivo.</li>
+        <li><b>Hace cosas por ti.</b> «Abre Word y Excel», «quita el navegador», «pausa la película», «recuérdame en 10 minutos». Lo sencillo lo hace al momento; si es importante o tiene duda, pregunta antes.</li>
         <li><b>Tú mandas.</b> ¿Prefieres la nube? Pon tu clave gratis y Brooh te avisa antes de enviar algo. En «Lo que sé de ti» ves y borras todo.</li>
       </ul>
     </div>
     <div class="atajos aparece">
-      <h3>Atajos de teclado</h3>
+      <h3>Cómo llamarlo</h3>
+      <div class="atajo">
+        <p>Con tu voz</p>
+        <div>«Oye Brooh», desde cualquier app</div>
+      </div>
       <div class="atajo">
         <p>Escribirle</p>
         <div><span class="so">Windows</span> <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Espacio</kbd></div>
@@ -282,20 +323,47 @@
   </div>
 </section>
 
+<!-- ===================== Videos de ayuda: los mismos que abre Brooh en Ajustes ===================== -->
+<section id="videos" class="seccion">
+  <div class="encabezado aparece">
+    <p class="antetitulo">Videos de ayuda</p>
+    <h2 class="titulo-serif">Paso a paso, <em>en menos de un minuto.</em></h2>
+    <p class="subtitulo">Pantallas reales de Brooh con datos de ejemplo. También los tienes en la app, en Ajustes.</p>
+  </div>
+  <div class="videos">
+    <figure class="aparece">
+      <video controls preload="none" playsinline width="1920" height="1080" poster="img/app/video-conecta-tu-gmail.webp" aria-label="Video: conecta tu Gmail a Brooh en tres pasos">
+        <source src="videos/conecta-tu-gmail.mp4" type="video/mp4">
+        <a href="videos/conecta-tu-gmail.mp4">Descarga el video</a>
+      </video>
+      <figcaption><b>Conecta tu Gmail</b><span>50 segundos. Tres pasos, una sola vez.</span></figcaption>
+    </figure>
+    <figure class="aparece">
+      <video controls preload="none" playsinline width="1920" height="1080" poster="img/app/video-activa-la-nube.webp" aria-label="Video: activa la nube de Brooh IA con tu clave gratis de Google">
+        <source src="videos/activa-la-nube.mp4" type="video/mp4">
+        <a href="videos/activa-la-nube.mp4">Descarga el video</a>
+      </video>
+      <figcaption><b>Activa la nube de Brooh IA</b><span>43 segundos. Opcional, con tu clave gratis de Google.</span></figcaption>
+    </figure>
+  </div>
+  <p class="nota centrado">Los subtítulos están en la imagen. La voz es generada con IA.</p>
+</section>
+
 <!-- ===================== 5. Los estilos (apariencias.js) ===================== -->
 <section id="apariencia" class="apariencia" aria-labelledby="apariencia-titulo">
   <div class="apariencia-marco" id="apariencia-marco" aria-hidden="true"></div>
   <div class="apariencia-texto">
     <p class="antetitulo">Los estilos</p>
-    <h2 class="titulo-serif" id="apariencia-titulo">Un Brooh.<em>Cinco estilos.</em></h2>
+    <h2 class="titulo-serif" id="apariencia-titulo">Un Brooh.<em>Seis estilos.</em></h2>
     <p class="apariencia-intro">Los mismos ojos y las mismas herramientas. Sus colores, islas, ventanas y letras
       los cambias cuando quieras en Ajustes → Apariencia.</p>
     <div class="apariencia-elegido" aria-live="polite">
-      <h3 id="apariencia-nombre">Estándar</h3>
-      <p id="apariencia-desc">El original, oscuro con azul.</p>
+      <h3 id="apariencia-nombre">Original</h3>
+      <p id="apariencia-desc">Negro mate y azul, con una tira de luz.</p>
     </div>
     <div class="muestras" role="group" aria-label="Ver un estilo">
-      <button type="button" data-estilo="estandar" aria-pressed="true"><i></i><span>Estándar</span></button>
+      <button type="button" data-estilo="original" aria-pressed="true"><i></i><span>Original</span></button>
+      <button type="button" data-estilo="estandar" aria-pressed="false"><i></i><span>Estándar</span></button>
       <button type="button" data-estilo="relieve" aria-pressed="false"><i></i><span>Relieve</span></button>
       <button type="button" data-estilo="analogico" aria-pressed="false"><i></i><span>Analógico</span></button>
       <button type="button" data-estilo="abismo" aria-pressed="false"><i></i><span>Abismo</span></button>
@@ -345,7 +413,7 @@
       <ul class="trae">
         <li><svg><use href="#i-check"/></svg>Brooh completo, listo para abrir: no instala nada en tu sistema.</li>
         <li><svg><use href="#i-check"/></svg>Su propio convertidor de Word, Excel y PowerPoint a PDF.</li>
-        <li><svg><use href="#i-check"/></svg>Los cinco estilos con sus letras y sonidos.</li>
+        <li><svg><use href="#i-check"/></svg>Los seis estilos con sus letras y sonidos, y los videos de ayuda.</li>
         <li><svg><use href="#i-check"/></svg>OCR con el reconocimiento de texto de tu sistema (sin internet).</li>
       </ul>
     </div>
@@ -353,13 +421,14 @@
     <div class="caja-peso aparece">
       <h3 class="caja-titulo">Cuánto descargas</h3>
       <p class="peso-total"><b class="contador" id="peso-brooh" data-hasta="174">174</b><span>MB</span></p>
-      <p class="peso-sub">Eso es todo para usar Brooh. Lo de abajo es opcional y solo se descarga si tú lo pides, desde Brooh.</p>
+      <p class="peso-sub">Eso es todo para usar Brooh. Lo de abajo es para Brooh IA: es opcional y Brooh lo descarga solo cuando le dices que sí.</p>
       <ul class="medidor">
         <li style="--de:0;--a:.019"><span>Brooh</span><b data-tamano-principal>174 MB</b><i></i><small>Obligatorio</small></li>
-        <li style="--de:0;--a:.009"><span>Voz natural en español</span><b>≈ 85 MB</b><i></i><small>Para que Brooh te hable</small></li>
+        <li style="--de:0;--a:.013"><span>Voz natural</span><b>≈ 123 MB</b><i></i><small>Para que Brooh te hable</small></li>
         <li style="--de:0;--a:.016"><span>Oído (Whisper)</span><b>≈ 145 MB</b><i></i><small>Para hablarle; funciona sin internet</small></li>
+        <li style="--de:0;--a:.05"><span>Oído preciso</span><b>≈ 466 MB</b><i></i><small>Te entiende mejor; con 8 GB de memoria o más</small></li>
         <li style="--de:.11;--a:1"><span>Cerebro de Brooh IA</span><b>1 a 9 GB</b><i></i><small>Eliges uno: Mini 1 GB, Ligero 2 GB, Estándar 3.3 GB o Pro 9 GB</small></li>
-        <li style="--de:0;--a:.44"><span>Ollama (Windows)</span><b>≈ 4 GB</b><i></i><small>Lo que ocupa al instalarse, una sola vez, para la IA en tu PC</small></li>
+        <li style="--de:0;--a:.22"><span>Ollama (Windows)</span><b>≈ 2 GB</b><i></i><small>El programa gratis con el que piensa. Instalado ocupa 4 GB</small></li>
       </ul>
     </div>
   </div>
@@ -460,10 +529,15 @@
         también es gratis; la nube es opcional y usa tu propia clave gratis de Google.</p></div>
     </details>
     <details>
+      <summary>¿Para quién es?<svg><use href="#i-flecha"/></svg></summary>
+      <div class="respuesta"><p>Está pensado para estudiantes universitarios: tareas, apuntes, enfoque y PDF en un solo lugar.
+        También sirve para el trabajo y el día a día. La nube de Brooh IA pide tener 18 años o más.</p></div>
+    </details>
+    <details>
       <summary>¿Es seguro?<svg><use href="#i-flecha"/></svg></summary>
       <div class="respuesta"><p>El código es público en GitHub y cualquiera lo puede revisar. El aviso de seguridad de la primera vez sale
-        porque Brooh todavía no tiene la firma de pago de Microsoft o Apple, no porque sea peligroso. Lo que cierra
-        programas o borra archivos siempre te pregunta antes.
+        porque Brooh todavía no tiene la firma de pago de Microsoft o Apple, no porque sea peligroso. Lo que apaga
+        la computadora o borra algo siempre te pregunta antes, y Brooh comprueba que cada programa que descarga sea el original antes de abrirlo.
         <a href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/seguridad.md">Más sobre seguridad</a>.</p></div>
     </details>
     <details>
@@ -496,7 +570,7 @@
 
 <!-- Cierre: una última invitación -->
 <section class="cierre aparece" aria-labelledby="cierre-titulo">
-  <img src="img/app/dormido_estandar.webp" width="208" height="97" alt="" class="cierre-brooh">
+  <img src="img/app/dormido_original.webp" width="440" height="210" alt="" class="cierre-brooh">
   <h2 class="titulo-serif" id="cierre-titulo">Brooh te espera <em>arriba de tu pantalla.</em></h2>
   <a class="boton boton-chico" href="#descargar">Descargar gratis</a>
 </section>
@@ -512,6 +586,7 @@
     </div>
   </div>
   <nav class="pie-enlaces" aria-label="Enlaces">
+    <a href="#videos">Videos de ayuda</a>
     <a href="https://github.com/AlanMartinezzzz/MyBrooh">GitHub</a>
     <a href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/CHANGELOG.md">Registro de cambios</a>
     <a href="https://github.com/AlanMartinezzzz/MyBrooh/blob/main/docs/politicas.md">Privacidad</a>

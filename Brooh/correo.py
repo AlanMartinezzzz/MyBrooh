@@ -25,7 +25,8 @@ registrar_tema(globals())          # recibe los colores nuevos cuando cambias de
 ARCHIVO_CORREO = CARPETA_DATOS / "correo.json"
 SERVICIO_CORREO = "Brooh Correo"                # el nombre de su clave en el Llavero de Mac
 SIN_LEER = "is:unread newer_than:7d"            # se escribe igual que en el buscador de Gmail
-IMPORTANTES = SIN_LEER + " (is:important OR is:starred) -category:promotions -category:social"
+DE_CLASES = "from:(classroom.google.com OR teams.microsoft.com)"       # Classroom y Teams avisan por correo de cada tarea nueva
+IMPORTANTES = SIN_LEER + f" {{(is:important -category:promotions -category:social) (is:starred -category:promotions -category:social) {DE_CLASES}}}"
 MAXIMO = 30                                     # cuántos importantes trae, como mucho
 POR_PAGINA = 3
 CADA_CUANTO = 5 * 60                            # segundos entre una revisión y otra

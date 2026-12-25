@@ -3,7 +3,7 @@ import json
 import os
 import sys
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 casa = Path(tempfile.mkdtemp(prefix="brooh_prueba_"))
@@ -12,6 +12,7 @@ os.environ.update(USERPROFILE=str(casa), HOME=str(casa), QT_QPA_PLATFORM="offscr
 (casa / ".brooh" / "config.json").write_text(json.dumps({"intro": False, "recorrido_visto": True, "musica": False, "hoy": False,
                                                         "rendimiento": False}))
 import libreta as guardado
+from agenda import aviso_de_entregas, juntar
 from libreta import Libreta, cuando, nombre_de_archivo
 
 guardado.CARPETA_LIBRETA = casa / "Libreta"                # nunca en los Documentos de verdad
@@ -30,6 +31,28 @@ assert nombre_de_archivo("con") == "con 1" and len(nombre_de_archivo("a" * 300))
 hoy = date(2026, 12, 16)                                   # miércoles
 assert [cuando(d, hoy) for d in ("2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-23", None, "ayer")] == \
     ["Atrasada", "Para hoy", "Para mañana", "Para el viernes", "Para el 23 de diciembre", "", ""]
+
+# ---------- avisos de entregas ----------
+def una(titulo, entrega, **mas):
+    return guardado.Hoja(casa / "Física" / "General" / "x.hoja", {"titulo": titulo, "entrega": entrega, **mas})
+
+
+hoja_hoy, hoja_manana = una("Ensayo", "2026-12-16"), una("", "2026-12-17")
+
+
+def aviso(hojas, hoy):
+    sale = aviso_de_entregas(juntar(hojas), hoy)
+    return sale and (sale[0], sale[1].hoja)
+
+
+assert aviso([hoja_manana], hoy) == ("Para mañana *Física*. Toca y te llevo", hoja_manana)        # sin título, dice la materia
+assert aviso([hoja_manana, hoja_hoy], hoy) == ("Para hoy *Ensayo* y mañana *1 más*. Toca y te llevo", hoja_hoy)
+assert aviso([hoja_manana, hoja_manana], hoy)[0].startswith("Para mañana *2 tareas*")
+assert aviso([una("Ensayo", "2026-12-16", entregada=True), una("Apunte", "2026-12-16", tipo="apunte"), una("Atrasada", "2026-12-15"),
+              una("Lejos", "2026-12-18"), una("Sin fecha", None), una("Rara", 5)], hoy) is None
+assert "*Comparación de los dos*" in aviso([una("Comparación de los dos * modelos económicos", "2026-12-16")], hoy)[0]
+assert "*" + "a" * 24 + "*" in aviso([una("a" * 60, "2026-12-16")], hoy)[0]
+assert aviso([una("Año nuevo", "2027-01-01")], date(2026, 12, 31))[1].titulo == "Año nuevo"
 
 # ---------- guardar, leer, cambiar nombres ----------
 l = Libreta()
@@ -79,6 +102,7 @@ print("Libreta, guardar: bien", flush=True)
 #  La ventana: con mouse, teclado, lápiz y archivos de verdad
 # ------------------------------------------------------------------
 from main import *
+from recorrido import letras_de
 
 import ventana_libreta
 from hoja import ALTO, ANCHO, Trazo
@@ -97,6 +121,8 @@ sys.excepthook = fallo
 app = QApplication(sys.argv)
 cargar_fuentes()
 guardado.CARPETA_LIBRETA = casa / "Ventana"
+import ventana_brooh
+ventana_brooh.ventana_en_pantalla_completa = lambda: None      # si tú ves un video, aquí no cuenta
 b = Brooh()
 b.show()
 abiertos = []
@@ -431,6 +457,59 @@ for estilo in ("relieve", "analogico", "abismo", "ruinas", "estandar", "original
     v.close()
     QTest.qWait(5)
 assert sum(isinstance(w, VentanaLibreta) for w in app.topLevelWidgets()) == 1
+
+# ---------- Brooh te avisa de tus entregas ----------
+for largo in ("a" * 60, "Comparación de los dos modelos", "a b c d e f g h i j k l m n o p", "Laboratorio Electromagnetismo"):
+    dice = aviso([una(largo, "2026-12-16"), *[una("Otra", "2026-12-17")] * 12], hoy)[0]
+    assert max(letra[3] for letra in letras_de(dice)) < 2, dice             # dos renglones: con tres tapa los ojos de Brooh
+manana = date.today() + timedelta(days=1)
+tarea = Libreta().nueva_hoja("Entregas", "", titulo="Ensayo final", tipo="tarea", entrega=manana.isoformat())
+
+
+def vigilar(espera=True):
+    """Pide la revisión y espera a su hilo. True si salió la burbuja."""
+    b.vigilar_entregas()
+    assert b.leyendo_entregas == espera
+    hasta = time.monotonic() + 10
+    while b.leyendo_entregas and time.monotonic() < hasta:
+        app.processEvents()
+        time.sleep(0.01)
+    assert not b.leyendo_entregas
+    return b.burbuja is not None
+
+
+b.show()
+b.burbuja, b.en_pantalla_completa, b.apertura = None, False, 0.0
+b.turno_entregas = lambda: hoy_iso()                       # por la mañana
+b.config.update(entregas_avisadas="", avisar_entregas=False, no_molestar=False)
+assert not vigilar(espera=False)                           # apagado en Ajustes
+b.config.update(avisar_entregas=True, no_molestar=True)
+assert not vigilar(espera=False)
+b.config["no_molestar"], b.en_pantalla_completa = False, True
+assert not vigilar(espera=False) and b.config["entregas_avisadas"] == ""      # ocupado: queda pendiente
+b.en_pantalla_completa = False
+assert vigilar() and "Ensayo final" in b.burbuja["texto"]
+b.burbuja = None
+assert not vigilar(espera=False)                           # una vez por turno
+b.turno_entregas = lambda: hoy_iso() + " tarde"
+assert vigilar()                                           # no la tocaste: otra vez en la tarde
+b.config["entregas_avisadas"], b.turno_entregas = hoy_iso(-1) + " tarde", lambda: hoy_iso()
+b.burbuja = None
+assert vigilar()                                           # al otro día, de nuevo
+assert b.zona_en(b.rect_burbuja().center()) == "burbuja"
+b.accion("burbuja")
+assert b.ventana_libreta.hoja.ruta == tarea.ruta and b.burbuja is None
+b.config["entregas_avisadas"], bien = "", tarea.ruta.read_text(encoding="utf-8")
+tarea.ruta.write_text("{a medio guardar", encoding="utf-8")
+assert vigilar()                                           # con la Libreta abierta no lee el disco: usa sus hojas
+tarea.ruta.write_text(bien, encoding="utf-8")
+b.accion("burbuja")
+b.turno_entregas = lambda: hoy_iso() + " tarde"
+assert not vigilar(espera=False)                           # ya la viste: hoy no se repite
+del b.turno_entregas
+assert [b.turno_entregas(datetime(2026, 12, 22, h)) for h in (9, 17)] == ["2026-12-22", "2026-12-22 tarde"]
+assert "2026-12-22" < "2026-12-22 tarde" < "2026-12-23"
+b.ventana_libreta.close()
 
 # ---------- salir de Brooh con algo sin guardar ----------
 v = abrir()

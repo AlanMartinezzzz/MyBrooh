@@ -1,0 +1,416 @@
+{
+ "abismo_barra": {
+  "x": 0,
+  "y": -20
+ },
+ "abismo_boton": {
+  "x": -19,
+  "y": -19
+ },
+ "abismo_brooh": {
+  "x": -50,
+  "y": -65.32
+ },
+ "abismo_ceja": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   15.5,
+   9.0,
+   15.5,
+   9.0
+  ]
+ },
+ "abismo_hebilla": {
+  "x": -36,
+  "y": -20
+ },
+ "abismo_isla": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   24,
+   20,
+   24,
+   20
+  ]
+ },
+ "abismo_marco": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   26,
+   26,
+   26,
+   26
+  ]
+ },
+ "abismo_punta": {
+  "x": -36,
+  "y": -20
+ },
+ "analogico_barra": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   19,
+   19,
+   19,
+   19
+  ]
+ },
+ "analogico_boton": {
+  "x": -18,
+  "y": -18
+ },
+ "analogico_brooh": {
+  "x": -46,
+  "y": -46
+ },
+ "analogico_carta": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   14,
+   14,
+   14,
+   14
+  ]
+ },
+ "analogico_ceja": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   15.5,
+   9.0,
+   15.5,
+   9.0
+  ]
+ },
+ "analogico_isla": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   14,
+   14,
+   14,
+   14
+  ]
+ },
+ "analogico_marco": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   23,
+   23,
+   23,
+   23
+  ]
+ },
+ "analogico_papel": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   23,
+   23,
+   23,
+   23
+  ]
+ },
+ "estandar_barra": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   28.5,
+   21.5,
+   28.5,
+   21.5
+  ]
+ },
+ "estandar_boton": {
+  "x": -18,
+  "y": -18
+ },
+ "estandar_brooh": {
+  "x": -44,
+  "y": -44
+ },
+ "estandar_ceja": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   16,
+   9.0,
+   16,
+   9.0
+  ]
+ },
+ "estandar_marco": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   30,
+   30,
+   30,
+   30
+  ]
+ },
+ "original_amarillo": {
+  "x": -16,
+  "y": -16
+ },
+ "original_barra": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   18,
+   18,
+   18,
+   18
+  ]
+ },
+ "original_base": {
+  "x": -12,
+  "y": -12
+ },
+ "original_boton_chat": {
+  "x": -16,
+  "y": -16
+ },
+ "original_boton_x": {
+  "x": -16,
+  "y": -16
+ },
+ "original_brooh": {
+  "x": -48,
+  "y": -48
+ },
+ "original_ceja": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   15.5,
+   9.0,
+   15.5,
+   9.0
+  ]
+ },
+ "original_isla": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   14,
+   14,
+   14,
+   14
+  ]
+ },
+ "original_marco": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   21,
+   21,
+   21,
+   21
+  ]
+ },
+ "original_palanca": {
+  "x": -22,
+  "y": -22
+ },
+ "original_verde": {
+  "x": -16,
+  "y": -16
+ },
+ "relieve_barra": {
+  "x": 0,
+  "y": -20
+ },
+ "relieve_boton": {
+  "x": -18,
+  "y": -18
+ },
+ "relieve_brooh": {
+  "x": -50,
+  "y": -50
+ },
+ "relieve_ceja": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   15.5,
+   9.0,
+   15.5,
+   9.0
+  ]
+ },
+ "relieve_hebilla": {
+  "x": 0,
+  "y": -20
+ },
+ "relieve_isla": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   18,
+   18,
+   18,
+   18
+  ]
+ },
+ "relieve_marco": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   24,
+   24,
+   24,
+   24
+  ]
+ },
+ "relieve_punta": {
+  "x": -48,
+  "y": -20
+ },
+ "ruinas_barra": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   9.2,
+   9.2,
+   9.2,
+   9.2
+  ]
+ },
+ "ruinas_boton": {
+  "x": -18,
+  "y": -18
+ },
+ "ruinas_brooh": {
+  "x": -47,
+  "y": -47
+ },
+ "ruinas_ceja": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   12,
+   9.0,
+   12,
+   9.0
+  ]
+ },
+ "ruinas_isla": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   12,
+   12,
+   12,
+   12
+  ]
+ },
+ "ruinas_marco": {
+  "margen": [
+   20,
+   20,
+   20,
+   24
+  ],
+  "corte": [
+   12,
+   12,
+   12,
+   12
+  ]
+ }
+}

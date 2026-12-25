@@ -52,19 +52,22 @@ _PIEZAS, _DATOS = {}, {}
 
 
 def pieza(nombre):
-    """(imagen, sus datos) de Frames/lado. Se lee la primera vez que hace falta."""
-    if not _DATOS:
+    """(imagen, sus datos) de Frames/lado o, si su nombre empieza con «arriba/», de Frames/arriba. Se lee la primera vez que
+    hace falta."""
+    carpeta, _, sola = nombre.rpartition("/")
+    lugar = CARPETA / "frames" / (carpeta or "lado")
+    if carpeta not in _DATOS:
         try:
-            _DATOS.update(json.loads((CARPETA / "frames" / "lado" / "piezas.json").read_text(encoding="utf-8")))
+            _DATOS[carpeta] = json.loads((lugar / "piezas.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            registro.exception("No pude leer frames/lado/piezas.json")
-            _DATOS[""] = {}
+            registro.exception("No pude leer %s", lugar / "piezas.json")
+            _DATOS[carpeta] = {}
     if nombre not in _PIEZAS:
-        imagen = QImage(str(CARPETA / "frames" / "lado" / f"{nombre}.png"))
+        imagen = QImage(str(lugar / f"{sola}.png"))
         if imagen.isNull():
             registro.warning("No encontré la pieza %s", nombre)
         _PIEZAS[nombre] = QPixmap.fromImage(imagen.convertToFormat(QImage.Format_ARGB32_Premultiplied)) if not imagen.isNull() else QPixmap()
-    return _PIEZAS[nombre], _DATOS.get(nombre, {"x": 0, "y": 0})
+    return _PIEZAS[nombre], _DATOS[carpeta].get(sola, {"x": 0, "y": 0})
 
 
 class Armado:
@@ -539,10 +542,10 @@ PASOS_OJOS = {
 }
 
 
-def pintar_ojos_cerrados(pintor, centro, ancho, baila=0.0, pose=OJOS_QUIETOS, golpe=0.0):
+def pintar_ojos_cerrados(pintor, centro, ancho, baila=0.0, pose=OJOS_QUIETOS, golpe=0.0, calidez=0.0):
     """Dos rayitas con su brillo, con la misma separación que sus ojos abiertos. baila (0 a 1): con tu música hacen el paso
-    que diga la pose (PASOS_OJOS). El lugar (x, y) ya viene en el centro."""
-    color = color_ojos()
+    que diga la pose (PASOS_OJOS). El lugar (x, y) ya viene en el centro. calidez: de noche, su luz es más suave."""
+    color = mezclar_color(color_ojos(), QColor(255, 172, 112), 0.6 * calidez)
     if baila > 0.01:
         _, _, giro, curva, izq, der, desnivel, escala = pose
         grueso = limitar(ancho * 0.34, 1.5, 2.6)                   # arriba hay ojos muy chicos: su rayita es más fina

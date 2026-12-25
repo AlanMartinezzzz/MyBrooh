@@ -1,14 +1,13 @@
-"""La luz de las islas: su orilla encendida, el charco que alumbran abajo y lo que se mueve en él.
+"""La luz que se mueve en la orilla de las islas, y la que lleva tu mouse.
 (Parte de Brooh; ver docs/arquitectura.md → «La luz de las islas».)
 
-Lo quieto (orilla y charco) se dibuja una vez y se pega. Lo que se mueve son manchas de luz ya dibujadas: pegarlas cuesta casi nada."""
+Son manchas de luz ya dibujadas: pegarlas cuesta casi nada."""
 from comun import *
 from ajustes import *
 from utilidades import *
 from temas import *
 from dibujos import _azar_fijo
-from materiales import (COBALTO, LED, LUZ_PALIDA, NARANJA, ORO, _filo, _resplandor, _rgba, celdas_ranura, forma_redondeada,
-                        largo_de_luz, puntos_grieta)
+from materiales import COBALTO, LED, LUZ_PALIDA, NARANJA, ORO, _rgba, celdas_ranura, largo_de_luz, puntos_grieta
 
 registrar_tema(globals())          # recibe MATERIAL_ACTUAL y los colores cuando cambias de estilo
 
@@ -32,61 +31,16 @@ def luz_de_filo(punto, alcance):
     return luces
 
 
-def contorno_de(imagen):
-    """La orilla de una silueta: lo que se pierde al encogerla un píxel. Su sombra, medio transparente, no cuenta."""
-    paso = max(1, round(imagen.devicePixelRatio()))
-    adentro, orilla = QPixmap(imagen), QPixmap(imagen)
-    for capa in (adentro, orilla):
-        capa.setDevicePixelRatio(1)
-    sola = QPixmap(orilla)
-    p = QPainter(adentro)
-    p.setCompositionMode(QPainter.CompositionMode_DestinationIn)
-    for x, y in ((paso, 0), (-paso, 0), (0, paso), (0, -paso)):
-        p.drawPixmap(x, y, sola)
-    p.end()
-    p = QPainter(orilla)
-    p.setCompositionMode(QPainter.CompositionMode_DestinationOut)
-    p.drawPixmap(0, 0, adentro)
-    p.setCompositionMode(QPainter.CompositionMode_DestinationIn)
-    for _ in range(3):
-        p.drawPixmap(0, 0, sola)
-    p.end()
-    orilla.setDevicePixelRatio(imagen.devicePixelRatio())
-    return orilla
-
-
-def pintar_luz_isla(pintor, rect, radio, tiempo, golpe=0.0):
-    """Toda la luz de una isla. tiempo: en segundos. golpe: los bajos de tu música (0 a 1)."""
+def pintar_luz_viva(pintor, rect, radio, tiempo, golpe=0.0):
+    """Lo que se mueve en la orilla de abajo de una isla. tiempo: en segundos. golpe: los bajos de tu música (0 a 1)."""
     if rect.width() < 24 or rect.height() < 12:                  # apenas va saliendo
         return
-    color, fuerza = ORILLAS[MATERIAL_ACTUAL]
-    color = color or COLOR_LUZ
-    dibujo_guardado(pintor, ("luz de isla", radio, color.rgba()), rect, 18, lambda p: _orilla_y_charco(p, rect, radio, color, fuerza))
-    pintar_luz_viva(pintor, rect, radio, tiempo, golpe)
-
-
-def pintar_luz_viva(pintor, rect, radio, tiempo, golpe=0.0):
-    """Solo lo que se mueve en la orilla de abajo (también lo lleva Brooh dormido, entre sus islas)."""
     pintor.save()
     pintor.setPen(Qt.NoPen)
     pintor.setRenderHint(QPainter.SmoothPixmapTransform)
     pintor.translate(rect.center().x(), rect.bottom())
     # cada isla va un poquito después que la de junto: la luz pasa de una a otra
     VIDAS[MATERIAL_ACTUAL](pintor, largo_de_luz(rect, radio), ORILLAS[MATERIAL_ACTUAL][0] or COLOR_LUZ, tiempo - (rect.center().x() + rect.center().y()) / 260, limitar(golpe))
-    pintor.restore()
-
-
-def _orilla_y_charco(pintor, rect, radio, color, fuerza):
-    pintor.save()
-    pintor.save()
-    pintor.setClipPath(forma_redondeada(rect, radio), Qt.IntersectClip)
-    for ancho, alfa in ((11, 9), (7, 12), (4, 18)):              # la luz se mete un poquito hacia adentro
-        _filo(pintor, forma_redondeada(rect, radio), rect, color, alfa * 0.5 * fuerza, alfa * 1.7 * fuerza, ancho)
-    pintor.restore()
-    _filo(pintor, forma_redondeada(rect.adjusted(0.6, 0.6, -0.6, -0.6), max(2.0, radio - 0.6)), rect, color.lighter(118),
-          62 * fuerza, 175 * fuerza, 1.1)
-    pintor.translate(rect.center().x(), rect.bottom())
-    _resplandor(pintor, rect.width() * 0.47, color, 1.0, ((15.0, 150), (-min(20.0, rect.height() * 0.5), 58)))
     pintor.restore()
 
 

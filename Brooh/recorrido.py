@@ -27,9 +27,9 @@ CAPITULOS = [
     ("celular", "celular", "¡Conseguiste *Del celular*!", "Escanea mi código y manda fotos a tu compu."),
     ("captura", "tijera", "¡Conseguiste la *Captura*!", "Recorta la pantalla y copia o traduce su texto."),
     ("enfoque", "reloj", "¡Conseguiste el *Modo enfoque*!", "Elige los minutos. Yo alejo las distracciones."),
-    ("libreta", "libreta", "¡Conseguiste la *Libreta*!", "Escribe apuntes y marca tus tareas."),
-    ("ia", "chat", "¡Conseguiste los *Comandos*!", f"Presiona *{ATAJO_COMANDOS}* y pídeme algo."),
-    ("ayuda", "?", "¡Conseguiste la *Ayuda*!", "¿Te perdiste? Toca el signo *?* y te enseño."),
+    ("libreta", "libreta", "¡Conseguiste la *Libreta* y la *Agenda*!", "Apunta tus tareas y te aviso antes de entregar."),
+    ("ia", "chat", "¡Conseguiste los *Comandos*!", f"Presiona *{ATAJO_COMANDOS}* o dime *«Oye Brooh»*."),
+    ("ayuda", "?", "¡Conseguiste la *Ayuda*!", "¿Te perdiste? Toca el signo *?* o *Primeros pasos*."),
 ]
 PREGUNTA = "¿Entendiste todo?"
 RESPUESTAS = ("Sí", "Otra vez")

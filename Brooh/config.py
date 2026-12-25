@@ -32,8 +32,13 @@ CONFIG_POR_DEFECTO = {
     "islas_guardadas": False,    # botón rápido: islas guardadas en rayitas (aunque no haya ventanas arriba)
     "no_molestar": False,        # botón rápido 🌙: no despierta al pasar el mouse ni manda avisos
     "tablero": False,            # (quitado en 1.0 Beta 2) el tablero de racha/nivel al despertar
+    "voz_a_mano": False,         # le dijiste «ya no me escuches»: el micrófono queda entre los botones rápidos
+    "oye_avisado": False,        # ya te dijo que espera «Oye Brooh» y dónde se apaga (una sola vez)
     "habla": True,               # Brooh dice cositas con burbujitas (ánimo, recordatorios)
     "avisar_pc_lenta": True,     # si tu PC va lenta varios minutos, Brooh te avisa y ofrece revisarla
+    "avisar_entregas": True,     # te recuerda las tareas de la Libreta un día antes y el mismo día
+    "avisos": [],                # lo que pediste que te avise: [["2026-12-22T19:00:00", "sacar la ropa", se lo dijiste hablando], …]
+    "entregas_avisadas": "",     # el último turno en que avisó: "2026-12-22" (mañana) o "2026-12-22 tarde"
     "sonidos": True,             # sonidito al tocar botones e interruptores
     "estilo": "original",        # original / estandar / relieve / analogico / abismo / ruinas (ver ESTILOS en temas.py)
     "tono": "claro",             # el estilo Relieve: claro u oscuro
@@ -56,6 +61,8 @@ CONFIG_POR_DEFECTO = {
     "intro": True,               # Brooh saluda al abrir y se despide al salir
     "escala": "estandar",        # tamaño de Brooh: "pequeno", "estandar", "grande" o "ultra"
     "recorrido_visto": False,     # el recorrido de bienvenida (se repite desde el Manual)
+    "pasos_elegidos": [],        # lo que quisiste dejar listo en la bienvenida: "ia", "correo", "agenda"
+    "pasos_hechos": [],          # lo que ya usaste de «Primeros pasos» (claves de PASOS, en primeros_pasos.py)
     "lugar": "arriba",           # dónde vive Brooh: "arriba", "izquierda" o "derecha"
     "altura_lado": None,         # en un costado: el centro de Brooh (en el monitor); None = a media altura
     "pista_despertar": False,     # tras el recorrido: la flechita de «acerca el mouse aquí», hasta que lo despiertes

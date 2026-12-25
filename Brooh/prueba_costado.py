@@ -77,7 +77,7 @@ def mouse(tipo, local, botones):
 
 
 def dormir():
-    b.abierto, b.apertura, b.velocidad_apertura, b.ms_para_dormir, b.ms_mantener_abierto = False, 0.0, 0.0, 0, 0
+    b.abierto, b.apertura, b.ms_para_dormir, b.ms_mantener_abierto = False, 0.0, 0, 0
     b.burbuja = None
 
 
@@ -255,7 +255,7 @@ for lado, altura in itertools.product(("izquierda", "derecha"), (1, 412, 5000)):
         r = b.rect_visible()
         orilla = r.left() if lado == "izquierda" else r.right() + 1
         assert abs(orilla - b.x() - borde(lado)) <= 1, (lado, apertura, orilla)
-        assert abs(r.width() - DESPIERTO_LADO[0] * suave(apertura)) <= 1, (lado, apertura, r)     # sale como cajón, sin achicarse
+        assert abs(r.width() - b.cajon()) <= 1 and (r.width() == DESPIERTO_LADO[0] if apertura == 1 else 0 < r.width() < DESPIERTO_LADO[0]), (lado, apertura, r)     # sale de la orilla
         assert r.height() == DESPIERTO_LADO[1] > DESPIERTO_LADO[0], (lado, apertura, r)
         assert b.geometry().contains(r) and r.contains(b.mapToGlobal(b.rect_pastilla().center().toPoint())) or apertura < 1, (lado, altura, r)
 
@@ -295,7 +295,7 @@ dormir()
 lugar("arriba")
 for apertura in (0.3, 1.0):                                       # arriba: igual que siempre
     b.apertura = apertura
-    ancho, alto = map(int, despertar.medida(apertura))
+    ancho, alto = (int(max(v)) for v in zip(despertar.medida(apertura), despertar.DORMIDO))      # nunca menos que dormido
     assert (ancho, alto) == (PANTALLA_ANCHO, PANTALLA_ALTO) or apertura < 1
     assert b.rect_visible() == QRect(b.x() + (VENTANA_ANCHO - ancho) // 2, b.y(), ancho, alto)
 if fotos:
@@ -436,7 +436,7 @@ for ancho, alto in ((200, 32), (46, 46), (52, 17), (360, 155)):
         vistas.append(im)
 print("Costado, la luz de cada apariencia: bien", flush=True)
 
-# La luz de las islas: su orilla se enciende (más abajo que arriba), y lo de abajo se mueve en todas las medidas
+# La luz de las islas: se mueve en todas las medidas
 import luces
 
 
@@ -446,7 +446,7 @@ def luz_isla(estilo, ancho, alto, tiempo, golpe=0.0):
     im.fill(QColor(20, 20, 24))
     p = QPainter(im)
     p.setRenderHint(QPainter.Antialiasing)
-    luces.pintar_luz_isla(p, QRectF(20, 20, ancho, alto), min(ancho, alto, 60) / 2, tiempo, golpe)
+    luces.pintar_luz_viva(p, QRectF(20, 20, ancho, alto), min(ancho, alto, 60) / 2, tiempo, golpe)
     p.end()
     return im
 
@@ -457,9 +457,6 @@ for estilo, _ in ESTILOS:
         assert len({bytes(f.constBits()) for f in fotos}) == 3, (estilo, ancho, "no se mueve")
         assert luz_isla(estilo, ancho, alto, 10.0, 1.0) != fotos[0], (estilo, ancho, "no siente la música")
         assert all(f.pixelColor(2, 2) == QColor(20, 20, 24) for f in fotos), (estilo, ancho, "alumbra donde no debe")
-    foto = luz_isla(estilo, 200, 32, 10.0)
-    arriba, abajo = (foto.pixelColor(120, y).lightness() for y in (20, 51))
-    assert 21 < arriba < abajo, (estilo, "la orilla", arriba, abajo)
     vacia = luz_isla(estilo, 20, 8, 10.0)                  # apenas va saliendo: todavía sin luz
     assert vacia.pixelColor(30, 27) == QColor(20, 20, 24), estilo
 print("Costado, la luz viva de las islas: bien", flush=True)
@@ -491,8 +488,6 @@ for estilo, _ in ESTILOS:
     assert borde > 90 and centro < 60 and otro < 26, (estilo, borde, centro, otro)
     assert con_raton(70, 26, isla).pixelColor(70, 20).lightness() > 90, (estilo, "no sigue al mouse")
     assert cerca.pixelColor(330, 12) == QColor(20, 20, 24), (estilo, "se sale de la isla")
-    dormido = lambda p: b.pintar_brillo(p, QRectF(20, 20, 120, 54))
-    assert con_raton(200, 400, dormido) == nada != con_raton(130, 40, dormido), (estilo, "Brooh dormido")
 print("Costado, la luz de tu mouse: bien", flush=True)
 
 # Arriba y despierto: sus ojos van en medio del espacio que les deja la música o el tablero
@@ -511,11 +506,11 @@ for i in range(101):
     assert abs(corridas - round(corridas)) < 1e-6, (i, corridas)
 avances = []
 for espera in (0.0, 0.036):
-    b.apertura = b.velocidad_apertura = 0.0
-    b.ms_mantener_abierto, b.hora_resorte = 5000, time.perf_counter() - espera
+    b.apertura = 0.0
+    b.ms_mantener_abierto, b.hora_paso_dado = 5000, time.perf_counter() - espera
     b.paso_de_animacion()
     avances.append(b.apertura)
-assert avances[1] > 3 * avances[0] > 0, avances
+assert avances[1] > 2.5 * avances[0] > 0, avances
 print("Costado, ojos en medio y despertar a tiempo: bien", flush=True)
 
 # Al salir, Brooh se despide en el centro del escritorio, no pegado a la orilla; y sus islas caben en su ventana mientras vuelan
@@ -526,7 +521,7 @@ for lado in ("izquierda", "derecha"):
         b.actor.despedirse(None)
     piso, pantalla = escena.call_args[0][0], QRectF(app.primaryScreen().availableGeometry())
     assert abs(piso.x() - pantalla.center().x()) <= 1 and pantalla.adjusted(0, 200, 0, -200).contains(piso), (lado, piso)
-    b.actor.ocupado = b.actor.fuera = False
+    b.actor.ocupado = b.actor.fuera = b.actor.se_va = False
 print("Costado, despedida: bien", flush=True)
 
 # ---------- Llega con su maleta y arma su lugar pieza por pieza ----------
@@ -539,15 +534,27 @@ def escena(empieza):
         while b.actor.escena is not None:
             hora[0] += 0.03
             b.actor.cuadro()
+            if len(vistos) % 6 == 0:                             # solo se repinta su zona: si algo cae fuera, deja rastro
+                foto = QImage(b.actor.size(), QImage.Format_ARGB32)
+                foto.fill(0)
+                b.actor.render(foto, QPoint(0, 0), QRegion(), QWidget.RenderFlag(0))
+                rastro = QRegion(QBitmap.fromImage(foto.createAlphaMask(Qt.ThresholdDither))).subtracted(QRegion(b.actor.zona()))
+                assert rastro.isEmpty(), (len(vistos), rastro.boundingRect(), b.actor.zona())
             brooh = next(t for t in b.acomodo_lado()[2] if t.nombre == "brooh") if b.al_lado() else None
             vistos.append((set(b.islas_fuera), brooh and brooh.a, set(b.actor.vuelan), b.actor.pos.x()))
             assert len(vistos) < 1500, "la escena no termina"
-        b.actor.nubes, b.actor.destellos = [], []
+        b.actor.nubes = []
     return vistos
 def en_casa():
     assert not b.islas_fuera and b.windowOpacity() == 1 and b.actor.maleta is None and not b.actor.ocupado and not b.actor.fuera and not b.actor.mudando
 b.sesion, b.config["trato"], llego = None, None, []
-with patch.object(b, "sonar"), patch.object(b, "saludo_del_dia", lambda: None):
+def sonaron(vistos, sonar, guarda=False):
+    """Cada cosa que sale de la maleta suena una nota más alta que la anterior; al guardarlas, al revés. Y el broche, una vez."""
+    oidos = [llamada.args[0] for llamada in sonar.call_args_list if llamada.args[0] not in ("hola", "adios")]
+    sonar.reset_mock()
+    cosas = range(1, 1 + len({isla for v in vistos for isla in v[2]}))
+    assert cosas and oidos == ([f"mete{i}" for i in reversed(cosas)] if guarda else ["abre", *(f"saca{i}" for i in cosas)]) + ["cierra"], oidos
+with patch.object(b, "sonar") as sonar, patch.object(b, "saludo_del_dia", lambda: None):
     for lado in ("izquierda", "derecha"):
         lugar(lado, app.primaryScreen().availableGeometry())
         dormir()
@@ -557,6 +564,7 @@ with patch.object(b, "sonar"), patch.object(b, "saludo_del_dia", lambda: None):
         for como in (lambda: b.actor.entrar(lambda: llego.append(lado)), b.actor.mudarse):
             vistos = escena(como)
             en_casa()
+            sonaron(vistos, sonar)
             assert any("consola" in v[2] for v in vistos) and any("hoy" in v[2] for v in vistos), (lado, "no sacó sus cosas")
             alturas = {v[1] for v in vistos if v[1] is not None}
             assert len(alturas) == 1, (lado, "Brooh se movió mientras se armaba", alturas)
@@ -572,8 +580,41 @@ with patch.object(b, "sonar"), patch.object(b, "saludo_del_dia", lambda: None):
             time.sleep(0.004)
             b.actor.cuadro()
     lugar("arriba")
-    escena(b.actor.mudarse)
+    sonar.reset_mock()
+    sonaron(escena(b.actor.mudarse), sonar)
     en_casa()
+    for lado in ("arriba", "izquierda", "derecha"):              # lo cierras con su pantalla abierta: se duerme antes de guardar sus cosas
+        lugar(lado, app.primaryScreen().availableGeometry())
+        b.abierto, b.apertura, b.ms_mantener_abierto = True, 1.0, 5000
+        def irse():
+            b.actor.despedirse(lambda: llego.append("adiós"))
+            cuadro = b.actor.cuadro
+            def con_brooh():
+                cuadro()
+                b.hora_paso_dado = time.perf_counter() - 0.03
+                b.paso_de_animacion()
+                assert not b.actor.vuelan or b.apertura == 0, (lado, "guardó sus cosas con la pantalla abierta")
+            b.actor.cuadro = con_brooh
+        with patch.object(ventana_brooh, "ventana_en_pantalla_completa", lambda: None):      # si tú ves un video, aquí no cuenta
+            sonaron(escena(irse), sonar, guarda=True)
+        del b.actor.cuadro
+        assert llego[-1] == "adiós" and b.actor.puerta is None and b.windowOpacity() < 0.05, (lado, "no se fue")
+        llego.append(lado)
+        b.actor.ocupado = b.actor.fuera = b.actor.se_va = False
+        b.actor.maleta = None
+        b.llevar_islas([])
+        b.setWindowOpacity(1)
+        dormir()
+    lugar("arriba")
+    b.vis_hoy = b.vis_rend = 1.0                                 # y con varias cosas que guardar
+    vistos = escena(lambda: b.actor.despedirse(lambda: None))
+    assert {"hoy", "rend", "consola"} <= {isla for v in vistos for isla in v[2]}
+    sonaron(vistos, sonar, guarda=True)
+    b.actor.ocupado = b.actor.fuera = b.actor.se_va = False
+    b.actor.maleta = None
+    b.llevar_islas([])
+    b.setWindowOpacity(1)
+    dormir()
     b.actor.ocupado = True                                       # si está saludando o despidiéndose, no lo interrumpe
     b.actor.mudarse()
     assert not b.actor.mudando

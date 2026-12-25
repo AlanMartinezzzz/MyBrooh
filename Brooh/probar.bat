@@ -7,7 +7,7 @@ echo Cerrando el Brooh instalado para que no salgan dos...
 taskkill /IM Brooh.exe /F >nul 2>&1
 echo Revisando lo que Brooh necesita...
 rem La lista es requirements.txt, la misma que usa GitHub (sin el oido: lo instala actualizarBrooh.bat)
-findstr /v /b "faster-whisper" "..\requirements.txt" > "%TEMP%\brooh_librerias.txt"
+findstr /v /b "faster-whisper sherpa-onnx" "..\requirements.txt" > "%TEMP%\brooh_librerias.txt"
 python -m pip install --quiet -r "%TEMP%\brooh_librerias.txt"
 del "%TEMP%\brooh_librerias.txt"
 set BROOH_DEPURAR=1

@@ -1,137 +1,109 @@
-"""Cómo despierta Brooh en cada apariencia: el movimiento de su cuerpo, según de qué está hecho.
+"""Cómo despierta Brooh en cada apariencia: el movimiento de su pantalla, según de qué está hecha.
 (Parte de Brooh; ver docs/arquitectura.md → «Despertar».)
 
-La pantalla no se estira: su imagen se corta en piezas que salen de detrás de las otras hasta quedar completa, así sus
-esquinas y su material siempre miden lo mismo. 'a' es la apertura: 0 = dormido, 1 = despierto."""
+Mientras se abre, la pantalla es una Foto que se arma con los gestos de su material: se enciende como una tele, crece como una
+gota, se desdobla o baja por bloques. Al dormirse hace lo mismo al revés. 'a' es la apertura: 0 = dormido, 1 = despierto.
+Las medidas van a lo largo de la orilla (ver salidas.py), así sirve igual arriba y en los costados."""
 from comun import *
 from ajustes import *
 from utilidades import *
 from temas import *
-from materiales import NARANJA, ORO, PLATA, _rgba
+from salidas import ORO, PLATA, BLANCO, arco, brillante, lineal, linea, pasa, polvo, raya, redonda, tinte, tono, tramo, tres
 registrar_tema(globals())          # recibe MATERIAL_ACTUAL cuando cambias de estilo
 
-# (jalón, freno) del resorte: más jalón = más rápido. Ninguno se pasa más de 1 %: un rebote visible cansa
-RESORTES = {"laca": (0.040, 0.72), "vidrio": (0.032, 0.76), "relieve": (0.040, 0.70), "tela": (0.042, 0.73),
-            "abismo": (0.040, 0.71), "piedra": (0.046, 0.67)}
-AL_DORMIR = (0.12, 0.6)            # igual en todas: rápido, para no estorbar
-DORMIDO_ANCHO, DORMIDO_ALTO = 104, 40
-PLACA, ORILLA = 60, 50             # Abismo: lo que mide de ancho cada placa de su caparazón
+ARMADA = 0.985                     # desde aquí ya no se mueve: se dibuja viva
+CUERPO = 0.02, 0.72                # la parte de la apertura en que se arma; después se encienden los botones
+DORMIDO = 104, 40                  # lo que ocupa dormido, arriba
+HOJAS, PLACAS, COLUMNAS = 5, 3, 3  # Relieve y Analógico, de cada lado; Abismo, de cada lado; Ruinas, en total
 
 
-def resorte_de(abierto):
-    return RESORTES[MATERIAL_ACTUAL] if abierto else AL_DORMIR
+def _giro(i, a):
+    """Cuánto le falta a una hoja para quedar de frente."""
+    return (1 - (tramo(a, 0.1, 1) if MATERIAL_ACTUAL == "tela" else tramo(a, 0.12 + i * 0.11, 0.5 + i * 0.11))) * math.pi / 2
 
 
-def tramo(a, desde, hasta):
-    """La parte de la animación que va de 'desde' a 'hasta', de 0 a 1: arranca y frena suave."""
-    x = limitar((a - desde) / (hasta - desde))
-    return x * x * (3 - 2 * x)
+def _placa(i, a):
+    return tramo(a, 0.1 + i * 0.16, 0.6 + i * 0.2)
 
 
-def placas(a):
-    """Abismo: cuánto siguen escondidas las placas de en medio y las de la orilla. Salen una tras otra."""
-    medio = PLACA * (1 - tramo(a, 0.05, 0.7))
-    return medio, medio + ORILLA * (1 - tramo(a, 0.4, 0.98))
-
-
-def medida(a):
-    """(ancho, alto) de lo que ya se ve de la pantalla."""
-    m = MATERIAL_ACTUAL
+def medida(a, ancho=PANTALLA_ANCHO, alto=PANTALLA_ALTO):
+    """(a lo largo, hacia adentro) de lo que ya se ve de la pantalla."""
+    m, a = MATERIAL_ACTUAL, lineal(a, *CUERPO)
+    if m == "laca":                                      # la línea de luz crece y después se abre
+        return mezclar(70, ancho, tramo(a, 0, 0.5)), mezclar(5, alto, tramo(a, 0.42, 1))
+    if m == "vidrio":                                    # la gota cuelga y se estira
+        return mezclar(48, ancho, tramo(a, 0.18, 1)), mezclar(42, alto, tramo(a, 0, 0.8))
+    if m in ("relieve", "tela"):
+        return ancho * max(0.12, sum(math.cos(_giro(i, a)) for i in range(HOJAS)) / HOJAS), mezclar(44, alto, tramo(a, 0, 0.55))
     if m == "abismo":
-        return PANTALLA_ANCHO - 2 * placas(a)[1], mezclar(DORMIDO_ALTO, PANTALLA_ALTO, tramo(a, 0, 0.75))
-    if m == "laca":                                      # los controles se separan y después baja la pantalla
-        w, h = tramo(a, 0, 0.7), tramo(a, 0.25, 0.98)
-    elif m == "relieve":                                 # primero sale del material y luego se ensancha
-        w, h = tramo(a, 0.15, 0.98), tramo(a, 0, 0.85)
-    elif m == "tela":
-        w, h = tramo(a, 0, 0.6), tramo(a, 0, 0.6)        # rápido: lo que se luce es la tela
-    elif m == "piedra":                                  # pesada: baja en tres escalones
-        w, h = tramo(a, 0, 0.45), (tramo(a, 0.02, 0.3) + tramo(a, 0.36, 0.62) + tramo(a, 0.68, 0.97)) / 3
-    else:
-        w, h = tramo(a, 0, 0.92), tramo(a, 0.06, 0.98)   # el vidrio fluye parejo
-    return mezclar(DORMIDO_ANCHO, PANTALLA_ANCHO, w), mezclar(DORMIDO_ALTO, PANTALLA_ALTO, h)
+        return ancho * max(i * _placa(i, a) + 1 for i in range(PLACAS)) / PLACAS, mezclar(50, alto, tramo(a, 0, 0.6))
+    return mezclar(ancho / COLUMNAS, ancho, tramo(a, 0.12, 0.6)), max(42.0, alto * tres(lineal(a, 0, 0.76)))
 
 
-def pintar_cuerpo(pintor, imagen, a, pantalla, lienzo):
-    """La imagen de Brooh despierto, armada con sus piezas. pantalla: dónde queda completa. lienzo: con su sombra."""
-    if imagen.isNull():
+def pintar_abrirse(p, a, foto, pantalla):
+    """foto: su pantalla vacía, con su sombra. pantalla: dónde queda."""
+    m, a, x = MATERIAL_ACTUAL, lineal(a, *CUERPO), pantalla.center().x()
+    ancho, alto = pantalla.width(), pantalla.height()
+    if a >= 1:
+        foto.pinta(p)
         return
-    w, h = medida(a)
-    if w > pantalla.width() - 0.5 and h > pantalla.height() - 0.5:
-        pintor.drawPixmap(lienzo, imagen, QRectF(imagen.rect()))
-        return
-    dpr = imagen.devicePixelRatio()
-    pixel = lambda v: round(v * dpr) / dpr                   # en pixeles completos: sin rayitas entre pieza y pieza
-    p, medio, falta = pantalla, pantalla.center().x(), pixel((pantalla.width() - w) / 2)
-    columnas = (lienzo.left(), medio - falta, falta), (medio + falta, lienzo.right(), -falta)
-    sube, abajo = pixel(p.height() - h), pixel(min(44.0, h / 2 if MATERIAL_ACTUAL == "laca" else h))   # la orilla de abajo, con sus
-    corte = p.bottom() - abajo                               # esquinas redondas (Original también las tiene arriba)
-    for desde, hasta, corre in columnas:
-        for arriba, fin, mueve in ((lienzo.top(), corte - sube, 0), (corte, lienzo.bottom(), -sube)):
-            pieza = QRectF(desde, arriba, hasta - desde, fin - arriba)
-            if pieza.height() > 0:
-                pintor.drawPixmap(pieza.translated(corre, mueve), imagen,
-                                  QRectF((desde - lienzo.left()) * dpr, (arriba - lienzo.top()) * dpr, pieza.width() * dpr, pieza.height() * dpr))
-
-
-def pintar_acento(pintor, rect, a):
-    """Lo que solo hace ese material mientras se abre. Quien la llama ya recortó el pintor a la forma de la pantalla."""
-    m, pasa = MATERIAL_ACTUAL, math.sin(math.pi * limitar(a))
-    if a >= 0.985:
-        return
-    pintor.save()
-    pintor.setPen(Qt.NoPen)
-    if m == "vidrio":                                        # un reflejo lo recorre de lado a lado
-        ancho = rect.width() * 0.35
-        x = rect.left() - ancho + limitar(a) * (rect.width() + ancho)
-        reflejo = QLinearGradient(QPointF(x, rect.top()), QPointF(x + ancho, rect.top() + ancho * 0.5))
-        for donde, alfa in ((0, 0), (0.45, 46), (0.55, 46), (1, 0)):
-            reflejo.setColorAt(donde, QColor(255, 255, 255, int(alfa * pasa)))
-        pintor.fillRect(rect, reflejo)
-    elif m == "relieve":                                     # sube del material: la sombra que lo tapaba se va
-        sombra = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-        sombra.setColorAt(0, QColor(0, 0, 0, int(130 * (1 - limitar(a)))))
-        sombra.setColorAt(1, QColor(0, 0, 0, int(40 * (1 - limitar(a)))))
-        pintor.fillRect(rect, sombra)
-    elif m == "tela":
-        _tela(pintor, rect, a)
-    elif m == "abismo":                                      # la luz se cuela entre placa y placa
-        centro, dentro = rect.center().x(), PANTALLA_ANCHO / 2 - ORILLA - PLACA
-        for x in (dentro, dentro + PLACA - placas(a)[0]):
+    p.save()
+    if m == "laca":
+        w, h = tramo(a, 0, 0.5), tramo(a, 0.42, 1)
+        zx, zy, y = mezclar(70, ancho, w) / ancho, mezclar(5, alto, h) / alto, mezclar(20, 0, h)
+        tinte(p, foto.pinta(p, x - (x - foto.x) * zx, y + foto.y * zy, foto.w * zx, foto.h * zy), PLATA, 0.9 * (1 - h))
+        raya(p, x - ancho * zx / 2 + 4, x + ancho * zx / 2 - 4, y + alto * zy / 2, w * (1 - tramo(a, 0.5, 0.8)), 2.4)
+    elif m == "vidrio":
+        w, h = mezclar(48, ancho, pasa(tramo(a, 0.18, 1))), mezclar(42, alto, pasa(tramo(a, 0, 0.8)))
+        forma, antes = redonda(x - w / 2, -40, w, h + 40, mezclar(21, 30, a)), p.opacity()
+        p.setOpacity(antes * tramo(a, 0.7, 1))           # su sombra llega cuando ya casi tiene su forma
+        foto.pinta(p)
+        p.setOpacity(antes)
+        p.save()
+        p.setClipPath(forma, Qt.IntersectClip)
+        foto.pinta(p)
+        p.restore()
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(tono("#dcebff", 0.8 * arco(a)), 2.4))
+        p.drawPath(forma)
+    elif m in ("relieve", "tela"):
+        acordeon, h = m == "tela", mezclar(44, alto, tramo(a, 0, 0.55)) / alto
+        for lado, mitad in ((-1, foto.corte(foto.x, x)), (1, foto.corte(x, foto.x + foto.w))):
+            junta = x
+            for i, hoja in enumerate(mitad.partes(HOJAS, al_reves=lado < 0)):
+                o = _giro(i, a)
+                w = hoja.w * math.cos(o)
+                if w < 0.2:
+                    continue
+                sube = (9 if i % 2 else -9) * math.sin(o) if acordeon else 0
+                p.save()
+                p.setTransform(QTransform(1, sube / w, 0, 1, junta - w if lado < 0 else junta, foto.y * h - sube / 2), True)
+                caja = hoja.pinta(p, 0, 0, w + 0.4, foto.h * h)
+                tinte(p, caja, *(("#ffdcb4", 0.16 * math.sin(o)) if acordeon and i % 2 else ("#000000", 0.7 * math.sin(o))))
+                p.restore()
+                junta += lado * w
+    elif m == "abismo":
+        h, placa = mezclar(50, alto, tramo(a, 0, 0.6)) / alto, ancho / 2 / PLACAS
+        for i in range(PLACAS - 1, -1, -1):                       # la de afuera sale de debajo de las otras
             for lado in (-1, 1):
-                junta = centro + lado * x
-                sombra = QLinearGradient(junta, 0, junta + lado * 16, 0)          # la de afuera sale de debajo
-                sombra.setColorAt(0, QColor(0, 0, 0, int(150 * pasa)))
-                sombra.setColorAt(1, QColor(0, 0, 0, 0))
-                pintor.fillRect(QRectF(min(junta, junta + lado * 16), rect.top(), 16, rect.height()), sombra)
-                luz = QLinearGradient(junta, rect.top(), junta, rect.bottom())
-                for donde, alfa in ((0, 0), (0.5, 150), (1, 0)):
-                    luz.setColorAt(donde, _rgba(PLATA, int(alfa * pasa)))
-                pintor.fillRect(QRectF(junta - 0.6, rect.top(), 1.2, rect.height()), luz)
-    elif m == "piedra":                                      # una grieta de oro que se enciende y se cierra
-        pintor.setBrush(Qt.NoBrush)
-        grieta, x = QPainterPath(QPointF(rect.center().x(), rect.top())), rect.center().x()
-        for i, corre in enumerate((-7, 5, -4, 9, -2, 6), 1):
-            grieta.lineTo(x + corre, rect.top() + rect.height() * i / 6)
-        for grosor, alfa in ((7, 26), (3, 70), (1.1, 220)):
-            pintor.setPen(QPen(_rgba(ORO, int(alfa * pasa)), grosor, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-            pintor.drawPath(grieta)
-    pintor.restore()
-
-
-def _tela(pintor, rect, a):
-    """Analógico: la tela de su radio se abre desde el centro hacia los lados, con una aguja encendida en cada orilla."""
-    abre = tramo(a, 0.25, 0.98) * rect.width() / 2
-    for lado in (-1, 1):
-        filo = rect.center().x() + lado * abre
-        mitad = QRectF(QPointF(filo, rect.top()), QPointF(rect.right() if lado > 0 else rect.left(), rect.bottom())).normalized()
-        fondo = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-        fondo.setColorAt(0, QColor(74, 71, 69))
-        fondo.setColorAt(1, QColor(46, 44, 43))
-        pintor.fillRect(mitad, fondo)
-        pintor.fillRect(mitad, QBrush(QColor(18, 17, 17, 190), Qt.Dense6Pattern))      # el tejido
-        luz = QLinearGradient(filo, 0, filo - lado * 26, 0)
-        luz.setColorAt(0, _rgba(NARANJA, 90))
-        luz.setColorAt(1, _rgba(NARANJA, 0))
-        pintor.fillRect(QRectF(min(filo, filo - lado * 26), rect.top(), 26, rect.height()), luz)
-        pintor.fillRect(QRectF(filo - 0.7, rect.top(), 1.4, rect.height()), NARANJA)
+                q = pasa(_placa(i, a))
+                fin = x + lado * (placa * (i + 1) if i < PLACAS - 1 else foto.w / 2)          # la última lleva la sombra
+                pedazo = foto.corte(min(fin, x + lado * placa * i), max(fin, x + lado * placa * i))
+                caja = pedazo.pinta(p, pedazo.x - lado * placa * i * (1 - q), foto.y * h, h=foto.h * h)
+                tinte(p, caja, "#04091e", 0.6 * (1 - q))
+                if i and q < 0.99:
+                    borde = caja.right() if lado < 0 else caja.left()
+                    brillante(p, linea((borde, 6), (borde, alto * h - 6)), "#e6f3ff", arco(q), 1.4, 9)
+    else:
+        for j, i in enumerate((1, 0, 2)):                         # primero el bloque de en medio
+            q, columna = lineal(a, j * 0.12, 0.76 + j * 0.12), ancho / COLUMNAS
+            de, hasta = pantalla.left() + i * columna, pantalla.left() + (i + 1) * columna
+            pedazo = foto.corte(foto.x if i == 0 else de, foto.x + foto.w if i == 2 else hasta)
+            baja = -foto.h * (1 - tres(q))
+            pedazo.pinta(p, y=foto.y + baja)
+            if 0 < q < 1:
+                if i < 2:
+                    brillante(p, linea((hasta - 1, baja), (hasta + 3, baja + alto * 0.35), (hasta - 3, baja + alto * 0.7), (hasta, baja + alto - 8)),
+                              ORO, arco(q), 1.8, 9)
+                polvo(p, de + 8, hasta - 8, baja + alto - 6, lineal(a, j * 0.12, 1), 10, j * 13)
+    p.restore()

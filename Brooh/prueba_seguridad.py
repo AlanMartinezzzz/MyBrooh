@@ -32,7 +32,7 @@ for malo in ["javascript:alert(1)", "file:///C:/Windows/System32/calc.exe", r"C:
              r"\\servidor\carpeta\virus.exe", "ms-settings:", "data:text/html,<script>alert(1)</script>",
              "vbscript:msgbox(1)", "http://usuario:clave@banco-falso.com", "https://banco.com@ladron.com/",
              "http:///sin-servidor", "search-ms:query=x&crumb=location:\\\\ladron\\share", "shell:startup",
-             "mailto:a@b.com?attach=C:/Users/Alan/.brooh/config.json", "mailto:a@b.com?ATTACHMENT=%2Fetc%2Fpasswd",
+             "mailto:a@b.com?attach=C:/Users/ana/.brooh/config.json", "mailto:a@b.com?ATTACHMENT=%2Fetc%2Fpasswd",
              "https://bien.com\nfile:///C:/x", " javascript:alert(1)", "JaVaScRiPt:alert(1)"]:
     debe(not direccion_segura(malo), f"enlace aceptado: {malo!r}")
 for bueno in ["https://www.google.com/search?q=brooh", "http://example.com", "mailto:hola@brooh.app?subject=Hola&body=Qué tal"]:
@@ -55,9 +55,9 @@ for carga in ['"; do shell script "rm -rf ~"; "', 'a\\"b', "uno\ndos\rtres"]:
 
 # 4) Archivos comprimidos: nada escribe fuera de su carpeta («zip slip»)
 carpeta = casa / "voz"
-for nombre in ["../fuera.txt", "piper/../../fuera.txt", "/Windows/fuera.txt", "C:/Windows/fuera.txt", "..\\fuera.txt"]:
+for nombre in ["../fuera.txt", "voz/../../fuera.txt", "/Windows/fuera.txt", "C:/Windows/fuera.txt", "..\\fuera.txt"]:
     debe(not _dentro(carpeta, nombre), f"zip slip: {nombre!r}")
-debe(_dentro(carpeta, "piper/piper.exe"), "zip normal rechazado")
+debe(_dentro(carpeta, "voz/voice.bin"), "zip normal rechazado")
 
 # 5) Abrir cosas: nunca un programa o script, aunque exista en tu PC
 abiertos = []

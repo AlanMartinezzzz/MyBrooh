@@ -13,7 +13,7 @@ def siempre_visible_en_mac(ventana):
     if ES_MAC:
         ventana.setAttribute(Qt.WA_MacAlwaysShowToolWindow, True)
         ventana.setWindowFlag(Qt.NoDropShadowWindowHint, True)
-        QTimer.singleShot(0, lambda: en_todos_los_escritorios(ventana))
+        QTimer.singleShot(0, ventana, lambda: en_todos_los_escritorios(ventana))
 
 
 _YA_PEDI_PANTALLA = False
@@ -35,6 +35,38 @@ def permiso_de_pantalla_mac():
         return False
     except Exception:
         return True                                   # sin el complemento: intentamos igual
+
+
+def nadie_en_la_pc(minutos=10):
+    """¿La PC está bloqueada, o llevas un rato sin tocarla? Entonces Brooh suelta el micrófono de «Oye Brooh»: nadie más le
+    habla por ti, y la PC puede dormirse (Windows no la duerme mientras algo use el micrófono)."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+
+            class Ultimo(ctypes.Structure):
+                _fields_ = [("tamano", wintypes.UINT), ("cuando", wintypes.DWORD)]
+            ultimo = Ultimo(ctypes.sizeof(Ultimo), 0)
+            ctypes.windll.user32.GetLastInputInfo(ctypes.byref(ultimo))
+            if ((ctypes.windll.kernel32.GetTickCount() - ultimo.cuando) & 0xFFFFFFFF) > minutos * 60_000:
+                return True
+            datos, tamano = ctypes.POINTER(wintypes.LONG)(), wintypes.DWORD()
+            wts, SESION_ACTUAL, INFO_EX = ctypes.windll.wtsapi32, wintypes.DWORD(-1), 25
+            if not wts.WTSQuerySessionInformationW(None, SESION_ACTUAL, INFO_EX, ctypes.byref(datos), ctypes.byref(tamano)):
+                return False
+            bloqueada = datos[4] == 0                 # SessionFlags: 0 bloqueada, 1 abierta
+            wts.WTSFreeMemory(datos)
+            return bloqueada
+        if ES_MAC:
+            import Quartz
+            sesion = Quartz.CGSessionCopyCurrentDictionary() or {}
+            return bool(sesion.get("CGSSessionScreenIsLocked")) or \
+                Quartz.CGEventSourceSecondsSinceLastEventType(0, 0xFFFFFFFF) > minutos * 60
+    except Exception:
+        registro.exception("No pude saber si hay alguien en la PC")
+        return True                                   # ante la duda, el micrófono se queda cerrado
+    return False
 
 
 def subir_cuadro_de_windows():

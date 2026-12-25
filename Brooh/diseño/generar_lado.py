@@ -687,9 +687,10 @@ def hacer(nombre):
     return dict(APARIENCIAS[nombre]())
 
 
-if __name__ == "__main__":
+def todas_las_piezas(hacer, apariencias):
+    """Dibuja las que se pidan (o todas) y las anota en piezas.json. También lo usa generar_arriba.py."""
     SALIDA.mkdir(parents=True, exist_ok=True)
-    cuales = sys.argv[1:] or list(APARIENCIAS)
+    cuales = sys.argv[1:] or list(apariencias)
     lista = SALIDA / "piezas.json"
     todas = json.loads(lista.read_text(encoding="utf-8")) if lista.exists() else {}
     with Pool(min(4, len(cuales))) as varios:
@@ -697,3 +698,7 @@ if __name__ == "__main__":
             todas.update(piezas)
     lista.write_text(json.dumps(dict(sorted(todas.items())), indent=1), encoding="utf-8")
     print(f"{len(todas)} piezas en {SALIDA}")
+
+
+if __name__ == "__main__":
+    todas_las_piezas(hacer, APARIENCIAS)

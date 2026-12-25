@@ -481,9 +481,11 @@ FRASES = {                                            # lo que dice Brooh (se es
     # charla: de vez en cuando, solo para sentirse acompañado (Ajustes → Brooh habla)
     "charla": ["Aquí ando, por si me ocupas", "¿Tomaste agua hoy?", "Estira la espalda un ratito", "Me gusta este escritorio",
                "Parpadea, tus ojos lo agradecen", "Si algo se atora, aquí estoy", "Ordena una cosita y listo",
-               "Respira hondo. Ya", "Vas bien, en serio"],
-    "charla_mañana": ["¿Ya desayunaste?", "Buen día para empezar algo", "Un café y a darle"],
-    "charla_noche": ["Ya es tarde. No te desveles", "¿Último pendiente y a dormir?", "La noche está tranquila"],
+               "Respira hondo. Ya", "Vas bien, en serio", "Esa pestaña lleva ahí desde ayer, ¿verdad?",
+               "Guarda tu trabajo. Yo sé por qué lo digo", "El PDF no se va a leer solo. Ya le pregunté",
+               "¿Trabajo en equipo o trabajo tuyo con nombres?", "Cinco minutos y luego el celular"],
+    "charla_mañana": ["¿Ya desayunaste?", "Buen día para empezar algo", "Un café y a darle", "¿Clase temprano? Mis respetos"],
+    "charla_noche": ["Ya es tarde. No te desveles", "¿Último pendiente y a dormir?", "La noche está tranquila", "Mañana tú te lo vas a agradecer", "A esta hora las ideas salen raras"],
     "charla_musica": ["Buena canción esta", "Esta me hace bailar", "Súbele tantito", "Ese ritmo me gusta"],
     "hola": ["¡Hola!", "¿Qué hacemos?", "Aquí estoy", "¡Ey! ¿Qué ocupas?"],
 }
@@ -501,6 +503,7 @@ def frase(tipo, **datos):
 
 
 TRATOS = [("señor", "Señor"), ("señora", "Señora"), ("nombre", "Nombre")]
+LUGARES = [("arriba", "Arriba"), ("izquierda", "Izquierda"), ("derecha", "Derecha")]       # dónde vive Brooh
 ISLAS_VISTA = [("siempre", "Siempre"), ("al_acercar", "Al acercar")]   # cuándo se ven tus islas arriba
 
 
