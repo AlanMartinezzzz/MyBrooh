@@ -221,13 +221,14 @@ para el README, están en `docs/img/`. Si cambia cómo se ve Brooh, hay que volv
 - **Íconos:** son de línea y están dibujados una sola vez como `<symbol>` al principio de `index.html`; se usan con
   `<svg><use href="#i-doc"/></svg>`. La página no usa emojis.
 - **Publicarla:** `.github/workflows/pagina.yml` la sube a GitHub Pages cada vez que cambia algo en `web/`, cuando
-  «Construir Brooh» termina y cuando se publica, edita o borra una versión.
+  «Construir Brooh» termina. No se lanza con `release`: GitHub no permite publicar la página desde una etiqueta.
   Requiere una vez: **Settings → Pages → Source: GitHub Actions**.
 - **Versión más nueva:** `descarga.js` consulta la lista de versiones de GitHub (incluye las *pre-release*) y, para
   cada sistema, usa la versión más nueva que ya tenga su `.zip`. Si GitHub no responde, usa `versiones.json`
   (lo guarda la acción) y, si no, la versión escrita en `RESPALDO` dentro de `descarga.js`.
 - **Aviso de versión:** `PAGINA`, en `descarga.js`, es la versión que describe la página. Mientras la descarga sea anterior,
   se muestra `#aviso-anterior`. Al sacar otra versión, cambia `PAGINA`, el texto de ese aviso y la tarjeta «También es nuevo».
+  Cuando ya esté publicada, pasa a ella `RESPALDO` y los textos fijos de `index.html` (versión, enlaces y tamaños).
 - **El inicio (`capas.js`):** `#inicio` mide `340svh` y dentro tiene `.historia-escena`, fija (`sticky`) a la
   altura de la pantalla. `meta()` calcula qué tanto has bajado (0 a 1); lo que se ve camina hacia esa meta con un
   tope de velocidad, así nunca brinca. `pintar(p)` gira la `.pila` y separa cada `.capa` con `translateZ`

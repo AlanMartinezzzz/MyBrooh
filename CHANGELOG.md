@@ -7,6 +7,9 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Corregido
+- Página web: después de publicar una versión, la copia que se usa cuando GitHub no responde se quedaba en la anterior.
+
 ## [1.0.0-beta.4] - 2026-12-24
 
 ### Agregado

@@ -1,8 +1,8 @@
 # Publica la página de Brooh (carpeta web/) en GitHub Pages.
 # Se ejecuta sola:
 #   - cuando cambias algo dentro de web/ y lo subes a main,
-#   - cuando "Construir Brooh" termina de subir los .zip de una versión nueva,
-#   - cuando publicas, editas o borras una versión (Releases).
+#   - cuando "Construir Brooh" termina de subir los .zip de una versión nueva.
+# No se lanza con "release": GitHub no deja publicar la página desde una etiqueta, y ese intento cancelaba al bueno.
 # También se puede lanzar a mano: Actions → "Publicar página" → Run workflow.
 #
 # La página ya busca la versión más nueva en GitHub cada vez que alguien la abre.
@@ -16,8 +16,6 @@ on:
   workflow_run:
     workflows: ["Construir Brooh"]
     types: [completed]
-  release:
-    types: [published, edited, deleted]
   workflow_dispatch:
 
 permissions:

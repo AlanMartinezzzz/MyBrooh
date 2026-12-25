@@ -21,10 +21,10 @@
   // Solo se usa si GitHub no responde y tampoco existe versiones.json
   const BASE = "https://github.com/" + REPO + "/releases";
   const RESPALDO = {
-    windows: { url: BASE + "/download/v1.0.0-beta.3/Brooh-Windows.zip", tamano: 182780021,
-               version: "Brooh 1.0 Beta 3", beta: true, notas: BASE + "/tag/v1.0.0-beta.3" },
-    mac:     { url: BASE + "/download/v1.0.0-beta.3/Brooh-Mac.zip", tamano: 126718047,
-               version: "Brooh 1.0 Beta 3", beta: true, notas: BASE + "/tag/v1.0.0-beta.3" }
+    windows: { url: BASE + "/download/v1.0.0-beta.4/Brooh-Windows.zip", tamano: 214848235,
+               version: "Brooh 1.0 Beta 4", beta: true, notas: BASE + "/tag/v1.0.0-beta.4" },
+    mac:     { url: BASE + "/download/v1.0.0-beta.4/Brooh-Mac.zip", tamano: 158064840,
+               version: "Brooh 1.0 Beta 4", beta: true, notas: BASE + "/tag/v1.0.0-beta.4" }
   };
 
   // Íconos de Windows y Mac (están dibujados una sola vez al principio de index.html)
