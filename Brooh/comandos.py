@@ -113,7 +113,7 @@ class Comandos(QWidget):
         self.show()
         self.raise_()
         self.activateWindow()
-        traer_brooh_al_frente()
+        traer_brooh_al_frente(self)
         self.campo.setFocus()
         self.reloj.start(MS_POR_PASO)
 

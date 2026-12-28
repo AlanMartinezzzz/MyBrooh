@@ -41,7 +41,7 @@ from hablando import Hablando
 from piezas_lado import OJOS_QUIETOS, PASOS_OJOS, SUELTO, lugar_ojos
 from comandos import Comandos
 from agenda import Agenda, aviso_de_entregas, juntar
-from libreta import Libreta, sin_acentos
+from libreta import SIN_DOCUMENTOS, Libreta, sin_acentos
 import recados
 from ventana_agenda import MATERIA_SUELTA, VentanaAgenda
 from ventana_libreta import VentanaLibreta
@@ -95,10 +95,9 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
     def __init__(self):
         super().__init__()
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
-        siempre_visible_en_mac(self)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
-        siempre_visible_en_mac(self)
+        siempre_visible_en_mac(self, arriba=True)
         self.setAcceptDrops(True)
         self.setMouseTracking(True)
         self.setFixedSize(VENTANA_ANCHO, VENTANA_ALTO)
@@ -303,6 +302,7 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
         self.crear_bandeja()
 
         self.hora_cuadro = 0.0                            # cuándo se dibujó por última vez
+        self.mirar_clic = 0.0                             # Mac: cuándo volver a ver si el mouse está sobre algo suyo
         self.reloj = QTimer(self)
         self.reloj.setTimerType(Qt.PreciseTimer)          # el reloj normal de Windows va de 15 en 15 ms: daba tirones
         self.reloj.timeout.connect(self.paso_de_animacion)
@@ -335,7 +335,7 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
         self.bandeja.show()
 
     def al_clic_bandeja(self, motivo):
-        if motivo == QSystemTrayIcon.Trigger:
+        if motivo == QSystemTrayIcon.Trigger and not ES_MAC:      # en Mac tocarlo abre su menú, que ya trae «Mostrar / ocultar»
             self.alternar_visible()
 
     def alternar_visible(self):
@@ -798,6 +798,9 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
             self._foto_despierto = None
         animando = any(0 < k < 1 for k in (self.apertura, self.enrollado_k, self.voz_on))
         self.actualizar_mascara()
+        if ES_MAC and time.monotonic() > self.mirar_clic and QGuiApplication.mouseButtons() == Qt.NoButton:
+            self.mirar_clic = time.monotonic() + 0.08                      # 12 veces por segundo sobran para una mano
+            dejar_pasar_clics(self, not se_ve_en(self, self.mapFromGlobal(mouse)))
 
         # 4) Botones: se iluminan suave al pasar el mouse, y las sacudidas se calman
         for zona, *_ in BARRA:
@@ -951,7 +954,7 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
     # ======================================================
     def showEvent(self, evento):
         super().showEvent(evento)
-        en_todos_los_escritorios(self)               # Mac: en todos los escritorios (Spaces)
+        en_todos_los_escritorios(self, arriba=True)  # Mac: en todos los escritorios (Spaces)
 
     def paintEvent(self, event):
         self.hora_cuadro = time.monotonic()
@@ -2961,6 +2964,7 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
         MiniBrooh(self.ventanilla, self)
         self.ventanilla.show()
         self.ventanilla.activateWindow()
+        traer_brooh_al_frente(self.ventanilla)
         self.esconderse()                      # la pantallita se va: ahora Brooh es la ventanilla
 
     def ojos_en_tu_pantalla(self):
@@ -3038,28 +3042,25 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
             QApplication.instance().aboutToQuit.connect(self.apagar_musica)
             lector.start()
             if os.name == "nt" and self.lector_bajos is None:     # los bajos de verdad (en Mac, el pulso de siempre)
-                try:
-                    from bajos import LectorBajos              # usa numpy: si falta, sigue el medidor de volumen
-                    self.lector_bajos = LectorBajos()
-                    _HILOS_VIVOS.append(self.lector_bajos)
-                    self.lector_bajos.start()
-                except ImportError as error:
-                    registro.info("Bajos no disponibles: %s", error)
+                from bajos import LectorBajos                  # usa numpy: si falta, sigue el medidor de volumen
+                bajos = self.lector_bajos = LectorBajos()
+                _HILOS_VIVOS.append(bajos)
+                bajos.finished.connect(lambda: _HILOS_VIVOS.remove(bajos) if bajos in _HILOS_VIVOS else None)
+                bajos.start()
         elif not activar:
             self.apagar_musica()
             self.musica = {"disponible": None}
 
     def apagar_musica(self):
-        if self.lector_bajos is not None:
-            self.lector_bajos.seguir = False
-            self.lector_bajos.wait(1500)
-            if self.lector_bajos in _HILOS_VIVOS:
-                _HILOS_VIVOS.remove(self.lector_bajos)
-            self.lector_bajos = None
-        if self.lector_musica is not None:
-            self.lector_musica.seguir = False
-            self.lector_musica.wait(1500)
-            self.lector_musica = None
+        """Al salir espera a sus hilos. Si la apagaste en Ajustes, no: se van solos, y en Mac pueden estar esperando a macOS."""
+        bajos, musica, self.lector_bajos, self.lector_musica = self.lector_bajos, self.lector_musica, None, None
+        if musica is not None and not self.saliendo:
+            musica.cambio.disconnect()
+        for hilo in (bajos, musica):
+            if hilo is not None:
+                hilo.seguir = False
+                if self.saliendo:
+                    hilo.wait(1500)
 
     def al_cambiar_musica(self, datos):
         if datos.get("hay") and time.monotonic() < getattr(self, "forzado_hasta", 0):
@@ -3258,7 +3259,7 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
     def apagar_hoy(self):
         if self.lector_clima is not None:
             self.lector_clima.seguir = False
-            if not self.lector_clima.wait(1500):           # estaba esperando a internet: no lo esperamos más
+            if not self.saliendo or not self.lector_clima.wait(1500):      # puede estar esperando a internet: se va solo
                 self.lector_clima.listo.disconnect()
             self.lector_clima = None
 
@@ -5444,9 +5445,15 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
         for foco in list(_FOCOS):
             if foco.opacidad > 0.01:
                 foco.show()
+        if foto.isNull():
+            registro.warning("Captura: la foto de la pantalla salió vacía")
+            self.reaparecer()
+            self.decir("No pude tomar la foto de tu pantalla. Inténtalo otra vez.", segundos=8, importante=True)
+            return
         self.recorte = RecorteDePantalla(self, foto, pantalla.geometry())
         self.recorte.show()
         self.recorte.activateWindow()
+        traer_brooh_al_frente(self.recorte)
         self.recorte.setFocus()
 
     def al_copiar(self):
@@ -5729,6 +5736,9 @@ class Brooh(Hablando, Arriba, Costado, Salidas, QWidget):
                 hecha = abierta.anotar(datos["titulo"], materia, datos["dia"])
             else:
                 hecha = libreta.nueva_hoja(materia, titulo=datos["titulo"], tipo="tarea", entrega=datos["dia"])
+        except PermissionError:
+            registro.info("No pude anotar una tarea: sin permiso de Documentos")
+            return ". ".join(SIN_DOCUMENTOS)
         except OSError:
             registro.exception("No pude anotar una tarea")
             hecha = None

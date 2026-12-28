@@ -7,13 +7,75 @@ from temas import *
 registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
 
 
-def siempre_visible_en_mac(ventana):
+def siempre_visible_en_mac(ventana, arriba=False):
     """En Mac: las ventanas 'Tool' se esconden cuando usas otra app y macOS les dibuja una sombra (el
-    'óvalo negro' de los bordes de luz). Brooh y sus islas deben quedarse, sin sombra y en TODOS los escritorios."""
+    'óvalo negro' de los bordes de luz). Brooh y sus islas deben quedarse, sin sombra y en TODOS los escritorios.
+    arriba: solo para Brooh, sus islas y su personaje, que van encima hasta de la barra de menús. Las ventanillas no:
+    taparían los cuadros de macOS (elegir un archivo, dar un permiso) y Brooh parecería trabado."""
     if ES_MAC:
         ventana.setAttribute(Qt.WA_MacAlwaysShowToolWindow, True)
         ventana.setWindowFlag(Qt.NoDropShadowWindowHint, True)
-        QTimer.singleShot(0, ventana, lambda: en_todos_los_escritorios(ventana))
+        QTimer.singleShot(0, ventana, lambda: en_todos_los_escritorios(ventana, arriba))
+
+
+def ventana_de_mac(ventana):
+    """La ventana de macOS (NSWindow) que está detrás de una de Qt. None si no hay: en Windows y en las pruebas sin pantalla."""
+    if not ES_MAC or QGuiApplication.platformName() != "cocoa":
+        return None
+    try:
+        import objc
+        return objc.objc_object(c_void_p=int(ventana.winId())).window()
+    except Exception as error:
+        registro.info("Mac: no encontré la ventana (%s)", error)
+        return None
+
+
+def dejar_pasar_clics(ventana, pasan):
+    """Mac: que los clics y lo que arrastras atraviesen la ventana (pasan) o que los reciba ella.
+    En Windows lo transparente ya deja pasar los clics. macOS también lo hacía, pero desde Sonoma falla: la ventana
+    transparente se queda con todos, y no se podía tocar nada debajo. Por eso Brooh lo dice él, según dónde está el mouse.
+    Se compara en cada cuadro porque Qt lo cambia por su cuenta al mostrar la ventana."""
+    mia = ventana_de_mac(ventana)
+    if mia is not None and bool(mia.ignoresMouseEvents()) != pasan:
+        mia.setIgnoresMouseEvents_(pasan)
+
+
+def se_ve_en(ventana, punto):
+    """¿Hay algo pintado en ese punto de la ventana? Se dibuja solo ese punto (de 2 a 6 ms). Es lo que Windows mira por su
+    cuenta para saber de quién es un clic."""
+    imagen = QImage(1, 1, QImage.Format_ARGB32_Premultiplied)
+    imagen.fill(Qt.transparent)
+    if ventana.rect().contains(punto):
+        ventana.render(imagen, QPoint(), QRegion(QRect(punto, QSize(1, 1))), QWidget.DrawChildren)
+    return imagen.pixelColor(0, 0).alpha() > 0
+
+
+def encima_de_su_ventana(ventana, base):
+    """Mac: el mini va justo encima de su ventanilla. Mientras la usas, un nivel más arriba, para que tus clics no lo
+    escondan detrás; si estás en otra app, en el mismo nivel, para no quedarse solo encima de ella."""
+    mia, suya = ventana_de_mac(ventana), ventana_de_mac(base)
+    if mia is None or suya is None:
+        return
+    nivel = suya.level() + int(base.isActiveWindow())
+    if mia.level() != nivel:
+        mia.setLevel_(nivel)
+        mia.orderWindow_relativeTo_(1, suya.windowNumber())           # 1 = encima de
+
+
+def ventanas_de_mac():
+    """Mac: [(pid, dónde está)] de las ventanas que se ven de otras apps, de adelante hacia atrás. Al instante y sin pedir permisos."""
+    try:
+        import Quartz
+        lista = []
+        for v in Quartz.CGWindowListCopyWindowInfo(1 | 16, 0) or []:             # 1 = las que se ven, 16 = sin el escritorio
+            caja = v["kCGWindowBounds"]
+            if v["kCGWindowLayer"] == 0 and v["kCGWindowOwnerPID"] != os.getpid() and v.get("kCGWindowAlpha", 1) > 0 \
+                    and caja["Width"] > 60 and caja["Height"] > 60:
+                lista.append((int(v["kCGWindowOwnerPID"]), QRect(int(caja["X"]), int(caja["Y"]), int(caja["Width"]), int(caja["Height"]))))
+        return lista
+    except Exception as error:
+        registro.debug("Mac: no pude ver las ventanas (%s)", type(error).__name__)
+        return []
 
 
 _YA_PEDI_PANTALLA = False
@@ -23,7 +85,9 @@ def permiso_de_pantalla_mac():
     """Mac: para fotografiar la pantalla (Captura) macOS pide «Grabación de pantalla». La primera vez sale
     su ventana de permiso; devuelve True si ya está dado.
     Se pide UNA vez por sesión: macOS solo aplica el permiso al volver a abrir Brooh, así que pedirlo otra vez
-    solo repetía su ventana sin arreglar nada."""
+    solo repetía su ventana sin arreglar nada.
+    macOS le da el permiso a ESTA copia de Brooh: al actualizar, el interruptor sigue encendido pero ya no vale, y no
+    vuelve a preguntar. Por eso cada copia nueva borra primero el permiso viejo."""
     global _YA_PEDI_PANTALLA
     try:
         import Quartz
@@ -31,10 +95,25 @@ def permiso_de_pantalla_mac():
             return True
         if not _YA_PEDI_PANTALLA:
             _YA_PEDI_PANTALLA = True
+            olvidar_permiso_viejo("ScreenCapture")
             Quartz.CGRequestScreenCaptureAccess()
         return False
     except Exception:
         return True                                   # sin el complemento: intentamos igual
+
+
+def olvidar_permiso_viejo(cual):
+    """Mac: borra el permiso que tenía la copia anterior de Brooh, una sola vez por copia. Solo toca el de Brooh."""
+    if not getattr(sys, "frozen", False):
+        return
+    marca, copia = CARPETA_DATOS / f"permiso_{cual}.txt", str(Path(sys.executable).stat().st_mtime_ns)
+    try:
+        if marca.exists() and marca.read_text(encoding="utf-8") == copia:
+            return
+        subprocess.run(["tccutil", "reset", cual, "com.brooh.app"], capture_output=True, timeout=5)
+        marca.write_text(copia, encoding="utf-8")
+    except (OSError, subprocess.SubprocessError) as error:
+        registro.info("Mac: no pude borrar el permiso viejo (%s)", type(error).__name__)
 
 
 def nadie_en_la_pc(minutos=10):
@@ -90,30 +169,31 @@ def subir_cuadro_de_windows():
     return bool(subidos)
 
 
-def traer_brooh_al_frente():
+def traer_brooh_al_frente(ventana=None):
     """Mac: Brooh vive sin ícono en el Dock; para que un cuadro (ej. la ciudad del clima) salga al frente
-    hay que activar la app primero."""
+    hay que activar la app primero. Con ventana, la pone delante de las demás aunque macOS no quiera activar a Brooh."""
     if not ES_MAC:
         return
     try:
         from AppKit import NSApp
         NSApp.activateIgnoringOtherApps_(True)
+        mia = ventana_de_mac(ventana) if ventana is not None else None
+        if mia is not None:
+            mia.orderFrontRegardless()
     except Exception:
         pass
 
 
-def en_todos_los_escritorios(ventana):
+def en_todos_los_escritorios(ventana, arriba=False):
     """Mac: que la ventana aparezca en todos los escritorios (Spaces) y sobre apps en pantalla completa."""
-    if not ES_MAC or QGuiApplication.platformName() != "cocoa":      # sin pantalla de verdad (en las pruebas), winId no es una ventana de Mac
+    nsventana = ventana_de_mac(ventana)
+    if nsventana is None:
         return
     try:
-        import objc
-        from AppKit import NSStatusWindowLevel
-        vista = objc.objc_object(c_void_p=int(ventana.winId()))
-        nsventana = vista.window()
         # 1 = en todos los escritorios, 16 = fija (no se mueve con Mission Control), 256 = sobre pantalla completa
         nsventana.setCollectionBehavior_(1 | 16 | 256)
-        nsventana.setLevel_(NSStatusWindowLevel)
+        if arriba:
+            nsventana.setLevel_(25)                  # NSStatusWindowLevel: encima de la barra de menús (24)
         nsventana.setHasShadow_(False)
     except Exception as error:
         registro.info("Mac: no pude poner la ventana en todos los escritorios (%s)", error)
@@ -204,16 +284,9 @@ def actualizar_iconos_de_accesos(config):
       con probar.bat: el estilo se guarda en la misma carpeta). El ícono se copia a ~/.brooh/iconos (no cambia al
       actualizar Brooh) y luego se avisa al Explorador para que lo vuelva a dibujar (si no, enseña el viejo).
       Nunca crea ni borra accesos. Lo hace PowerShell en segundo plano (no traba).
-    - Mac: el ícono de Brooh.app en el Finder, el Launchpad y el Dock (solo la app instalada)."""
+    - Mac: no se cambia. El ícono se guardaría dentro de Brooh.app: eso rompe su firma, y macOS le quita sus permisos."""
     try:
         variante = variante_de(estilo_valido(config.get("estilo")), config.get("tono", "claro"))
-        if ES_MAC:
-            if getattr(sys, "frozen", False):
-                from AppKit import NSImage, NSWorkspace
-                app = Path(sys.executable).parents[2]                      # Brooh.app/Contents/MacOS/Brooh
-                imagen = NSImage.alloc().initWithContentsOfFile_(str(ruta_icono("png", variante)))
-                NSWorkspace.sharedWorkspace().setIcon_forFile_options_(imagen, str(app), 0)
-            return
         if sys.platform != "win32" or not en_tu_carpeta_de_usuario():
             return
         icono = ""                                          # Estándar: el mismo ícono del .exe

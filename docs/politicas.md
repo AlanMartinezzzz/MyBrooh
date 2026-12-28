@@ -114,8 +114,9 @@ minimiza el juego. No guarda ni envía esos títulos. Puedes apagarlo en Ajustes
 
 ## 6. Permisos que te puede pedir
 - **Mac:** *Automatización* (para controlar la música y cerrar pestañas que distraen) y *Grabación de pantalla*
-  (solo para la Captura inteligente). *Micrófono* solo si le hablas a Brooh IA. Puedes quitarlos en Ajustes del
-  Sistema → Privacidad y seguridad.
+  (solo para la Captura inteligente). *Micrófono* solo si le hablas a Brooh IA. *Documentos* para guardar tu Libreta y
+  lo que mandas del celular, y *Escritorio* para reconocer tus carpetas cuando pides abrirlas. Puedes quitarlos en
+  Ajustes del Sistema → Privacidad y seguridad.
 - **Windows:** ninguno especial (Windows muestra que Brooh usa el micrófono mientras le hablas, o todo el tiempo con «Oye Brooh»). Iniciar con Windows se puede apagar en Ajustes → General.
 
 ## 7. Archivos que conviertes o editas

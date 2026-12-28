@@ -7,6 +7,28 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Corregido
+- **Mac: ya se puede usar.** Ajustes, la Libreta, Del celular, la ventana de PDF y el chat no respondían a los clics ni dejaban soltar archivos: la ventana transparente del Mini Brooh se quedaba con ellos.
+  La franja de Brooh, arriba de la pantalla, también tapaba lo que había debajo.
+- **Mac: los cuadros del sistema ya no salen escondidos.** Al elegir un archivo o dar un permiso, el cuadro se abría detrás de Brooh y todo parecía trabado.
+- **Mac: Brooh ya no se congela** con el panel de música abierto, en el modo enfoque ni al preguntar qué estás viendo.
+- **Mac: «revisa mi compu» solo propone cerrar apps.** Antes también ofrecía piezas de macOS y a veces usaba un nombre que macOS no conoce.
+- **Apagar la música o el clima en Ajustes responde al instante.** Antes podía detener a Brooh más de un segundo.
+- **Windows:** Brooh ya no se detiene casi un segundo, poco después de abrir, cuando la isla de música está encendida.
+- **Mac: Captura.** El recorte aparece aunque estés en otra app, y si la foto falla Brooh regresa y lo dice. Después de actualizar, macOS vuelve a preguntar por el permiso en vez de quedarse con el de la copia vieja.
+- **Mac: la Libreta y Del celular abren sin permiso de Documentos** y dicen cómo darlo. Del celular ya no necesita el permiso de Red local para mostrar su código.
+- **Mac: la música.** «Pausa la música» le habla a la app que está sonando, y una radio sin duración ya no apaga la isla.
+- **Mac: Brooh se hace a un lado** cuando ves un video o una presentación en pantalla completa.
+- **Mac: «bloquea mi compu» la bloquea.** Antes solo apagaba la pantalla.
+- **Mac:** tocar el ícono de la barra de menús ya no esconde a Brooh; el disco se mide bien; «Vaciar» la papelera se puede tocar; la IA reconoce tus apps aunque no le des permiso del Escritorio, y «cierra esta
+  pestaña» cierra la de tu navegador aunque el chat esté al frente.
+
+### Cambiado
+- **Mac:** el ícono de `Brooh.app` ya no cambia con la apariencia. Cambiarlo rompía la firma de la app y macOS podía olvidar sus permisos.
+
+### Seguridad
+- Del celular rechaza también los archivos de Mac que ejecutan órdenes o instalan cosas (`.terminal`, `.scpt`, `.workflow`, `.pkg`, `.dmg` y otros), y Brooh nunca los abre.
+
 ## [1.0.0-beta.4] - 2026-12-24
 
 El 2026-12-25 se volvieron a subir sus archivos con arreglos al abrir y al cerrar Brooh. Si la descargaste antes, descárgala otra vez:

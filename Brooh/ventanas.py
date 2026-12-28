@@ -212,7 +212,7 @@ class VentanaPintada(QWidget):
         self.reloj_tamano.stop()                          # solo se recuerda el tamaño que le das tú, no el recorte de una pantalla chica
         self.raise_()
         self.activateWindow()
-        traer_brooh_al_frente()
+        traer_brooh_al_frente(self)
 
     def paso(self):
         if self.k < 0.995:
@@ -712,7 +712,7 @@ PAGINAS_MANUAL = [
         "• Internet: clima, versiones nuevas y lo que conectes.",
         "• Tus archivos: solo los que me das.",
         "» Permisos",
-        "Automatización, Grabación de pantalla y Micrófono. Se cambian en Ajustes del Sistema." if ES_MAC else
+        "Automatización, Grabación de pantalla, Micrófono y Archivos. Se cambian en Ajustes del Sistema." if ES_MAC else
         "Solo el micrófono: para hablarme y para oír «Oye Brooh». Se apaga en Ajustes → Brooh IA.",
     ]),
     ("Lo que NUNCA hago", [

@@ -682,7 +682,7 @@ reposo ──acción──▶ trabajando ──éxito──▶ listo
     3. al terminar, `SHChangeNotify(SHCNE_ASSOCCHANGED)` para que el Explorador redibuje el ícono.
 
     No hace nada si `en_tu_carpeta_de_usuario()` es falso (las pruebas usan una carpeta de mentira).
-    En Mac, con la app instalada, pone `icono{sufijo}.png` a `Brooh.app` con `NSWorkspace.setIcon_forFile_options_`.
+    En Mac no toca `Brooh.app`: ponerle un ícono rompe el sello de su firma y macOS olvida los permisos.
     Usa PowerShell en segundo plano y pasa las rutas en variables de entorno. Corre al arrancar, porque
     `actualizarBrooh.bat` recrea los accesos con el ícono del `.exe`, y al elegir el estilo.
 - `config.py` (versión 5) migra `estilo: formal` → `relieve` y `pastel` → `estandar`.
@@ -855,7 +855,7 @@ El archivo tiene 13 partes:
   Inicio y del Escritorio (`.lnk`) y las apps de la Tienda (`Get-StartApps`); en Mac usa `open -a`.
   `cambiar_volumen` mueve el volumen general con pycaw y `controlar_lo_que_suena` usa `medios.controlar`, que recorre todas las sesiones de medios de Windows.
   `_pausadas` recuerda lo que pausó Brooh y «sigue» se lo devuelve aunque otra sesión diga que suena: Spotify a veces lo dice estando callado.
-  Si ninguna contesta, quedan las teclas multimedia (`tecla_musica`; Mac: AppleScript).
+  Si ninguna contesta, quedan las teclas multimedia (`tecla_musica`; Mac: AppleScript a la app que está sonando, `_app_de_musica_mac`).
 - `estado_pc()` agrupa los procesos por programa (`psutil`); `cerrar_programa` pide cerrar sin forzar. `hacer()` nunca devuelve el texto de «Listo» si la acción falló. Windows no deja cerrar desde otro
   programa los que corren con permisos de administrador, como el Administrador de tareas: ahí avisa.
 - `como_va_tu_pc()`: memoria y los cuatro programas que más usan, en una línea para el cerebro local. `HiloRespuesta` la pide en su hilo (tarda más de un segundo) solo si la
@@ -865,7 +865,8 @@ El archivo tiene 13 partes:
   (`CORTA_LO_QUE_HACE`) y un nombre que solo se parece (`PARECIDO_DUDA`). `hay_que_preguntar()` (`brooh_ia.py`) decide con eso, el modo elegido y si lo propuso el cerebro.
 - `_de_cerrar()` separa tres casos: terminar el enfoque (`fin_enfoque`), cerrar algo de Brooh (`cerrar_mio` → `Brooh.cerrar_lo_mio()`) y cerrar una app, una pestaña, un juego o lo del
   frente (`cerrar`). «Quita» solo cierra si reconoce el nombre. Pruebas: `prueba_cerrar.py`.
-- Tipos nuevos: `doctor`, `cerrar` (`procesos_de(nombre)` busca los procesos sin tocar `SISTEMA`), `inicio`,
+- Tipos nuevos: `doctor`, `cerrar` (`procesos_de(nombre)` busca los procesos con `programas_abiertos()`, que nunca da los de `SISTEMA`; en Mac da el
+  nombre de la app que contiene al proceso, y lo que no vive en una app es de macOS), `inicio`,
   `brillo` (`cambiar_brillo`, WMI por PowerShell; solo pantallas de laptop), `tema` (`poner_modo_oscuro`: registro
   `Personalize` en Windows, AppleScript en Mac) y `ajustes` (`abrir_ajustes`: solo las secciones de
   `AJUSTES_DEL_SISTEMA`, como `ms-settings:` o `x-apple.systempreferences:`; nunca una dirección escrita por alguien).
@@ -1134,6 +1135,17 @@ El archivo tiene 13 partes:
   barrita `pintar_barra_vista` / `zonas_barra_vista` (zonas `vis_menos_*` y `vis_mas_*`).
 - Mac: `ES_MAC`, `applescript()`, `LectorMusicaMac` (reemplaza a `LectorMusica`), `ventana_adelante_mac`,
   `cerrar_distraccion_mac`, `AGENTE_MAC` (LaunchAgent), `siempre_visible_en_mac`, `arriba_de_la_pantalla`.
+- **Clics (`dejar_pasar_clics`).** Qt cuenta con que macOS deje pasar los clics por lo transparente, y desde Sonoma falla: la ventana transparente se queda con todos.
+  Por eso `Actor` y `MiniBrooh` encienden y apagan `ignoresMouseEvents` en cada cuadro, según dónde está el mouse, y `Brooh` 12 veces por segundo con `se_ve_en`: dibuja solo el punto del
+  mouse y se queda con el clic si ahí hay algo pintado, como hace Windows. `setMask` no basta: recorta el dibujo, pero sus piezas llevan aire para la sombra y los movimientos.
+  Una ventana transparente nueva que se ponga encima de otra necesita lo mismo, o `Qt.WindowTransparentForInput` si nunca se toca.
+- **Niveles.** Solo Brooh, sus islas y su personaje van en el 25 (`arriba=True`), sobre la barra de menús. Las ventanillas se quedan en el de Qt (0, u 8 si están fijas),
+  porque los cuadros de macOS van en el 8 y quedarían escondidos. `encima_de_su_ventana` pone al mini justo sobre su ventanilla, y `traer_brooh_al_frente(ventana)` la enseña aunque macOS no active a Brooh.
+- **Nada de esperar a macOS en el hilo que dibuja.** AppleScript puede tardar segundos, sobre todo mientras pregunta por un permiso. El volumen y la música viven en `LectorMusicaMac`
+  (`_VOLUMEN_MAC` guarda el último nivel y tu pedido). `app_adelante_mac()` usa `NSWorkspace` y `ventanas_de_mac()` usa Quartz: contestan al instante y sin permisos. El título de la pestaña se lee
+  en otro hilo y `ventana_adelante_mac()` da el último.
+- **Permisos.** macOS los ata a la firma, que cambia con cada construcción. `olvidar_permiso_viejo()` borra el de pantalla una vez por copia instalada para que vuelva a preguntar.
+  `ip_de_mac()` lee la dirección con psutil porque un socket UDP pide el de Red local. Sin el de Documentos, la Libreta y Del celular abren y dicen cómo darlo (`SIN_DOCUMENTOS`).
 
 ## Conversión en Mac
 - `APPS_APPLE` (word→Pages, powerpoint→Keynote, excel→Numbers), `app_apple_instalada` y

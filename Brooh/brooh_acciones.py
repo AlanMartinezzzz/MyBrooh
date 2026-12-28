@@ -939,16 +939,28 @@ def pista_oido():
     return (f"Abre {', '.join(tuyas)}. " if tuyas else "") + PISTA_OIDO
 
 
+def _dentro_de(carpeta):
+    """Lo que hay en esa carpeta. En Mac el Escritorio pide permiso: si dijiste que no, es como si estuviera vacía."""
+    try:
+        return list(carpeta.iterdir())
+    except OSError:
+        return []
+
+
+CARPETAS_DE_APPS_MAC = (Path("/Applications"), Path("/Applications/Utilities"), Path("/System/Applications"), Path("/System/Applications/Utilities"),
+                        Path.home() / "Applications")
+
+
 def apps_instaladas():
     """Los nombres de tus apps, para reconocerlos cuando los dices. Buscarlas tarda unos 3 segundos: se recuerdan 10 minutos."""
     if time.monotonic() - _APPS["cuando"] > 600:
         try:
             juegos, escritorios = _juegos() if ES_WINDOWS else [], _escritorios()
-            _APPS["tuyas"] = sorted({_sin_marcas(r.stem) for c in escritorios for r in c.iterdir() if r.suffix.lower() in ES_APP} | {_sin_marcas(n) for n, _ in juegos})
-            _APPS["carpetas"] = {normalizar(r.name): r for c in reversed(escritorios) for r in c.iterdir() if r.is_dir() and not r.name.startswith(".") and normalizar(r.name)}
+            _APPS["tuyas"] = sorted({_sin_marcas(r.stem) for c in escritorios for r in _dentro_de(c) if r.suffix.lower() in ES_APP} | {_sin_marcas(n) for n, _ in juegos})
+            _APPS["carpetas"] = {normalizar(r.name): r for c in reversed(escritorios) for r in _dentro_de(c) if r.is_dir() and not r.name.startswith(".") and normalizar(r.name)}
             _APPS["nombres"] = sorted({_sin_marcas(n) for n in {ruta.stem for ruta in _accesos_windows()} | {n for n, _ in _apps_de_la_tienda()}
                                       | {n for n, _ in juegos}} if ES_WINDOWS else
-                                      {app.stem for app in Path("/Applications").glob("*.app")})
+                                      {app.stem for c in CARPETAS_DE_APPS_MAC for app in _dentro_de(c) if app.suffix == ".app"})
         except OSError:
             pass                                   # se queda con las que ya sabía
         _APPS["cuando"] = time.monotonic()
@@ -1068,7 +1080,10 @@ def _hacer(accion):
 
 EXTENSIONES_PROGRAMAS = (".exe", ".bat", ".cmd", ".com", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh",
                          ".lnk", ".url", ".msi", ".msp", ".scr", ".hta", ".pif", ".reg", ".cpl", ".jar", ".app", ".command",
-                         ".sh", ".appref-ms", ".library-ms", ".search-ms", ".settingcontent-ms")
+                         ".sh", ".appref-ms", ".library-ms", ".search-ms", ".settingcontent-ms",
+                         # las de Mac: abrirlos ejecuta órdenes, instala algo o lleva a otro lado
+                         ".terminal", ".tool", ".workflow", ".action", ".scpt", ".scptd", ".applescript", ".shortcut", ".pkg", ".mpkg", ".dmg",
+                         ".mobileconfig", ".prefpane", ".saver", ".webloc", ".inetloc", ".fileloc", ".ftploc")
 
 
 def apagar_pc(que):
@@ -1080,7 +1095,7 @@ def apagar_pc(que):
         return subprocess.run(["shutdown", "/s" if que == "apagar" else "/r", "/t", "0"], creationflags=SIN_VENTANA).returncode == 0
     if ES_MAC:
         orden = {"apagar": "shut down", "reiniciar": "restart", "suspender": "sleep"}[que]
-        return subprocess.run(["osascript", "-e", f'tell application "System Events" to {orden}']).returncode == 0
+        return _applescript(f'tell application "System Events" to {orden}')
     return False
 
 
@@ -1089,7 +1104,7 @@ def minimizar_todo():
         for tecla, sube in ((0x5B, 0), (0x44, 0), (0x44, 2), (0x5B, 2)):          # Windows + D
             ctypes.windll.user32.keybd_event(tecla, 0, sube, 0)
         return True
-    return ES_MAC and subprocess.run(["osascript", "-e", 'tell application "System Events" to key code 103']).returncode == 0
+    return ES_MAC and _applescript('tell application "System Events" to key code 103')
 
 
 def abrir_direccion(direccion):
@@ -1298,10 +1313,22 @@ def tecla_musica(cual):
         return True
     if ES_MAC:
         orden = {"pausa": "pause", "seguir": "play", "alternar": "playpause", "siguiente": "next track", "anterior": "previous track"}[cual]
-        for app in ("Spotify", "Music"):
-            if _applescript(f'if application "{aps(app)}" is running then tell application "{aps(app)}" to {orden}'):
-                return True
+        app = _app_de_musica_mac()
+        return app is not None and _applescript(f'tell application "{app}" to {orden}')
     return False
+
+
+def _app_de_musica_mac():
+    """La que está sonando; si ninguna suena, la que está abierta. None si no hay ninguna abierta."""
+    abiertas = []
+    for app in ("Spotify", "Music"):
+        estado = subprocess.run(["osascript", "-e", f'if application "{app}" is running then tell application "{app}" to return player state as text'],
+                                capture_output=True, text=True, timeout=10).stdout.strip().lower()
+        if estado == "playing":
+            return app
+        if estado:
+            abiertas.append(app)
+    return abiertas[0] if abiertas else None
 
 
 # ---------- lo nuevo de «Mi PC»: brillo, modo oscuro, ajustes y el doctor ----------
@@ -1355,17 +1382,27 @@ def parecido(lo_que_dijiste, *nombres):
     return len(dicho) >= 3 and any(dicho in normalizar(n).replace(" ", "") for n in nombres)
 
 
-def procesos_de(nombre):
-    """Los procesos abiertos de un programa por su nombre («cierra discord»). Los del sistema nunca."""
+def programas_abiertos(*datos):
+    """(proceso, su nombre) de lo que se puede cerrar; lo del sistema nunca.
+    En Mac el nombre es el de su app: VS Code corre como «Electron», y si a macOS le dices un nombre que no es de una app, se queda
+    preguntando dónde está. Lo que no vive en una app es de macOS."""
     import psutil
+    for proceso in psutil.process_iter(["name", *datos] + ["exe"] * ES_MAC):
+        nombre = (proceso.info["name"] or "").strip()
+        if ES_MAC:
+            app, es_app, _ = (proceso.info["exe"] or "").partition(".app/")
+            nombre = Path(app).name if es_app and "/System/Library/" not in app else ""
+        if nombre and nombre.lower() not in SISTEMA:
+            yield proceso, nombre
+
+
+def procesos_de(nombre):
+    """Los procesos abiertos de un programa por su nombre («cierra discord»)."""
     procesos = set()
-    dicho, archivo = normalizar(nombre).replace(" ", ""), APPS.get(normalizar(nombre), ("", "", ""))[1]                  # «visual studio code» corre como Code.exe
+    dicho, (_, archivo, app) = normalizar(nombre).replace(" ", ""), APPS.get(normalizar(nombre), ("", "", ""))           # «visual studio code» corre como Code.exe
     exactos = set()
-    for proceso in psutil.process_iter(["name"]):
-        real = (proceso.info["name"] or "").strip()
-        if not real or real.lower() in SISTEMA:
-            continue
-        if real.lower() == f"{archivo}.exe" or dicho in (normalizar(n).replace(" ", "") for n in (re.sub(r"\.exe$", "", real, flags=re.I), nombre_bonito(real))):
+    for _, real in programas_abiertos():
+        if real.lower() == (app.lower() if ES_MAC else f"{archivo}.exe") or dicho in (normalizar(n).replace(" ", "") for n in (re.sub(r"\.exe$", "", real, flags=re.I), nombre_bonito(real))):
             exactos.add(real)
         elif len(dicho) >= 4 and any(normalizar(n).replace(" ", "").startswith(dicho) for n in (real, nombre_bonito(real))):
             procesos.add(real)
@@ -1441,20 +1478,20 @@ def doctor_pc():
     import psutil
     pc = estado_pc(4)
     hallazgos = []
-    procesos = [p for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() not in SISTEMA]
-    for p in procesos:
+    procesos = list(programas_abiertos())
+    for p, _ in procesos:
         try:
             p.cpu_percent(None)                        # la primera medida siempre da 0: se mide dos veces
         except Exception:
             pass
     time.sleep(1)
     uso = {}
-    for p in procesos:
+    for p, suyo in procesos:
         try:
-            nombre = nombre_bonito(p.info["name"].split(" Helper")[0])
+            nombre = nombre_bonito(suyo.split(" Helper")[0])
             uso.setdefault(nombre, [0, set()])
             uso[nombre][0] += p.cpu_percent(None) / max(1, psutil.cpu_count())
-            uso[nombre][1].add(p.info["name"])
+            uso[nombre][1].add(suyo)
         except Exception:
             pass
     for nombre, (porcentaje, nombres) in sorted(uso.items(), key=lambda x: -x[1][0])[:2]:
@@ -1498,6 +1535,11 @@ def bloquear_pc():
     if ES_WINDOWS:
         return bool(ctypes.windll.user32.LockWorkStation())
     if ES_MAC:
+        try:                                           # lo mismo que Control + Cmd + Q. Apagar la pantalla solo bloquea si así lo tienes en Ajustes
+            if ctypes.CDLL("/System/Library/PrivateFrameworks/login.framework/Versions/Current/login").SACLockScreenImmediate() == 0:
+                return True
+        except (OSError, AttributeError) as error:
+            registro.info("Mac: no pude bloquear directo (%s); apago la pantalla", type(error).__name__)
         return subprocess.run(["pmset", "displaysleepnow"], timeout=10).returncode == 0
     return False
 
@@ -1513,12 +1555,12 @@ SISTEMA = {"system", "registry", "memory compression", "memcompression", "msedge
 
 
 def nombre_bonito(proceso):
-    nombre = re.sub(r"\.exe$", "", proceso, flags=re.I)
+    nombre = re.sub(r"\.exe$|^microsoft ", "", proceso, flags=re.I)
     conocidos = {"chrome": "Chrome", "msedge": "Edge", "firefox": "Firefox", "spotify": "Spotify", "discord": "Discord",
                  "code": "VS Code", "teams": "Teams", "ms-teams": "Teams", "winword": "Word", "excel": "Excel",
                  "powerpnt": "PowerPoint", "steam": "Steam", "steamwebhelper": "Steam", "whatsapp": "WhatsApp",
                  "obs64": "OBS", "zoom": "Zoom", "slack": "Slack", "notion": "Notion", "opera": "Opera", "brave": "Brave",
-                 "google chrome helper": "Chrome", "google chrome": "Chrome", "safari": "Safari",
+                 "google chrome helper": "Chrome", "google chrome": "Chrome", "safari": "Safari", "visual studio code": "VS Code", "zoom.us": "Zoom",
                  "msedgewebview2": "Apps web (WebView2)", "wallpaperengine": "Wallpaper Engine",
                  "epicgameslauncher": "Epic Games", "riotclient": "Riot Client", "onedrive": "OneDrive",
                  "robloxplayerbeta": "Roblox", "edge": "Edge", "notepad": "Bloc de notas", "calculatorapp": "Calculadora"}
@@ -1529,16 +1571,10 @@ def estado_pc(cuantos=6):
     """RAM, disco y los programas que más memoria usan (sumando todas sus ventanas/procesos)."""
     import psutil
     ram = psutil.virtual_memory()
-    disco = psutil.disk_usage(str(Path.home().anchor or "/"))
+    disco = psutil.disk_usage(str(Path.home() if ES_MAC else Path.home().anchor or "/"))      # en Mac, «/» es solo el sistema
     grupos = {}
-    for proceso in psutil.process_iter(["name", "memory_info"]):
-        try:
-            nombre = (proceso.info["name"] or "").strip()
-            memoria = proceso.info["memory_info"].rss if proceso.info["memory_info"] else 0
-        except Exception:
-            continue
-        if not nombre or nombre.lower() in SISTEMA:
-            continue
+    for proceso, nombre in programas_abiertos("memory_info"):
+        memoria = proceso.info["memory_info"].rss if proceso.info["memory_info"] else 0
         clave = nombre_bonito(nombre.split(" Helper")[0])
         grupo = grupos.setdefault(clave, {"nombre": clave, "bytes": 0, "procesos": set()})
         grupo["bytes"] += memoria
@@ -1688,11 +1724,12 @@ def cerrar(datos, nombre):
 
 def _cerrar_en_mac(que, frente, procesos, nombre):
     from enfoque import NAVEGADORES_MAC, ventana_adelante_mac
-    app, titulo, _ = ventana_adelante_mac()
+    app, titulo, _ = ventana_adelante_mac(detras=True, espera=3)       # al hablar con Brooh, lo de adelante es Brooh: vale lo de atrás
     tipo = NAVEGADORES_MAC.get(str(app).lower())
     if frente or (que in SITIOS and que != "navegador" and tipo and _es_la_pagina(titulo, que)):
         if app and (tipo in (None, "otro") or frente == "ventana"):       # Cmd + W: pide el permiso de Accesibilidad
-            bien = _applescript('tell application "System Events" to keystroke "w" using command down')
+            bien = _applescript(f'tell application "{aps(app)}" to activate\ndelay 0.3\n'
+                                'tell application "System Events" to keystroke "w" using command down')
         else:
             bien = bool(app) and _applescript(f'tell application "{aps(app)}" to close {"active" if tipo == "chrome" else "current"} tab of front window')
         return None if bien else "No pude cerrarlo. Ciérralo con Cmd + W."
@@ -1789,9 +1826,10 @@ def medir_papelera():
         return None, 0
     if ES_MAC:
         try:
-            return _medir(Path.home() / ".Trash", edad=0)
-        except Exception:
-            return None, 0                             # macOS puede pedir permiso para mirar la papelera
+            os.listdir(Path.home() / ".Trash")         # macOS no deja verla sin permiso, y _medir lo tomaría por una papelera vacía
+        except OSError:
+            return None, 0
+        return _medir(Path.home() / ".Trash", edad=0)
     return None, 0
 
 

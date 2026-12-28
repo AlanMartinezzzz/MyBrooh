@@ -8,7 +8,6 @@ import ctypes
 import time
 from collections import deque
 
-import numpy as np
 from PySide6.QtCore import QThread
 
 import logging
@@ -23,6 +22,8 @@ class Oido:
     """Recibe muestras (mono, float) y dice qué tan fuerte van los bajos y cuándo pegó un bombo."""
 
     def __init__(self, frecuencia=48000):
+        global np
+        import numpy as np                          # aquí, ya en su hilo: arriba detenía a Brooh casi 1 s al abrir con música
         self.frecuencia = frecuencia
         self.muestras = np.zeros(VENTANA, dtype=np.float32)
         hz = np.fft.rfftfreq(VENTANA, 1 / frecuencia)

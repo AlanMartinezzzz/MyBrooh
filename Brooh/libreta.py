@@ -9,6 +9,7 @@ import unicodedata
 from datetime import date
 
 from comun import *
+from ajustes import ES_MAC
 from config import escribir_json
 from enfoque import leer_json
 from PySide6.QtCore import QFile
@@ -18,6 +19,9 @@ registro = logging.getLogger("brooh")
 CARPETA_LIBRETA = Path(QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation) or Path.home() / "Documents") / "Brooh" / "Libreta"
 COLORES_MATERIA = ["#5b8def", "#d98a3d", "#3fae7c", "#c9659b", "#8d6fd1", "#d8574a", "#3aa5b5", "#b59a3c"]
 TEMA_GENERAL = "General"
+SIN_DOCUMENTOS = ("No puedo ver tus Documentos",               # en Mac, si dijiste que no cuando te preguntó
+                  "Actívame en Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas, y ábreme otra vez." if ES_MAC else
+                  "Revisa los permisos de tu carpeta Documentos.")
 LEIDO_MAXIMO = 6000                  # letras de una tarea que se recuerdan para buscarla y para adivinar
 PROHIBIDOS = {"con", "prn", "aux", "nul", *(f"{n}{i}" for n in ("com", "lpt") for i in range(1, 10))}     # Windows no los deja usar
 # Palabras que no dicen de qué materia es algo
@@ -137,6 +141,7 @@ class Libreta:
         self.leer()
 
     def leer(self):
+        self.negada = False                                    # ¿la computadora no nos deja ver la carpeta?
         colores = leer_json(self.ajustes, {})
         self.colores = {k: v for k, v in colores.items() if isinstance(v, str)} if isinstance(colores, dict) else {}
         self.hojas = []
@@ -152,7 +157,15 @@ class Libreta:
 
     # ---------- materias y temas ----------
     def carpetas(self, donde):
-        return sorted((c.name for c in donde.iterdir() if c.is_dir() and not c.name.startswith(".")), key=sin_acentos) if donde.is_dir() else []
+        try:
+            return sorted((c.name for c in donde.iterdir() if c.is_dir() and not c.name.startswith(".")), key=sin_acentos)
+        except (FileNotFoundError, NotADirectoryError):
+            return []
+        except OSError as error:
+            if not self.negada:
+                registro.warning("Libreta: no puedo ver la carpeta (%s)", type(error).__name__)
+            self.negada = True
+            return []
 
     def materias(self):
         return self.carpetas(self.carpeta)

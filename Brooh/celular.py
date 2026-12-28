@@ -9,6 +9,7 @@ Seguridad:
 - Limpia los nombres (sin carpetas, sin caracteres raros, sin nombres reservados de Windows) y rechaza programas y
   scripts (EXTENSIONES_PROGRAMAS). Brooh nunca abre solo lo que llega.
 - Todo se guarda en Documentos/Brooh/Del celular."""
+import contextlib
 import hmac
 import re
 import secrets
@@ -71,8 +72,22 @@ def lugar_libre(carpeta, nombre):
     return destino
 
 
+def ip_de_mac():
+    """En Mac se lee de sus tarjetas de red (en0, en1…; las VPN se llaman distinto). Preguntar con un socket pide el permiso de
+    «Red local», y si dices que no parece que no hay wifi. Recibir archivos no necesita ese permiso."""
+    import psutil
+    encendidas, tarjetas = psutil.net_if_stats(), psutil.net_if_addrs()
+    for nombre in sorted((n for n in tarjetas if re.fullmatch(r"en\d+", n)), key=lambda n: int(n[2:])):
+        for direccion in tarjetas[nombre] if nombre in encendidas and encendidas[nombre].isup else ():
+            if direccion.family == socket.AF_INET and not direccion.address.startswith(("127.", "0.", "169.254.")):
+                return direccion.address
+    return None
+
+
 def ip_de_tu_red():
     """La dirección de esta compu en tu wifi. Conectar un socket UDP no manda nada: solo pregunta por dónde saldría."""
+    if ES_MAC:
+        return ip_de_mac()
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
             s.connect(("192.168.255.255", 1))
@@ -193,8 +208,13 @@ class Recibidor(QObject):
                 if recibidor.recibidos >= MAXIMO_POR_VEZ:
                     return self.contestar(429, "ya mandaste muchos; cierra y abre la ventana")
                 carpeta = carpeta_celular()
-                carpeta.mkdir(parents=True, exist_ok=True)
-                if shutil.disk_usage(carpeta).free < largo + 200 * 1024 * 1024:
+                try:
+                    carpeta.mkdir(parents=True, exist_ok=True)
+                    libre = shutil.disk_usage(carpeta).free
+                except OSError as error:
+                    registro.warning("Del celular: no puedo guardar en Documentos (%s)", type(error).__name__)
+                    return self.contestar(500, "tu compu no me deja guardar en Documentos")
+                if libre < largo + 200 * 1024 * 1024:
                     return self.contestar(507, "la compu no tiene espacio")
                 temporal = carpeta / f".llegando-{secrets.token_hex(6)}"
                 try:
@@ -209,7 +229,8 @@ class Recibidor(QObject):
                     destino = lugar_libre(carpeta, nombre)
                     os.replace(temporal, destino)
                 except (OSError, ConnectionError):
-                    temporal.unlink(missing_ok=True)
+                    with contextlib.suppress(OSError):
+                        temporal.unlink(missing_ok=True)
                     return self.contestar(500, "no llegó completo, intenta otra vez")
                 recibidor.recibidos += 1
                 registro.info("Del celular: llegó %s", destino.suffix)
@@ -266,6 +287,7 @@ class VentanaCelular(VentanaPintada):
         self.recibidor.llego.connect(self.al_llegar)
         self.recibidor.conectado.connect(self.al_conectar)
         self.direccion, self.qr, self.estado = None, None, ""
+        self.negada = False                                 # ¿la computadora no nos deja usar Documentos?
         self.llegados = []                                  # rutas, lo más nuevo primero
         self.miniaturas = {}
         self.desde = 0
@@ -285,10 +307,17 @@ class VentanaCelular(VentanaPintada):
         self.qr = imagen_qr(self.direccion, 400) if self.direccion else None
         self.estado = "espera" if self.direccion else "sin_red"
         carpeta = carpeta_celular()
-        if not self.llegados and carpeta.is_dir():          # lo último que llegó otras veces
-            viejos = sorted((r for r in carpeta.iterdir() if r.is_file() and not r.name.startswith(".")),
-                            key=lambda r: r.stat().st_mtime, reverse=True)
-            self.llegados = [str(r) for r in viejos[:30]]
+        try:
+            if ES_MAC:                                      # que pregunte ahora por Documentos, y no con el celular ya mandando
+                carpeta.mkdir(parents=True, exist_ok=True)
+            if not self.llegados and carpeta.is_dir():      # lo último que llegó otras veces
+                viejos = sorted((r for r in carpeta.iterdir() if r.is_file() and not r.name.startswith(".")),
+                                key=lambda r: r.stat().st_mtime, reverse=True)
+                self.llegados = [str(r) for r in viejos[:30]]
+            self.negada = False
+        except OSError as error:
+            registro.warning("Del celular: no puedo usar Documentos (%s)", type(error).__name__)
+            self.negada = True
         self.update()
 
     def revisar_uso(self):
@@ -381,7 +410,8 @@ class VentanaCelular(VentanaPintada):
                 self.brooh.abrir_libreta()
                 self.brooh.ventana_libreta.recibir(self.existentes()[:10])
         elif zona == "carpeta":
-            carpeta_celular().mkdir(parents=True, exist_ok=True)
+            with contextlib.suppress(OSError):
+                carpeta_celular().mkdir(parents=True, exist_ok=True)
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(carpeta_celular())))
         else:
             super().al_tocar(zona, punto)
@@ -453,14 +483,16 @@ class VentanaCelular(VentanaPintada):
             pintor.setPen(color_ventana("suave"))
             pintor.drawText(QRectF(caja.left() + 38, y + 20, caja.width() - 38, 34), Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap, como)
             y += 62
-        linea = QRectF(caja.left(), y + 8, caja.width(), 40)
+        linea = QRectF(caja.left(), y + 8, caja.width(), 62 if self.negada else 40)
         pintor.setPen(Qt.NoPen)
         pintor.setBrush(color_ventana("vidrio", 12))
         pintor.drawRoundedRect(linea, 10, 10)
-        pintar_icono(pintor, "candado", QPointF(linea.left() + 18, linea.center().y()), 0.75, color_ventana("suave"))
+        color = color_ventana("texto" if self.negada else "suave")
+        pintar_icono(pintor, "candado", QPointF(linea.left() + 18, linea.center().y()), 0.75, color)
         pintor.setFont(self.fuente_chica)
-        pintor.setPen(color_ventana("suave"))
+        pintor.setPen(color)
         pintor.drawText(linea.adjusted(34, 0, -8, 0), Qt.AlignLeft | Qt.AlignVCenter | Qt.TextWordWrap,
+                        ". ".join(libreta.SIN_DOCUMENTOS) if self.negada else
                         "Solo por tu wifi, sin internet. Nadie puede ver tu compu desde el celular")
 
     def pintar_contenido(self, pintor):

@@ -97,18 +97,21 @@ macOS te pide permiso la primera vez que Brooh necesita algo. Toca **Permitir** 
 | **Automatización** (Spotify, Música, tu navegador) | Al poner música o usar el modo enfoque | Ver la canción y cerrar la pestaña que te distrae |
 | **Grabación de pantalla** | La primera vez que usas **Captura → Recortar** | Tomar la foto de la pantalla. **Después de darlo, cierra Brooh y ábrelo otra vez.** |
 | **Micrófono** | La primera vez que le hablas a Brooh IA | Escuchar tu voz. El audio solo sale de tu Mac si tú activas la plática en vivo |
+| **Documentos** | Al abrir la **Libreta** o **Del celular** | Guardar ahí tus hojas y lo que mandas del celular |
+| **Escritorio** | La primera vez que usas Brooh IA | Reconocer tus carpetas cuando le pides abrirlas |
 
 Si dijiste que no por error: **Ajustes del Sistema → Privacidad y seguridad →** el permiso (**Micrófono**,
-**Grabación de pantalla** o **Automatización**) → activa **Brooh**.
+**Grabación de pantalla**, **Automatización** o **Archivos y carpetas**) → activa **Brooh**, ciérralo y ábrelo otra vez.
 
 ### Si algo sale mal (Mac)
 | Problema | Solución |
 |---|---|
 | «Brooh está dañado y no puede abrirse» | Abre **Terminal** (Finder → Aplicaciones → Utilidades → Terminal), pega `xattr -dr com.apple.quarantine /Applications/Brooh.app`, presiona Enter y abre Brooh otra vez. |
 | **Brooh no aparece en la lista de Micrófono** | Tu copia es de antes de la Beta 3 corregida. Descarga la versión más nueva (ver «Actualizar»). Si aun así no aparece, en Terminal pega `tccutil reset Microphone com.brooh.app`, abre Brooh y toca el micrófono: macOS preguntará. |
-| **Ya activé Grabación de pantalla (o Micrófono) y Brooh sigue pidiéndolo** | Pasa después de actualizar Brooh: macOS recuerda la copia vieja. En **Ajustes del Sistema → Privacidad y seguridad →** el permiso, selecciona **Brooh** y toca **−** para quitarlo. Cierra Brooh, ábrelo, toca **Captura → Recortar** (o el micrófono), acepta y vuelve a cerrar y abrir Brooh. Por Terminal es igual: `tccutil reset ScreenCapture com.brooh.app` (o `Microphone`). |
+| **La Libreta o Del celular dicen que no pueden ver tus Documentos** | Activa **Brooh** en **Ajustes del Sistema → Privacidad y seguridad → Archivos y carpetas**. Luego cierra Brooh y ábrelo otra vez. |
+| **Ya activé Grabación de pantalla (o Micrófono) y Brooh sigue pidiéndolo** | Pasa después de actualizar Brooh: macOS recuerda la copia vieja. Desde la Beta 4 corregida, Brooh borra solo su permiso viejo de pantalla y macOS te pregunta otra vez: acepta, cierra Brooh y ábrelo. Si sigue igual: en **Ajustes del Sistema → Privacidad y seguridad →** el permiso, selecciona **Brooh** y toca **−** para quitarlo. Cierra Brooh, ábrelo, toca **Captura → Recortar** (o el micrófono), acepta y vuelve a cerrar y abrir Brooh. Por Terminal es igual: `tccutil reset ScreenCapture com.brooh.app` (o `Microphone`). |
 | Brooh no aparece en **Grabación de pantalla** | Toca **Captura → Recortar** una vez (así macOS lo agrega a la lista), actívalo y luego cierra y abre Brooh. |
-| No veo a Brooh | Busca su ícono en la barra de menús, arriba a la derecha, y haz clic. |
+| No veo a Brooh | Toca su ícono en la barra de menús, arriba a la derecha, y elige **Mostrar / ocultar Brooh**. |
 | «Safari no puede reanudar la descarga» | Borra `Brooh-Mac.zip.download` de Descargas y vuelve a tocar el `.zip` en la página. No uses «reanudar». |
 
 ### Actualizar Brooh (Mac)

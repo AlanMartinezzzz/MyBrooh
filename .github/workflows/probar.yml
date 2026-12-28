@@ -32,6 +32,14 @@ jobs:
       - name: Ventanas y personajes
         working-directory: Brooh
         run: python prueba_ventanas.py
+      - name: Lo que solo pasa en una Mac
+        if: always()
+        working-directory: Brooh
+        run: python prueba_mac.py
+      - name: Mac, con ventanas de verdad
+        if: always() && runner.os == 'macOS'
+        working-directory: Brooh
+        run: python prueba_mac.py pantalla
       - name: Mini Brooh y Repisa
         if: always()
         working-directory: Brooh

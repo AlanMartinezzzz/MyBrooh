@@ -92,6 +92,9 @@ def es_app_de_musica(app):
     return any(clave in app for clave in APPS_DE_MUSICA)
 
 
+_VOLUMEN_MAC = {"nivel": None}        # Mac: lo lee y lo pone el hilo de la música (LectorMusicaMac); la ventana solo mira y apunta aquí
+
+
 class VolumenMusica:
     """El volumen SOLO de la app de música (no el de toda la computadora), con el mezclador de Windows (pycaw).
     Si pycaw no está instalado, 'disponible' es False y se usan las teclas de volumen de Windows."""
@@ -151,13 +154,8 @@ class VolumenMusica:
     def leer(self, app):
         """(volumen de 0 a 1, silenciado) o (None, False) si no se puede saber."""
         if ES_MAC:
-            nombre = self.app_mac(app)
-            texto = applescript(f'tell application "{aps(nombre)}" to sound volume') if nombre else ""
-            try:
-                valor = int(float(texto)) / 100
-                return valor, valor == 0 and app in self.antes_de_silenciar
-            except ValueError:
-                return None, False
+            nivel = _VOLUMEN_MAC["nivel"]
+            return nivel, nivel == 0 and app in self.antes_de_silenciar
         controles = self.controles(app)
         if not controles:
             return None, False
@@ -166,12 +164,16 @@ class VolumenMusica:
         except Exception:
             return None, False
 
+    def pedir_mac(self, app, valor):
+        """Lo apunta para el hilo de la música. Al arrastrar la barra solo cuenta el último: no se hace fila."""
+        if self.app_mac(app):
+            _VOLUMEN_MAC["pedido"] = (self.app_mac(app), limitar(valor))
+            _VOLUMEN_MAC["nivel"] = limitar(valor)
+
     def poner(self, app, valor):
         if ES_MAC:
-            nombre = self.app_mac(app)
-            if nombre:
-                applescript(f'tell application "{aps(nombre)}" to set sound volume to {int(limitar(valor) * 100)}')
-                self.antes_de_silenciar.pop(app, None)
+            self.antes_de_silenciar.pop(app, None)
+            self.pedir_mac(app, valor)
             return
         for control in self.controles(app):
             try:
@@ -183,16 +185,9 @@ class VolumenMusica:
 
     def silenciar(self, app, silencio):
         if ES_MAC:                           # Spotify no tiene "silencio": se baja a 0 y se recuerda el nivel
-            nombre = self.app_mac(app)
-            if not nombre:
-                return
             if silencio:
-                actual = self.leer(app)[0]
-                self.antes_de_silenciar[app] = actual if actual else 0.5
-                applescript(f'tell application "{aps(nombre)}" to set sound volume to 0')
-            else:
-                nivel = self.antes_de_silenciar.pop(app, 0.5)
-                applescript(f'tell application "{aps(nombre)}" to set sound volume to {int(nivel * 100)}')
+                self.antes_de_silenciar[app] = self.leer(app)[0] or 0.5
+            self.pedir_mac(app, 0 if silencio else self.antes_de_silenciar.pop(app, 0.5))
             return
         for control in self.controles(app):
             try:
@@ -455,7 +450,7 @@ class LectorRendimiento(QThread):
         gpu = self.abrir_gpu() if sys.platform == "win32" else ("mac" if ES_MAC else None)
         psutil.cpu_percent(None)
         red_antes, hora_antes = psutil.net_io_counters(), time.monotonic()
-        disco = Path.home().anchor or "/"
+        disco = str(Path.home()) if ES_MAC else Path.home().anchor or "/"        # en Mac, «/» es solo el sistema: tus archivos viven en otro volumen
         while self.seguir:
             for _ in range(10):                           # un segundo, de a poquito: si no, apagarla congelaba a Brooh
                 if self.seguir:
@@ -559,6 +554,8 @@ class DescargaPresentMon(QThread):
 def ventana_en_pantalla_completa():
     """¿La ventana de adelante tapa TODO su monitor (video, juego, presentación)?
     Devuelve (id del programa, rectángulo del monitor) o None. El escritorio no cuenta."""
+    if ES_MAC:
+        return pantalla_completa_mac()
     if sys.platform != "win32":
         return None
     try:
@@ -597,6 +594,29 @@ def ventana_en_pantalla_completa():
         return pid.value, QRect(m.left, m.top, m.right - m.left, m.bottom - m.top)
     except Exception:
         return None
+
+
+def pantalla_completa_mac():
+    """Lo mismo en Mac. Se miran todas las ventanas de la app de adelante: en pantalla completa, la barra de Safari va en otra."""
+    ventanas = ventanas_de_mac()
+    for pid, r in ventanas:
+        if pid != ventanas[0][0]:
+            continue
+        for m in (p.geometry() for p in QApplication.screens()):
+            if r.left() > m.left() or r.right() < m.right() or r.bottom() < m.bottom():
+                continue
+            if r.top() <= m.top() or r.top() - m.top() <= 40 and menus_escondidos_mac():     # con muesca, el video empieza debajo de ella
+                return pid, m
+    return None
+
+
+def menus_escondidos_mac():
+    """¿La app de adelante escondió la barra de menús? Una ventana agrandada la deja a la vista; una en pantalla completa, no."""
+    try:
+        from AppKit import NSApplication
+        return bool(NSApplication.sharedApplication().currentSystemPresentationOptions() & (8 | 1024))    # 8 = sin barra, 1024 = pantalla completa
+    except Exception:
+        return False
 
 
 MODOS_ISLAS_ARRIBA = [("siempre", "Siempre visibles", "Siempre se ven."),
@@ -830,7 +850,7 @@ class BarraJuego(QWidget):
         self.brooh = brooh
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
-        siempre_visible_en_mac(self)
+        siempre_visible_en_mac(self, arriba=True)
         nunca_activar(self)
         self.datos = {}
         self.visible = 0.0
@@ -1141,7 +1161,7 @@ class VentanaFoco(QWidget):
                          | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus | Qt.NoDropShadowWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
-        siempre_visible_en_mac(self)
+        siempre_visible_en_mac(self, arriba=True)
         self.setGeometry(pantalla.geometry())
         self.color, self.intensidad = QColor(91, 155, 224), 0.5
         self.opacidad = 0.0
@@ -1199,11 +1219,11 @@ class LectorMusicaMac(QThread):
     cambio = Signal(dict)
     SCRIPT = {
         "Spotify": ('if application "Spotify" is running then tell application "Spotify" to return (player state as text) '
-                    '& "|" & name of current track & "|" & artist of current track & "|" & player position & "|" '
-                    '& (duration of current track) / 1000 & "|" & artwork url of current track'),
+                    '& "|~|" & name of current track & "|~|" & artist of current track & "|~|" & player position & "|~|" '
+                    '& (duration of current track) / 1000 & "|~|" & sound volume & "|~|" & artwork url of current track'),
         "AppleMusic": ('if application "Music" is running then tell application "Music" to return (player state as text) '
-                       '& "|" & name of current track & "|" & artist of current track & "|" & player position & "|" '
-                       '& duration of current track & "|"'),
+                       '& "|~|" & name of current track & "|~|" & artist of current track & "|~|" & player position & "|~|" '
+                       '& duration of current track & "|~|" & sound volume & "|~|"'),
     }
     ORDENES = {"anterior": "previous track", "pausa": "playpause", "siguiente": "next track"}
 
@@ -1212,6 +1232,15 @@ class LectorMusicaMac(QThread):
         self.ordenes = queue.Queue()
         self.seguir = True
         self.portadas = {}
+        self.app = None                                  # la que sonaba la última vez que miró
+
+    @staticmethod
+    def numero(texto):
+        """AppleScript puede contestar «missing value» (una radio no tiene duración) y pone coma decimal en español."""
+        try:
+            return float(texto.replace(",", "."))
+        except ValueError:
+            return 0.0
 
     def portada(self, url):
         if not url or url in self.portadas:
@@ -1223,32 +1252,49 @@ class LectorMusicaMac(QThread):
             self.portadas[url] = None
         return self.portadas[url]
 
+    def mirar(self):
+        """Qué suena, y a qué volumen."""
+        datos, nivel = {"disponible": True, "hay": False}, None
+        for app, script in self.SCRIPT.items():
+            partes = applescript(script).split("|~|")
+            if len(partes) < 7 or not partes[1]:
+                continue
+            estado, titulo, artista, posicion, duracion, volumen, portada = partes[:7]
+            datos = {"disponible": True, "hay": True, "app": app, "titulo": titulo, "artista": artista,
+                     "sonando": estado.strip().lower() == "playing",
+                     "posicion": self.numero(posicion), "duracion": self.numero(duracion), "portada": self.portada(portada.strip())}
+            nivel = limitar(self.numero(volumen) / 100)
+            if datos["sonando"]:
+                break
+        self.app = datos.get("app")
+        if "pedido" not in _VOLUMEN_MAC:                 # si lo acabas de mover, vale el tuyo
+            _VOLUMEN_MAC["nivel"] = nivel
+        return datos
+
+    def atender(self):
+        """Lo que tocaste desde la última vez: pausa, adelantar la canción, volumen."""
+        nombre = "Music" if self.app == "AppleMusic" else "Spotify"
+        while not self.ordenes.empty():
+            orden = self.ordenes.get_nowait()
+            if self.app is None:
+                continue
+            if isinstance(orden, tuple) and orden[0] == "posicion":
+                applescript(f'tell application "{nombre}" to set player position to {orden[1]:.1f}')
+            elif orden in self.ORDENES:
+                applescript(f'tell application "{nombre}" to {self.ORDENES[orden]}')
+        pedido = _VOLUMEN_MAC.pop("pedido", None)
+        if pedido is not None:
+            applescript(f'tell application "{pedido[0]}" to set sound volume to {round(pedido[1] * 100)}')
+
     def run(self):
         while self.seguir:
-            datos = {"disponible": True, "hay": False}
-            for app, script in self.SCRIPT.items():
-                partes = applescript(script).split("|")
-                if len(partes) < 5 or not partes[1]:
-                    continue
-                estado, titulo, artista, posicion, duracion = partes[:5]
-                datos = {"disponible": True, "hay": True, "app": app, "titulo": titulo, "artista": artista,
-                         "sonando": estado.strip().lower() == "playing",
-                         "posicion": float(posicion.replace(",", ".") or 0), "duracion": float(duracion.replace(",", ".") or 0),
-                         "portada": self.portada(partes[5].strip()) if len(partes) > 5 else None}
-                if datos["sonando"]:
-                    break
-            while not self.ordenes.empty():
-                orden = self.ordenes.get_nowait()
-                if not datos.get("hay"):
-                    continue
-                nombre = "Music" if datos["app"] == "AppleMusic" else "Spotify"
-                if isinstance(orden, tuple) and orden[0] == "posicion":
-                    applescript(f'tell application "{nombre}" to set player position to {orden[1]:.1f}')
-                elif orden in self.ORDENES:
-                    applescript(f'tell application "{nombre}" to {self.ORDENES[orden]}')
-            self.cambio.emit(datos)
+            try:
+                self.atender()
+                self.cambio.emit(self.mirar())
+            except Exception as error:                   # un dato raro no apaga la música hasta reiniciar
+                registro.info("Música: no pude leerla (%s)", type(error).__name__)
             for _ in range(10):
-                if not self.seguir:
+                if not self.seguir or not self.ordenes.empty() or "pedido" in _VOLUMEN_MAC:
                     break
                 time.sleep(0.1)
 

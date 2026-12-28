@@ -43,6 +43,8 @@ fi
 # Brooh IA: el texto que macOS muestra al pedir el micrófono (sin esto, macOS no deja escuchar)
 /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string Brooh usa el micrófono para oírte cuando le hablas. El audio solo sale de tu Mac si tú activas la plática en vivo." "$OBRA/dist/Brooh.app/Contents/Info.plist" 2>/dev/null
 /usr/libexec/PlistBuddy -c "Add :NSAppleEventsUsageDescription string Brooh lee la canción que suena y, en el modo enfoque, cierra la pestaña que te distrae." "$OBRA/dist/Brooh.app/Contents/Info.plist" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Add :NSDocumentsFolderUsageDescription string Brooh guarda ahí tu Libreta y lo que mandas del celular." "$OBRA/dist/Brooh.app/Contents/Info.plist" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Add :NSDesktopFolderUsageDescription string Brooh lo mira para reconocer tus carpetas cuando le pides abrirlas." "$OBRA/dist/Brooh.app/Contents/Info.plist" 2>/dev/null
 codesign --force --deep --sign - "$OBRA/dist/Brooh.app" 2>/dev/null
 
 echo "Copiando a $DESTINO ..."

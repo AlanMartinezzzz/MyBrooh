@@ -1471,6 +1471,7 @@ class Ventanilla(QWidget):
             self.showNormal()
         self.raise_()
         self.activateWindow()
+        traer_brooh_al_frente(self)
 
     def alternar_maximizar(self):
         if self.maximizada:

@@ -62,6 +62,7 @@ from estirar import BordesParaEstirar, pintar_agarradera
 import brooh_voz
 from hablando import pintar_enjambre
 from cuadros import cuadro_aviso, cuadro_si_no
+from sistema import traer_brooh_al_frente
 from config import escribir_json, leer_json, leer_texto
 from seguridad import (conectar_enlaces_seguros, abrir_enlace_seguro, guardar_clave_segura, leer_clave_segura,
                        borrar_clave_segura)
@@ -3097,6 +3098,7 @@ class VentanaIA(QWidget):
         self.show()
         self.raise_()
         self.activateWindow()
+        traer_brooh_al_frente(self)
 
 
 def con_desplazamiento(contenido):
@@ -6206,6 +6208,7 @@ class ChatIA(QWidget):
             self.animacion = grupo
         self.raise_()
         self.activateWindow()
+        traer_brooh_al_frente(self)
         self.campo.setFocus()
         if texto:
             self.campo.setText(texto)

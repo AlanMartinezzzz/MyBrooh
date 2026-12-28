@@ -269,10 +269,7 @@ def cerrar_distraccion(ventana, titulo_esperado, programa):
     """Cierra SOLO la pestaña de adelante (Ctrl+W) si esa ventana sigue al frente mostrando lo mismo.
     Si es una app (no un navegador), la minimiza: nunca cierra programas ni pierde tu trabajo."""
     if ES_MAC:
-        if programa.startswith("juego::"):
-            applescript(f'tell application "System Events" to set visible of process "{aps(ventana)}" to false')
-            return True
-        return cerrar_distraccion_mac(ventana, titulo_esperado)
+        return cerrar_distraccion_mac(ventana)
     if sys.platform != "win32":
         return False
     try:
@@ -307,7 +304,7 @@ class AvisoDistraccion(QWidget):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
-        siempre_visible_en_mac(self)
+        siempre_visible_en_mac(self, arriba=True)
         self.setMouseTracking(True)
         self.brooh = brooh
         self.setFixedSize(self.ANCHO + 24, self.ALTO + 24)
@@ -546,57 +543,94 @@ NAVEGADORES_MAC = {"google chrome": "chrome", "microsoft edge": "chrome", "brave
 _JUEGOS_MAC = {}
 
 
-def es_juego_mac(app):
+def es_juego_mac(app, carpeta):
     """¿Esa app de Mac es un juego? Lo dice su propia ficha (Info.plist): categoría «games»."""
     if app in _JUEGOS_MAC:
         return _JUEGOS_MAC[app]
     juego = False
     try:
         import plistlib
-        ruta = applescript('tell application "System Events" to get POSIX path of (application file of '
-                           '(first application process whose frontmost is true))')
-        if ruta:
-            with open(Path(ruta) / "Contents" / "Info.plist", "rb") as archivo:
-                ficha = plistlib.load(archivo)
-            juego = "games" in str(ficha.get("LSApplicationCategoryType", "")).lower()
+        with open(Path(carpeta) / "Contents" / "Info.plist", "rb") as archivo:
+            ficha = plistlib.load(archivo)
+        juego = "games" in str(ficha.get("LSApplicationCategoryType", "")).lower()
     except Exception:
         pass
     _JUEGOS_MAC[app] = juego or app.lower() in JUEGOS_PROGRAMAS
     return _JUEGOS_MAC[app]
 
 
-def ventana_adelante_mac():
-    """Mac: (app, título de la pestaña o ventana, app en minúsculas)."""
-    app = applescript('tell application "System Events" to get name of first application process whose frontmost is true')
+def app_adelante_mac(detras=False):
+    """(pid, nombre, carpeta) de la app que estás usando: al instante y sin pedir permisos.
+    detras: si es Brooh, la que está justo atrás."""
+    try:
+        from AppKit import NSRunningApplication, NSWorkspace
+        app = NSWorkspace.sharedWorkspace().frontmostApplication()
+        if detras and (app is None or app.processIdentifier() == os.getpid()):
+            app = NSRunningApplication.runningApplicationWithProcessIdentifier_(next((v[0] for v in ventanas_de_mac()), 0))
+        if app is None:
+            return 0, "", ""
+        carpeta = str(app.bundleURL().path()) if app.bundleURL() is not None else ""
+        return int(app.processIdentifier()), Path(carpeta).stem or str(app.localizedName() or ""), carpeta
+    except Exception as error:
+        registro.debug("Mac: no supe qué app está adelante (%s)", type(error).__name__)
+        return 0, "", ""
+
+
+def titulo_mac(pid, app):
+    """El título de su pestaña o de su ventana. Puede tardar: la primera vez macOS te pregunta si das permiso."""
+    tipo = NAVEGADORES_MAC.get(app.lower())
+    if tipo == "chrome":
+        return applescript(f'tell application "{aps(app)}" to get title of active tab of front window', 15)
+    if tipo == "safari":
+        return applescript('tell application "Safari" to get name of current tab of front window', 15)
+    return applescript(f'tell application "System Events" to tell (first application process whose unix id is {pid}) '
+                       'to get name of front window', 15)
+
+
+_TITULO_MAC = {"pid": 0, "titulo": "", "cuando": -99.0, "hilo": None}       # el último que se leyó
+
+
+def ventana_adelante_mac(detras=False, espera=0.0):
+    """Mac: (app, título de la pestaña o ventana, app en minúsculas). El título se lee en otro hilo y aquí se da el último:
+    esperarlo congelaba a Brooh. espera: cuántos segundos sí puede esperar quien pregunta una sola vez."""
+    pid, app, carpeta = app_adelante_mac(detras)
     if not app:
         return 0, "", ""
-    if app.lower() in ("python", "brooh"):
+    if pid == os.getpid():
         return app, "", "brooh"
-    if es_juego_mac(app):
+    if es_juego_mac(app, carpeta):
         return app, app, "juego::" + app
-    tipo = NAVEGADORES_MAC.get(app.lower())
-    titulo = ""
-    if tipo == "chrome":
-        titulo = applescript(f'tell application "{aps(app)}" to get title of active tab of front window')
-    elif tipo == "safari":
-        titulo = applescript('tell application "Safari" to get name of current tab of front window')
-    else:
-        titulo = applescript('tell application "System Events" to tell (first application process whose frontmost is true) '
-                             'to get name of front window')
+    leido = _TITULO_MAC
+    if leido["hilo"] is None or not leido["hilo"].is_alive():
+        def leer():
+            titulo = titulo_mac(pid, app)
+            leido.update(pid=pid, titulo=titulo, cuando=time.monotonic())
+        leido["hilo"] = threading.Thread(target=leer, daemon=True)
+        leido["hilo"].start()
+    leido["hilo"].join(espera)
+    titulo = leido["titulo"] if leido["pid"] == pid and time.monotonic() - leido["cuando"] < 5 else ""
     return app, (f"{titulo} - {app}" if titulo else app), app.lower()
 
 
-def cerrar_distraccion_mac(app, titulo_esperado):
-    adelante = ventana_adelante_mac()
-    if adelante[0] != app or clasificar_ventana(adelante[1], adelante[2])[0] == "ok":
-        return False                                             # cambiaste a algo bueno: no cierro nada
-    tipo = NAVEGADORES_MAC.get(app.lower())
-    if tipo == "chrome":
-        applescript(f'tell application "{aps(app)}" to close active tab of front window')
-    elif tipo == "safari":
-        applescript('tell application "Safari" to close current tab of front window')
-    elif tipo == "otro":                                         # Firefox: Cmd+W (pide permiso de Accesibilidad)
-        applescript('tell application "System Events" to keystroke "w" using command down')
-    else:                                                        # una app: se esconde (no se cierra)
-        applescript(f'tell application "System Events" to set visible of process "{aps(app)}" to false')
+def cerrar_distraccion_mac(app):
+    """Cierra la pestaña de adelante o esconde la app. En otro hilo, que lee el título justo antes: si cambiaste a algo bueno, no cierra nada."""
+    def cerrar():
+        pid, ahora, carpeta = app_adelante_mac()
+        if ahora != app:
+            return
+        juego, tipo = es_juego_mac(app, carpeta), NAVEGADORES_MAC.get(app.lower())
+        if not juego and clasificar_ventana(f"{titulo_mac(pid, app)} - {app}", app.lower())[0] == "ok":
+            return
+        if tipo == "chrome":
+            applescript(f'tell application "{aps(app)}" to close active tab of front window')
+        elif tipo == "safari":
+            applescript('tell application "Safari" to close current tab of front window')
+        elif tipo == "otro":                                     # Firefox: Cmd+W (pide permiso de Accesibilidad)
+            applescript('tell application "System Events" to keystroke "w" using command down')
+        else:                                                    # una app: se esconde (no se cierra)
+            from AppKit import NSRunningApplication
+            suya = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
+            if suya is not None:
+                suya.hide()
+    threading.Thread(target=cerrar, daemon=True).start()
     return True

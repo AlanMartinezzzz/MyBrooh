@@ -435,6 +435,7 @@ class RecorteDePantalla(QWidget):
 
     def __init__(self, brooh, foto, geometria):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
+        siempre_visible_en_mac(self, arriba=True)     # sin esto, macOS la esconde si estabas en otra app, y Brooh no regresaba
         self.brooh, self.foto = brooh, foto
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setGeometry(geometria)
@@ -562,12 +563,14 @@ class RecorteDePantalla(QWidget):
             registro.info("Traducción guardada: %s", ruta)
             self.avisar_y_seguir("Guardada en Imágenes › Brooh")
         elif clave == "guardar_texto":
-            carpeta = Path(QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)) / "Brooh"
+            # En Mac va junto a la imagen: por Documentos, macOS pide permiso y la pregunta quedaría tapada por esta captura
+            lugar = QStandardPaths.PicturesLocation if ES_MAC else QStandardPaths.DocumentsLocation
+            carpeta = Path(QStandardPaths.writableLocation(lugar)) / "Brooh"
             carpeta.mkdir(parents=True, exist_ok=True)
             ruta = carpeta / f"Traducción {datetime.now():%Y-%m-%d %H-%M-%S}.txt"
             ruta.write_text(self.texto_traducido + "\n", encoding="utf-8")
             registro.info("Texto de la traducción guardado: %s", ruta)
-            self.avisar_y_seguir("Guardado en Documentos › Brooh")
+            self.avisar_y_seguir(f"Guardado en {'Imágenes' if ES_MAC else 'Documentos'} › Brooh")
         elif clave == "original":
             self.ver_original = not self.ver_original
             self.acciones = [(c, ("Ver traducción" if self.ver_original else "Ver original") if c == "original" else t)

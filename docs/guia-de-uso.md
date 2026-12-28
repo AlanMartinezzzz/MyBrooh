@@ -868,8 +868,7 @@ estela de luz en Abismo y un sello de oro que gira en Ruinas. Si dejas quieto el
 Al elegir otro estilo, Brooh avisa «Me reinicio para ponérmelo», se cierra y vuelve a abrir en un par de
 segundos, ya con el estilo nuevo y en Ajustes → Apariencia. En Windows, los accesos directos de Brooh del
 Escritorio y de Inicio también toman el ícono del estilo (el ícono de `Brooh.exe` no cambia). Al pasar
-el mouse por Brooh, sus islas o su pantalla se enciende, fino, el borde que tienes cerca. En Mac cambia el ícono
-de Brooh en el Finder, el Launchpad y el Dock. El botón rápido
+el mouse por Brooh, sus islas o su pantalla se enciende, fino, el borde que tienes cerca. El botón rápido
 **Estilo** de la pantalla de Brooh abre esta sección.
 
 Si cambias de estilo **durante una sesión de enfoque** o mientras Brooh **convierte PDF**, no se reinicia: te dice

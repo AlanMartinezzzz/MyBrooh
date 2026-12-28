@@ -6,7 +6,7 @@ from comun import *
 from utilidades import *
 from temas import *
 from dibujos import pintar_icono
-from libreta import COLORES_MATERIA, Libreta, cuando, leer_tarea, nombre_de_archivo, ruta_libre, sin_acentos, tarjetas_de
+from libreta import COLORES_MATERIA, SIN_DOCUMENTOS, Libreta, cuando, leer_tarea, nombre_de_archivo, ruta_libre, sin_acentos, tarjetas_de
 from hoja import FONDOS, GROSORES, TINTAS, Mesa, archivos_copiados
 from materiales import pintar_pozo
 from cuadros import Calendario, Cuadro, abrir_cuadro, cuadro_texto, redondo, rgba
@@ -681,6 +681,9 @@ class VentanaLibreta(VentanaPintada):
         self.mesa.enfocar(self.mesa.titulo)
 
     def no_se_pudo(self):
+        if ES_MAC and isinstance(sys.exc_info()[1], PermissionError):
+            self.decir(*SIN_DOCUMENTOS)
+            return
         self.decir("No pude hacerlo", "Cierra ese archivo si está abierto en otro programa y prueba otra vez.")
 
     def renombrar(self, carpeta):
@@ -1089,7 +1092,7 @@ class VentanaLibreta(VentanaPintada):
     def pintar_vacia(self, pintor, r):
         titulo, texto = ((("Aún no hay tareas aquí", "Toca Tarea nueva, o suelta una tarea.") if self.seccion == "tareas" else
                           ("Aún no hay apuntes aquí", "Toca Apunte nuevo y escribe lo que estudias.")) if self.materia else
-                         ("Tu libreta está vacía", "Crea tu primera materia, o suelta aquí una tarea."))
+                         SIN_DOCUMENTOS if self.libreta.negada else ("Tu libreta está vacía", "Crea tu primera materia, o suelta aquí una tarea."))
         centro = QRectF(r.left(), r.center().y() - 30, r.width(), 30)
         pintar_icono(pintor, "libreta", centro.center() - QPointF(0, 56), 3.4, COLOR_LUZ)
         self.texto(pintor, centro, titulo, self.fuente_titulo, color_ventana("texto"), Qt.AlignHCenter)

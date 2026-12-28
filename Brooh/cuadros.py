@@ -172,7 +172,7 @@ class Cuadro(QDialog):
         super().showEvent(evento)
         if evento.spontaneous():
             return
-        traer_brooh_al_frente()
+        traer_brooh_al_frente(self)
         padre = self.parentWidget()
         if padre is not None and padre.isVisible():
             centro, pantalla = padre.window().frameGeometry().center(), padre.screen()

@@ -205,7 +205,7 @@ def ventana_al_frente():
     """(título, programa) de la ventana que estás usando. Si es de Brooh, la que está justo detrás."""
     if sys.platform == "darwin":
         from enfoque import ventana_adelante_mac
-        return ventana_adelante_mac()[1:]
+        return ventana_adelante_mac(detras=True, espera=0.6)[1:]
     if sys.platform != "win32":
         return "", ""
     try:

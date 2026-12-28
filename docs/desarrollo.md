@@ -61,16 +61,14 @@ Brooh también corre en macOS. En la carpeta `Brooh/` están los equivalentes de
    - **Micrófono:** solo si le hablas a Brooh IA.
 
 **Qué cambia en Mac**
-- Música: Spotify y Música por AppleScript (no hay volumen por app; se usa el del sistema).
+- Música: Spotify y Música por AppleScript, cada una con su propio volumen.
 - Escudo: Chrome, Edge, Brave, Vivaldi, Opera, Arc y Safari cierran la pestaña con AppleScript; Firefox con
   Cmd+W; las apps se ocultan.
 - No disponibles por ahora: lectura de texto (OCR) en Captura, la GPU en Rendimiento, el Modo juego y
   Word/PowerPoint con Office (sí con LibreOffice).
 - Brooh IA: la voz natural usa el mismo código que en Windows, pero falta probarla en una Mac. El atajo para
   hablar es Option + Shift + Espacio.
-- El código usa `ES_MAC`, `FUENTE_UI`, `siempre_visible_en_mac()` y `arriba_de_la_pantalla()`.
-
-> Esta versión todavía no se ha probado en un Mac real: anota en Obsidian lo que falle.
+- El código usa `ES_MAC`, `FUENTE_UI`, `siempre_visible_en_mac()` y `arriba_de_la_pantalla()`. Los clics, los niveles y los permisos se explican en [arquitectura.md](arquitectura.md#v35-presentación-vistas-y-mac).
 
 ## Letras (`Brooh/fuentes/`)
 - Los `.ttf` de los estilos viven en `Brooh/fuentes/` y sus licencias (SIL OFL 1.1) en `fuentes/licencias/`.
@@ -157,6 +155,8 @@ Por separado, dentro de `Brooh/`, sin abrir ventanas ni tocar tu `~/.brooh`:
 - `python prueba_ventanas.py`: estirar ventanas, recordar su tamaño y dibujar personajes en los seis estilos, y que
   ningún texto del Manual se salga de su hoja. Con `mac`
   al final, Brooh cree que está en una Mac: encuentra errores de ese código, pero no reemplaza una Mac de verdad.
+- `python prueba_mac.py`: lo que solo pasa en una Mac, también desde Windows: quién recibe los clics, los niveles de las ventanas, sin permiso de Documentos, el volumen, qué apps se pueden cerrar, la app de adelante y la pantalla completa.
+  Lo que contesta macOS es de mentira. En una Mac, `python prueba_mac.py pantalla` abre seis ventanas reales y le pregunta a macOS quién recibe cada clic. GitHub corre las dos.
 
 Al subir cambios, `.github/workflows/probar.yml` las corre todas en una Windows y en una Mac de GitHub
 (**Actions → Probar Brooh**). Espera la palomita verde antes de publicar una versión. Las pruebas que guardan claves llaman a

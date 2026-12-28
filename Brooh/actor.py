@@ -16,7 +16,7 @@ from recorrido import letras_de, medida_dialogo, pintar_dialogo, LETRAS_SEG
 from dibujos import _azar_fijo
 from personajes import pintar_mini, personaje_elegido, transparente
 from salidas import BLANCO, arco, cometa, en_arco, guardar_cuerpo, guardar_pieza, lineal, luz_de_salida, mota, pasa, pintar_puerta, tinte, tramo
-from sistema import siempre_visible_en_mac
+from sistema import dejar_pasar_clics, siempre_visible_en_mac
 registrar_tema(globals())          # recibe los colores nuevos cuando cambias de tema
 
 GRANDE = 1.15                        # el tamaño de Brooh al saludar
@@ -107,7 +107,7 @@ class Actor(QWidget):
                          | Qt.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
-        siempre_visible_en_mac(self)
+        siempre_visible_en_mac(self, arriba=True)
         self.brooh = brooh
         self.pos, self.tam = QPointF(), 0.0       # en la pantalla, no en la ventana · 0 = no se ve
         self.pose = {}
@@ -170,6 +170,7 @@ class Actor(QWidget):
         zona = self.zona()
         self.update(zona.united(self.sucio))
         self.sucio = zona
+        dejar_pasar_clics(self, math.dist(self.pos.toTuple(), QCursor.pos().toTuple()) > 40 * self.tam)     # solo él atrapa el clic, no lo que lo rodea
 
     def durante(self, segundos):
         pasado = 0.0

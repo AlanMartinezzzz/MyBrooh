@@ -2,14 +2,14 @@
 lo puedes agarrar con el mouse, y siempre vuelve a su lugar.
 
 Es una ventana transparente que acompaña a otra (la «anfitriona»): así ninguna ventanilla tiene que saber
-que él existe. Lo transparente deja pasar los clics; solo el mini se puede tocar.
+que él existe. Lo transparente deja pasar los clics; solo el mini se puede tocar (en Mac hay que pedirlo: ver convivir).
 Si lo jalas más lejos que su ventana, lo dibuja el Lienzo, que mide toda la pantalla."""
 from comun import *
 from utilidades import *
 from dibujos import curva_parpadeo
 from bienvenida import colores_de_estilo
 from personajes import pintar_mini, personaje_elegido, piel_de, transparente, ANCHO, CUADRITO, METAL, PISO, ROJO
-from sistema import siempre_visible_en_mac
+from sistema import dejar_pasar_clics, encima_de_su_ventana, siempre_visible_en_mac
 from shiboken6 import isValid
 
 MARGEN = 120                         # espacio alrededor de la anfitriona para colgarse y moverse
@@ -20,6 +20,7 @@ SE_CUELGAN = ("brooh", "arana", "mochi")     # los demás no usan hilo: viajan p
 RAPIDO = 2000                        # lo más rápido que regresa por su hilo, en px por segundo
 GESTOS = {"salta": 0.6, "gira": 0.85, "mira": 1.8, "saluda": 1.1, "duerme": 5.0}      # lo que hace parado, y cuántos segundos
 VIAJE_SEG = {"arana": 75, "fantasma": 90, "ninja": 420, "robot": 130}    # px por segundo en su habilidad
+TOCABLE = 25                         # hasta dónde se deja agarrar, en px desde su centro
 MS_CUADRO, MS_FLUIDO = 33, 12        # quieto gasta poco; en el aire o en tu mano va a todo
 
 
@@ -142,6 +143,7 @@ class MiniBrooh(QWidget):
         self.paso(0.0)
         self.aterrizar()
         self.show()
+        self.convivir()
         self.brooh.subir_cuadro()                # Windows sube la ventanilla con él, y tapaba la pregunta abierta
 
     def soltar(self):
@@ -222,6 +224,7 @@ class MiniBrooh(QWidget):
             self.brooh.actor.ir_con(self)             # por si estaba ocupado saludando cuando se abrió la ventanilla
             return
         self.paso(dt)
+        self.convivir()
         self.repintar()
         ms = MS_CUADRO if self.estado in ("casa", "pausa") and not self.k_lienzo else MS_FLUIDO
         if self.reloj.interval() != ms:
@@ -460,6 +463,13 @@ class MiniBrooh(QWidget):
         self.mirar += (meta - self.mirar) * min(1.0, 8 * dt)
 
     # ---------- agarrarlo ----------
+    def convivir(self):
+        """Mac: solo recibe el mouse cuando está encima del muñequito (o ya lo traes en la mano). Su ventana es más grande
+        que la ventanilla: si recibiera todo, no se podría tocar ni cerrar nada, ni soltar archivos."""
+        d = QPointF(self.mapFromGlobal(QCursor.pos())) - self.pos
+        dejar_pasar_clics(self, self.estado != "agarrado" and math.hypot(d.x(), d.y()) > TOCABLE * self.tamano())
+        encima_de_su_ventana(self, self.anfitriona)
+
     def mousePressEvent(self, evento):
         if evento.button() == Qt.LeftButton and self.lugar is not None:
             self.estado, self.vel = "agarrado", QPointF()
@@ -534,7 +544,7 @@ class MiniBrooh(QWidget):
         p.translate(self.pos)
         p.scale(self.tamano(), self.tamano())
         p.setBrush(QColor(0, 0, 0, 1))                 # casi invisible: hace más fácil atinarle con el mouse
-        p.drawEllipse(QPointF(), 25, 25)
+        p.drawEllipse(QPointF(), TOCABLE, TOCABLE)
         p.rotate(self.giro)
         viaja, k = self.viaje if self.estado == "viaja" else "", self.k_viaje
         if viaja == "fantasma":                        # a la mitad del camino se transparenta

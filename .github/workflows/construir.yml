@@ -78,6 +78,8 @@ jobs:
           # Sin este texto, macOS nunca pregunta por el micrófono y Brooh no aparece en Privacidad > Micrófono
           /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string Brooh usa el micrófono para oírte cuando le hablas. El audio solo sale de tu Mac si tú activas la plática en vivo." dist/Brooh.app/Contents/Info.plist
           /usr/libexec/PlistBuddy -c "Add :NSAppleEventsUsageDescription string Brooh lee la canción que suena y, en el modo enfoque, cierra la pestaña que te distrae." dist/Brooh.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSDocumentsFolderUsageDescription string Brooh guarda ahí tu Libreta y lo que mandas del celular." dist/Brooh.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSDesktopFolderUsageDescription string Brooh lo mira para reconocer tus carpetas cuando le pides abrirlas." dist/Brooh.app/Contents/Info.plist
           # Cambiar el Info.plist rompe la firma: hay que volver a firmar (si no, macOS dice "está dañado")
           codesign --force --deep --sign - dist/Brooh.app
           codesign --verify --deep --strict --verbose=2 dist/Brooh.app
