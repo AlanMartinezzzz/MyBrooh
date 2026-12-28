@@ -2,6 +2,7 @@
 Funciona también en Windows: hace como si la computadora fuera una Mac y pone de mentira lo que contesta macOS. Eso revisa lo que
 Brooh decide, no lo que hace macOS de verdad: para eso, en una Mac,  python prueba_mac.py pantalla
 No abre nada tuyo, no toca tu ~/.brooh ni tus apps."""
+import contextlib
 import json
 import os
 import sys
@@ -40,7 +41,7 @@ def programa_falso(orden, **_):
     return SimpleNamespace(returncode=0, stdout="", stderr="")
 
 
-subprocess.run = programa_falso
+de_verdad, subprocess.run = subprocess.run, programa_falso
 subprocess.Popen = lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("nada de abrir programas en la prueba"))
 from main import *
 import brooh_acciones
@@ -57,6 +58,7 @@ from mini_brooh import MiniBrooh, TOCABLE
 from unittest.mock import patch
 from PySide6.QtGui import QScreen
 from PySide6.QtTest import QTest
+from shiboken6 import isValid
 
 assert ES_MAC
 libreta.CARPETA_LIBRETA = casa / "Documentos" / "Libreta"
@@ -95,48 +97,105 @@ def mini_de(ventana):
 def con_pantalla():
     import Quartz
     from AppKit import NSScreen, NSWindow
+    fotos = Path(os.environ.get("FOTOS", casa))
+    fotos.mkdir(parents=True, exist_ok=True)
+    da_clics = Quartz.CGPreflightPostEventAccess()         # ¿esta Mac deja mandar clics de verdad?
 
     def mouse_en(punto):                                   # así no hace falta el permiso de Accesibilidad
         Quartz.CGWarpMouseCursorPosition((punto.x(), punto.y()))
-        QTest.qWait(400)
+        QTest.qWait(200)
+
+    def clic_en(punto):
+        mouse_en(punto)
+        for tipo in (Quartz.kCGEventLeftMouseDown, Quartz.kCGEventLeftMouseUp):
+            Quartz.CGEventPost(Quartz.kCGHIDEventTap, Quartz.CGEventCreateMouseEvent(None, tipo, (punto.x(), punto.y()), Quartz.kCGMouseButtonLeft))
+            QTest.qWait(80)
+
+    def de_quien(numero):
+        """La ventana de Brooh que tiene ese número, o el nombre de la otra app."""
+        for w in app.topLevelWidgets():
+            suya = sistema.ventana_de_mac(w) if w.isVisible() else None
+            if suya is not None and suya.windowNumber() == numero:
+                return w
+        otra = next((v for v in Quartz.CGWindowListCopyWindowInfo(0, 0) or [] if v["kCGWindowNumber"] == numero), {})
+        return f"{otra.get('kCGWindowOwnerName', 'nadie')} (capa {otra.get('kCGWindowLayer')})"
+
+    latido = [time.monotonic(), 0.0]                       # la pausa más larga: si Brooh se congela, no late
+
+    def late():
+        latido[:] = time.monotonic(), max(latido[1], time.monotonic() - latido[0])
+    pulso = QTimer()
+    pulso.timeout.connect(late)
+    pulso.start(20)
 
     b = Brooh()
     b.show()
     QTest.qWait(1500)
     yo, alto, mal = sistema.ventana_de_mac(b), NSScreen.screens()[0].frame().size.height, []
+    print("Pantalla:", app.primaryScreen().geometry().getRect(), "· clics de verdad:", bool(da_clics), flush=True)
     QImage(300, 400, QImage.Format_RGB32).save(str(casa / "foto.png"))
     for nombre, abrir in (("ajustes", b.abrir_ajustes), ("libreta", b.abrir_libreta), ("agenda", b.abrir_agenda), ("celular", b.abrir_celular),
                           ("manual", b.abrir_manual), ("pdf", lambda: b.agregar_archivos([casa / "foto.png"]))):
+        latido[:] = time.monotonic(), 0.0
         abrir()
         if nombre == "pdf":
             hasta(lambda: b.ventanilla is not None and b.ventanilla.isVisible())
-            a = b.ventanilla
-            lugares = lambda: (QPointF(a.rect().center()), a.botones_ventana()["cerrar"])
-        else:
-            a = getattr(b, f"ventana_{nombre}")
-            lugares = lambda: (a.tarjeta().center() * a.escala_ventana(), a.zonas()["cerrar"].center() * a.escala_ventana())
-        m = mini_de(a)
+        a = b.ventanilla if nombre == "pdf" else getattr(b, f"ventana_{nombre}")
+        hasta(lambda: a.isMaximized() or any(m.anfitriona is a and m.isVisible() for m in a.findChildren(MiniBrooh)), 15)
         QTest.qWait(1200)                                  # ya acabó de abrirse
-        suya, mia = sistema.ventana_de_mac(a), sistema.ventana_de_mac(m)
-        assert None not in (suya, mia, yo), "no encontré las ventanas de macOS"
+        pausa = latido[1]
+        m = None if a.isMaximized() else mini_de(a)        # llena la pantalla: ahí el mini no va
+        suya, mia = sistema.ventana_de_mac(a), m and sistema.ventana_de_mac(m)
+        assert suya is not None and yo is not None, "no encontré las ventanas de macOS"
+        if nombre == "pdf":
+            equis, caja = a.botones_ventana()["cerrar"], QRectF(a.rect())
+        else:
+            z = a.escala_ventana()
+            equis, caja = a.zonas()["cerrar"].center() * z, a.tarjeta_real()
         # 1) el nivel de cada una: Brooh sobre la barra de menús, su ventana no más arriba que los cuadros de macOS (8), y el mini sobre ella
-        niveles = yo.level(), suya.level(), mia.level()
-        # 2) quién recibe el clic, según macOS, en la mitad de la ventana y en su ✕
-        nombres, reciben = {suya.windowNumber(): "ella", mia.windowNumber(): "el mini", yo.windowNumber(): "Brooh"}, []
-        for lugar in lugares():
-            punto = a.mapToGlobal(lugar.toPoint())
-            fin, toca = time.monotonic() + 6, None         # si el muñequito está justo ahí, se espera a que se quite
-            while toca != suya.windowNumber() and time.monotonic() < fin:
+        niveles = yo.level(), suya.level(), mia.level() if m else None
+        fallas = [] if niveles[0] == 25 and niveles[1] <= 8 and (m is None or niveles[2] >= niveles[1]) else ["niveles"]
+        # 2) quién recibe el clic, según macOS, en su ✕ y en nueve puntos de la ventana
+        tapan, suyos = set(), 0
+        for lugar in (equis, *(QPointF(caja.x() + caja.width() * x, caja.y() + caja.height() * y) for x in (0.2, 0.5, 0.8) for y in (0.25, 0.5, 0.75))):
+            punto, limite = a.mapToGlobal(lugar.toPoint()), time.monotonic() + 5
+            while True:                                    # si el muñequito está justo ahí, se espera a que se quite
                 mouse_en(punto)
-                toca = NSWindow.windowNumberAtPoint_belowWindowWithWindowNumber_((punto.x(), alto - punto.y()), 0)
-            reciben.append(nombres.get(toca, f"otra ({toca})"))
-        fin = time.monotonic() + 6                         # encima del muñequito, él: se mueve, así que se le sigue
-        while mia.ignoresMouseEvents() and time.monotonic() < fin:
-            mouse_en(m.mapToGlobal(m.pos.toPoint()))
-        bien = niveles[0] == 25 and niveles[1] <= 8 and niveles[2] >= niveles[1] and reciben == ["ella", "ella"] and not mia.ignoresMouseEvents()
-        print(f"{nombre}: {'bien' if bien else 'MAL'} · niveles Brooh, ella y mini {niveles} · el centro y la ✕ los recibe {reciben}", flush=True)
-        mal += [] if bien else [nombre]
-        a.close()
+                quien = de_quien(NSWindow.windowNumberAtPoint_belowWindowWithWindowNumber_((punto.x(), alto - punto.y()), 0))
+                if not isinstance(quien, MiniBrooh) or time.monotonic() > limite:
+                    break
+            suyos += quien is a
+            if isinstance(quien, str):
+                tapan.add(quien)                           # un aviso de otra app encima: no es cosa de Brooh
+            elif quien is not a and not (quien is b and sistema.se_ve_en(b, b.mapFromGlobal(punto))):
+                fallas.append(f"{type(quien).__name__} se queda con el clic en {punto.toTuple()}")
+        if suyos < 5:
+            fallas.append(f"solo {suyos} de 10 puntos le llegan")
+        if m:                                              # encima del muñequito, él: se mueve, así que se le sigue
+            limite = time.monotonic() + 6
+            while mia.ignoresMouseEvents() and time.monotonic() < limite:
+                mouse_en(m.mapToGlobal(m.pos.toPoint()))
+            fallas += ["no se puede agarrar al mini"] * bool(mia.ignoresMouseEvents())
+        if pausa > 3:
+            fallas.append("se congela al abrir")
+        with contextlib.suppress(Exception):
+            de_verdad(["screencapture", "-x", str(fotos / f"{nombre}.png")], timeout=20)
+        # 3) con clics de verdad: cambia de sección y se cierra con su ✕
+        cerrada = lambda: not isValid(a) or not a.isVisible()
+        if da_clics:
+            try:
+                if nombre == "ajustes":
+                    clic_en(a.mapToGlobal((a.zonas()["sec=apariencia"].center() * z).toPoint()))
+                    hasta(lambda: a.seccion == "apariencia", 3)
+                clic_en(a.mapToGlobal(equis.toPoint()))
+                hasta(cerrada, 4)
+            except AssertionError:
+                fallas.append("no obedece un clic de verdad")
+        print(f"{nombre}: {'MAL · ' + '; '.join(fallas) if fallas else 'bien'} · niveles {niveles} · {suyos} de 10 puntos · pausa {pausa:.2f} s"
+              f"{' · llena la pantalla' if m is None else ''}{f' · encima hay {sorted(tapan)}' if tapan else ''}", flush=True)
+        mal += [nombre] if fallas else []
+        if not cerrada():
+            a.close()
         QTest.qWait(800)                                   # la de PDF se encoge y se destruye
     assert not mal, mal
     # 3) ningún paso del reloj se queda esperando a macOS
@@ -287,7 +346,8 @@ with patch.object(Path, "iterdir", lambda c: negado() if privada(c) else listar(
     b.abrir_agenda()
     assert b.ventana_agenda.isVisible() and b.ventana_agenda.anotar("Leer", "", "2026-12-30") is None and not b.ventana_agenda.grab().isNull()
     b.ventana_agenda.close()
-    with patch.object(celular, "ip_de_tu_red", lambda: "127.0.0.1"):
+    # buscar el nombre de la compu en la red tarda 35 s en una Mac: encender no lo necesita
+    with patch.object(celular, "ip_de_tu_red", lambda: "127.0.0.1"), patch.object(socket, "getfqdn", side_effect=AssertionError("no busques el nombre")):
         b.abrir_celular()
     c = b.ventana_celular
     assert c.isVisible() and c.negada and c.estado == "espera" and not c.grab().isNull()

@@ -156,7 +156,7 @@ Por separado, dentro de `Brooh/`, sin abrir ventanas ni tocar tu `~/.brooh`:
   ningún texto del Manual se salga de su hoja. Con `mac`
   al final, Brooh cree que está en una Mac: encuentra errores de ese código, pero no reemplaza una Mac de verdad.
 - `python prueba_mac.py`: lo que solo pasa en una Mac, también desde Windows: quién recibe los clics, los niveles de las ventanas, sin permiso de Documentos, el volumen, qué apps se pueden cerrar, la app de adelante y la pantalla completa.
-  Lo que contesta macOS es de mentira. En una Mac, `python prueba_mac.py pantalla` abre seis ventanas reales y le pregunta a macOS quién recibe cada clic. GitHub corre las dos.
+  Lo que contesta macOS es de mentira. En una Mac, `python prueba_mac.py pantalla` abre seis ventanas reales, toma una foto de cada una, da clics de verdad si la Mac lo permite y le pregunta a macOS quién recibe cada clic. GitHub corre las dos.
 
 Al subir cambios, `.github/workflows/probar.yml` las corre todas en una Windows y en una Mac de GitHub
 (**Actions → Probar Brooh**). Espera la palomita verde antes de publicar una versión. Las pruebas que guardan claves llaman a

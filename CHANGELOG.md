@@ -12,6 +12,7 @@ y el proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   La franja de Brooh, arriba de la pantalla, también tapaba lo que había debajo.
 - **Mac: los cuadros del sistema ya no salen escondidos.** Al elegir un archivo o dar un permiso, el cuadro se abría detrás de Brooh y todo parecía trabado.
 - **Mac: Brooh ya no se congela** con el panel de música abierto, en el modo enfoque ni al preguntar qué estás viendo.
+- **Mac: Del celular abre al instante.** Antes podía congelar a Brooh más de 30 segundos al encenderse.
 - **Mac: «revisa mi compu» solo propone cerrar apps.** Antes también ofrecía piezas de macOS y a veces usaba un nombre que macOS no conoce.
 - **Apagar la música o el clima en Ajustes responde al instante.** Antes podía detener a Brooh más de un segundo.
 - **Windows:** Brooh ya no se detiene casi un segundo, poco después de abrir, cuando la isla de música está encendida.

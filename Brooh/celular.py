@@ -19,6 +19,7 @@ import threading
 import unicodedata
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 
 import segno
 from comun import *
@@ -115,6 +116,10 @@ try{const r=await fetch(location.pathname+'/subir',{method:'POST',headers:{'X-No
 const t=await r.text();d.textContent=f.name+': '+t;d.className='f '+(r.ok?'ok':'no')}
 catch(e){d.textContent=f.name+': no llegó. Revisa que sigas en el mismo wifi';d.className='f no'}}a.value=''};
 </script></body></html>""".replace("MAXIMO", str(MAXIMO_ARCHIVO))
+
+
+class Servidor(ThreadingHTTPServer):
+    server_bind = TCPServer.server_bind      # el de siempre también busca el nombre de tu compu en la red: en Mac congelaba a Brooh 35 s
 
 
 class Recibidor(QObject):
@@ -242,7 +247,7 @@ class Recibidor(QObject):
             do_DELETE = do_HEAD = do_OPTIONS = do_PATCH = do_PUT
 
         try:
-            self.servidor = ThreadingHTTPServer((ip, 0), Atiende)
+            self.servidor = Servidor((ip, 0), Atiende)
         except OSError as error:
             registro.info("Del celular: no pude encender (%s)", error)
             return None

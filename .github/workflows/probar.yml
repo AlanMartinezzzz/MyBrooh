@@ -39,7 +39,16 @@ jobs:
       - name: Mac, con ventanas de verdad
         if: always() && runner.os == 'macOS'
         working-directory: Brooh
+        env:
+          FOTOS: ${{ github.workspace }}/fotos
         run: python prueba_mac.py pantalla
+      - name: Fotos de la Mac
+        if: always() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Fotos-Mac
+          path: fotos
+          retention-days: 5
       - name: Mini Brooh y Repisa
         if: always()
         working-directory: Brooh
